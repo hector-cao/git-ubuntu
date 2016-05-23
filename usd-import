@@ -460,10 +460,12 @@ class USDGitRepository:
 
         # first commit
         if tip_head is None:
+            # this should be extracted and shared with the very similar
+            # code below
             if spi.distribution == 'ubuntu':
-                # the first commit in the ubuntu sequence can be a new
-                # delta or a merge, a merge is indicated by the pervious
-                # version being an ancestor of debian/sid?
+                # the first commit in the ubuntu sequence can be
+                # 1) a merge indicated by the previous version being an
+                # ancestor of debian/sid
                 if self.tag_exists(previous_changelog_version_tag):
                     parent_commit = previous_changelog_version_tag.commit
                     try:
@@ -476,10 +478,60 @@ class USDGitRepository:
                             self._local_repo.heads['ubuntu/devel'].commit
                     except git.exc.GitCommandError as e:
                         if e.status == 1:
-                            logging.warn('%s is not an ancestor of debian/sid',
-                                         previous_changelog_version_tag)
+                            # 2) a sequential upload following the previous
+                            # version
+                            if 'ubuntu/devel' in self._local_repo.heads:
+                                latest_imported_version, _ = \
+                                    self.get_changelog_versions_from_treeish(
+                                         self._local_repo.heads['ubuntu/devel']
+                                    )
+                                if latest_imported_version != previous_changelog_version:
+                                    logging.warn('%s does not follow %s in d/changelog',
+                                                 previous_changelog_version,
+                                                 latest_imported_version)
+                                    parent_commit = None
+
+                            else:
+                                logging.warn('%s is not an ancestor '
+                                             'of debian/sid',
+                                             previous_changelog_version_tag)
                         else:
                             raise
+		# 3) or it can be a later version where the previous
+		# version (e.g., unpublished Debian version) is a
+		# changelog descendent of ubuntu/devel
+                elif 'ubuntu/devel' in self._local_repo.heads:
+                    latest_imported_version, _ = \
+                        self.get_changelog_versions_from_treeish(
+                           self._local_repo.heads['ubuntu/devel']
+                           )
+                    version_compare = apt_pkg.version_compare(
+                        previous_changelog_version,
+                        latest_imported_version
+                        )
+                    if version_compare > 0:
+                        inter_tags = self.tagged_versions_between(latest_imported_version,
+                                                                  previous_changelog_version,
+                                                                  import_tree_hash
+                                                                 )
+                        if len(inter_tags) > 0:
+                            logging.warn('Unable to import: changelog previous '
+                                         'version (%s) is not the same as '
+                                         '%s tip (%s) and intervening '
+                                         'tag(s) (%s) exist. Will orphan commit.',
+                                         previous_changelog_version,
+                                         'ubuntu/devel',
+                                         latest_imported_version,
+                                         inter_tags.join(', ')
+                                        )
+                            parent_commit = None
+                        else:
+                            logging.info('Discontinuous source publishing history, '
+                                         '%s will be the parent of %s',
+                                         latest_imported_version, spi.version
+                                        )
+                            parent_commit = \
+                                self._local_repo.heads['ubuntu/devel'].commit
             self.commit_import(
                 parent_commit,
                 merge_parent_commit,
