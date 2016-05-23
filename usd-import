@@ -316,8 +316,19 @@ class USDGitRepository:
 
         self.update_head_to_commit(head_name, commit_hash)
 
+    @staticmethod
+    def version_compare(a, b):
+        if a is None:
+            if b is None:
+                return 0
+            return -1
+        if b is None:
+            return 1
+        return apt_pkg.version_compare(a, b)
+
     def tagged_versions_between(self, start, end, treeish):
-        if apt_pkg.version_compare(start, end) >= 0:
+        # if start is after end, the following will throw errors
+        if self.version_compare(start, end) >= 0:
             return None
         try:
             cp = subprocess.run(
@@ -505,7 +516,7 @@ class USDGitRepository:
                         self.get_changelog_versions_from_treeish(
                            self._local_repo.heads['ubuntu/devel']
                            )
-                    version_compare = apt_pkg.version_compare(
+                    version_compare = self.version_compare(
                         previous_changelog_version,
                         latest_imported_version
                         )
@@ -544,7 +555,7 @@ class USDGitRepository:
 
         tip_version, _ = self.get_changelog_versions_from_treeish(tip_head)
         logging.info('Tip version is %s', tip_version)
-        if apt_pkg.version_compare(str(srcpkg.version), tip_version) <= 0:
+        if self.version_compare(str(srcpkg.version), tip_version) <= 0:
             logging.error('Version to import (%s) is before %s tip (%s)',
                           spi.version, head_name, tip_version
                          )
@@ -552,7 +563,7 @@ class USDGitRepository:
             sys.exit(1)
 
         parent_commit = tip_head.commit
-        version_compare = apt_pkg.version_compare(
+        version_compare = self.version_compare(
                 previous_changelog_version,
                 tip_version
                 )
