@@ -404,6 +404,14 @@ class USDGitRepository:
 
         print('Importing %s to %s' % (spi.version, head_name))
         tip_head = self.get_head(head_name)
+        if tip_head is None:
+            if spi.distribution == 'ubuntu':
+                # If this is the first commit in a new series,
+                # ubuntu/devel represents the prior series state as of
+                # the last import
+                tip_head = self.get_head('ubuntu/devel')
+            # If this is either debian or the first ubuntu series, then
+            # there is no history to base off of and tip_head is None
 
         srcpkg.pull()
 
@@ -463,98 +471,11 @@ class USDGitRepository:
                     head_name,
                     spi
                     )
-                return
             else:
                 logging.error('Tag already exists for %s in Debian?', spi.version)
-                return
-
-        previous_changelog_version_tag = self.get_import_tag(previous_changelog_version)
-
-        merge_parent_commit = None
-
-        # first commit
-        if tip_head is None:
-            # this should be extracted and shared with the very similar
-            # code below
-            if spi.distribution == 'ubuntu':
-                # the first commit in the ubuntu sequence can be
-                # 1) a merge indicated by the previous version being an
-                # ancestor of debian/sid
-                if self.tag_exists(previous_changelog_version_tag):
-                    parent_commit = previous_changelog_version_tag.commit
-                    try:
-                        self._local_repo.git.merge_base(
-                            '--is-ancestor',
-                            previous_changelog_version_tag.commit,
-                            self._local_repo.heads['debian/sid'].commit
-                            )
-                        merge_parent_commit = \
-                            self._local_repo.heads['ubuntu/devel'].commit
-                    except git.exc.GitCommandError as e:
-                        if e.status == 1:
-                            # 2) a sequential upload following the previous
-                            # version
-                            if 'ubuntu/devel' in self._local_repo.heads:
-                                latest_imported_version, _ = \
-                                    self.get_changelog_versions_from_treeish(
-                                         self._local_repo.heads['ubuntu/devel']
-                                    )
-                                if latest_imported_version != previous_changelog_version:
-                                    logging.warn('%s does not follow %s in d/changelog',
-                                                 previous_changelog_version,
-                                                 latest_imported_version)
-                                    parent_commit = None
-
-                            else:
-                                logging.warn('%s is not an ancestor '
-                                             'of debian/sid',
-                                             previous_changelog_version_tag)
-                        else:
-                            raise
-		# 3) or it can be a later version where the previous
-		# version (e.g., unpublished Debian version) is a
-		# changelog descendent of ubuntu/devel
-                elif 'ubuntu/devel' in self._local_repo.heads:
-                    latest_imported_version, _ = \
-                        self.get_changelog_versions_from_treeish(
-                           self._local_repo.heads['ubuntu/devel']
-                           )
-                    version_compare = self.version_compare(
-                        previous_changelog_version,
-                        latest_imported_version
-                        )
-                    if version_compare > 0:
-                        inter_tags = self.tagged_versions_between(latest_imported_version,
-                                                                  previous_changelog_version,
-                                                                  import_tree_hash
-                                                                 )
-                        if len(inter_tags) > 0:
-                            logging.warn('Unable to import: changelog previous '
-                                         'version (%s) is not the same as '
-                                         '%s tip (%s) and intervening '
-                                         'tag(s) (%s) exist. Will orphan commit.',
-                                         previous_changelog_version,
-                                         'ubuntu/devel',
-                                         latest_imported_version,
-                                         inter_tags.join(', ')
-                                        )
-                            parent_commit = None
-                        else:
-                            logging.info('Discontinuous source publishing history, '
-                                         '%s will be the parent of %s',
-                                         latest_imported_version, spi.version
-                                        )
-                            parent_commit = \
-                                self._local_repo.heads['ubuntu/devel'].commit
-            self.commit_import(
-                parent_commit,
-                merge_parent_commit,
-                import_tree_hash,
-                head_name,
-                spi)
             return
 
-        # tip_head is a good reference from here on
+        previous_changelog_version_tag = self.get_import_tag(previous_changelog_version)
 
         tip_version, _ = self.get_changelog_versions_from_treeish(tip_head)
         logging.info('Tip version is %s', tip_version)
@@ -565,13 +486,16 @@ class USDGitRepository:
             # proper error handling
             sys.exit(1)
 
-        parent_commit = tip_head.commit
+        if tip_head is not None:
+            parent_commit = tip_head.commit
         version_compare = self.version_compare(
                 previous_changelog_version,
                 tip_version
                 )
         if version_compare == 0:
-            # sequential publishing
+            # sequential publishing, which also applies to the first
+            # published version in a series (None == None in the above
+            # comparison)
 	    # sanity check:
             # if debian and the previous changelog version has been
 	    # tagged (it should be if it's in tip generally, unless
@@ -600,15 +524,17 @@ class USDGitRepository:
             if (spi.distribution == 'ubuntu' and
                 self.tag_exists(previous_changelog_version_tag)):
                 # merge
-                # detected by: previous changelog version is an
-                # ancestor of debian/sid
+                # detected by: previous changelog version is already
+                # tagged and is an ancestor of debian/sid
                 try:
-                    self._local_repo.git.merge_base('--is-ancestor',
-                                                    previous_changelog_version_tag.commit,
-                                                    self._local_repo.heads['debian/sid'].commit
-                                                   )
+                    self._local_repo.git.merge_base(
+                        '--is-ancestor',
+                        previous_changelog_version_tag.commit,
+                        self._local_repo.heads['debian/sid'].commit
+                        )
                     parent_commit = previous_changelog_version_tag.commit
-                    merge_parent_commit = tip_head.commit
+                    if tip_head is not None:
+                        merge_parent_commit = tip_head.commit
                 except git.exc.GitCommandError as e:
                     if e.status == 1:
                        logging.error('%s is not an ancestor of debian/sid',
@@ -623,10 +549,11 @@ class USDGitRepository:
                 # sanity check: no tagged version exists for versions in
                 # import d/changelog between tip version and
                 # previous changelog version
-                inter_tags = self.tagged_versions_between(tip_version,
-                                                          previous_changelog_version,
-                                                          import_tree_hash
-                                                         )
+                inter_tags = self.tagged_versions_between(
+                    tip_version,
+                    previous_changelog_version,
+                    import_tree_hash
+                    )
                 if len(inter_tags) > 0:
                     logging.warn('Unable to import: changelog previous '
                                  'version (%s) is not the same as '
@@ -650,54 +577,54 @@ class USDGitRepository:
             # import's d/changelog
             # implicit sanity check that previous changelog version is
             # present in tip's d/changelog
-           tip_head_versions = self.get_versions_from_changelog(tip_head)
-           import_tree_versions = self.get_versions_from_changelog(import_tree_hash)
-           nmu = False
-           error = False
-           for tip_head_version in tip_head_versions:
-               if tip_head_version == previous_changelog_version:
-                   logging.warn('Possible NMU-style uploads detected. '
-                                'There will be a disparity '
-                                'between the published history '
-                                'and debian/changelog.'
-                               )
-                   nmu = True
-                   break
-               else:
-                   if tip_head_version in import_tree_versions:
-                       logging.warn('A %s:debian/changelog ancestor '
-                                    'of %s is also a '
-                                    '%s:debian/changelog ancestor '
-                                    'of %s. Either %s is not '
-                                    'present in %s:debian/changelog '
-                                    'or there is a discrepancy '
-                                    'in the publishing history. '
-                                    'Will orphan commit',
-                                    tip_head,
-                                    tip_version,
-                                    import_tree_hash,
-                                    previous_changelog_version,
-                                    previous_changelog_version,
-                                    tip_head
-                                   )
-                       parent_commit = None
-                       error = True
-                       break
-           if not nmu and not error:
-               logging.warn('%s not found in %s:debian/changelog '
-                            'as an ancestor of %s. Will orphan '
-                            'commit.',
-                            previous_changelog_version,
-                            tip_head,
-                            tip_version
-                           )
-               parent_commit = None
+            tip_head_versions = self.get_versions_from_changelog(tip_head)
+            import_tree_versions = self.get_versions_from_changelog(import_tree_hash)
+            nmu = False
+            error = False
+            for tip_head_version in tip_head_versions:
+                if tip_head_version == previous_changelog_version:
+                    logging.warn('Possible NMU-style uploads detected. '
+                                 'There will be a disparity '
+                                 'between the published history '
+                                 'and debian/changelog.'
+                                )
+                    nmu = True
+                    break
+                else:
+                    if tip_head_version in import_tree_versions:
+                        logging.warn('A %s:debian/changelog ancestor '
+                                     'of %s is also a '
+                                     '%s:debian/changelog ancestor '
+                                     'of %s. Either %s is not '
+                                     'present in %s:debian/changelog '
+                                     'or there is a discrepancy '
+                                     'in the publishing history. '
+                                     'Will orphan commit',
+                                     tip_head,
+                                     tip_version,
+                                     import_tree_hash,
+                                     previous_changelog_version,
+                                     previous_changelog_version,
+                                     tip_head
+                                    )
+                        parent_commit = None
+                        error = True
+                        break
+            if not nmu and not error:
+                logging.warn('%s not found in %s:debian/changelog '
+                             'as an ancestor of %s. Will orphan '
+                             'commit.',
+                             previous_changelog_version,
+                             tip_head,
+                             tip_version
+                            )
+                parent_commit = None
         self.commit_import(parent_commit,
                           merge_parent_commit,
                           import_tree_hash,
                           head_name,
                           spi
-                         )
+                          )
 
 class USDSourcePackageInformation:
     def __init__(self, spphr):
