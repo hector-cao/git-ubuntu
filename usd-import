@@ -327,9 +327,12 @@ class USDGitRepository:
         return apt_pkg.version_compare(a, b)
 
     def tagged_versions_between(self, start, end, treeish):
+        # if the first commit in a series, might not have 'start' handle
+        if start is None:
+            return list()
         # if start is after end, the following will throw errors
         if self.version_compare(start, end) >= 0:
-            return None
+            return list()
         try:
             cp = subprocess.run(
                 ['dpkg-parsechangelog',
