@@ -718,9 +718,12 @@ class USDSourceInformation:
         seen_versions = list()
         for srcpkg in spph_iter:
             # skip carried forward versions between series
-            if srcpkg.source_package_version in seen_versions:
+            if (srcpkg.source_package_version, srcpkg.distro_series) \
+                 in seen_versions:
                 continue
-            seen_versions.append(srcpkg.source_package_version)
+            seen_versions.append(
+                (srcpkg.source_package_version, srcpkg.distro_series)
+                )
             yield USDSourcePackageInformation(srcpkg)
         raise StopIteration
 
