@@ -326,6 +326,20 @@ class USDGitRepository:
             return 1
         return apt_pkg.version_compare(a, b)
 
+    def commit_is_ancestor_of_head(self, commit, head_name):
+        try:
+            self._local_repo.git.merge_base(
+                '--is-ancestor',
+                commit,
+                self._local_repo.heads[head_name].commit
+                )
+            return True
+        except git.exc.GitCommandError as e:
+            if e.status == 1:
+               return False
+            else:
+               raise
+
     def tagged_versions_between(self, start, end, treeish):
         # if the first commit in a series, might not have 'start' handle
         if start is None:
@@ -526,24 +540,18 @@ class USDGitRepository:
                 # merge
                 # detected by: previous changelog version is already
                 # tagged and is an ancestor of debian/sid
-                try:
-                    self._local_repo.git.merge_base(
-                        '--is-ancestor',
-                        previous_changelog_version_tag.commit,
-                        self._local_repo.heads['debian/sid'].commit
-                        )
+                if self.commit_is_ancestor_of_head(
+                    previous_changelog_version_tag.commit,
+                    'debian/sid'
+                    ):
                     parent_commit = previous_changelog_version_tag.commit
                     if tip_head is not None:
                         merge_parent_commit = tip_head.commit
-                except git.exc.GitCommandError as e:
-                    if e.status == 1:
-                       logging.error('%s is not an ancestor of debian/sid',
-                                     previous_changelog_version_tag
-                                    )
-                       parent_commit = None
-                       merge_parent_commit = None
-                    else:
-                       raise
+                else:
+                    logging.error('%s is not an ancestor of debian/sid',
+                                  previous_changelog_version_tag
+                                 )
+                    parent_commit = None
             else:
                 # discontinuity in publishing forward
                 # sanity check: no tagged version exists for versions in
