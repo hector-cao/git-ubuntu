@@ -17,6 +17,13 @@
 #	tracking branch.
 #	Import will use the verified parent as the parent commit.
 # If verification fails, then import anyway, but log and use an orphan commit.
+#
+# Results in a set of branches (git heads):
+#    - One per distribution/series/pocket
+#      + note in LP web UI that series is called target
+#    - For a given import, the parent(s) of that commit are:
+#       + the previous published version in distribution/series/pocket
+#       + the last imported version from debian/changelog
 
 import argparse
 import atexit
@@ -152,6 +159,16 @@ class USDGitRepository:
 
         return (current_version, last_version)
 
+    def get_head_versions(self, head_prefix=None):
+        versions = dict()
+        for head in self._local_repo.heads:
+            if (head_prefix is not None and
+                not head.startswith(head_prefix)
+               ):
+                continue
+            versions[head], _ = self.get_changelog_versions_from_treeish(head)
+        return versions
+
     def treeishs_identical(self, ref1, ref2):
         if ref1 is None or ref2 is None:
             return False
@@ -208,9 +225,6 @@ class USDGitRepository:
             return self._local_repo.tags[self.upload_tag(version)]
         return None
 
-    def nearest_tag(self, commit):
-        return self._local_repo.git.describe('--contains', commit)
-
     def get_commit_authorship(self, ref):
         cp = subprocess.run(
             ['dpkg-parsechangelog', '-l', '-', '-S', 'Maintainer'],
@@ -242,17 +256,6 @@ class USDGitRepository:
                 'GIT_COMMITTER_EMAIL':'ubuntu-server@lists.ubuntu.com',
                 'GIT_COMMITTER_DATE':committer_date}
 
-    def update_head_to_head(self, head_name, target_head_name):
-        if head_name not in self._local_repo.heads:
-            # first commit in this series
-            self._local_repo.create_head(
-                head_name,
-                self._local_repo.heads[target_head_name])
-        else:
-            self._local_repo.heads[head_name].reference = (
-                self._local_repo.heads[target_head_name].commit.hexsha
-                )
-
     def update_head_to_commit(self, head_name, commit_hash):
         if head_name not in self._local_repo.heads:
             # first commit in this series
@@ -260,59 +263,36 @@ class USDGitRepository:
         else:
             self._local_repo.heads[head_name].reference = commit_hash
 
-    def commit_sync(self, debian_commit, ubuntu_tip_commit, tree_hash, head_name, spi):
+    def commit_import(self, publish_parent_commit, changelog_parent_commit, tree_hash, head_name, spi):
+        tag = None
+        if publish_parent_commit is None and \
+            changelog_parent_commit is None and \
+            head_name in self._local_repo.heads:
+            tag = self.orphan_tag(spi.version)
+        elif self.get_import_tag(spi.version) is None:
+            tag = self.import_tag(spi.version)
         commit_tree_args = (tree_hash,
-                            '-p', debian_commit, '-m',
-                            'Sync version %s\n\nImported using usd-importer.' %
-                            spi.version)
-        if ubuntu_tip_commit is not None:
-            commit_tree_args += ('-p', ubuntu_tip_commit)
+                            '-m',
+                            'Import version %s to %s\n\nImported using usd-importer.' %
+                            (spi.version, head_name)
+                           )
+        if publish_parent_commit is not None:
+            commit_tree_args += ('-p', publish_parent_commit)
+        if changelog_parent_commit is not None:
+            commit_tree_args += ('-p', changelog_parent_commit)
         with self._local_repo.git.custom_environment(
             **self.get_commit_environment(tree_hash, spi)
             ):
             commit_hash = self._local_repo.git.commit_tree(*commit_tree_args)
         self.update_head_to_commit(head_name, commit_hash)
 
-        logging.info('Committed sync of %s as %s in %s',
-                     spi.version, commit_hash, head_name
-                    )
-
-    def commit_import(self, parent_commit, merge_parent_commit, tree_hash, head_name, spi):
-        commit_tree_args = (tree_hash,
-                            '-m',
-                            'Import version %s\n\nImported using usd-importer.' %
-                            spi.version)
-        if parent_commit is not None:
-            commit_tree_args += ('-p', parent_commit)
-        with self._local_repo.git.custom_environment(
-            **self.get_commit_environment(tree_hash, spi)
-            ):
-            commit_hash = self._local_repo.git.commit_tree(*commit_tree_args)
         logging.info('Committed import of %s as %s in %s',
                      spi.version, commit_hash, head_name
                     )
 
-        if merge_parent_commit is not None:
-            with self._local_repo.git.custom_environment(
-                **self.get_commit_environment(tree_hash, spi)
-                ):
-                commit_hash = self._local_repo.git.commit_tree(
-                    '-p', commit_hash,
-                    '-p', merge_parent_commit,
-                    '-m',
-                    'Merge with %s' % self.nearest_tag(parent_commit),
-                    '%s^{tree}' % commit_hash
-                    )
-            logging.info('Committed merge of %s as %s in %s',
-                         spi.version, commit_hash, head_name
-                        )
-
-        if parent_commit is None and head_name in self._local_repo.heads:
-            tag = self.orphan_tag(spi.version)
-        else:
-            tag = self.import_tag(spi.version)
-        logging.info('Creating tag %s pointing to %s', tag, commit_hash)
-        self._local_repo.create_tag(tag, ref=commit_hash)
+        if tag is not None:
+            logging.info('Creating tag %s pointing to %s', tag, commit_hash)
+            self._local_repo.create_tag(tag, ref=commit_hash)
 
         self.update_head_to_commit(head_name, commit_hash)
 
@@ -325,59 +305,6 @@ class USDGitRepository:
         if b is None:
             return 1
         return apt_pkg.version_compare(a, b)
-
-    def commit_is_ancestor_of_head(self, commit, head_name):
-        try:
-            self._local_repo.git.merge_base(
-                '--is-ancestor',
-                commit,
-                self._local_repo.heads[head_name].commit
-                )
-            return True
-        except git.exc.GitCommandError as e:
-            if e.status == 1:
-               return False
-            else:
-               raise
-
-    def tagged_versions_between(self, start, end, treeish):
-        # if the first commit in a series, might not have 'start' handle
-        if start is None:
-            return list()
-        # if start is after end, the following will throw errors
-        if self.version_compare(start, end) >= 0:
-            return list()
-        try:
-            cp = subprocess.run(
-                ['dpkg-parsechangelog',
-                 '-l', '-',
-                 '--format', 'rfc822',
-                 '-s', start,
-                 '-t', end,
-                 '-S', 'Version'
-                ],
-                input=self._local_repo.git.show('%s:debian/changelog' % treeish),
-                stdout=subprocess.PIPE,
-                stderr=None,
-                universal_newlines=True,
-                check=True
-                )
-        except:
-            logging.error(
-                'Unable to parse %s:debian/changelog between %s and %s' %
-                (treeish, start, end)
-                )
-            sys.exit(1)
-        versions = list()
-        for version in cp.stdout.splitlines():
-            version = version.strip()
-            if len(version) > 0:
-                logging.info('Checking if %s is already tagged', version)
-                if (self.tag_exists(self.import_tag(version)) or
-                    self.tag_exists(self.upload_tag(version))
-                   ):
-                    versions.append(version)
-        return versions
 
     def get_versions_from_changelog(self, treeish):
         try:
@@ -413,19 +340,12 @@ class USDGitRepository:
         return tag is not None
 
     # imports a package based upon source package information
-    def import_spi(self, spi, head_name):
+    def import_spi(self, spi):
         srcpkg = spi.archive_srcpkg
+        head_name = spi.head_name
 
         print('Importing %s to %s' % (spi.version, head_name))
         tip_head = self.get_head(head_name)
-        if tip_head is None:
-            if spi.distribution == 'ubuntu':
-                # If this is the first commit in a new series,
-                # ubuntu/devel represents the prior series state as of
-                # the last import
-                tip_head = self.get_head('ubuntu/devel')
-            # If this is either debian or the first ubuntu series, then
-            # there is no history to base off of and tip_head is None
 
         srcpkg.pull()
 
@@ -449,47 +369,14 @@ class USDGitRepository:
         # sanity check on spph and d/changelog agreeing on the latest version
         assert spi.version == changelog_version
 
-        try:
+        if tip_head is not None:
             if self.treeishs_identical(
-                    import_tree_hash, tip_head.tree.hexsha
+                    import_tree_hash, tip_head.commit.tree.hexsha
                 ):
                 logging.warn("%s is identical to %s",
                              head_name, spi.version
                             )
                 return
-        except AttributeError:
-            pass
-
-        parent_commit = None
-        merge_parent_commit = None
-
-        tag = self.get_import_tag(spi.version)
-        if tag is not None:
-            if spi.distribution == 'ubuntu':
-                '''
-                It would be incorrect for a ubuntu/ commit to point to
-                the same commit as debian/ after a sync, because then
-                debian/ would have Ubuntu versions in the ancestry
-                '''
-                parent_commit = tag.commit
-                if not self.treeishs_identical(parent_commit.tree.hexsha, import_tree_hash):
-                    parent_commit = None
-                if tip_head is not None:
-                    merge_parent_commit = tip_head.commit
-                # This is a sync and the imported tree is exactly
-                # what was previously imported
-                self.commit_sync(
-                    parent_commit,
-                    merge_parent_commit,
-                    import_tree_hash,
-                    head_name,
-                    spi
-                    )
-            else:
-                logging.error('Tag already exists for %s in Debian?', spi.version)
-            return
-
-        previous_changelog_version_tag = self.get_import_tag(previous_changelog_version)
 
         tip_version, _ = self.get_changelog_versions_from_treeish(tip_head)
         logging.info('Tip version is %s', tip_version)
@@ -500,139 +387,37 @@ class USDGitRepository:
             # proper error handling
             sys.exit(1)
 
-        if tip_head is not None:
-            parent_commit = tip_head.commit
-        version_compare = self.version_compare(
-                previous_changelog_version,
-                tip_version
-                )
-        if version_compare == 0:
-            # sequential publishing, which also applies to the first
-            # published version in a series (None == None in the above
-            # comparison)
-	    # sanity check:
-            # if debian and the previous changelog version has been
-	    # tagged (it should be if it's in tip generally, unless
-	    # manual development in tip has been done outside the
-	    # importer), that the hashes are identical for the tagged
-	    # version and tip
-            # the same sort of logical should apply to ubuntu, but it's
-            # harder to check because of sync and merge commits where?
-            if (spi.distribution == 'debian' and
-                self.tag_exists(previous_changelog_version_tag) and
-                not self.tag_commit_hash_equals(
-                         previous_changelog_version_tag,
-                         tip_head
-                      )
-               ):
-		# this won't be true on syncs in ubuntu, as the ubuntu
-		# sync (tip) is not the version tagged (which is a the
-		# debian import) (previous_changelog_version)
-                logging.warn('Previous changelog version %s hash does not '
-                             'match %s. Will orphan commit.',
-                             previous_changelog_version_tag,
-                             head_name
-                            )
-                parent_commit = None
-        elif version_compare > 0:
-            if (spi.distribution == 'ubuntu' and
-                self.tag_exists(previous_changelog_version_tag)):
-                # merge
-                # detected by: previous changelog version is already
-                # tagged and is an ancestor of debian/sid
-                if self.commit_is_ancestor_of_head(
-                    previous_changelog_version_tag.commit,
-                    'debian/sid'
-                    ):
-                    parent_commit = previous_changelog_version_tag.commit
-                    if tip_head is not None:
-                        merge_parent_commit = tip_head.commit
-                else:
-                    logging.error('%s is not an ancestor of debian/sid',
-                                  previous_changelog_version_tag
-                                 )
-                    parent_commit = None
-            else:
-                # discontinuity in publishing forward
-                # sanity check: no tagged version exists for versions in
-                # import d/changelog between tip version and
-                # previous changelog version
-                inter_tags = self.tagged_versions_between(
-                    tip_version,
-                    previous_changelog_version,
-                    import_tree_hash
-                    )
-                if len(inter_tags) > 0:
-                    logging.warn('Unable to import: changelog previous '
-                                 'version (%s) is not the same as '
-                                 '%s tip (%s) and intervening '
-                                 'tag(s) (%s) exist. Will orphan commit.',
-                                 previous_changelog_version,
-                                 head_name,
-                                 tip_version,
-                                 ', '.join(inter_tags)
-                                )
-                    parent_commit = None
-                else:
-                    logging.info('Discontinuous source publishing history, '
-                                 '%s will be the parent of %s',
-                                 tip_version, spi.version
-                                )
-        else: # version_compare < 0
-            # NMU style upload
-            # sanity check: no version in tip's d/changelog between
-            # previous changelog version and tip version exists in
-            # import's d/changelog
-            # implicit sanity check that previous changelog version is
-            # present in tip's d/changelog
-            tip_head_versions = self.get_versions_from_changelog(tip_head)
+        previous_changelog_version_tag = \
+            self.get_import_tag(previous_changelog_version)
+
+        publish_parent_commit = None
+        changelog_parent_commit = None
+
+        tag = self.get_import_tag(spi.version)
+        # do this work on copy-forwards?
+        if tag is not None:
+            '''
+            Rely on the generator function used to call into this API to
+            not send us a version already imported into this head
+            '''
+            if self.treeishs_identical(tag.commit.tree.hexsha, import_tree_hash):
+                publish_parent_commit = tag.commit
+        else:
+            if tip_head is not None:
+                publish_parent_commit = tip_head.commit
             import_tree_versions = self.get_versions_from_changelog(import_tree_hash)
-            nmu = False
-            error = False
-            for tip_head_version in tip_head_versions:
-                if tip_head_version == previous_changelog_version:
-                    logging.warn('Possible NMU-style uploads detected. '
-                                 'There will be a disparity '
-                                 'between the published history '
-                                 'and debian/changelog.'
-                                )
-                    nmu = True
+            for version in import_tree_versions:
+                if self.version_is_tagged(version):
+                    changelog_parent_commit = self.get_import_tag(version)
                     break
-                else:
-                    if tip_head_version in import_tree_versions:
-                        logging.warn('A %s:debian/changelog ancestor '
-                                     'of %s is also a '
-                                     '%s:debian/changelog ancestor '
-                                     'of %s. Either %s is not '
-                                     'present in %s:debian/changelog '
-                                     'or there is a discrepancy '
-                                     'in the publishing history. '
-                                     'Will orphan commit',
-                                     tip_head,
-                                     tip_version,
-                                     import_tree_hash,
-                                     previous_changelog_version,
-                                     previous_changelog_version,
-                                     tip_head
-                                    )
-                        parent_commit = None
-                        error = True
-                        break
-            if not nmu and not error:
-                logging.warn('%s not found in %s:debian/changelog '
-                             'as an ancestor of %s. Will orphan '
-                             'commit.',
-                             previous_changelog_version,
-                             tip_head,
-                             tip_version
-                            )
-                parent_commit = None
-        self.commit_import(parent_commit,
-                          merge_parent_commit,
-                          import_tree_hash,
-                          head_name,
-                          spi
-                          )
+
+        self.commit_import(
+            publish_parent_commit,
+            changelog_parent_commit,
+            import_tree_hash,
+            head_name,
+            spi
+            )
 
 class USDSourcePackageInformation:
     def __init__(self, spphr):
@@ -640,7 +425,7 @@ class USDSourcePackageInformation:
         self._pkgname = self.spphr.source_package_name
         self._version = self.spphr.source_package_version
 
-        if self._spphr.distro_series.distribution.name == 'ubuntu':
+        if self.distribution.name.lower() == 'ubuntu':
             func = UbuntuSourcePackage
         else:
             func = DebianSourcePackage
@@ -675,11 +460,30 @@ class USDSourcePackageInformation:
 
     @property
     def distribution(self):
-        return self._spphr.distro_series.distribution.name
+        return self._spphr.distro_series.distribution
 
     @property
     def date_published(self):
         return self._spphr.date_published
+
+    @property
+    def pocket(self):
+        return self._spphr.pocket
+
+    @property
+    def head_name(self):
+        if self._spphr.pocket.lower() == 'release':
+            head_name = '%s/%s' % (
+            self.distribution.name.lower(),
+            self.series.name.lower(),
+            )
+        else:
+            head_name = '%s/%s-%s' % (
+            self.distribution.name.lower(),
+            self.series.name.lower(),
+            self.pocket.lower()
+            )
+        return head_name
 
 # An abstraction of an information source about source packages
 class USDSourceInformation:
@@ -696,34 +500,56 @@ class USDSourceInformation:
         args = {'exact_match':True, 'source_name':self.pkgname, 'order_by_date':True, 'version': version}
         return self.dist.main_archive.getPublishedSources(**args)[0].distro_series
 
-    def launchpad_versions_greater_than(self, version):
-        args = {'exact_match':True, 'source_name':self.pkgname, 'order_by_date':True}
-        if self.dist.name == 'debian':
-            args['distro_series'] = self.dist.getSeries(name_or_version='sid')
+    def _spphr_version_is_le_head(spphr, head_versions):
+        if self._spphr.pocket.lower() == 'release':
+            head_name = '%s/%s' % (
+            self._spphr.distribution.lower(),
+            self._spphr.distro_series.name.lower(),
+            )
+        else:
+            head_name = '%s/%s-%s' % (
+            self._spphr.distribution.lower(),
+            self._spphr.distro_series.name.lower(),
+            self._spphr.pocket.lower()
+            )
+        return head_name in versions and \
+            apt_pkg.version_compare(
+                spphr.source_package_version,
+                versions[head_name]
+                ) <= 0
+
+    def launchpad_versions_greater_than(self, head_versions):
+        args = {
+                'exact_match':True,
+                'source_name':self.pkgname,
+                'order_by_date':True,
+                }
         spph_iter = reversed(self.dist.main_archive.getPublishedSources(**args))
 
         # Import the entire history
-        if version is not None:
+        if len(head_versions) != 0:
             spph_iter = itertools.dropwhile(
-                lambda x: apt_pkg.version_compare(x.source_package_version, version) <= 0,
-                spph_iter
-                )
-
-        if self.dist.name == 'ubuntu':
-            spph_iter = itertools.filterfalse(
-                lambda x: x.pocket == 'Backports',
+                lambda x: _spphr_version_is_le_head(x, head_versions),
                 spph_iter
                 )
 
         seen_versions = list()
         for srcpkg in spph_iter:
             # skip carried forward versions between series
-            if (srcpkg.source_package_version, srcpkg.distro_series) \
+            if (
+                srcpkg.source_package_version,
+                srcpkg.distro_series,
+                srcpkg.pocket
+               ) \
                  in seen_versions:
                 continue
             seen_versions.append(
-                (srcpkg.source_package_version, srcpkg.distro_series)
+                (
+                srcpkg.source_package_version,
+                srcpkg.distro_series,
+                srcpkg.pocket
                 )
+               )
             yield USDSourcePackageInformation(srcpkg)
         raise StopIteration
 
@@ -805,50 +631,34 @@ def main():
     debian_source_information = USDSourceInformation('debian', pkgname)
     ubuntu_source_information = USDSourceInformation('ubuntu', pkgname)
 
-    try:
-        last_debian_version, _ = local_repo.get_changelog_versions_from_treeish('debian/sid')
-    except Exception as e:
-        logging.error("Unable to find last Debian version %s", e)
-        last_debian_version = None
-    logging.info('Last Debian version is %s', last_debian_version)
+    debian_versions = local_repo.get_head_versions('debian')
+    for head_name in debian_versions:
+        logging.info('Last %s version is %s',
+            head,
+            debian_versions[head_name]
+            )
 
-    try:
-        last_ubuntu_version, _ = local_repo.get_changelog_versions_from_treeish('ubuntu/devel')
-    except Exception as e:
-        logging.error("Unable to find last Ubuntu version %s", e)
-        last_ubuntu_version = None
-    logging.info('Last Ubuntu version is: %s', last_ubuntu_version)
+    ubuntu_versions = local_repo.get_head_versions('ubuntu')
+    for head_name in ubuntu_versions:
+        logging.info('Last %s version is %s',
+            head,
+            ubuntu_versions[head_name]
+            )
 
     oldcwd = os.getcwd()
     os.chdir(local_repo.local_dir)
 
     for srcpkg_information in \
         debian_source_information.launchpad_versions_greater_than(
-                last_debian_version
+                debian_versions
         ):
-        local_repo.import_spi(srcpkg_information, 'debian/sid')
+        local_repo.import_spi(srcpkg_information)
 
-    highest_series_seen = ubuntu_source_information.get_series_for_version(last_ubuntu_version)
-    if highest_series_seen is not None:
-        logging.info('Highest series seen is %s', highest_series_seen.version)
     for srcpkg_information in \
         ubuntu_source_information.launchpad_versions_greater_than(
-                last_ubuntu_version
+                ubuntu_versions
         ):
-        highest_series_seen = get_higher_series(
-            highest_series_seen,
-            srcpkg_information.series
-            )
-        local_repo.import_spi(
-            srcpkg_information,
-            'ubuntu/%s' % srcpkg_information.series.name
-            )
-        # move the ubuntu/devel pointer
-        if srcpkg_information.series == highest_series_seen:
-            local_repo.update_head_to_head(
-                'ubuntu/devel',
-                'ubuntu/%s' % srcpkg_information.series.name
-                )
+        local_repo.import_spi(srcpkg_information)
 
     os.chdir(oldcwd)
 
