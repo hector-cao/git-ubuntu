@@ -570,7 +570,7 @@ class USDGitRepository:
                                  previous_changelog_version,
                                  head_name,
                                  tip_version,
-                                 inter_tags.join(', ')
+                                 ', '.join(inter_tags)
                                 )
                     parent_commit = None
                 else:
