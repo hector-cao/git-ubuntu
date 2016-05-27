@@ -709,6 +709,12 @@ class USDSourceInformation:
                 spph_iter
                 )
 
+        if self.dist.name == 'ubuntu':
+            spph_iter = itertools.filterfalse(
+                lambda x: x.pocket == 'Backports',
+                spph_iter
+                )
+
         seen_versions = list()
         for srcpkg in spph_iter:
             # skip carried forward versions between series
