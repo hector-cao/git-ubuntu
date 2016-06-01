@@ -182,10 +182,9 @@ class USDGitRepository:
                 raise
 
     def get_head(self, name):
-        try:
+        if name in self._local_repo.heads:
             return self._local_repo.heads[name]
-        except IndexError:
-            return None
+        return None
 
     def get_or_create_head(self, ref):
         try:
