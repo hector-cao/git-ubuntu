@@ -27,6 +27,7 @@
 
 import argparse
 import atexit
+from datetime import date
 import getpass
 import itertools
 import logging
@@ -517,20 +518,28 @@ class USDSourceInformation:
                 versions[head_name]
                 ) <= 0
 
-    def launchpad_versions_greater_than(self, head_versions):
+    def launchpad_versions_later_than(self, head_versions):
         args = {
                 'exact_match':True,
                 'source_name':self.pkgname,
                 'order_by_date':True,
                 }
+        try:
+            args['created_since_date'] = \
+                date.fromtimestamp(max(
+                                      map(lambda x: x.commit.committed_date,
+                                          head_versions,
+                                         ),
+                                      )
+                                  ).isoformat()
+        except ValueError:
+            pass
         spph_iter = reversed(self.dist.main_archive.getPublishedSources(**args))
 
-        # Import the entire history
-        if len(head_versions) != 0:
-            spph_iter = itertools.dropwhile(
-                lambda x: _spphr_version_is_le_head(x, head_versions),
-                spph_iter
-                )
+        # do not do a sanity check on versions less than the head
+        # versions, as there are cases (clamav 0.91.2-3ubuntu2.2~feisty1
+        # in feisty-backports of a 'next' version being prior in the
+        # ordering)
 
         seen_versions = list()
         for srcpkg in spph_iter:
@@ -648,13 +657,13 @@ def main():
     os.chdir(local_repo.local_dir)
 
     for srcpkg_information in \
-        debian_source_information.launchpad_versions_greater_than(
+        debian_source_information.launchpad_versions_later_than(
                 debian_versions
         ):
         local_repo.import_spi(srcpkg_information)
 
     for srcpkg_information in \
-        ubuntu_source_information.launchpad_versions_greater_than(
+        ubuntu_source_information.launchpad_versions_later_than(
                 ubuntu_versions
         ):
         local_repo.import_spi(srcpkg_information)
