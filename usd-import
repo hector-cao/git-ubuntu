@@ -160,7 +160,7 @@ class USDGitRepository:
 
         return (current_version, last_version)
 
-    def get_head_versions(self, head_prefix=None):
+    def get_heads_and_versions(self, head_prefix=None):
         versions = dict()
         for head in self._local_repo.heads:
             if (head_prefix is not None and
@@ -639,18 +639,18 @@ def main():
     debian_source_information = USDSourceInformation('debian', pkgname)
     ubuntu_source_information = USDSourceInformation('ubuntu', pkgname)
 
-    debian_versions = local_repo.get_head_versions('debian')
-    for head_name in debian_versions:
+    debian_head_versions = local_repo.get_heads_and_versions('debian')
+    for head in debian_head_versions:
         logging.info('Last %s version is %s',
-            head,
-            debian_versions[head_name]
+            head.name,
+            debian_head_versions[head]
             )
 
-    ubuntu_versions = local_repo.get_head_versions('ubuntu')
-    for head_name in ubuntu_versions:
+    ubuntu_head_versions = local_repo.get_heads_and_versions('ubuntu')
+    for head in ubuntu_head_versions:
         logging.info('Last %s version is %s',
-            head,
-            ubuntu_versions[head_name]
+            head.name,
+            ubuntu_head_versions[head]
             )
 
     oldcwd = os.getcwd()
@@ -658,13 +658,13 @@ def main():
 
     for srcpkg_information in \
         debian_source_information.launchpad_versions_later_than(
-                debian_versions
+                debian_head_versions
         ):
         local_repo.import_spi(srcpkg_information)
 
     for srcpkg_information in \
         ubuntu_source_information.launchpad_versions_later_than(
-                ubuntu_versions
+                ubuntu_head_versions
         ):
         local_repo.import_spi(srcpkg_information)
 
