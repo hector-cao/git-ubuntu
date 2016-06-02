@@ -15,10 +15,16 @@ changelog_version()
     echo $(git show $commit:debian/changelog | dpkg-parsechangelog -l- -n1 -SVersion)
 }
 
+dsc_commit_version()
+{
+    version=$1
+    echo "$version" | sed -e 's/~/_/g' -e 's/:/%/g'
+}
+
 usd_import_tag()
 {
     version=$1
-    dsc_version=$(echo "$version" | sed -e 's/~/_/g' -e 's/:/%/g')
+    dsc_version=$(dsc_commit_version $version)
     git tag | grep -e "^\(import\|upload\)/$dsc_version$"
 }
 
@@ -36,6 +42,7 @@ else
 fi
 
 HEAD_VERSION=$(changelog_version $HEAD)
+RECONSTRUCT_TAG="reconstruct/$(dsc_commit_version $HEAD_VERSION)"
 
 MERGE_BASE=$(git merge-base $ONTO $HEAD)
 MERGE_BASE_VERSION=$(git show $MERGE_BASE:debian/changelog | dpkg-parsechangelog -l- -n1 -SVersion)
@@ -62,6 +69,7 @@ if [ $? != 0 ]; then
     echo "$0: Resulting cleaned-up commit is not source-identical to $HEAD"
     exit 1
 fi
+git tag $RECONSTRUCT_TAG
 exit 0
 
 # vi: ts=4 expandtab
