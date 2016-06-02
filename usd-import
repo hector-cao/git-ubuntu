@@ -225,6 +225,9 @@ class USDGitRepository:
             return self._local_repo.tags[self.upload_tag(version)]
         return None
 
+    def nearest_tag(self, commit):
+        return self._local_repo.git.describe('--tags', commit)
+
     def get_commit_authorship(self, ref):
         cp = subprocess.run(
             ['dpkg-parsechangelog', '-l', '-', '-S', 'Maintainer'],
@@ -343,7 +346,7 @@ class USDGitRepository:
         return tag is not None
 
     # imports a package based upon source package information
-    def import_spi(self, spi):
+    def import_spi(self, spi, parent_overrides):
         srcpkg = spi.archive_srcpkg
         head_name = spi.head_name
 
@@ -383,12 +386,6 @@ class USDGitRepository:
 
         tip_version, _ = self.get_changelog_versions_from_treeish(tip_head)
         logging.info('Tip version is %s', tip_version)
-        if self.version_compare(str(srcpkg.version), tip_version) <= 0:
-            logging.error('Version to import (%s) is before %s tip (%s)',
-                          spi.version, head_name, tip_version
-                         )
-            # proper error handling
-            sys.exit(1)
 
         previous_changelog_version_tag = \
             self.get_import_tag(previous_changelog_version)
@@ -396,22 +393,105 @@ class USDGitRepository:
         publish_parent_commit = None
         changelog_parent_commit = None
 
-        tag = self.get_import_tag(spi.version)
-        # do this work on copy-forwards?
-        if tag is not None:
-            '''
-            Rely on the generator function used to call into this API to
-            not send us a version already imported into this head
-            '''
-            if self.treeishs_identical(tag.commit.tree.hexsha, import_tree_hash):
-                publish_parent_commit = tag.commit
+        if spi.version in parent_overrides:
+            logging.warn('%s is specified in the parent override file.' %
+                         spi.version
+                        )
+
+            if self.version_is_tagged(parent_overrides[spi.version]['publish_parent']):
+                # sanity check that version from d/changelog of the
+                # tagged commit matches ours
+                publish_parent_tag = self.get_import_tag(
+                    parent_overrides[spi.version]['publish_parent']
+                    )
+                parent_publish_version, _ = \
+                    self.get_changelog_versions_from_treeish(publish_parent_tag.commit.tree.hexsha)
+                if parent_publish_version != parent_overrides[spi.version]['publish_parent']:
+                    logging.error('Found a tag corresponding to '
+                                  'version %s, but d/changelog '
+                                  'version (%s) differs. Will '
+                                  'orphan commit.' % (
+                                  spi.version,
+                                  parent_publish_version
+                                  )
+                                 )
+                else:
+                    publish_parent_commit = publish_parent_tag.commit
+                    logging.info('Overriding publish parent (tag) to %s', publish_parent_tag)
+            else:
+                logging.error('Specified publish parent override '
+                              '(%s) for version (%s) not found in tags. '
+                              'Unable to proceed.')
+                sys.exit(1)
+
+            if self.version_is_tagged(parent_overrides[spi.version]['changelog_parent']):
+                # sanity check that version from d/changelog of the
+                # tagged commit matches ours
+                changelog_parent_tag = self.get_import_tag(
+                    parent_overrides[spi.version]['changelog_parent']
+                    )
+                parent_changelog_version, _ = \
+                    self.get_changelog_versions_from_treeish(changelog_parent_tag.commit.tree.hexsha)
+                if parent_changelog_version != parent_overrides[spi.version]['changelog_parent']:
+                    logging.error('Found a tag corresponding to '
+                                  'version %s, but d/changelog '
+                                  'version (%s) differs. Will '
+                                  'orphan commit.' % (
+                                  spi.version,
+                                  parent_changelog_version
+                                  )
+                                 )
+                else:
+                    changelog_parent_commit = changelog_parent_tag.commit
+                    logging.info('Overriding changelog parent (tag) to %s', changelog_parent_tag)
+            else:
+                logging.error('Specified changelog parent override '
+                              '(%s) for version (%s) not found in tags. '
+                              'Unable to proceed.')
+                sys.exit(1)
         else:
-            if tip_head is not None:
-                publish_parent_commit = tip_head.commit
+            # Get parent from publishing history (which is the last
+            # published version in the corresponding series)
+            if tip_head is None:
+                 parent_head = self.get_head(spi.parent_head_name)
+                 if parent_head is not None:
+                     logging.info('Publishing parent (tag) is %s',
+                         self.nearest_tag(parent_head.commit)
+                         )
+                     publish_parent_commit = parent_head.commit
+            else:
+                 logging.info('Publishing parent (tag) is %s',
+                     self.nearest_tag(tip_head.commit))
+                 publish_parent_commit = tip_head.commit
+
+            if self.version_compare(str(srcpkg.version), tip_version) <= 0:
+                logging.error('Version to import (%s) is before %s tip (%s)',
+                              spi.version, head_name, tip_version
+                             )
+                # proper error handling
+                sys.exit(1)
+
+            # Walk changelog backwards until we find an imported version
             import_tree_versions = self.get_versions_from_changelog(import_tree_hash)
             for version in import_tree_versions:
                 if self.version_is_tagged(version):
-                    changelog_parent_commit = self.get_import_tag(version)
+                    changelog_parent_tag = self.get_import_tag(version)
+                    # sanity check that version from d/changelog of the
+                    # tagged parent matches ours
+                    parent_changelog_version, _ = \
+                        self.get_changelog_versions_from_treeish(changelog_parent_tag.commit.tree.hexsha)
+                    if parent_changelog_version != version:
+                        logging.error('Found a tag corresponding to '
+                                      'version %s, but d/changelog '
+                                      'version (%s) differs. Will '
+                                      'orphan commit.' % (
+                                      version,
+                                      parent_changelog_version
+                                      )
+                                     )
+                    else:
+                        changelog_parent_commit = changelog_parent_tag.commit
+                        logging.info('Changelog parent (tag) is %s', changelog_parent_tag)
                     break
 
         self.commit_import(
@@ -485,6 +565,24 @@ class USDSourcePackageInformation:
             self.distribution.name.lower(),
             self.series.name.lower(),
             self.pocket.lower()
+            )
+        return head_name
+
+    @property
+    def parent_head_name(self):
+        if self.parent_series == None:
+            return None
+        if self.pocket.lower() == 'release':
+            # release pockets descend from prior series
+            head_name = '%s/%s' % (
+            self.distribution.name.lower(),
+            self.parent_series.name.lower()
+            )
+        else:
+            # non-release pockets descend from release
+            head_name = '%s/%s' % (
+            self.distribution.name.lower(),
+            self.series.name.lower()
             )
         return head_name
 
@@ -563,6 +661,11 @@ def parse_args():
                         help='Use git repository at specified location rather '
                              'than a temporary directory (implies --no-clean). '
                              'Will create the local repository if needed.')
+    parser.add_argument('-P', '--parentfile', type=argparse.FileType('r'),
+                        help='File specifying parent-child relationship '
+                             'overrides as: '
+                             '<pkgname> <child version> <parent1 version> <parent2 version> '
+                             'with one override per line.')
     return parser.parse_args()
 
 def srcpkg_version_compare(x, y):
@@ -587,6 +690,27 @@ def cleanup(no_clean, local_dir):
     else:
         print('Leaving %s as directed' % local_dir)
 
+def parse_parentfile(pkgname, parentfile):
+    parent_overrides = dict()
+    if parentfile is None:
+        return parent_overrides
+    for line in parentfile:
+        if line.startswith('#'):
+            continue
+        m = re.match(
+            r'(?P<pkgname>\S*)\s*(?P<childversion>\S*)\s*(?P<parent1version>\S*)\s*(?P<parent2version>\S*)',
+            line
+            )
+        if m is None:
+            continue
+        if m.group('pkgname') != pkgname:
+            continue
+        parent_overrides[m.group('childversion')] = {
+            'publish_parent':m.group('parent1version'),
+            'changelog_parent':m.group('parent2version')
+            }
+    return parent_overrides
+
 def main():
     args = parse_args()
     pkgname = args.package
@@ -599,6 +723,8 @@ def main():
 
     if args.verbose:
         logging.basicConfig(level=logging.DEBUG)
+
+    parent_overrides = parse_parentfile(pkgname, args.parentfile)
 
     apt_pkg.init_system()
 
@@ -637,13 +763,19 @@ def main():
         debian_source_information.launchpad_versions_later_than(
                 debian_head_versions
         ):
-        local_repo.import_spi(srcpkg_information)
+        local_repo.import_spi(
+            srcpkg_information,
+            parent_overrides
+            )
 
     for srcpkg_information in \
         ubuntu_source_information.launchpad_versions_later_than(
                 ubuntu_head_versions
         ):
-        local_repo.import_spi(srcpkg_information)
+        local_repo.import_spi(
+            srcpkg_information,
+            parent_overrides
+            )
 
     os.chdir(oldcwd)
 
