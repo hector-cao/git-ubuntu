@@ -492,32 +492,6 @@ class USDSourceInformation:
         self.dist = self.launchpad.distributions[dist_name]
         self.pkgname = pkgname
 
-    def get_series_for_version(self, version):
-        # passing version:None to the below API results in the latest
-        # series published being returned
-        if version is None:
-            return None
-        args = {'exact_match':True, 'source_name':self.pkgname, 'order_by_date':True, 'version': version}
-        return self.dist.main_archive.getPublishedSources(**args)[0].distro_series
-
-    def _spphr_version_is_le_head(spphr, head_versions):
-        if self._spphr.pocket.lower() == 'release':
-            head_name = '%s/%s' % (
-            self._spphr.distribution.lower(),
-            self._spphr.distro_series.name.lower(),
-            )
-        else:
-            head_name = '%s/%s-%s' % (
-            self._spphr.distribution.lower(),
-            self._spphr.distro_series.name.lower(),
-            self._spphr.pocket.lower()
-            )
-        return head_name in versions and \
-            apt_pkg.version_compare(
-                spphr.source_package_version,
-                versions[head_name]
-                ) <= 0
-
     def launchpad_versions_later_than(self, head_versions):
         args = {
                 'exact_match':True,
