@@ -164,7 +164,7 @@ class USDGitRepository:
         versions = dict()
         for head in self._local_repo.heads:
             if (head_prefix is not None and
-                not head.startswith(head_prefix)
+                not head.name.startswith(head_prefix)
                ):
                 continue
             versions[head], _ = self.get_changelog_versions_from_treeish(head)
