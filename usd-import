@@ -245,10 +245,13 @@ class USDGitRepository:
 
     def get_commit_environment(self, ref, spi):
         author_name, author_email, author_date = self.get_commit_authorship(ref)
-        # XXX: this does not always exist, but is present in the web
-        # interface?
-        committer_date = str(spi.date_published)
-        committer_date = author_date
+        if spi.date_published is None:
+            # XXX: is this a good fallback?
+            committer_date = author_date
+        else:
+            # this matters more with versions being present in multiple
+            # trees
+            committer_date = str(spi.date_published)
         return {'GIT_AUTHOR_NAME':author_name,
                 'GIT_AUTHOR_EMAIL':author_email,
                 'GIT_AUTHOR_DATE':author_date,
