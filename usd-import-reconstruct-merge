@@ -7,6 +7,7 @@ usage()
     echo " - <head> is the version to reconstruct"
     echo " - <onto> is the version to prepare to merge with"
     echo "   if not specified, debian/sid is used"
+    echo "Working tree must be clean."
 }
 
 changelog_version()
@@ -39,6 +40,11 @@ if [ $# == 1 ]; then
 else
     HEAD=$1
     ONTO=$2
+fi
+
+if [ "`git status --porcelain`" != "" ]; then
+    echo "$0: work tree must be clean to continue."
+    exit 1
 fi
 
 HEAD_VERSION=$(changelog_version $HEAD)
