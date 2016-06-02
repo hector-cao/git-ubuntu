@@ -375,6 +375,8 @@ class USDGitRepository:
         # sanity check on spph and d/changelog agreeing on the latest version
         assert spi.version == changelog_version
 
+        # check if the version to import has already been imported to
+        # this head
         if tip_head is not None:
             if self.treeishs_identical(
                     import_tree_hash, tip_head.commit.tree.hexsha
@@ -618,7 +620,7 @@ class USDSourceInformation:
 
         seen_versions = list()
         for srcpkg in spph_iter:
-            # skip carried forward versions between series
+            # skip carried forward versions between series/pocket
             if (
                 srcpkg.source_package_version,
                 srcpkg.distro_series,
@@ -776,6 +778,11 @@ def main():
             srcpkg_information,
             parent_overrides
             )
+
+    # update ubuntu/devel
+    # take the max series amongst the heads, using the
+    # cmp_to_key(higher_series) function as key and update ubunut/devel
+    # head reference to that
 
     os.chdir(oldcwd)
 
