@@ -19,7 +19,7 @@ dsc_commit_tag()
 {
     version=$1
     dsc_version=$(echo "$version" | sed -e 's/~/_/g' -e 's/:/%/g')
-    git tag | grep $dsc_version
+    git tag | grep -e "^\(import\|upload\)/$dsc_version$"
 }
 
 if [ $# != 1 ] && [ $# != 2 ]; then
