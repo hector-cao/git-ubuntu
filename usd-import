@@ -381,7 +381,7 @@ class USDGitRepository:
             if self.treeishs_identical(
                     import_tree_hash, tip_head.commit.tree.hexsha
                 ):
-                logging.warn("%s is identical to %s",
+                logging.warn('%s is identical to %s',
                              head_name, spi.version
                             )
                 return
