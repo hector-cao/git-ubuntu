@@ -496,6 +496,12 @@ class USDGitRepository:
                         logging.info('Changelog parent (tag) is %s', changelog_parent_tag)
                     break
 
+        # If the two parents are tree-identical, then favor publication
+        # history. This deals with copy-forwards between series and with
+        # syncs.
+        if self.treeishs_identical(publish_parent_commit, changelog_parent_commit):
+            changelog_parent_commit = None
+
         self.commit_import(
             publish_parent_commit,
             changelog_parent_commit,
