@@ -124,6 +124,9 @@ class USDGitRepository:
     def target_remote(self):
         return self._target_remote
 
+    def garbage_collect(self):
+        self._local_repo.git.gc()
+
     def push(self, force_push=None):
         # handle force_push
         for branch in self._local_repo.heads:
@@ -791,6 +794,8 @@ def main():
     # head reference to that
 
     os.chdir(oldcwd)
+
+    local_repo.garbage_collect()
 
     if no_push:
         print('Not pushing to remote as specified')
