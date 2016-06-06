@@ -1,5 +1,7 @@
 #!/bin/bash
 
+set -e
+
 usage()
 {
     echo "$0: given a usd-import'd tree, reconstruct the specified merge"
