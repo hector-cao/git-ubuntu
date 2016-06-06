@@ -1,0 +1,72 @@
+#!/bin/bash
+
+set -e
+
+usage()
+{
+    echo "$0: given a usd-import'd tree, commit the specified merge and tag it"
+    echo "$0 [-f] <head> [<onto>]"
+    echo " - <head> is the version to reconstruct"
+    echo " - <onto> is the version to prepare to merge with"
+    echo "   if not specified, debian/sid is used"
+    echo "Working tree must be clean."
+}
+
+changelog_version()
+{
+    commit=$1
+    echo $(git show $commit:debian/changelog | dpkg-parsechangelog -l- -n1 -SVersion)
+}
+
+dsc_commit_version()
+{
+    version=$1
+    echo "$version" | sed -e 's/~/_/g' -e 's/:/%/g'
+}
+
+FORCE=""
+while getopts f opt; do
+    case $opt in
+        f)
+            FORCE="-f"
+            shift $((OPTIND-1))
+            ;;
+    esac
+done
+
+if [ $# != 1 ] && [ $# != 2 ]; then
+    usage
+    exit 1
+fi
+
+if [ $# == 1 ]; then
+    OLDHEAD=$1
+    ONTO="debian/sid"
+else
+    OLDHEAD=$1
+    ONTO=$2
+fi
+
+if [ "`git status --porcelain`" != "" ]; then
+    echo "$0: work tree must be clean to continue."
+    exit 1
+fi
+
+git cat-file -e $OLDHEAD
+git cat-file -e $ONTO
+
+# verify ONTO is an ancestor of HEAD
+git merge-base --is-ancestor $ONTO HEAD
+
+# commit an empty commit that has as ancestors the current commit and
+# OLDHEAD
+HEAD_VERSION=$(changelog_version "HEAD")
+git commit-tree HEAD^{tree} -p $HEAD -p $ONTO -m 'Upload of ${HEAD_VERSION}'
+# tag that commit as upload/version (because we want the importer logic
+# to be able to follow from tagged versions back up the ancestry)
+
+git tag ${FORCE} "upload/$(dsc_commit_version ${HEAD_VERSION})"
+
+exit 0
+
+# vi: ts=4 expandtab
