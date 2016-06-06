@@ -1,0 +1,189 @@
+#!/bin/bash
+
+usage()
+{
+    echo "$0: given a usd-import'd tree, assist with an Ubuntu merge"
+    echo "$0 tag|reconstruct|commit [-f] <commitish> [<onto>]"
+    echo ""
+    echo "  tag: create old/ubuntu, old/debian and new/debian tags for"
+    echo "       the specified Ubuntu merge."
+    echo "  reconstruct: break the specified Ubuntu merge into a"
+    echo "               sequence of non-git-merge-commits suitable"
+    echo "               for rebasing."
+    echo "  commit: appropriately parent the executed merge to align"
+    echo "          with usd-import. Also possibly moves the reference"
+    echo "          of <commitish> if it is a head name."
+    echo ""
+    echo "  - <commitish> is a reference to a commit whose corresponding"
+    echo "    version is to be merged."
+    echo "  - <onto> is a reference to a commit whose corresponding"
+    echo "     version to prepare to merge with. If not specified,"
+    echo "     debian/sid is used."
+    echo ""
+    echo "  -f indicates to overwrite existing tags, where applicable"
+    echo ""
+    echo "Working tree must be clean."
+    echo "More information is available at https://wiki.ubuntu.com/UbuntuDevelopment/Merging/GitWorkflow."
+}
+
+changelog_version()
+{
+    commit=$1
+    echo $(git show ${commit}:debian/changelog | dpkg-parsechangelog -l- -n1 -SVersion)
+}
+
+dsc_commit_version()
+{
+    version=$1
+    echo "${version}" | sed -e 's/~/_/g' -e 's/:/%/g'
+}
+
+usd_import_tag()
+{
+    version=$1
+    dsc_version=$(dsc_commit_version ${version})
+    git tag | grep -e "^\(import\|upload\)/${dsc_version}$"
+}
+
+OP=$1
+shift 1
+
+FORCE=""
+while getopts f opt; do
+    case ${opt} in
+        f)
+            FORCE="-f"
+            shift $((OPTIND-1))
+            ;;
+    esac
+done
+
+if [ $# != 1 ] && [ $# != 2 ]; then
+    usage
+    exit 1
+fi
+
+if [ $# == 1 ]; then
+    OLD_HEAD=$1
+    ONTO="debian/sid"
+else
+    OLD_HEAD=$1
+    ONTO=$2
+fi
+
+git cat-file -e ${OLD_HEAD}
+if [ $? != 0 ]; then
+    echo "$0: ${OLD_HEAD} is not a defined object in this git repository."
+    exit 1
+fi
+git cat-file -e ${ONTO}
+if [ $? != 0 ]; then
+    echo "$0: ${ONTO} is not a defined object in this git repository."
+    exit 1
+fi
+
+if [ "`git status --porcelain`" != "" ]; then
+    echo "$0: work tree must be clean to continue."
+    exit 1
+fi
+
+OLD_HEAD_VERSION=$(changelog_version ${OLD_HEAD})
+RECONSTRUCT_TAG="reconstruct/$(dsc_commit_version ${OLD_HEAD_VERSION})"
+
+MERGE_BASE=$(git merge-base ${ONTO} ${OLD_HEAD})
+# undocumented if git-merge-base returns proper error codes
+if [ $? != 0 ]; then
+     echo "$0: Unable to find a common ancestor for ${ONTO} and ${OLD_HEAD}."
+     exit 1
+fi
+MERGE_BASE_VERSION=$(git show $MERGE_BASE:debian/changelog | dpkg-parsechangelog -l- -n1 -SVersion)
+
+git_tag()
+{
+    git tag $FORCE $@ >/dev/null 2>&1
+    if [ $? != 0 ]; then
+        echo "$0: Unable to tag $1. Does it already exist (pass -f)?"
+    fi
+}
+
+do_tag()
+{
+    git_tag "old/ubuntu" ${OLD_HEAD}
+    git_tag "old/debian" ${MERGE_BASE}
+    git_tag "new/debian" ${ONTO}
+}
+
+do_reconstruct()
+{
+    versions=()
+    for version in $(git show $OLD_HEAD:debian/changelog | dpkg-parsechangelog -l- --format rfc822 -s $MERGE_BASE_VERSION -t $OLD_HEAD_VERSION -S Version); do
+        if [ ${#version} == 0 ]; then
+            continue
+        fi
+        versions+=($(usd_import_tag $version))
+    done
+
+    git checkout $MERGE_BASE
+    for ((i=${#versions[@]}-1; i>=0; i--)); do
+        # if a git-merge commit, use the changelog parent
+        if [ $(git cat-file -p ${versions[$i]} | grep -c ^parent) -gt 1 ]; then
+            git cherry-pick -x -m 2 ${versions[$i]}
+        else
+            git cherry-pick -x ${versions[$i]}
+        fi
+    done
+
+    git diff --quiet $OLD_HEAD
+    if [ $? != 0 ]; then
+        echo "$0: Resulting cleaned-up commit is not source-identical to $OLD_HEAD"
+        exit 1
+    fi
+    git_tag ${RECONSTRUCT_TAG}
+}
+
+do_commit()
+{
+    # verify ONTO is an ancestor of HEAD, meaning it does not need to be
+    # a direct parent
+    git merge-base --is-ancestor ${ONTO} HEAD
+    if [ $? != 0 ]; then
+        echo "$0: ${ONTO} is not an ancestor of current HEAD. Unable to commit"
+        exit 1
+    fi
+
+    # commit an empty commit that has as ancestors the current HEAD and
+    # (passed-in) OLDHEAD
+    NEW_HEAD_VERSION=$(changelog_version HEAD)
+    UPLOAD_COMMIT=$(git commit-tree HEAD^{tree} -p HEAD -p ${OLD_HEAD} -m "Upload of ${NEW_HEAD_VERSION}")
+
+    # tag that commit as upload/version (because we want the importer logic
+    # to be able to follow from tagged versions back up the ancestry)
+    git_tag "upload/$(dsc_commit_version ${NEW_HEAD_VERSION})" ${UPLOAD_COMMIT}
+
+    # if passed in reference was a head name, move it
+    git show-ref --heads $OLD_HEAD >/dev/null 2>&1
+    if [ $? == 0 ]; then
+        git update-ref $OLD_HEAD $UPLOAD_COMMIT
+    fi
+}
+
+case "$OP" in
+    "tag")
+        do_tag 
+        ;;
+    "reconstruct")
+        do_reconstruct
+        ;;
+    "commit")
+        do_commit
+        ;;
+    *)
+        echo "Unknown operation: $OP"
+        usage
+        exit 1
+        ;;
+esac
+
+exit 0
+
+# vi: ts=4 expandtab
