@@ -44,6 +44,9 @@ else
     ONTO=$2
 fi
 
+git cat-file -e $HEAD
+git cat-file -e $ONTO
+
 if [ "`git status --porcelain`" != "" ]; then
     echo "$0: work tree must be clean to continue."
     exit 1
