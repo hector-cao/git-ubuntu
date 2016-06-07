@@ -101,14 +101,12 @@ class USDGitRepository:
                 remote_url)
 
         try:
-            # XXX: what should we do if pre-existing local directory to
-            # make sure the tracking branches are correct?
             self._target_remote.fetch()
             for ref in self._target_remote.refs:
-                self._local_repo.create_head(
-                    str(ref)[len('%s-%s' % (owner, pkgname)):],
-                    ref
-                    ).set_tracking_branch(ref)
+                local_head_name = str(ref)[len('%s-%s/' % (owner, pkgname)):]
+                # ensure local heads exist, tracking remotes if they are
+                # being freshly created
+                self.get_or_create_head(local_head_name, ref)
         except git.exc.GitCommandError:
             logging.warning('No objects found in remote %s', remote_url)
 
@@ -190,17 +188,17 @@ class USDGitRepository:
             return self._local_repo.heads[name]
         return None
 
-    def get_or_create_head(self, ref):
+    def get_or_create_head(self, local_head_name, remote_ref):
         try:
-            if ref in self._local_repo.heads:
-                return self._local_repo.heads[ref]
+            for head in self._local_repo.heads:
+                if head.name == local_head_name:
+                    return head
             return self._local_repo.create_head(
-                ref,
-                self._target_remote.refs[ref]
-                ).set_tracking_branch(
-                    self._target_remote.refs[ref])
+                local_head_name,
+                remote_ref
+                ).set_tracking_branch(remote_ref)
         except IndexError:
-            return self._local_repo.create_head(ref)
+            return self._local_repo.create_head(local_head_name)
 
     def tag_exists(self, tag):
         return tag in self._local_repo.tags
