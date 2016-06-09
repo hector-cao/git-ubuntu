@@ -27,7 +27,6 @@
 
 import argparse
 import atexit
-from datetime import date
 import getpass
 import itertools
 import logging
@@ -602,28 +601,46 @@ class USDSourceInformation:
         self.dist = self.launchpad.distributions[dist_name]
         self.pkgname = pkgname
 
-    def launchpad_versions_later_than(self, head_versions):
+    @staticmethod
+    def _head_version_is_equal(head_versions, spi):
+        for head in head_versions:
+            print('comparing %s to %s' % (head.name, spi.head_name))
+            if head.name == spi.head_name:
+                print ('version %s to %s' % (head_versions[head], spi.version))
+                if head_versions[head] == spi.version:
+                    return True
+        return False
+
+    def launchpad_versions_published_after(self, head_versions):
         args = {
                 'exact_match':True,
                 'source_name':self.pkgname,
                 'order_by_date':True,
                 }
-        try:
-            args['created_since_date'] = \
-                date.fromtimestamp(max(
-                                      map(lambda x: x.commit.committed_date,
-                                          head_versions,
-                                         ),
-                                      )
-                                  ).isoformat()
-        except ValueError:
-            pass
-        spph_iter = reversed(self.dist.main_archive.getPublishedSources(**args))
+
+        # iterate from the newest to oldest publish
+        # if published version is != corresponding head's version
+        #     save off publish
+        # once we see the first version matching exactly a head, we
+        # assume that all prior versions have been imported/uploaded and
+        # so we start the following loop from there
+        # this favors (performance-wise) updating an existing tree, but
+        # that's the expected use-case.
 
         # do not do a sanity check on versions less than the head
         # versions, as there are cases (clamav 0.91.2-3ubuntu2.2~feisty1
         # in feisty-backports of a 'next' version being prior in the
         # ordering)
+        spph = self.dist.main_archive.getPublishedSources(**args)
+        if len(head_versions) > 0:
+            _spph = list()
+            for spphr in spph:
+                spi = USDSourcePackageInformation(spphr)
+                if self._head_version_is_equal(head_versions, spi):
+                    break
+                _spph.append(spphr)
+            spph = _spph
+        spph_iter = reversed(spph)
 
         seen_versions = list()
         for srcpkg in spph_iter:
@@ -769,7 +786,7 @@ def main():
     os.chdir(local_repo.local_dir)
 
     for srcpkg_information in \
-        debian_source_information.launchpad_versions_later_than(
+        debian_source_information.launchpad_versions_published_after(
                 debian_head_versions
         ):
         local_repo.import_spi(
@@ -778,7 +795,7 @@ def main():
             )
 
     for srcpkg_information in \
-        ubuntu_source_information.launchpad_versions_later_than(
+        ubuntu_source_information.launchpad_versions_published_after(
                 ubuntu_head_versions
         ):
         local_repo.import_spi(
