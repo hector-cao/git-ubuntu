@@ -163,7 +163,7 @@ do_commit()
     # if passed in reference was a head name, move it
     git show-ref --heads $OLD_HEAD >/dev/null 2>&1
     if [ $? == 0 ]; then
-        git update-ref $OLD_HEAD $UPLOAD_COMMIT
+        git update-ref refs/heads/$OLD_HEAD $UPLOAD_COMMIT
     fi
 }
 
