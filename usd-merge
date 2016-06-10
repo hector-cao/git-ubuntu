@@ -3,7 +3,7 @@
 usage()
 {
     echo "$0: given a usd-import'd tree, assist with an Ubuntu merge"
-    echo "$0 tag|reconstruct|commit [-f] <commitish> [<onto>]"
+    echo "usage: usd-merge tag|reconstruct|commit [-f] <commitish> [<onto>]"
     echo ""
     echo "  tag: create old/ubuntu, old/debian and new/debian tags for"
     echo "       the specified Ubuntu merge."
