@@ -604,9 +604,7 @@ class USDSourceInformation:
     @staticmethod
     def _head_version_is_equal(head_versions, spi):
         for head in head_versions:
-            print('comparing %s to %s' % (head.name, spi.head_name))
             if head.name == spi.head_name:
-                print ('version %s to %s' % (head_versions[head], spi.version))
                 if head_versions[head] == spi.version:
                     return True
         return False
