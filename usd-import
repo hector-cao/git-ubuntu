@@ -137,27 +137,31 @@ class USDGitRepository:
             self._target_remote.push(tags=True)
 
     def get_changelog_versions_from_treeish(self, ref):
-        try:
-            # test that the ref exists
-            self._local_repo.git.cat_file('-e', ref)
-            cp = subprocess.run(
-                ['dpkg-parsechangelog', '-l', '-', '-n', '1', '-S', 'Version'],
-                input=self._local_repo.git.show('%s:debian/changelog' % ref),
-                stdout=subprocess.PIPE,
-                universal_newlines=True,
-                check=True)
-            current_version = cp.stdout.strip()
-            cp = subprocess.run(
-                ['dpkg-parsechangelog', '-l', '-', '-n', '1', '-o', '1', '-S', 'Version'],
-                input=self._local_repo.git.show('%s:debian/changelog' % ref),
-                stdout=subprocess.PIPE,
-                universal_newlines=True,
-                check=True)
-            last_version = cp.stdout.strip()
-        except Exception:
-            logging.exception('Cannot get changelog versions')
+        if ref is None:
             current_version = None
             last_version = None
+        else:
+            try:
+                # test that the ref exists
+                self._local_repo.git.cat_file('-e', ref)
+                cp = subprocess.run(
+                    ['dpkg-parsechangelog', '-l', '-', '-n', '1', '-S', 'Version'],
+                    input=self._local_repo.git.show('%s:debian/changelog' % ref),
+                    stdout=subprocess.PIPE,
+                    universal_newlines=True,
+                    check=True)
+                current_version = cp.stdout.strip()
+                cp = subprocess.run(
+                    ['dpkg-parsechangelog', '-l', '-', '-n', '1', '-o', '1', '-S', 'Version'],
+                    input=self._local_repo.git.show('%s:debian/changelog' % ref),
+                    stdout=subprocess.PIPE,
+                    universal_newlines=True,
+                    check=True)
+                last_version = cp.stdout.strip()
+            except Exception:
+                logging.exception('Cannot get changelog versions')
+                current_version = None
+                last_version = None
 
         return (current_version, last_version)
 
