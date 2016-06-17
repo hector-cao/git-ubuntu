@@ -155,6 +155,7 @@ class USDGitRepository:
                 check=True)
             last_version = cp.stdout.strip()
         except Exception:
+            logging.exception('Cannot get changelog versions')
             current_version = None
             last_version = None
 
@@ -373,7 +374,9 @@ class USDGitRepository:
             )
 
         # sanity check on spph and d/changelog agreeing on the latest version
-        assert spi.version == changelog_version
+        assert spi.version == changelog_version, (
+            'source pkg version: {} != changelog version: {}'.format(
+                spi.version, changelog_version))
 
         # check if the version to import has already been imported to
         # this head
