@@ -48,6 +48,16 @@ usd_import_tag()
 OP=$1
 shift 1
 
+case "$OP" in
+    "tag"|"reconstruct"|"commit")
+        ;;
+    *)
+        echo "Unknown operation: $OP"
+        usage
+        exit 1
+        ;;
+esac
+
 FORCE=""
 while getopts f opt; do
     case ${opt} in
@@ -176,11 +186,6 @@ case "$OP" in
         ;;
     "commit")
         do_commit
-        ;;
-    *)
-        echo "Unknown operation: $OP"
-        usage
-        exit 1
         ;;
 esac
 
