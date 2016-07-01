@@ -46,7 +46,7 @@ try:
     pkg = 'python3-launchpadlib'
     from launchpadlib.launchpad import Launchpad
     pkg = 'python3-ubuntutools'
-    from ubuntutools.archive import UbuntuSourcePackage, DebianSourcePackage
+    from ubuntutools.archive import UbuntuSourcePackage, DebianSourcePackage, DownloadError
 except ImportError:
     logging.error('Is %s installed?', pkg)
     sys.exit(1)
@@ -358,7 +358,13 @@ class USDGitRepository:
         print('Importing %s to %s' % (spi.version, head_name))
         tip_head = self.get_head(head_name)
 
-        srcpkg.pull()
+        for i in range(3):
+            try:
+                srcpkg.pull()
+            except DownloadError as e:
+                print("Failed to pull down source (attempt %d/3)" % i+1)
+                if i >= 2:
+                    raise e
 
         # relies on this API being present, handle error if not?
         import_tree_hash = self._local_repo.git.dsc_commit(
