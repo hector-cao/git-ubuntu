@@ -1,0 +1,150 @@
+proposer_lpid=louis-bouchard
+package=clamav
+proposer_branch=merge
+
+# See LP: 1593727 (ubuntu/devel would fix the need for this)
+# In the meantime, this should be ubuntu/yakkety-proposed if it was imported,
+# otherwise ubuntu/yakkety, and needs to be checked on a per-package basis.
+#devel_branch=ubuntu/yakkety
+devel_branch=ubuntu/yakkety-proposed
+
+# Borrowed from usd-merge
+changelog_version()
+{
+    commit=$1
+    echo $(git show ${commit}:debian/changelog | dpkg-parsechangelog -l- -n1 -SVersion)
+}
+
+dsc_commit_version()
+{
+    version=$1
+    echo "${version}" | sed -e 's/~/_/g' -e 's/:/%/g'
+}
+
+commit_tag_exists()
+{
+    local result=0
+    git rev-parse -q --verify "$1" > /dev/null || result=$?
+    return $result
+}
+
+revs_match()
+{
+    local result=0
+    [ "$(git rev-parse "$1")" == "$(git rev-parse "$2")" ] || result=$?
+    return $result
+}
+
+source_format_is_3_0_quilt()
+{
+    local result
+    local fmt
+    result=0
+    fmt=$(git show "$1":debian/source/format 2>&1) || result=$?
+    if [ "$result" -eq 0 -a "$fmt" = "3.0 (quilt)" ]; then
+        return 0
+    else
+        return 1
+    fi
+}
+
+# Clone part
+
+mkdir "$package"
+mkdir "$package/git"
+cd "$package/git"
+
+git init
+echo '* -text' > .git/info/attributes # needed to prevent CRLF mangling; see src:bouncycastle 1.51-4
+
+git remote add usdi git://git.launchpad.net/~usd-import-team/ubuntu/+source/$package
+git fetch usdi
+
+git branch debian/sid usdi/debian/sid
+git branch $devel_branch usdi/$devel_branch
+
+git remote add $proposer_lpid git://git.launchpad.net/~$proposer_lpid/ubuntu/+source/$package
+git config --add "remote.${proposer_lpid}.fetch" "+refs/tags/*:refs/tags/${proposer_lpid}/*"
+git config remote.$proposer_lpid.tagOpt --no-tags
+git fetch $proposer_lpid
+
+# Only makes sense if cloning
+git checkout $proposer_lpid/$proposer_branch
+
+# Not sure where this should go. In the case of
+# https://code.launchpad.net/~nacc/ubuntu/+source/sg3-utils/+git/sg3-utils/+merge/297686,
+# for example, I need to override it because it's a re-merge after an incorrect
+# sync. So this tool will correctly warn about this, but it should be possible
+# to use all other parts of the tool including the lint after this after the
+# reviewer fixes this up manually.
+
+usd-merge tag $devel_branch
+
+# Lint part
+
+
+# in
+# https://code.launchpad.net/~louis-bouchard/ubuntu/+source/clamav/+git/clamav/+merge/298630
+# proposed branch tip b130815, this produced the warning "Warning: tag
+# louis-bouchard/old/ubuntu does not match tag old/ubuntu". This is because the
+# Louis' tag pointed to the import into the release pocket, and usd-merge
+# pointed it to the import into the proposed pocket. The trees were identical.
+# So perhaps this check should check trees and not the commit itself? Or do we
+# need a stricter definition of what these tags shoud point to?
+
+for t in old/debian old/ubuntu; do
+    if ! commit_tag_exists $proposer_lpid/$t; then
+        echo "Warning: tag $t not found"
+    elif ! revs_match $t $proposer_lpid/$t; then
+        echo "Warning: tag $proposer_lpid/$t does not match tag $t"
+    fi
+done
+
+old_ubuntu_version_tag=$(dsc_commit_version $(changelog_version old/ubuntu))
+
+if ! commit_tag_exists "$proposer_lpid/reconstruct/$old_ubuntu_version_tag"; then
+    echo "Warning: tag $proposer_lpid/reconstruct/$old_ubuntu_version_tag does not exist"
+elif ! revs_match "import/${old_ubuntu_version_tag}^{tree}" "$proposer_lpid/reconstruct/${old_ubuntu_version_tag}^{tree}"; then
+    echo "Warning: import/$old_ubuntu_version_tag tree does not match $proposer_lpid/reconstruct/$old_ubuntu_version_tag"
+
+    if ! commit_tag_exists "$proposer_lpid/deconstruct/$old_ubuntu_version_tag"; then
+        echo "Warning: tag $proposer_lpid/deconstruct/$old_ubuntu_version_tag does not exist"
+    elif ! revs_match "import/${old_ubuntu_version_tag}^{tree}" "$proposer_lpid/deconstruct/${old_ubuntu_version_tag}^{tree}"; then
+        echo "Warning: import/$old_ubuntu_version_tag tree does not match $proposer_lpid/deconstruct/$old_ubuntu_version_tag"
+    fi
+fi
+
+echo "Warning: logical not checked against deconstruct yet"
+# No changes against deconstruct/<version> except:
+#   debian/changelog
+#   update-maintainer in debian/control
+#   If 3.0 (quilt), then anything not in debian/
+
+if ! source_format_is_3_0_quilt $proposer_lpid/logical/$old_ubuntu_version_tag; then
+    echo "Warning: cannot lint logical tag since format is not 3.0 (quilt)"
+else
+    # Can this be made cleaner?
+    actual_result=$(git diff --name-only $proposer_lpid/deconstruct/$old_ubuntu_version_tag $proposer_lpid/logical/$old_ubuntu_version_tag -- debian/|sort)
+    expected_result=$(echo -ne "debian/changelog\ndebian/control")
+    if [ "$actual_result" != "$expected_result" ]; then
+	echo "Warning: deconstruct differs from logical beyond just debian/control and debian/changelog"
+    fi
+
+    # TODO: this diff should only be "update-maintainer"
+    git diff $proposer_lpid/deconstruct/$old_ubuntu_version_tag $proposer_lpid/logical/$old_ubuntu_version_tag -- debian/control
+fi
+
+# TODO: check debian/changelog between old/ubuntu and proposed merge only adds
+# changelog entries to the top
+PAGER=cat git diff old/ubuntu $proposer_lpid/$proposer_branch -- debian/changelog
+
+# TODO: check that merge-changelogs has been run
+# TODO: check that update-maintaner has been run
+
+# Shortcuts to view common things
+
+echo "Old logical delta:"
+echo git log -p --reverse old/debian..$proposer_lpid/logical/$old_ubuntu_version_tag
+
+echo "New logical delta:"
+echo git log -p --reverse new/debian..$proposer_lpid/$proposer_branch
