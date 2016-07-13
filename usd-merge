@@ -19,8 +19,11 @@ usage()
     echo "  - <onto> is a reference to a commit whose corresponding"
     echo "     version to prepare to merge with. If not specified,"
     echo "     debian/sid is used."
+    echo "     If <onto> does not already exist as a local branch, it"
+    echo "     will be created and track origin/<onto>"
     echo ""
-    echo "  -f indicates to overwrite existing tags, where applicable"
+    echo "  -f indicates to overwrite existing tags and branches, where"
+    echo "  applicable"
     echo ""
     echo "Working tree must be clean."
     echo "More information is available at https://wiki.ubuntu.com/UbuntuDevelopment/Merging/GitWorkflow."
@@ -79,6 +82,17 @@ if [ $# == 1 ]; then
 else
     OLD_HEAD=$1
     ONTO=$2
+fi
+
+git cat-file -e ${ONTO}
+if [ $? != 0 ]; then
+    echo "$0: ${ONTO} is not a defined object in this git repository."
+    echo "$0: Creating a local branch named ${ONTO} tracking origin/${ONTO}."
+    git branch $FORCE --track ${ONTO} origin/${ONTO}
+    if [ $? != 0 ]; then
+         echo "Failed to create local branch. Does it already exist (pass -f)?"
+         exit 1
+    fi
 fi
 
 git cat-file -e ${OLD_HEAD}
