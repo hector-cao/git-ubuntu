@@ -434,14 +434,19 @@ class USDGitRepository:
                     publish_parent_commit = publish_parent_tag.commit
                     logging.info('Overriding publish parent (tag) to %s', publish_parent_tag)
             else:
-                logging.error('Specified publish parent override '
-                              '(%s) for version (%s) not found in tags. '
-                              'Unable to proceed.' % (
-                               parent_overrides[spi.version]['publish_parent'],
-                               spi.version
-                               )
-                              )
-                sys.exit(1)
+                if parent_overrides[spi.version]['publish_parent'] == '-':
+                    logging.info('Not setting publish parent as '
+                                 'specified in override file.'
+                                )
+                else:
+                    logging.error('Specified publish parent override '
+                                  '(%s) for version (%s) not found in tags. '
+                                  'Unable to proceed.' % (
+                                   parent_overrides[spi.version]['publish_parent'],
+                                   spi.version
+                                   )
+                                  )
+                    sys.exit(1)
 
             if self.version_is_tagged(parent_overrides[spi.version]['changelog_parent']):
                 # sanity check that version from d/changelog of the
@@ -464,14 +469,19 @@ class USDGitRepository:
                     changelog_parent_commit = changelog_parent_tag.commit
                     logging.info('Overriding changelog parent (tag) to %s', changelog_parent_tag)
             else:
-                logging.error('Specified changelog parent override '
-                              '(%s) for version (%s) not found in tags. '
-                              'Unable to proceed.' % (
-                               parent_overrides[spi.version]['changelog_parent'],
-                               spi.version
-                               )
-                              )
-                sys.exit(1)
+                if parent_overrides[spi.version]['changelog_parent'] == '-':
+                    logging.info('Not setting changelog parent as '
+                                 'specified in override file.'
+                                )
+                else:
+                    logging.error('Specified changelog parent override '
+                                  '(%s) for version (%s) not found in tags. '
+                                  'Unable to proceed.' % (
+                                   parent_overrides[spi.version]['changelog_parent'],
+                                   spi.version
+                                   )
+                                  )
+                    sys.exit(1)
         else:
             # Get parent from publishing history (which is the last
             # published version in the corresponding series)
