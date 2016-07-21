@@ -436,7 +436,11 @@ class USDGitRepository:
             else:
                 logging.error('Specified publish parent override '
                               '(%s) for version (%s) not found in tags. '
-                              'Unable to proceed.')
+                              'Unable to proceed.' % (
+                               parent_overrides[spi.version]['publish_parent'],
+                               spi.version
+                               )
+                              )
                 sys.exit(1)
 
             if self.version_is_tagged(parent_overrides[spi.version]['changelog_parent']):
@@ -462,7 +466,11 @@ class USDGitRepository:
             else:
                 logging.error('Specified changelog parent override '
                               '(%s) for version (%s) not found in tags. '
-                              'Unable to proceed.')
+                              'Unable to proceed.' % (
+                               parent_overrides[spi.version]['changelog_parent'],
+                               spi.version
+                               )
+                              )
                 sys.exit(1)
         else:
             # Get parent from publishing history (which is the last
