@@ -1,2 +1,3 @@
 # pkgname child-version publish-parent-version changelog-parent-version
 clamav 0.91.2-3ubuntu2.1~feisty1 0.92~dfsg-2~feisty1 0.91.2-3ubuntu2.1
+memcached 1.1.12-1 1.4.2-1 -
