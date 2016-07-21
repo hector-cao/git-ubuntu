@@ -720,7 +720,10 @@ def parse_args():
                         help='File specifying parent-child relationship '
                              'overrides as: '
                              '<pkgname> <child version> <parent1 version> <parent2 version> '
-                             'with one override per line.')
+                             'with one override per line. If not specified, '
+                             'will search for a file named parent_overrides.txt '
+                             'in the current directory and the directory '
+                             'containing this script.')
     return parser.parse_args()
 
 def srcpkg_version_compare(x, y):
@@ -748,7 +751,20 @@ def cleanup(no_clean, local_dir):
 def parse_parentfile(pkgname, parentfile):
     parent_overrides = dict()
     if parentfile is None:
-        return parent_overrides
+        try:
+            parentfile = open(os.path.join(os.getcwd(),
+                                           "parent_override.txt"
+                                          )
+                             )
+        except FileNotFoundError:
+            try:
+                parentfile = open(os.path.join(
+                                  os.path.dirname(os.path.abspath(__file__)),
+                                  "parent_override.txt"
+                                              )
+                                 )
+            except FileNotFoundError:
+                return parent_overrides
     for line in parentfile:
         if line.startswith('#'):
             continue
