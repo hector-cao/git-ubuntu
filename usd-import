@@ -409,7 +409,7 @@ class USDGitRepository:
         changelog_parent_commit = None
 
         if spi.version in parent_overrides:
-            logging.warn('%s is specified in the parent override file.' %
+            logging.info('%s is specified in the parent override file.' %
                          spi.version
                         )
 
