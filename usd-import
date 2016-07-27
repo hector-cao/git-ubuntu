@@ -502,11 +502,9 @@ class USDGitRepository:
                  publish_parent_commit = tip_head.commit
 
             if self.version_compare(str(srcpkg.version), tip_version) <= 0:
-                logging.error('Version to import (%s) is before %s tip (%s)',
+                logging.warn('Version to import (%s) is before %s tip (%s)',
                               spi.version, head_name, tip_version
                              )
-                # proper error handling
-                sys.exit(1)
 
             # Walk changelog backwards until we find an imported version
             import_tree_versions = self.get_versions_from_changelog(import_tree_hash)
@@ -640,7 +638,10 @@ class USDSourceInformation:
     def _head_version_is_equal(head_versions, spi):
         for head in head_versions:
             if head.name == spi.head_name:
-                if head_versions[head] == spi.version:
+                if (head_versions[head] == spi.version and
+                    (spi.date_published is None or
+                     int(spi.date_published.timestamp()) == head.commit.committed_date)
+                   ):
                     return True
         return False
 
@@ -649,8 +650,10 @@ class USDSourceInformation:
                 'exact_match':True,
                 'source_name':self.pkgname,
                 'order_by_date':True,
-                }
+               }
 
+        # we have the date of the commit too, so we can double-check
+        # that it matches
         # iterate from the newest to oldest publish
         # if published version is != corresponding head's version
         #     save off publish
@@ -681,7 +684,8 @@ class USDSourceInformation:
             if (
                 srcpkg.source_package_version,
                 srcpkg.distro_series,
-                srcpkg.pocket
+                srcpkg.pocket,
+                srcpkg.date_published
                ) \
                  in seen_versions:
                 continue
@@ -689,7 +693,8 @@ class USDSourceInformation:
                 (
                 srcpkg.source_package_version,
                 srcpkg.distro_series,
-                srcpkg.pocket
+                srcpkg.pocket,
+                srcpkg.date_published
                 )
                )
             yield USDSourcePackageInformation(srcpkg)
