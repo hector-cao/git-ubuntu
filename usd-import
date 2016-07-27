@@ -37,8 +37,6 @@ import subprocess
 import sys
 import tempfile
 try:
-    pkg = 'python3-apt'
-    import apt_pkg
     pkg = 'python3-debian'
     import debian
     pkg = 'python3-git'
@@ -315,7 +313,7 @@ class USDGitRepository:
             return -1
         if b is None:
             return 1
-        return apt_pkg.version_compare(a, b)
+        return debian.debian_support.version_compare(a, b)
 
     def get_versions_from_changelog(self, treeish):
         try:
@@ -727,7 +725,7 @@ def parse_args():
     return parser.parse_args()
 
 def srcpkg_version_compare(x, y):
-    return apt_pkg.version_compare(x.source_package_version, y.source_package_version)
+    return debian.debian_support.version_compare(x.source_package_version, y.source_package_version)
 
 def get_higher_series(s1, s2):
     if s1 is None:
@@ -796,8 +794,6 @@ def main():
         logging.basicConfig(level=logging.DEBUG)
 
     parent_overrides = parse_parentfile(pkgname, args.parentfile)
-
-    apt_pkg.init_system()
 
     remote_url = ('git+ssh://%s@git.launchpad.net/~%s/ubuntu/+source/%s' %
                   (user, owner, pkgname)
