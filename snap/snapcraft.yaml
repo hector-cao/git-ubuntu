@@ -16,7 +16,7 @@ parts:
       plugin: copy
       source: https://git.launchpad.net/usd-importer
       source-type: git
-      source-branch: snap
+      source-branch: master
       files:
          usd-import: bin/usd-import
          usd-merge: bin/usd-merge
