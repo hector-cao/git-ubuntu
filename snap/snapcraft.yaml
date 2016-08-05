@@ -1,0 +1,45 @@
+name: usd-import
+version: 0
+summary: Ubuntu Server Dev importer
+description: Imports Launchpad publishing history into a git tree
+confinement: devmode
+
+apps:
+   usd-import:
+      command: scripts/run.sh
+      plugs: [network]
+   usd-merge:
+      command: bin/usd-merge
+
+parts:
+   main:
+      plugin: copy
+      source: https://git.launchpad.net/usd-importer
+      source-type: git
+      source-branch: snap
+      files:
+         usd-import: bin/usd-import
+         usd-merge: bin/usd-merge
+         git-dsc-commit: bin/git-dsc-commit
+         git-reconstruct-changelog: bin/git-reconstruct-changelog
+         git-merge-changelogs: bin/git-merge-changelogs
+   deps:
+      plugin: nil
+      stage-packages:
+         - python3-debian
+         - python3-git
+         - python3-launchpadlib
+         - python3-ubuntutools
+         - dpkg-dev
+         - libdpkg-perl
+         - git
+         - perl-modules-5.22
+         - libperl5.22
+         - locales
+         - console-setup-linux
+      snap:
+         - -usr/share/doc
+   launcher:
+      plugin: copy
+      files:
+         run.sh: scripts/run.sh
