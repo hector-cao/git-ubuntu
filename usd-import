@@ -51,14 +51,20 @@ except ImportError:
 
 class USDGitRepository:
     def __init__(self, pkgname, local_dir, remote_url, owner):
-        # handle local dir already exists
         if local_dir is None:
             self._local_dir = tempfile.mkdtemp()
         else:
+            local_dir = os.path.abspath(local_dir)
             try:
                 os.mkdir(local_dir)
             except FileExistsError:
-                pass
+                local_dir_list = os.listdir(local_dir)
+                if local_dir_list and ('git' not in local_dir_list or
+                                       'gitwd' not in local_dir_list):
+                    logging.error('Specified directory %s must either '
+                                  'be empty or have been previously '
+                                  'imported to.', local_dir)
+                    sys.exit(1)
             self._local_dir = local_dir
 
         logging.info('Cloning %s at %s', remote_url, self._local_dir)
