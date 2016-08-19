@@ -755,6 +755,10 @@ class USDSourceInformation:
         except KeyError:
             return False
 
+    @property
+    def current_series_name(self):
+        return self.dist.current_series.name
+
     def launchpad_versions_published_after(self, head_versions):
         args = {
                 'exact_match':True,
@@ -860,15 +864,6 @@ def parse_args():
 
 def srcpkg_version_compare(x, y):
     return debian.debian_support.version_compare(x.source_package_version, y.source_package_version)
-
-def get_higher_series(s1, s2):
-    if s1 is None:
-        return s2
-    if s2 is None:
-        return s1
-    if debian.debian_support.version_compare(s1.version, s2.version) < 0:
-        return s2
-    return s1
 
 def git_dsc_commit_tag(version):
     # taken from http://dep.debian.net/deps/dep14/
@@ -1022,10 +1017,12 @@ def main():
                       "  Wrong source package name?", pkgname)
         sys.exit(1)
 
-    # update ubuntu/devel
-    # take the max series amongst the heads, using the
-    # cmp_to_key(higher_series) function as key and update ubunut/devel
-    # head reference to that
+    devel_series = ubuntu_source_information.current_series_name
+    devel_head = local_repo.get_head('ubuntu/%s-proposed' % devel_series)
+    if devel_head is None:
+        devel_head = local_repo.get_head('ubuntu/%s' % devel_series)
+    local_repo.update_head_to_commit("ubuntu/devel",
+                                     devel_head.peel().id)
 
     os.chdir(oldcwd)
 
