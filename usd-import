@@ -627,6 +627,9 @@ class USDSourcePackageInformation:
             )
         return head_name
 
+class NoPublicationHistoryException(Exception):
+    pass
+
 # An abstraction of an information source about source packages
 class USDSourceInformation:
     launchpad = Launchpad.login_anonymously('usd-importer', 'production', version='devel')
@@ -668,6 +671,10 @@ class USDSourceInformation:
         # in feisty-backports of a 'next' version being prior in the
         # ordering)
         spph = self.dist.main_archive.getPublishedSources(**args)
+        # Sanity check that the passed in srcpkg name has a publication
+        # history
+        if len(spph) == 0:
+            raise NoPublicationHistoryException
         if len(head_versions) > 0:
             _spph = list()
             for spphr in spph:
@@ -837,23 +844,28 @@ def main():
     oldcwd = os.getcwd()
     os.chdir(local_repo.local_dir)
 
-    for srcpkg_information in \
-        debian_source_information.launchpad_versions_published_after(
-                debian_head_versions
-        ):
-        local_repo.import_spi(
-            srcpkg_information,
-            parent_overrides
-            )
+    try:
+        for srcpkg_information in \
+            debian_source_information.launchpad_versions_published_after(
+                    debian_head_versions
+            ):
+            local_repo.import_spi(
+                srcpkg_information,
+                parent_overrides
+                )
 
-    for srcpkg_information in \
-        ubuntu_source_information.launchpad_versions_published_after(
-                ubuntu_head_versions
-        ):
-        local_repo.import_spi(
-            srcpkg_information,
-            parent_overrides
-            )
+        for srcpkg_information in \
+            ubuntu_source_information.launchpad_versions_published_after(
+                    ubuntu_head_versions
+            ):
+            local_repo.import_spi(
+                srcpkg_information,
+                parent_overrides
+                )
+    except NoPublicationHistoryException:
+        logging.error('No publication history found for %s. '
+                      'Wrong source package name?', pkgname)
+        sys.exit(1)
 
     # update ubuntu/devel
     # take the max series amongst the heads, using the
