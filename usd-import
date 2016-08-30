@@ -813,9 +813,9 @@ def main():
 
     parent_overrides = parse_parentfile(pkgname, args.parentfile)
 
-    remote_url = ('git+ssh://%s@git.launchpad.net/~%s/ubuntu/+source/%s' %
-                  (user, owner, pkgname)
-                 )
+    proto = "git" if no_push else "git+ssh"
+    remote_url = ('%s://%s@git.launchpad.net/~%s/ubuntu/+source/%s' %
+                  (proto, user, owner, pkgname))
 
     local_repo = USDGitRepository(pkgname,
                                   args.directory,
