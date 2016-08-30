@@ -844,27 +844,23 @@ def main():
     oldcwd = os.getcwd()
     os.chdir(local_repo.local_dir)
 
-    try:
-        for srcpkg_information in \
-            debian_source_information.launchpad_versions_published_after(
-                    debian_head_versions
-            ):
-            local_repo.import_spi(
-                srcpkg_information,
-                parent_overrides
-                )
 
-        for srcpkg_information in \
-            ubuntu_source_information.launchpad_versions_published_after(
-                    ubuntu_head_versions
-            ):
-            local_repo.import_spi(
-                srcpkg_information,
-                parent_overrides
-                )
-    except NoPublicationHistoryException:
-        logging.error('No publication history found for %s. '
-                      'Wrong source package name?', pkgname)
+    history_found = []
+    for distname, versions, dist_sinfo in (
+            ("debian", debian_head_versions, debian_source_information),
+            ("ubuntu", ubuntu_head_versions, ubuntu_source_information)):
+        try:
+            for srcpkg_information in \
+                    dist_sinfo.launchpad_versions_published_after(versions):
+               local_repo.import_spi(srcpkg_information, parent_overrides)
+            history_found.append(distname)
+        except NoPublicationHistoryException:
+            logging.warning("No publication history found for %s in %s. ",
+                            pkgname, distname)
+
+    if len(history_found) == 0:
+        logging.error("No publication history for '%s' in debian or ubuntu."
+                      "  Wrong source package name?", pkgname)
         sys.exit(1)
 
     # update ubuntu/devel
