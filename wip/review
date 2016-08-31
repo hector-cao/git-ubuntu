@@ -57,11 +57,11 @@ cd "$package/git"
 git init
 echo '* -text' > .git/info/attributes # needed to prevent CRLF mangling; see src:bouncycastle 1.51-4
 
-git remote add usdi git://git.launchpad.net/~usd-import-team/ubuntu/+source/$package
-git fetch usdi
+git remote add lpusdi git://git.launchpad.net/~usd-import-team/ubuntu/+source/$package
+git fetch lpusdi
 
-git branch debian/sid usdi/debian/sid
-git branch $devel_branch usdi/$devel_branch
+git branch debian/sid lpusdi/debian/sid
+git branch $devel_branch lpusdi/$devel_branch
 
 git remote add $proposer_lpid git://git.launchpad.net/~$proposer_lpid/ubuntu/+source/$package
 git config --add "remote.${proposer_lpid}.fetch" "+refs/tags/*:refs/tags/${proposer_lpid}/*"
