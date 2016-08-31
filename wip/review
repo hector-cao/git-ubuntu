@@ -2,6 +2,8 @@ proposer_lpid=louis-bouchard
 package=clamav
 proposer_branch=merge
 
+reviewer_lpid=racb
+
 # See LP: 1593727 (ubuntu/devel would fix the need for this)
 # In the meantime, this should be ubuntu/yakkety-proposed if it was imported,
 # otherwise ubuntu/yakkety, and needs to be checked on a per-package basis.
@@ -57,7 +59,7 @@ cd "$package/git"
 git init
 echo '* -text' > .git/info/attributes # needed to prevent CRLF mangling; see src:bouncycastle 1.51-4
 
-git remote add lpusdi git://git.launchpad.net/~usd-import-team/ubuntu/+source/$package
+git remote add lpusdi git+ssh://${reviewer_lpid}@git.launchpad.net/~usd-import-team/ubuntu/+source/$package
 git fetch lpusdi
 
 git branch debian/sid lpusdi/debian/sid
