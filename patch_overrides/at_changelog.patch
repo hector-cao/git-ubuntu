@@ -1,0 +1,12 @@
+diff -Nru at-3.1.10.2/debian/changelog at-3.1.11/debian/changelog
+--- at-3.1.10.2/debian/changelog	2008-09-23 02:11:28.000000000 -0700
++++ at-3.1.11/debian/changelog	2016-09-19 12:24:35.000000000 -0700
+@@ -134,6 +193,8 @@
+ 
+  -- Siggy Brentrup <bsb@winnegan.de>  Mon,  3 Apr 2000 13:56:47 +0200
+ 
++Old Changelog:
++
+ at (3.1.8-9) frozen unstable; urgency=low, closes=53715 56047 56607 55560 55514
+ 
+   * Added SIGCHLD handler to release zombies (closes 53715 56047 56607)

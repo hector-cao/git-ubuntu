@@ -269,8 +269,37 @@ class USDGitRepository:
         else:
             self._local_repo.lookup_branch(head_name).set_target(commit_hash)
 
+    def clean_repository_state(self):
+        # in case a local patch was applied as a fixup, reset the
+        # working tree
+        if len(self._local_repo.status()) > 0:
+            cp = subprocess.run(
+                 'git checkout --orphan master',
+                 stdout=subprocess.PIPE,
+                 universal_newlines=True,
+                 check=True,
+                 shell=True,
+                 env=self._env)
+            cp = subprocess.run(
+                 'git reset --hard',
+                 stdout=subprocess.PIPE,
+                 universal_newlines=True,
+                 check=True,
+                 shell=True,
+                 env=self._env)
+            cp = subprocess.run(
+                 'git clean -f -d',
+                 stdout=subprocess.PIPE,
+                 universal_newlines=True,
+                 check=True,
+                 shell=True,
+                 env=self._env)
+
     def commit_import(self, publish_parent_commit, changelog_parent_commit, tree_hash, head_name, spi):
         tag = None
+
+        self.clean_repository_state()
+
         if publish_parent_commit is None and \
             changelog_parent_commit is None and \
             head_name in self._local_repo.listall_branches():
@@ -322,15 +351,26 @@ class USDGitRepository:
 
     def get_versions_from_changelog(self, treeish):
         try:
-            cp = subprocess.run(
-                'git show %s:debian/changelog |  dpkg-parsechangelog -l- --format rfc822 -SVersion --all' % treeish,
-                stdout=subprocess.PIPE,
-                stderr=None,
-                universal_newlines=True,
-                check=True,
-                shell=True,
-                env=self._env
-                )
+            if len(treeish) == 0:
+                cp = subprocess.run(
+                    'dpkg-parsechangelog --format rfc822 -SVersion --all',
+                    stdout=subprocess.PIPE,
+                    stderr=None,
+                    universal_newlines=True,
+                    check=True,
+                    shell=True,
+                    env=self._env
+                    )
+            else:
+                cp = subprocess.run(
+                    'git show %s:debian/changelog | dpkg-parsechangelog -l- --format rfc822 -SVersion --all' % treeish,
+                    stdout=subprocess.PIPE,
+                    stderr=None,
+                    universal_newlines=True,
+                    check=True,
+                    shell=True,
+                    env=self._env
+                    )
         except:
             logging.error(
                 'Unable to parse %s:debian/changelog' %
@@ -350,7 +390,7 @@ class USDGitRepository:
         return tag is not None
 
     # imports a package based upon source package information
-    def import_spi(self, spi, parent_overrides):
+    def import_spi(self, spi, parent_overrides, patch_overrides):
         srcpkg = spi.archive_srcpkg
         head_name = spi.head_name
 
@@ -365,6 +405,8 @@ class USDGitRepository:
                 if i >= 2:
                     raise e
 
+        self.clean_repository_state()
+
         # relies on this API being present, handle error if not?
         cp = subprocess.run(
              'git dsc-commit --tree-only %s' % srcpkg.dsc_pathname,
@@ -378,8 +420,68 @@ class USDGitRepository:
                      spi.version, import_tree_hash
                     )
 
+        fixed_import_tree_hash = import_tree_hash
+
+        oldcwd = os.getcwd()
+        # Does the tree need a fixup?
+        for patch_override in patch_overrides:
+            # - indicates open endpoint. not sure it makes sense for
+            # end, but doesn't hurt, technically
+            if ((patch_override['start_version'] == '-' or
+                 self.version_compare(str(spi.version),
+                             patch_override['start_version']) >= 0) and
+                (patch_override['end_version'] == '-' or
+                 self.version_compare(str(spi.version),
+                             patch_override['end_version']) < 0)
+               ):
+                # apply the patch to the local tree, but don't commit it
+                self._local_repo.checkout_tree(self._local_repo.get(import_tree_hash))
+
+                # hacky, but need to be in the working directory so
+                # dpkg-parsechangelog reads the patched changelog file
+                os.chdir(self._local_repo.workdir)
+
+                try:
+                    with open(patch_override['patch']) as f:
+                        cp = subprocess.run(
+                             'patch -p1 < %s' % f.name,
+                             universal_newlines=True,
+                             check=True,
+                             shell=True,
+                             env=self._env
+                             )
+                        fixed_import_tree_hash = ''
+                except FileNotFoundError:
+                    try:
+                        with open(os.path.join(os.getcwd(),
+                                           patch_override['patch'])) as f:
+                            cp = subprocess.run(
+                                 'patch -p1 < %s' % f.name,
+                                 input=f,
+                                 universal_newlines=True,
+                                 check=True,
+                                 shell=True,
+                                 env=self._env
+                                 )
+                            fixed_import_tree_hash = ''
+                    except FileNotFoundError:
+                        try:
+                            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                           patch_override['patch'])) as f:
+                                cp = subprocess.run(
+                                     'patch -p1 < %s' % f.name,
+                                     universal_newlines=True,
+                                     check=True,
+                                     shell=True,
+                                     env=self._env
+                                     )
+                                fixed_import_tree_hash = ''
+                        except FileNotFoundError:
+                             logging.error('Unable to find patch file %s' % patch_override['patch'])
+                             sys.exit(1)
+
         changelog_version, previous_changelog_version = \
-            self.get_changelog_versions_from_treeish(import_tree_hash)
+            self.get_changelog_versions_from_treeish(fixed_import_tree_hash)
 
         logging.info(
             'Found changelog version %s, previous version %s '
@@ -402,6 +504,7 @@ class USDGitRepository:
                 logging.warn('%s is identical to %s',
                              head_name, spi.version
                             )
+                os.chdir(oldcwd)
                 return
             tip_version, _ = self.get_changelog_versions_from_treeish(tip_head.peel().id)
         logging.info('Tip version is %s', tip_version)
@@ -485,6 +588,7 @@ class USDGitRepository:
                                    spi.version
                                    )
                                   )
+                    os.chdir(oldcwd)
                     sys.exit(1)
         else:
             # Get parent from publishing history (which is the last
@@ -507,7 +611,7 @@ class USDGitRepository:
                              )
 
             # Walk changelog backwards until we find an imported version
-            import_tree_versions = self.get_versions_from_changelog(import_tree_hash)
+            import_tree_versions = self.get_versions_from_changelog(fixed_import_tree_hash)
             for version in import_tree_versions:
                 if self.version_is_tagged(version):
                     changelog_parent_tag = self.get_import_tag(version)
@@ -542,6 +646,8 @@ class USDGitRepository:
             head_name,
             spi
             )
+
+        os.chdir(oldcwd)
 
 class USDSourcePackageInformation:
     def __init__(self, spphr):
@@ -741,6 +847,15 @@ def parse_args():
                              'will search for a file named parent_overrides.txt '
                              'in the current directory and the directory '
                              'containing this script.')
+    parser.add_argument('-T', '--patchfile', type=argparse.FileType('r'),
+                        help='File specifying patch(es) to apply to '
+                             'certain versions to fix parse errors: '
+                             '<distribution>/<pkgname> <inclusive start version> <exclusive end version> <path to patch> '
+                             'with one patch per line. \'-\' indicates '
+                             'no limit. If not specified, '
+                             'will search for a file named patch_overrides.txt '
+                             'in the current directory and the directory '
+                             'containing this script.')
     return parser.parse_args()
 
 def srcpkg_version_compare(x, y):
@@ -799,6 +914,42 @@ def parse_parentfile(pkgname, parentfile):
             }
     return parent_overrides
 
+def parse_patchfile(pkgname, patchfile):
+    patch_overrides = list()
+    if patchfile is None:
+        try:
+            patchfile = open(os.path.join(os.getcwd(),
+                                          "patch_overrides.txt"
+                                         )
+                            )
+        except FileNotFoundError:
+            try:
+                patchfile = open(os.path.join(
+                                 os.path.dirname(os.path.abspath(__file__)),
+                                 "patch_overrides.txt"
+                                             )
+                                )
+            except FileNotFoundError:
+                return patch_overrides
+    for line in patchfile:
+        if line.startswith('#'):
+            continue
+        m = re.match(
+            r'(?P<distribution>\S*)/(?P<pkgname>\S*)\s*(?P<startversion>\S*)\s*(?P<endversion>\S*)\s*(?P<patch>\S*)',
+            line
+            )
+        if m is None:
+            continue
+        if m.group('pkgname') != pkgname:
+            continue
+        patch_overrides.append({
+            'distribution':m.group('distribution'),
+            'start_version':m.group('startversion'),
+            'end_version':m.group('endversion'),
+            'patch':m.group('patch')
+            })
+    return patch_overrides
+
 def main():
     args = parse_args()
     pkgname = args.package
@@ -813,6 +964,7 @@ def main():
         logging.basicConfig(level=logging.DEBUG)
 
     parent_overrides = parse_parentfile(pkgname, args.parentfile)
+    patch_overrides = parse_patchfile(pkgname, args.patchfile)
 
     if no_push:
         proto = "git"
@@ -857,7 +1009,9 @@ def main():
         try:
             for srcpkg_information in \
                     dist_sinfo.launchpad_versions_published_after(versions):
-               local_repo.import_spi(srcpkg_information, parent_overrides)
+                local_repo.import_spi(srcpkg_information, parent_overrides,
+                                      filter(lambda x : x['distribution'] == distname, patch_overrides)
+                                     )
             history_found.append(distname)
         except NoPublicationHistoryException:
             logging.warning("No publication history found for %s in %s. ",
