@@ -885,14 +885,14 @@ def parse_parentfile(pkgname, parentfile):
     if parentfile is None:
         try:
             parentfile = open(os.path.join(os.getcwd(),
-                                           "parent_override.txt"
+                                           "parent_overrides.txt"
                                           )
                              )
         except FileNotFoundError:
             try:
                 parentfile = open(os.path.join(
                                   os.path.dirname(os.path.abspath(__file__)),
-                                  "parent_override.txt"
+                                  "parent_overrides.txt"
                                               )
                                  )
             except FileNotFoundError:
