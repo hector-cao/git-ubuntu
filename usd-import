@@ -105,10 +105,11 @@ class USDGitRepository:
         self._target_remote = self._local_repo.remotes[remote_name]
 
         try:
-            # this is throwing a malformed URL, possibly due to git+ssh
-            # or other lp quirks (+source)?
-            self._target_remote.fetch()
-            for branch in self.listall_branches(pygit2.GIT_BRANCH_REMOTE):
+            subprocess.run('git fetch -q %s' % remote_name,
+                           shell=True,
+                           env=self._env
+                          )
+            for branch in self._local_repo.listall_branches(pygit2.GIT_BRANCH_REMOTE):
                 local_head_name = branch[len(remote_name):]
                 # ensure local heads exist, tracking remotes if they are
                 # being freshly created
@@ -131,17 +132,11 @@ class USDGitRepository:
     def garbage_collect(self):
         subprocess.run('git gc', shell=True, env=self._env)
 
-    def push(self, force_push=None):
-        # handle force_push
-        for branch in self._local_repo.listall_branches():
-            if force_push is True:
-                self._target_remote.push(branch, force=True)
-            else:
-                self._target_remote.push(branch)
-        if force_push is True:
-            self._target_remote.push(tags=True, force=True)
-        else:
-            self._target_remote.push(tags=True)
+    def push(self):
+        subprocess.run('git push --all %s' % self._target_remote.name,
+                       shell=True,
+                       env=self._env
+                      )
 
     def get_changelog_versions_from_treeish(self, ref):
         if ref is None:
@@ -836,8 +831,6 @@ def parse_args():
                         default=getpass.getuser())
     parser.add_argument('--no-push', action='store_true',
                         help='Do not push to the remote')
-    parser.add_argument('--force-push', action='store_true',
-                        help='Forcibly push all tags and branches from the import')
     parser.add_argument('--no-clean', action='store_true',
                         help='Do not clean the temporary directory')
     parser.add_argument('-v', '--verbose', action='store_true',
@@ -1029,7 +1022,7 @@ def main():
     if no_push:
         print('Not pushing to remote as specified')
     else:
-        local_repo.push(args.force_push)
+        local_repo.push()
 
 if __name__ == '__main__':
     try:
