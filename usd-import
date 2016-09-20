@@ -112,7 +112,7 @@ class USDGitRepository:
                 local_head_name = branch[len(remote_name):]
                 # ensure local heads exist, tracking remotes if they are
                 # being freshly created
-                self.get_or_create_head(local_head_name, branch)
+                self.get_or_create_head(local_head_name, self._local_repo.lookup_branch(branch, pygit2.GIT_BRANCH_REMOTE))
         except pygit2.GitError:
             logging.warning('No objects found in remote %s', fetch_url)
 
@@ -195,16 +195,9 @@ class USDGitRepository:
         return None
 
     def get_or_create_head(self, local_head_name, remote_branch):
-        try:
-            if local_head_name in self._local_repo.listall_branches():
-                return self._local_repo.lookup_branch(local_head_name)
-            branch = self._local_repo.create_branch(local_head_name)
-            branch.remote = self._target_remote
-            branch.upstream = remote_branch
-            return branch
-        except IndexError:
-            return self._local_repo.create_branch(local_head_name)
-
+        if local_head_name in self._local_repo.listall_branches():
+            return self._local_repo.lookup_branch(local_head_name)
+        return self._local_repo.create_branch(local_head_name, remote_branch.peel())
     def tag_exists(self, tag):
         try:
             return self._local_repo.lookup_reference('refs/tags/%s' % tag)
