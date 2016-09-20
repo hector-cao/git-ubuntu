@@ -50,7 +50,7 @@ except ImportError:
     sys.exit(1)
 
 class USDGitRepository:
-    def __init__(self, pkgname, local_dir, remote_url, owner):
+    def __init__(self, pkgname, local_dir, remote_url, owner, user):
         if local_dir is None:
             self._local_dir = tempfile.mkdtemp()
         else:
@@ -67,7 +67,10 @@ class USDGitRepository:
                     sys.exit(1)
             self._local_dir = local_dir
 
-        logging.info('Cloning %s at %s', remote_url, self._local_dir)
+        fetch_url = "git://%s" % (remote_url)
+        push_url = "git+ssh://%s@%s" % (user, remote_url)
+
+        logging.info('Cloning %s at %s', fetch_url, self._local_dir)
 
         local_repo_dir = '%s/git' % self._local_dir
         local_repo_wdir = '%s/gitwd' % self._local_dir
@@ -89,12 +92,17 @@ class USDGitRepository:
         remote_name = '%s-%s' % (owner, pkgname)
 
         try:
-            self._local_repo.remotes.set_url(remote_name, remote_url)
-            self._target_remote = self._local_repo.remotes[remote_name]
+            self._local_repo.remotes.set_url(remote_name, fetch_url)
         except KeyError:
-            self._target_remote = self._local_repo.remotes.create(
+            self._local_repo.remotes.create(
                 remote_name,
-                remote_url)
+                fetch_url)
+
+        self._local_repo.remotes.set_push_url(remote_name, push_url)
+        self._local_repo.remotes.add_fetch(remote_name,
+                                           '+refs/heads/*:refs/remotes/%s/*' % remote_name
+                                          )
+        self._target_remote = self._local_repo.remotes[remote_name]
 
         try:
             # this is throwing a malformed URL, possibly due to git+ssh
@@ -106,7 +114,7 @@ class USDGitRepository:
                 # being freshly created
                 self.get_or_create_head(local_head_name, branch)
         except pygit2.GitError:
-            logging.warning('No objects found in remote %s', remote_url)
+            logging.warning('No objects found in remote %s', fetch_url)
 
     @property
     def local_dir(self):
@@ -963,19 +971,14 @@ def main():
     parent_overrides = parse_parentfile(pkgname, args.parentfile)
     patch_overrides = parse_patchfile(pkgname, args.patchfile)
 
-    if no_push:
-        proto = "git"
-        user_prefix = ""
-    else:
-        proto = "git+ssh"
-        user_prefix = "%s@" % user
-    remote_url = ('%s://%sgit.launchpad.net/~%s/ubuntu/+source/%s' %
-                  (proto, user_prefix, owner, pkgname))
+    remote_url = ('git.launchpad.net/~%s/ubuntu/+source/%s' %
+                  (owner, pkgname))
 
     local_repo = USDGitRepository(pkgname,
                                   args.directory,
                                   remote_url,
-                                  owner)
+                                  owner,
+                                  user)
 
     atexit.register(cleanup, no_clean, local_repo.local_dir)
 
