@@ -972,14 +972,14 @@ def main():
     ubuntu_source_information = USDSourceInformation('ubuntu', pkgname)
 
     debian_head_versions = local_repo.get_heads_and_versions('debian')
-    for head_name in debian_head_versions:
+    for head_name in sorted(debian_head_versions):
         logging.info('Last %s version is %s',
             head_name,
             debian_head_versions[head_name]['version']
             )
 
     ubuntu_head_versions = local_repo.get_heads_and_versions('ubuntu')
-    for head_name in ubuntu_head_versions:
+    for head_name in sorted(ubuntu_head_versions):
         logging.info('Last %s version is %s',
             head_name,
             ubuntu_head_versions[head_name]['version']
