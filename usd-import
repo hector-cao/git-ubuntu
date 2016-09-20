@@ -86,12 +86,14 @@ class USDGitRepository:
         self._env['GIT_DIR'] = self._local_repo.path
         self._env['GIT_WORK_TREE'] = self._local_repo.workdir
 
+        remote_name = '%s-%s' % (owner, pkgname)
+
         try:
-            self._local_repo.remotes.set_url('%s-%s' % (owner, pkgname), remote_url)
-            self._target_remote = self._local_repo.remotes['%s-%s' % (owner, pkgname)]
+            self._local_repo.remotes.set_url(remote_name, remote_url)
+            self._target_remote = self._local_repo.remotes[remote_name]
         except KeyError:
             self._target_remote = self._local_repo.remotes.create(
-                '%s-%s' % (owner, pkgname),
+                remote_name,
                 remote_url)
 
         try:
@@ -99,7 +101,7 @@ class USDGitRepository:
             # or other lp quirks (+source)?
             self._target_remote.fetch()
             for branch in self.listall_branches(pygit2.GIT_BRANCH_REMOTE):
-                local_head_name = branch[len('%s-%s/' % (owner, pkgname)):]
+                local_head_name = branch[len(remote_name):]
                 # ensure local heads exist, tracking remotes if they are
                 # being freshly created
                 self.get_or_create_head(local_head_name, branch)
