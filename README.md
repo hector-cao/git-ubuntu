@@ -7,8 +7,12 @@ This just covers how to run the [`usd-importer`](https://code.launchpad.net/~usd
 
         $ git clone git://git.launchpad.net/usd-importer usd-importer
 or
-        
-        $ git clone git://git.launchpad.net/usd-importer usd-importer
+
+        $ git clone https://git.launchpad.net/usd-importer usd-importer
+or
+
+        $ git clone git+ssh://git.launchpad.net/usd-importer usd-importer
+ 
 
 2. Put it in your PATH
 
@@ -17,7 +21,7 @@ or
 3. Get necessary dependencies
 
         $ sudo apt-get update install -qy
-        $ deps="dpkg-dev python3-git python3-debian python3-launchpadlib python3-ubuntutools"
+        $ deps="dpkg-dev python3-debian python3-launchpadlib python3-pygit2 python3-ubuntutools"
         $ sudo apt-get install -qy $deps
 
 ## Getting via snap ##
