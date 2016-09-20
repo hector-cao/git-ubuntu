@@ -27,7 +27,7 @@ parts:
       plugin: nil
       stage-packages:
          - python3-debian
-         - python3-git
+         - python3-pygit2
          - python3-launchpadlib
          - python3-ubuntutools
          - dpkg-dev
