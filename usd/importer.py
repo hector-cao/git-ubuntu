@@ -141,6 +141,10 @@ class USDGitRepository:
                        shell=True,
                        env=self._env
                       )
+        subprocess.run('git push --tags %s' % self._target_remote.name,
+                       shell=True,
+                       env=self._env
+                      )
 
     def get_changelog_versions_from_treeish(self, ref):
         if ref is None:
