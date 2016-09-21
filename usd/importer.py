@@ -45,6 +45,8 @@ try:
     from launchpadlib.launchpad import Launchpad
     pkg = 'python3-ubuntutools'
     from ubuntutools.archive import UbuntuSourcePackage, DebianSourcePackage, DownloadError
+    pkg = 'python3-pkg-resources'
+    import pkg_resources
 except ImportError:
     logging.error('Is %s installed?', pkg)
     sys.exit(1)
@@ -433,8 +435,10 @@ class USDGitRepository:
                 # dpkg-parsechangelog reads the patched changelog file
                 os.chdir(self._local_repo.workdir)
 
+                # first try the path as given, if it fails, try relative
+                # to the path the overrides file lives in
                 try:
-                    with open(patch_override['patch']) as f:
+                    with open(patch_override['patchpath']) as f:
                         subprocess.run(
                              'patch -p1 < %s' % f.name,
                              check=True,
@@ -443,30 +447,8 @@ class USDGitRepository:
                              )
                         fixed_import_tree_hash = ''
                 except FileNotFoundError:
-                    try:
-                        with open(os.path.join(os.getcwd(),
-                                           patch_override['patch'])) as f:
-                            subprocess.run(
-                                 'patch -p1 < %s' % f.name,
-                                 check=True,
-                                 shell=True,
-                                 env=self._env
-                                 )
-                            fixed_import_tree_hash = ''
-                    except FileNotFoundError:
-                        try:
-                            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                           patch_override['patch'])) as f:
-                                subprocess.run(
-                                     'patch -p1 < %s' % f.name,
-                                     check=True,
-                                     shell=True,
-                                     env=self._env
-                                     )
-                                fixed_import_tree_hash = ''
-                        except FileNotFoundError:
-                             logging.error('Unable to find patch file %s' % patch_override['patch'])
-                             sys.exit(1)
+                    logging.error('Unable to find patch file %s' % patch_override['patch'])
+                    sys.exit(1)
 
         changelog_version, previous_changelog_version = \
             self.get_changelog_versions_from_treeish(fixed_import_tree_hash)
@@ -829,23 +811,31 @@ def parse_args():
                         help='Use git repository at specified location rather '
                              'than a temporary directory (implies --no-clean). '
                              'Will create the local repository if needed.')
-    parser.add_argument('-P', '--parentfile', type=argparse.FileType('r'),
+    parser.add_argument('-P', '--parentfile', type=str,
                         help='File specifying parent-child relationship '
                              'overrides as: '
                              '<pkgname> <child version> <parent1 version> <parent2 version> '
                              'with one override per line. If not specified, '
                              'will search for a file named parent_overrides.txt '
-                             'in the current directory and the directory '
-                             'containing this script.')
-    parser.add_argument('-T', '--patchfile', type=argparse.FileType('r'),
+                             'in the script\'s package.',
+                             default=pkg_resources.resource_filename(
+                                 'usd',
+                                 'parent_overrides.txt'
+                                                                    )
+                       )
+    parser.add_argument('-T', '--patchfile', type=str,
                         help='File specifying patch(es) to apply to '
                              'certain versions to fix parse errors: '
                              '<distribution>/<pkgname> <inclusive start version> <exclusive end version> <path to patch> '
                              'with one patch per line. \'-\' indicates '
                              'no limit. If not specified, '
                              'will search for a file named patch_overrides.txt '
-                             'in the current directory and the directory '
-                             'containing this script.')
+                             'in the script\'s package.',
+                             default=pkg_resources.resource_filename(
+                                 'usd',
+                                 'patch_overrides.txt'
+                                                                    )
+                       )
     return parser.parse_args()
 
 def srcpkg_version_compare(x, y):
@@ -863,72 +853,55 @@ def cleanup(no_clean, local_dir):
 
 def parse_parentfile(pkgname, parentfile):
     parent_overrides = dict()
-    if parentfile is None:
-        try:
-            parentfile = open(os.path.join(os.getcwd(),
-                                           "parent_overrides.txt"
-                                          )
-                             )
-        except FileNotFoundError:
-            try:
-                parentfile = open(os.path.join(
-                                  os.path.dirname(os.path.abspath(__file__)),
-                                  "parent_overrides.txt"
-                                              )
-                                 )
-            except FileNotFoundError:
-                return parent_overrides
-    for line in parentfile:
-        if line.startswith('#'):
-            continue
-        m = re.match(
-            r'(?P<pkgname>\S*)\s*(?P<childversion>\S*)\s*(?P<parent1version>\S*)\s*(?P<parent2version>\S*)',
-            line
-            )
-        if m is None:
-            continue
-        if m.group('pkgname') != pkgname:
-            continue
-        parent_overrides[m.group('childversion')] = {
-            'publish_parent':m.group('parent1version'),
-            'changelog_parent':m.group('parent2version')
-            }
+    try:
+        with open(parentfile) as f:
+            for line in f:
+                if line.startswith('#'):
+                    continue
+                m = re.match(
+                    r'(?P<pkgname>\S*)\s*(?P<childversion>\S*)\s*(?P<parent1version>\S*)\s*(?P<parent2version>\S*)',
+                    line
+                    )
+                if m is None:
+                    continue
+                if m.group('pkgname') != pkgname:
+                    continue
+                parent_overrides[m.group('childversion')] = {
+                    'publish_parent':m.group('parent1version'),
+                    'changelog_parent':m.group('parent2version')
+                    }
+    except FileNotFoundError:
+        pass
     return parent_overrides
 
 def parse_patchfile(pkgname, patchfile):
     patch_overrides = list()
-    if patchfile is None:
-        try:
-            patchfile = open(os.path.join(os.getcwd(),
-                                          "patch_overrides.txt"
-                                         )
-                            )
-        except FileNotFoundError:
-            try:
-                patchfile = open(os.path.join(
-                                 os.path.dirname(os.path.abspath(__file__)),
-                                 "patch_overrides.txt"
-                                             )
-                                )
-            except FileNotFoundError:
-                return patch_overrides
-    for line in patchfile:
-        if line.startswith('#'):
-            continue
-        m = re.match(
-            r'(?P<distribution>\S*)/(?P<pkgname>\S*)\s*(?P<startversion>\S*)\s*(?P<endversion>\S*)\s*(?P<patch>\S*)',
-            line
-            )
-        if m is None:
-            continue
-        if m.group('pkgname') != pkgname:
-            continue
-        patch_overrides.append({
-            'distribution':m.group('distribution'),
-            'start_version':m.group('startversion'),
-            'end_version':m.group('endversion'),
-            'patch':m.group('patch')
-            })
+    try:
+        with open(patchfile) as f:
+            for line in f:
+                if line.startswith('#'):
+                    continue
+                m = re.match(
+                    r'(?P<distribution>\S*)/(?P<pkgname>\S*)\s*(?P<startversion>\S*)\s*(?P<endversion>\S*)\s*(?P<patch>\S*)',
+                    line
+                    )
+                if m is None:
+                    continue
+                if m.group('pkgname') != pkgname:
+                    continue
+                patch = m.group('patch')
+                patchpath = patch
+                if not os.path.isfile(patch):
+                    patchpath = os.path.join(os.path.dirname(patchfile), patch)
+                patch_overrides.append({
+                    'distribution':m.group('distribution'),
+                    'start_version':m.group('startversion'),
+                    'end_version':m.group('endversion'),
+                    'patch':m.group('patch'),
+                    'patchpath':patchpath
+                    })
+    except FileNotFoundError:
+        pass
     return patch_overrides
 
 def main():
@@ -944,8 +917,12 @@ def main():
     if args.verbose:
         logging.basicConfig(level=logging.DEBUG)
 
-    parent_overrides = parse_parentfile(pkgname, args.parentfile)
-    patch_overrides = parse_patchfile(pkgname, args.patchfile)
+    parent_overrides = parse_parentfile(pkgname,
+                                        os.path.abspath(args.parentfile)
+                                       )
+    patch_overrides = parse_patchfile(pkgname,
+                                      os.path.abspath(args.patchfile)
+                                     )
 
     remote_url = ('git.launchpad.net/~%s/ubuntu/+source/%s' %
                   (owner, pkgname))
