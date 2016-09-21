@@ -273,24 +273,18 @@ class USDGitRepository:
         # in case a local patch was applied as a fixup, reset the
         # working tree
         if len(self._local_repo.status()) > 0:
-            cp = subprocess.run(
+            subprocess.run(
                  'git checkout --orphan master',
-                 stdout=subprocess.PIPE,
-                 universal_newlines=True,
                  check=True,
                  shell=True,
                  env=self._env)
-            cp = subprocess.run(
+            subprocess.run(
                  'git reset --hard',
-                 stdout=subprocess.PIPE,
-                 universal_newlines=True,
                  check=True,
                  shell=True,
                  env=self._env)
-            cp = subprocess.run(
+            subprocess.run(
                  'git clean -f -d',
-                 stdout=subprocess.PIPE,
-                 universal_newlines=True,
                  check=True,
                  shell=True,
                  env=self._env)
@@ -331,10 +325,8 @@ class USDGitRepository:
         if tag is not None:
             # should be annotated to use create_tag API
             logging.info('Creating tag %s pointing to %s', tag, commit_hash)
-            cp = subprocess.run(
+            subprocess.run(
                     'git tag %s %s' % (tag, commit_hash),
-                    stdout=subprocess.PIPE,
-                    universal_newlines=True,
                     check=True,
                     shell=True,
                     env=self._env)
@@ -443,9 +435,8 @@ class USDGitRepository:
 
                 try:
                     with open(patch_override['patch']) as f:
-                        cp = subprocess.run(
+                        subprocess.run(
                              'patch -p1 < %s' % f.name,
-                             universal_newlines=True,
                              check=True,
                              shell=True,
                              env=self._env
@@ -455,10 +446,8 @@ class USDGitRepository:
                     try:
                         with open(os.path.join(os.getcwd(),
                                            patch_override['patch'])) as f:
-                            cp = subprocess.run(
+                            subprocess.run(
                                  'patch -p1 < %s' % f.name,
-                                 input=f,
-                                 universal_newlines=True,
                                  check=True,
                                  shell=True,
                                  env=self._env
@@ -468,9 +457,8 @@ class USDGitRepository:
                         try:
                             with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                            patch_override['patch'])) as f:
-                                cp = subprocess.run(
+                                subprocess.run(
                                      'patch -p1 < %s' % f.name,
-                                     universal_newlines=True,
                                      check=True,
                                      shell=True,
                                      env=self._env
