@@ -1,0 +1,227 @@
+#!/bin/bash
+
+VERBOSITY=0
+LP_USER_NONE="NONE"
+
+error() { echo "$@" 1>&2; }
+fail() { [ $# -eq 0 ] || error "$@"; exit 1; }
+
+Usage() {
+    local pkg="open-iscsi" me="${0##*/}"
+    cat <<EOF
+Usage: $me [options] package [dir]
+   clone package to dir
+
+    options:
+          --git     [default] use protocol git
+          --http    use protocol http
+          --https   use protocol https
+     -v | --verbose be more verbose.
+
+          --no-launchpad-user     do not prompt for launchpad user
+     -l | --launchpad-user  USER  launchpad user is USER
+
+Example:
+   * clone to $package
+     $me $package
+   * clone to ubuntu.git
+     $me $package ubuntu.git
+   * use https rather than git protocol for read-only remotes:
+     $me --https $package
+EOF
+}
+
+bad_Usage() { Usage 1>&2; [ $# -eq 0 ] || error "$@"; return 1; }
+
+debug() {
+    local level=${1}; shift;
+    [ "${level}" -gt "${VERBOSITY}" ] && return
+    error "${@}"
+}
+
+render_url() {
+    local proto="$1" package="$2" user="$3" lpuser="$4"
+    local base="git.launchpad.net/~$user/ubuntu/+source/$package"
+    package="${package%/}"
+    [ -z "$user" ] && { error "empty user"; return 1; }
+    [ -z "$package" ] && { error "empty package"; return 1; }
+    case $proto in
+        git+ssh)
+            if [ -z "$lpuser" ]; then
+                error "git+ssh requires lpuser";
+                return 1;
+            fi
+            echo "$proto://$lpuser@$base";;
+        *) echo "$proto://$base";;
+    esac
+}
+
+run_msg() {
+    local msg="$1" ret=""
+    shift
+    debug 1 "$msg"
+    "$@"
+    ret=$?
+    [ $ret -eq 0 ] && return
+    error "Failed $msg ($*)"
+    return $ret
+}
+
+find_lp_user() {
+    # find a launchpad user.
+    # return 1 on error, 2 on "just didn't find anything"
+    local user_in="$1" out="" url="" user=""
+    [ -n "$user_in" ] && echo "$user_in" && return
+    out=$(git config --get-regexp 'url.git.*.insteadof')
+    # git config --get-regexp returns 1 on "nothing there"
+    if [ -n "$out" ]; then
+        url=$(echo "$out" |
+            awk '$1 ~ /^url.git\+ssh:.*@git.launchpad/ { print $1; exit(0); }')
+    fi
+    if [ -n "$url" ]; then
+        # url is like: url.git+ssh://smoser@git.launchpad.net/.insteadof
+        user=${url#*://}
+        user=${user%%@*}
+        debug 1 "found user '$user' in '$url'"
+    fi
+    if [ -n "$user" ]; then
+        echo "$user"
+        return 0
+    else
+        debug 1 "Unable to find a launchpad user in git config."
+        return 2
+    fi
+}
+
+prompt_for_lpuser() {
+    local user="" add="" cmd="" url="" none="$LP_USER_NONE"
+    if [ ! -t 0 -o ! -t 1 ]; then
+        error "Input not a terminal, assuming user=$none"
+        _RET="$none"
+        return 0;
+    fi
+    read -p "What is your launchpad username? [Enter to skip] " user
+    if [ -z "$user" ]; then
+        error "pass --no-launchpad-user to avoid this prompt."
+        _RET="$none"
+        return 0
+    fi
+    url="git+ssh://$user@git.launchpad.net/"
+    cmd=( git config --global "url.$url.insteadof" lp: )
+    error "I can store this answer for next time by adding a git config"
+    error "alias of 'lp:' to 'git+ssh://$user@git.launchpad.net/'"
+    error "Command to do that is:"
+    error "  " "${cmd[@]}"
+    read -p "Shall I do that now? [Y/n] " add
+    case "${add:-Y}" in
+        y|Y|yes|Yes) add="y";;
+        n|N|no|No) add="n";;
+        *) add="n"; error "Assuming '$add' meant no."
+    esac
+    if [ "$add" = "y" ]; then
+        "${cmd[@]}" || {
+            error "failed to configure git with ${cmd[*]}"
+            return 1
+        }
+    fi
+    _RET="$user"
+    return 0
+}
+
+main() {
+    local short_opts="hl:v"
+    local long_opts="help,git,http,https,launchpad-user:,no-launchpad-user:,verbose"
+    local getopt_out=""
+    getopt_out=$(getopt --name "${0##*/}" \
+        --options "${short_opts}" --long "${long_opts}" -- "$@") &&
+        eval set -- "${getopt_out}" ||
+        { bad_Usage; return; }
+
+    local cur="" next=""
+    local lpuser="" proto="git"
+    local lpusi="usd-import-team" lpusd="ubuntu-server-dev"
+    local package="" dir="" ret="" url="" startd="$PWD"
+
+    while [ $# -ne 0 ]; do
+        cur="$1"; next="$2";
+        case "$cur" in
+            -h|--help) Usage ; exit 0;;
+               --git|--http|--https) proto=${cur#--};;
+               --no-launchpad-user) lpuser="$LP_USER_NONE"; shift;;
+            -l|--launchpad-user) lpuser=$next; shift;;
+            -v|--verbose) VERBOSITY=$((${VERBOSITY}+1));;
+            --) shift; break;;
+        esac
+        shift;
+    done
+    [ $# -eq 0 ] && { bad_Usage "Must provide package."; return; }
+    [ $# -eq 1 -o $# -eq 2 ] || {
+        bad_Usage "Expected 1 or 2 arguments, got $# ($*)"
+        return
+    }
+
+    package="$1"
+    [ $# -eq 2 ] && dir="$2" || dir="$1"
+
+    if [ -e "$dir" ]; then
+        error "directory $dir exists"
+        return 1
+    fi
+
+    lpuser=$(find_lp_user "$lpuser")
+    ret=$?
+    if [ $ret -ne 0 ]; then
+        if [ $ret -eq 2 ]; then
+            prompt_for_lpuser || return
+            lpuser="$_RET"
+        else
+            error "Determining your launchpad user id failed."
+            error "Use --no-launchpad-user for none"
+            return $ret
+        fi
+    fi
+
+    url=$(render_url "$proto" "$package" "$lpusi" "$lpuser") || {
+        error "Failed to render url for $proto $package $lpusi $lpuser"
+        return 1
+    }
+    run_msg "cloning $package ($url) to $dir" \
+        git clone --origin=importer "$url" "$dir" || return
+
+    cd "$dir"
+    # now add remotes for $lpuser and 'usd'
+    local usd_proto="git+ssh"
+    if [ "$lpuser" != "$LP_USER_NONE" ]; then
+        url=$(render_url git+ssh "$package" "$lpuser" "$lpuser")
+        git remote add "$lpuser" "$url" || {
+            error "failed to add remote '$lpuser' to $url"
+            return 1
+        }
+        debug 1 "added remote $lpuser -> $url"
+        usd_proto="$proto"
+    fi
+
+    url=$(render_url "$usd_proto" "$package" "$lpusd" "$lpuser") || {
+        error "failed to get url for $usd_proto $package $lpusd $lpuser";
+        return 1;
+    }
+    git remote add lpusd "$url"
+    debug 1 "added remote lpusd -> $url"
+
+    for remote in "lpusd" "$lpuser"; do
+        debug 1 "fetching $remote"
+        out=$(GIT_TERMINAL_PROMPT=0 git fetch "$remote" 2>&1) ||
+            error "git fetch $remote failed." \
+                  "Likely $remote does not exist yet for $package."
+    done
+
+    git branch ubuntu/devel importer/ubuntu/devel || {
+        error "failed to create local branch ubuntu/devel"
+        return 1
+    }
+    git checkout ubuntu/devel
+}
+
+main "$@"
+
+# vi: ts=4 expandtab
