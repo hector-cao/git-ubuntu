@@ -20,7 +20,7 @@ or
 
 3. Get necessary dependencies
 
-        $ sudo apt-get update install -qy
+        $ sudo apt-get update -qy
         $ deps="dpkg-dev python3-debian python3-launchpadlib python3-pygit2 python3-ubuntutools python3-pkg-resources"
         $ sudo apt-get install -qy $deps
 
