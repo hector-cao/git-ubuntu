@@ -47,7 +47,7 @@ render_url() {
     [ -z "$package" ] && { error "empty package"; return 1; }
     case $proto in
         git+ssh)
-            if [ -z "$lpuser" ]; then
+            if [ -z "$lpuser" -o "$lpuser" = "$LP_USER_NONE" ]; then
                 error "git+ssh requires lpuser";
                 return 1;
             fi
@@ -198,6 +198,7 @@ main() {
             return 1
         }
         debug 1 "added remote $lpuser -> $url"
+    else
         usd_proto="$proto"
     fi
 
