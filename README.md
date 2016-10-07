@@ -20,9 +20,9 @@ or
 
 3. Get necessary dependencies
 
-        $ sudo apt-get update -qy
+        $ sudo apt update -qy
         $ deps="dpkg-dev python3-debian python3-launchpadlib python3-pygit2 python3-ubuntutools python3-pkg-resources"
-        $ sudo apt-get install -qy $deps
+        $ sudo apt install -qy $deps
 
 ## Getting via snap ##
 Untested, but in theory there is a snap.
