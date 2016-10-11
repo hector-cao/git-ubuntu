@@ -994,10 +994,3 @@ def main():
         print('Not pushing to remote as specified')
     else:
         local_repo.push()
-
-if __name__ == '__main__':
-    try:
-        main()
-    except KeyboardInterrupt:
-        sys.stderr.write('User abort\n')
-        sys.exit(130)

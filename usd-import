@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 
-import usd.importer
-
 if __name__ == '__main__':
     try:
+        import sys
+        import usd.importer
+
         usd.importer.main()
     except KeyboardInterrupt:
-        print('User abort')
+        sys.stderr.write('User abort\n')
+        sys.exit(130)
