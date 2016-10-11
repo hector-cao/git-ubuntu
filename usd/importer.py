@@ -999,4 +999,5 @@ if __name__ == '__main__':
     try:
         main()
     except KeyboardInterrupt:
-        print('User abort')
+        sys.stderr.write('User abort\n')
+        sys.exit(130)
