@@ -2,3 +2,4 @@
 ubuntu/apt 0.7.19ubuntu1 0.7.25.3ubuntu2 patch_overrides/apt_changelog.patch
 debian/at - 3.1.11-1 patch_overrides/at_changelog.patch
 ubuntu/at - 3.1.11-1 patch_overrides/at_changelog.patch
+ubuntu/cloud-utils 0.5-0ubuntu1 0.6-0ubuntu1 patch_overrides/cloud-utils_changelog.patch
