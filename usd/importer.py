@@ -146,7 +146,7 @@ class USDGitRepository:
                        env=self._env
                       )
 
-    def get_changelog_versions_from_treeish(self, ref):
+    def get_changelog_versions_from_treeish(self, ref, patch_overrides):
         current_version = None
         last_version = None
         if ref is not None:
@@ -204,7 +204,7 @@ class USDGitRepository:
             versions[head] = dict()
             versions[head]['head'] = self._local_repo.lookup_branch(head)
             import_tag = self.tag_exists(self.nearest_import_tag(versions[head]['head'].peel().id))
-            versions[head]['version'], _ = self.get_changelog_versions_from_treeish(str(import_tag.peel().id))
+            versions[head]['version'], _ = self.get_changelog_versions_from_treeish(str(import_tag.peel().id), None)
         return versions
 
     def treeishs_identical(self, ref1, ref2):
@@ -383,7 +383,7 @@ class USDGitRepository:
             return 1
         return debian.debian_support.version_compare(a, b)
 
-    def get_versions_from_changelog(self, treeish):
+    def get_versions_from_changelog(self, treeish, patch_overrides):
         try:
             cp = subprocess.run(
                 'git show %s:debian/changelog | dpkg-parsechangelog -l- --format rfc822 -SVersion --all' % treeish,
@@ -492,7 +492,9 @@ class USDGitRepository:
                     sys.exit(1)
 
         changelog_version, previous_changelog_version = \
-            self.get_changelog_versions_from_treeish(str(fixed_import_tree_hash))
+            self.get_changelog_versions_from_treeish(str(fixed_import_tree_hash),
+                                                     patch_overrides,
+                                                    )
 
         logging.info(
             'Found changelog version %s, previous version %s '
@@ -517,7 +519,8 @@ class USDGitRepository:
                             )
                 os.chdir(oldcwd)
                 return
-            tip_version, _ = self.get_changelog_versions_from_treeish(str(tip_head.peel().id))
+            tip_version, _ = self.get_changelog_versions_from_treeish(str(tip_head.peel().id), patch_overrides)
+
         logging.info('Tip version is %s', tip_version)
 
         previous_changelog_version_tag = \
@@ -538,7 +541,7 @@ class USDGitRepository:
                     parent_overrides[spi.version]['publish_parent']
                     )
                 parent_publish_version, _ = \
-                    self.get_changelog_versions_from_treeish(str(publish_parent_tag.peel().id))
+                    self.get_changelog_versions_from_treeish(str(publish_parent_tag.peel().id), patch_overrides)
                 if parent_publish_version != parent_overrides[spi.version]['publish_parent']:
                     logging.error('Found a tag corresponding to '
                                   'version %s, but d/changelog '
@@ -573,7 +576,7 @@ class USDGitRepository:
                     parent_overrides[spi.version]['changelog_parent']
                     )
                 parent_changelog_version, _ = \
-                    self.get_changelog_versions_from_treeish(str(changelog_parent_tag.peel().id))
+                    self.get_changelog_versions_from_treeish(str(changelog_parent_tag.peel().id), patch_overrides)
                 if parent_changelog_version != parent_overrides[spi.version]['changelog_parent']:
                     logging.error('Found a tag corresponding to '
                                   'version %s, but d/changelog '
@@ -622,14 +625,16 @@ class USDGitRepository:
                              )
 
             # Walk changelog backwards until we find an imported version
-            import_tree_versions = self.get_versions_from_changelog(fixed_import_tree_hash)
+            import_tree_versions = self.get_versions_from_changelog(fixed_import_tree_hash,
+                                                                    patch_overrides,
+                                                                   )
             for version in import_tree_versions:
                 if self.version_is_tagged(version):
                     changelog_parent_tag = self.get_import_tag(version)
                     # sanity check that version from d/changelog of the
                     # tagged parent matches ours
                     parent_changelog_version, _ = \
-                        self.get_changelog_versions_from_treeish(str(changelog_parent_tag.peel(pygit2.Tree).id))
+                        self.get_changelog_versions_from_treeish(str(changelog_parent_tag.peel(pygit2.Tree).id), patch_overrides)
                     if parent_changelog_version != version:
                         logging.error('Found a tag corresponding to '
                                       'version %s, but d/changelog '
