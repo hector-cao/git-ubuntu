@@ -970,7 +970,7 @@ def main():
             for srcpkg_information in \
                     dist_sinfo.launchpad_versions_published_after(versions):
                 local_repo.import_spi(srcpkg_information, parent_overrides,
-                                      filter(lambda x : x['distribution'] == distname, patch_overrides)
+                                      [x for x in patch_overrides if x['distribution'] == distname]
                                      )
             history_found.append(distname)
         except NoPublicationHistoryException:
