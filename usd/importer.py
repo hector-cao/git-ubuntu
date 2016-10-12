@@ -230,7 +230,11 @@ class USDGitRepository:
         return self.tag_exists(self.upload_tag(version))
 
     def nearest_tag(self, commit):
-        return self._local_repo.describe(committish=self._local_repo.get(commit), describe_strategy=pygit2.GIT_DESCRIBE_TAGS)
+        return self._local_repo.describe(
+                   committish=self._local_repo.get(commit),
+                   describe_strategy=pygit2.GIT_DESCRIBE_TAGS,
+                   abbreviated_size=0
+                                        )
 
     def get_commit_authorship(self, ref):
         cp = subprocess.run(
