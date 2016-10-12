@@ -302,6 +302,26 @@ class USDGitRepository:
         else:
             self._local_repo.lookup_branch(head_name).set_target(commit_hash)
 
+    def clean_repository_state(self):
+        # in case a local patch was applied as a fixup, reset the
+        # working tree
+        if len(self._local_repo.status()) > 0:
+            subprocess.run(
+                 'git checkout --orphan master',
+                 check=True,
+                 shell=True,
+                 env=self._env)
+            subprocess.run(
+                 'git reset --hard',
+                 check=True,
+                 shell=True,
+                 env=self._env)
+            subprocess.run(
+                 'git clean -f -d',
+                 check=True,
+                 shell=True,
+                 env=self._env)
+
     def commit_import(self, publish_parent_commit, changelog_parent_commit, tree_hash, head_name, spi):
         tag = None
 
@@ -478,6 +498,8 @@ class USDGitRepository:
                 print("Failed to pull down source (attempt %d/3)" % (i+1))
                 if i >= 2:
                     raise e
+
+        self.clean_repository_state()
 
         # relies on this API being present, handle error if not?
         cp = subprocess.run(
