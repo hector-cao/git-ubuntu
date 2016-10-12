@@ -224,10 +224,10 @@ class USDGitRepository:
         return 'orphan/%s' % git_dsc_commit_tag(version)
 
     def get_import_tag(self, version):
-        tag = self.tag_exists(self.import_tag(version))
-        if tag is None:
-            tag = self.tag_exists(self.upload_tag(version))
-        return tag
+        return self.tag_exists(self.import_tag(version))
+
+    def get_upload_tag(self, version):
+        return self.tag_exists(self.upload_tag(version))
 
     def nearest_tag(self, commit):
         return self._local_repo.describe(committish=self._local_repo.get(commit), describe_strategy=pygit2.GIT_DESCRIBE_TAGS)
