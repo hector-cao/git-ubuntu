@@ -200,6 +200,7 @@ class USDGitRepository:
         if local_head_name in self._local_repo.listall_branches():
             return self._local_repo.lookup_branch(local_head_name)
         return self._local_repo.create_branch(local_head_name, remote_branch.peel())
+
     def tag_exists(self, tag):
         try:
             return self._local_repo.lookup_reference('refs/tags/%s' % tag)
