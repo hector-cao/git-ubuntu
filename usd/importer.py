@@ -169,8 +169,28 @@ class USDGitRepository:
                     shell=True,
                     env=self._env)
                 last_version = cp.stdout.strip()
-            except Exception:
-                logging.exception('Cannot get changelog versions')
+            except subprocess.CalledProcessError:
+                try:
+                    cp = subprocess.run(
+                        'dpkg-parsechangelog -n1 -SVersion' % ref,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.DEVNULL,
+                        universal_newlines=True,
+                        check=True,
+                        shell=True,
+                        env=self._env)
+                    current_version = cp.stdout.strip()
+                    cp = subprocess.run(
+                        'dpkg-parsechangelog -n1 -o1 -SVersion' % ref,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.DEVNULL,
+                        universal_newlines=True,
+                        check=True,
+                        shell=True,
+                        env=self._env)
+                    last_version = cp.stdout.strip()
+                except:
+                    logging.exception('Cannot get changelog versions')
 
         return (current_version, last_version)
 
@@ -183,7 +203,7 @@ class USDGitRepository:
                 continue
             versions[head] = dict()
             versions[head]['head'] = self._local_repo.lookup_branch(head)
-            versions[head]['version'], _ = self.get_changelog_versions_from_treeish(versions[head]['head'].peel().tree.id)
+            versions[head]['version'], _ = self.get_changelog_versions_from_treeish(str(versions[head]['head'].peel().tree.id))
         return versions
 
     def treeishs_identical(self, ref1, ref2):
@@ -364,7 +384,17 @@ class USDGitRepository:
 
     def get_versions_from_changelog(self, treeish):
         try:
-            if len(treeish) == 0:
+            cp = subprocess.run(
+                'git show %s:debian/changelog | dpkg-parsechangelog -l- --format rfc822 -SVersion --all' % treeish,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                universal_newlines=True,
+                check=True,
+                shell=True,
+                env=self._env
+                )
+        except subprocess.CalledProcessError:
+            try:
                 cp = subprocess.run(
                     'dpkg-parsechangelog --format rfc822 -SVersion --all',
                     stdout=subprocess.PIPE,
@@ -374,22 +404,12 @@ class USDGitRepository:
                     shell=True,
                     env=self._env
                     )
-            else:
-                cp = subprocess.run(
-                    'git show %s:debian/changelog | dpkg-parsechangelog -l- --format rfc822 -SVersion --all' % treeish,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.DEVNULL,
-                    universal_newlines=True,
-                    check=True,
-                    shell=True,
-                    env=self._env
+            except:
+                logging.error(
+                    'Unable to parse %s:debian/changelog' %
+                    treeish
                     )
-        except:
-            logging.error(
-                'Unable to parse %s:debian/changelog' %
-                (treeish, start, end)
-                )
-            sys.exit(1)
+                sys.exit(1)
         versions = list()
         for version in cp.stdout.splitlines():
             version = version.strip()
@@ -471,7 +491,7 @@ class USDGitRepository:
                     sys.exit(1)
 
         changelog_version, previous_changelog_version = \
-            self.get_changelog_versions_from_treeish(fixed_import_tree_hash)
+            self.get_changelog_versions_from_treeish(str(fixed_import_tree_hash))
 
         logging.info(
             'Found changelog version %s, previous version %s '
@@ -496,7 +516,7 @@ class USDGitRepository:
                             )
                 os.chdir(oldcwd)
                 return
-            tip_version, _ = self.get_changelog_versions_from_treeish(tip_head.peel().id)
+            tip_version, _ = self.get_changelog_versions_from_treeish(str(tip_head.peel().id))
         logging.info('Tip version is %s', tip_version)
 
         previous_changelog_version_tag = \
@@ -517,7 +537,7 @@ class USDGitRepository:
                     parent_overrides[spi.version]['publish_parent']
                     )
                 parent_publish_version, _ = \
-                    self.get_changelog_versions_from_treeish(publish_parent_tag.peel().id)
+                    self.get_changelog_versions_from_treeish(str(publish_parent_tag.peel().id))
                 if parent_publish_version != parent_overrides[spi.version]['publish_parent']:
                     logging.error('Found a tag corresponding to '
                                   'version %s, but d/changelog '
@@ -552,7 +572,7 @@ class USDGitRepository:
                     parent_overrides[spi.version]['changelog_parent']
                     )
                 parent_changelog_version, _ = \
-                    self.get_changelog_versions_from_treeish(changelog_parent_tag.peel().id)
+                    self.get_changelog_versions_from_treeish(str(changelog_parent_tag.peel().id))
                 if parent_changelog_version != parent_overrides[spi.version]['changelog_parent']:
                     logging.error('Found a tag corresponding to '
                                   'version %s, but d/changelog '
@@ -608,7 +628,7 @@ class USDGitRepository:
                     # sanity check that version from d/changelog of the
                     # tagged parent matches ours
                     parent_changelog_version, _ = \
-                        self.get_changelog_versions_from_treeish(changelog_parent_tag.peel(pygit2.Tree).id)
+                        self.get_changelog_versions_from_treeish(str(changelog_parent_tag.peel(pygit2.Tree).id))
                     if parent_changelog_version != version:
                         logging.error('Found a tag corresponding to '
                                       'version %s, but d/changelog '
