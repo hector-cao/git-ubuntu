@@ -147,10 +147,9 @@ class USDGitRepository:
                       )
 
     def get_changelog_versions_from_treeish(self, ref):
-        if ref is None:
-            current_version = None
-            last_version = None
-        else:
+        current_version = None
+        last_version = None
+        if ref is not None:
             try:
                 cp = subprocess.run(
                     'git show %s:debian/changelog |  dpkg-parsechangelog -l- -n1 -SVersion' % ref,
@@ -172,8 +171,6 @@ class USDGitRepository:
                 last_version = cp.stdout.strip()
             except Exception:
                 logging.exception('Cannot get changelog versions')
-                current_version = None
-                last_version = None
 
         return (current_version, last_version)
 
