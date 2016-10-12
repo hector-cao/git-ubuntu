@@ -155,6 +155,7 @@ class USDGitRepository:
                 cp = subprocess.run(
                     'git show %s:debian/changelog |  dpkg-parsechangelog -l- -n1 -SVersion' % ref,
                     stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,
                     universal_newlines=True,
                     check=True,
                     shell=True,
@@ -163,6 +164,7 @@ class USDGitRepository:
                 cp = subprocess.run(
                     'git show %s:debian/changelog | dpkg-parsechangelog -l- -n1 -o1 -SVersion' % ref,
                     stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,
                     universal_newlines=True,
                     check=True,
                     shell=True,
@@ -236,6 +238,7 @@ class USDGitRepository:
         cp = subprocess.run(
             'git show %s:debian/changelog | dpkg-parsechangelog -l- -SMaintainer' % ref,
             stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
             universal_newlines=True,
             check=True,
             shell=True,
@@ -245,6 +248,7 @@ class USDGitRepository:
         cp = subprocess.run(
             'git show %s:debian/changelog | dpkg-parsechangelog -l- -SDate' % ref,
             stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
             universal_newlines=True,
             check=True,
             shell=True,
@@ -316,6 +320,7 @@ class USDGitRepository:
         cp = subprocess.run(
                     commit_tree,
                     stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,
                     universal_newlines=True,
                     check=True,
                     shell=True,
@@ -353,7 +358,7 @@ class USDGitRepository:
                 cp = subprocess.run(
                     'dpkg-parsechangelog --format rfc822 -SVersion --all',
                     stdout=subprocess.PIPE,
-                    stderr=None,
+                    stderr=subprocess.DEVNULL,
                     universal_newlines=True,
                     check=True,
                     shell=True,
@@ -363,7 +368,7 @@ class USDGitRepository:
                 cp = subprocess.run(
                     'git show %s:debian/changelog | dpkg-parsechangelog -l- --format rfc822 -SVersion --all' % treeish,
                     stdout=subprocess.PIPE,
-                    stderr=None,
+                    stderr=subprocess.DEVNULL,
                     universal_newlines=True,
                     check=True,
                     shell=True,
@@ -409,6 +414,7 @@ class USDGitRepository:
         cp = subprocess.run(
              'git dsc-commit --tree-only %s' % srcpkg.dsc_pathname,
              stdout=subprocess.PIPE,
+             stderr=subprocess.DEVNULL,
              universal_newlines=True,
              check=True,
              shell=True,
