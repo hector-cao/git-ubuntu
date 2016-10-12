@@ -203,7 +203,8 @@ class USDGitRepository:
                 continue
             versions[head] = dict()
             versions[head]['head'] = self._local_repo.lookup_branch(head)
-            versions[head]['version'], _ = self.get_changelog_versions_from_treeish(str(versions[head]['head'].peel().tree.id))
+            import_tag = self.tag_exists(self.nearest_import_tag(versions[head]['head'].peel().id))
+            versions[head]['version'], _ = self.get_changelog_versions_from_treeish(str(import_tag.peel().id))
         return versions
 
     def treeishs_identical(self, ref1, ref2):
