@@ -112,6 +112,8 @@ class USDGitRepository:
                            env=self._env
                           )
             for branch in self._local_repo.listall_branches(pygit2.GIT_BRANCH_REMOTE):
+                if not branch.startswith(remote_name):
+                    continue
                 orig_prefix = '%s/' % remote_name
                 _, prefix, local_head_name = branch.partition(orig_prefix)
                 assert prefix == orig_prefix
