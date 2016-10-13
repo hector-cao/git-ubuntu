@@ -252,13 +252,6 @@ class USDGitRepository:
                    abbreviated_size=0
                                         )
 
-    def nearest_tag(self, commit):
-        return self._local_repo.describe(
-                   committish=self._local_repo.get(commit),
-                   describe_strategy=pygit2.GIT_DESCRIBE_TAGS,
-                   abbreviated_size=0
-                                        )
-
     def get_commit_authorship(self, ref):
         cp = subprocess.run(
             'git show %s:debian/changelog | dpkg-parsechangelog -l- -SMaintainer' % ref,
@@ -642,7 +635,7 @@ class USDGitRepository:
                      publish_parent_commit = str(parent_head.peel().id)
             else:
                  logging.info('Publishing parent (tag) is %s',
-                     self.nearest_tag(str(tip_head.peel().id)))
+                     self.nearest_import_tag(str(tip_head.peel().id)))
                  publish_parent_commit = str(tip_head.peel().id)
 
             if self.version_compare(str(srcpkg.version), tip_version) <= 0:
@@ -672,7 +665,7 @@ class USDGitRepository:
                                      )
                     else:
                         changelog_parent_commit = str(changelog_parent_tag.peel().id)
-                        logging.info('Changelog parent (tag) is %s', self.nearest_tag(str(changelog_parent_tag.peel().id)))
+                        logging.info('Changelog parent (tag) is %s', self.nearest_import_tag(str(changelog_parent_tag.peel().id)))
                     break
 
         # If the two parents are tree-identical, then favor publication
