@@ -148,7 +148,7 @@ class USDGitRepository:
                        env=self._env
                       )
 
-    def get_changelog_versions_from_treeish(self, ref, patch_overrides):
+    def get_changelog_versions_from_treeish(self, ref, patch_overrides=list()):
         current_version = None
         last_version = None
         if ref is not None:
@@ -198,7 +198,7 @@ class USDGitRepository:
             versions[head] = dict()
             versions[head]['head'] = self._local_repo.lookup_branch(head)
             import_tag = self.tag_exists(self.nearest_import_tag(str(versions[head]['head'].peel().id)))
-            versions[head]['version'], _ = self.get_changelog_versions_from_treeish(str(import_tag.peel().id), None)
+            versions[head]['version'], _ = self.get_changelog_versions_from_treeish(str(import_tag.peel().id))
         return versions
 
     def treeishs_identical(self, ref1, ref2):
