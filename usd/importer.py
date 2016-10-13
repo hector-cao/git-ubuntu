@@ -197,7 +197,7 @@ class USDGitRepository:
                 continue
             versions[head] = dict()
             versions[head]['head'] = self._local_repo.lookup_branch(head)
-            import_tag = self.tag_exists(self.nearest_import_tag(versions[head]['head'].peel().id))
+            import_tag = self.tag_exists(self.nearest_import_tag(str(versions[head]['head'].peel().id)))
             versions[head]['version'], _ = self.get_changelog_versions_from_treeish(str(import_tag.peel().id), None)
         return versions
 
@@ -224,7 +224,7 @@ class USDGitRepository:
 
     @staticmethod
     def tag_commit_hash_equals(tag, ref):
-        return self.tag_exists(tag).peel().id == self._local_repo.lookup_reference(ref).peel().id
+        return str(self.tag_exists(tag).peel().id) == str(self._local_repo.lookup_reference(ref).peel().id)
 
     @staticmethod
     def import_tag(version):
@@ -540,7 +540,7 @@ class USDGitRepository:
         # this head
         if tip_head is not None:
             if self.treeishs_identical(
-                    import_tree_hash, tip_head.peel().id
+                    import_tree_hash, str(tip_head.peel().id)
                 ):
                 logging.warn('%s is identical to %s',
                              head_name, spi.version
@@ -579,7 +579,7 @@ class USDGitRepository:
                                   )
                                  )
                 else:
-                    publish_parent_commit = publish_parent_tag.commit
+                    publish_parent_commit = str(publish_parent_tag.peel().id)
                     logging.info('Overriding publish parent (tag) to %s', publish_parent_tag)
             else:
                 if parent_overrides[spi.version]['publish_parent'] == '-':
@@ -614,7 +614,7 @@ class USDGitRepository:
                                   )
                                  )
                 else:
-                    changelog_parent_commit = changelog_parent_tag.commit
+                    changelog_parent_commit = str(changelog_parent_tag.peel().id)
                     logging.info('Overriding changelog parent (tag) to %s', changelog_parent_tag)
             else:
                 if parent_overrides[spi.version]['changelog_parent'] == '-':
@@ -637,13 +637,13 @@ class USDGitRepository:
                  parent_head = self.get_head(spi.parent_head_name)
                  if parent_head is not None:
                      logging.info('Publishing parent (tag) is %s',
-                         self.nearest_tag(parent_head.peel().id)
+                         self.nearest_import_tag(str(parent_head.peel().id))
                          )
-                     publish_parent_commit = parent_head.peel().id
+                     publish_parent_commit = str(parent_head.peel().id)
             else:
                  logging.info('Publishing parent (tag) is %s',
-                     self.nearest_tag(tip_head.peel().id))
-                 publish_parent_commit = tip_head.peel().id
+                     self.nearest_tag(str(tip_head.peel().id)))
+                 publish_parent_commit = str(tip_head.peel().id)
 
             if self.version_compare(str(srcpkg.version), tip_version) <= 0:
                 logging.warn('Version to import (%s) is before %s tip (%s)',
@@ -671,8 +671,8 @@ class USDGitRepository:
                                       )
                                      )
                     else:
-                        changelog_parent_commit = changelog_parent_tag.peel().id
-                        logging.info('Changelog parent (tag) is %s', self.nearest_tag(changelog_parent_tag.peel().id))
+                        changelog_parent_commit = str(changelog_parent_tag.peel().id)
+                        logging.info('Changelog parent (tag) is %s', self.nearest_tag(str(changelog_parent_tag.peel().id)))
                     break
 
         # If the two parents are tree-identical, then favor publication
@@ -1054,7 +1054,7 @@ def main():
     if devel_head is None:
         devel_head = local_repo.get_head('ubuntu/%s' % devel_series)
     local_repo.update_head_to_commit("ubuntu/devel",
-                                     devel_head.peel().id)
+                                     str(devel_head.peel().id))
 
     os.chdir(oldcwd)
 
