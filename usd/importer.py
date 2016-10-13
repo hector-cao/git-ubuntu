@@ -679,6 +679,82 @@ class USDGitRepository:
         if self.treeishs_identical(publish_parent_commit, changelog_parent_commit):
             changelog_parent_commit = None
 
+        # check if the version to import has already been uploaded to
+        # this head -- we leverage the above code to perform a 'dry-run'
+        # of the import tree, to obtain the (up to) two parents
+        upload_tag = self.tag_exists(self.upload_tag(spi.version))
+        import_tag = self.tag_exists(self.import_tag(spi.version))
+        if upload_tag and not import_tag:
+            if str(upload_tag.peel().tree.id) != import_tree_hash:
+                logging.warn('Found upload tag %s, '
+                             'but the corresponding tree '
+                             'does not match the published '
+                             'version. Will import %s as '
+                             'normal, ignoring the upload tag.',
+                             upload_tag, spi.version
+                            )
+                sys.exit(1)
+            else:
+                if publish_parent_commit is not None:
+                    try:
+                        subprocess.run(
+                             'git merge-base --is-ancestor %s %s' % (publish_parent_commit, str(upload_tag.peel().id)),
+                             stdout=subprocess.PIPE,
+                             stderr=subprocess.DEVNULL,
+                             universal_newlines=True,
+                             check=True,
+                             shell=True,
+                             env=self._env)
+                        print('publish parent is ancestor of upload tag')
+                        publish_parent_commit = None
+                    except subprocess.CalledProcessError as e:
+                        if e.returncode != 1:
+                            raise
+
+                if changelog_parent_commit is not None:
+                    try:
+                        subprocess.run(
+                             'git merge-base --is-ancestor %s %s' % (changelog_parent_commit, str(upload_tag.peel().id)),
+                             stdout=subprocess.PIPE,
+                             stderr=subprocess.DEVNULL,
+                             universal_newlines=True,
+                             check=True,
+                             shell=True,
+                             env=self._env)
+                        print('changelog parent is ancestor of upload tag')
+                        changelog_parent_commit = None
+                    except subprocess.CalledProcessError as e:
+                        if e.returncode != 1:
+                            raise
+
+                # if both are none, then we know the parenting is already good, tag, move head
+                if publish_parent_commit is None:
+                    if changelog_parent_commit is None:
+                        commit_hash = str(upload_tag.peel().id)
+
+                        self.update_head_to_commit(head_name, commit_hash)
+
+                        logging.info('Committed import of %s as %s in %s',
+                                     spi.version, str(upload_tag.peel().id), head_name
+                                    )
+
+                        # should be annotated to use create_tag API
+                        tag = self.import_tag(spi.version)
+                        logging.info('Creating tag %s pointing to %s', tag, commit_hash)
+                        subprocess.run(
+                                'git tag %s %s' % (self.import_tag(spi.version), commit_hash),
+                                check=True,
+                                shell=True,
+                                env=self._env)
+                        return
+                    # if only one is good
+                    else:
+                        publish_parent_commit = changelog_parent_commit
+                        changelog_parent_commit = str(upload_tag.peel().id)
+                else:
+                    if changelog_parent_commit is None:
+                        changelog_parent_commit = str(upload_tag.peel().id)
+
         self.commit_import(
             publish_parent_commit,
             changelog_parent_commit,
