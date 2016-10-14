@@ -537,9 +537,6 @@ class USDGitRepository:
 
         logging.info('Tip version is %s', tip_version)
 
-        previous_changelog_version_tag = \
-            self.get_import_tag(previous_changelog_version)
-
         publish_parent_commit = None
         changelog_parent_commit = None
 
