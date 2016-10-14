@@ -564,7 +564,7 @@ class USDGitRepository:
                                  )
                 else:
                     publish_parent_commit = str(publish_parent_tag.peel().id)
-                    logging.info('Overriding publish parent (tag) to %s', publish_parent_tag)
+                    logging.info('Overriding publish parent (tag) to %s', publish_parent_tag.name)
             else:
                 if parent_overrides[spi.version]['publish_parent'] == '-':
                     logging.info('Not setting publish parent as '
@@ -599,7 +599,7 @@ class USDGitRepository:
                                  )
                 else:
                     changelog_parent_commit = str(changelog_parent_tag.peel().id)
-                    logging.info('Overriding changelog parent (tag) to %s', changelog_parent_tag)
+                    logging.info('Overriding changelog parent (tag) to %s', changelog_parent_tag.name)
             else:
                 if parent_overrides[spi.version]['changelog_parent'] == '-':
                     logging.info('Not setting changelog parent as '
