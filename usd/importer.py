@@ -141,7 +141,7 @@ class USDGitRepository:
         if ref is not None:
             try:
                 cp = subprocess.run(
-                    'git show %s:debian/changelog |  dpkg-parsechangelog -l- -n1 -SVersion' % ref,
+                    'git show %s:debian/changelog | dpkg-parsechangelog -l- -n1 -SVersion' % ref,
                     stdout=subprocess.PIPE,
                     stderr=subprocess.DEVNULL,
                     universal_newlines=True,
