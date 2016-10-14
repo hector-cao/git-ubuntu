@@ -156,18 +156,38 @@ class USDGitRepository:
                 last_version = cp.stdout.strip()
             except subprocess.CalledProcessError:
                 try:
-                    cp = self.run_command_in_patched_tree(ref,
-                                                          patch_overrides,
-                                                          'dpkg-parsechangelog -n1 -SVersion'
-                                                         )
+                    cp = subprocess.run(
+                        'git show %s:debian/changelog | grep -m1 \'^\S\' | sed \'s/.*(\(.*\)).*/\1/\'' % ref,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.DEVNULL,
+                        universal_newlines=True,
+                        check=True,
+                        shell=True,
+                        env=self._env)
                     current_version = cp.stdout.strip()
-                    cp = self.run_command_in_patched_tree(ref,
-                                                          patch_overrides,
-                                                          'dpkg-parsechangelog -n1 -o1 -SVersion'
-                                                         )
+                    cp = subprocess.run(
+                        'git show %s:debian/changelog | grep -m1 \'^\S\' | tail -1 | sed \'s/.*(\(.*\)).*/\1/\'' % ref,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.DEVNULL,
+                        universal_newlines=True,
+                        check=True,
+                        shell=True,
+                        env=self._env)
                     last_version = cp.stdout.strip()
-                except:
-                    logging.exception('Cannot get changelog versions')
+                except subprocess.CalledProcessError:
+                    try:
+                        cp = self.run_command_in_patched_tree(ref,
+                                                              patch_overrides,
+                                                              'dpkg-parsechangelog -n1 -SVersion'
+                                                             )
+                        current_version = cp.stdout.strip()
+                        cp = self.run_command_in_patched_tree(ref,
+                                                              patch_overrides,
+                                                              'dpkg-parsechangelog -n1 -o1 -SVersion'
+                                                             )
+                        last_version = cp.stdout.strip()
+                    except:
+                        logging.exception('Cannot get changelog versions')
 
         return (current_version, last_version)
 
@@ -237,30 +257,67 @@ class USDGitRepository:
                    abbreviated_size=0
                                         )
 
-    def get_commit_authorship(self, ref):
-        cp = subprocess.run(
-            'git show %s:debian/changelog | dpkg-parsechangelog -l- -SMaintainer' % ref,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            universal_newlines=True,
-            check=True,
-            shell=True,
-            env=self._env)
-        author = cp.stdout.strip()
+    def get_commit_authorship(self, ref, patch_overrides):
+        try:
+            cp = subprocess.run(
+                'git show %s:debian/changelog | dpkg-parsechangelog -l- -SMaintainer' % ref,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                universal_newlines=True,
+                check=True,
+                shell=True,
+                env=self._env)
+            author = cp.stdout.strip()
+            cp = subprocess.run(
+                'git show %s:debian/changelog | dpkg-parsechangelog -l- -SDate' % ref,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                universal_newlines=True,
+                check=True,
+                shell=True,
+                env=self._env)
+            date = cp.stdout.strip()
+        except subprocess.CalledProcessError:
+            try:
+                cp = subprocess.run(
+                    'git show %s:debian/changelog | grep -m1 \'^--\' | sed \'s/ -- \(.*\)  .*/\1/\'' % ref,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,
+                    universal_newlines=True,
+                    check=True,
+                    shell=True,
+                    env=self._env)
+                author = cp.stdout.strip()
+                cp = subprocess.run(
+                    'git show %s:debian/changelog | grep -m1 \'^--\' | sed \'s/ -- \(.*\)  \(.*\)/\2/\'' % ref,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,
+                    universal_newlines=True,
+                    check=True,
+                    shell=True,
+                    env=self._env)
+                date = cp.stdout.strip()
+            except subprocess.CalledProcessError:
+                try:
+                    cp = self.run_command_in_patched_tree(ref,
+                                                          patch_overrides,
+                                                          'dpkg-parsechangelog -SMaintainer'
+                                                         )
+                    author = cp.stdout.strip()
+                    cp = self.run_command_in_patched_tree(ref,
+                                                          patch_overrides,
+                                                          'dpkg-parsechangelog -SMaintainer'
+                                                         )
+                    date = cp.stdout.strip()
+                except:
+                    logging.error('Cannot get commit authorship for %s' % ref)
+                    sys.exit(1)
+
         m = re.match(r'(?P<name>.*) <(?P<email>.*)>', author)
-        cp = subprocess.run(
-            'git show %s:debian/changelog | dpkg-parsechangelog -l- -SDate' % ref,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            universal_newlines=True,
-            check=True,
-            shell=True,
-            env=self._env)
-        date = cp.stdout.strip()
         return (m.group('name'), m.group('email'), date)
 
-    def get_commit_environment(self, ref, spi):
-        author_name, author_email, author_date = self.get_commit_authorship(ref)
+    def get_commit_environment(self, ref, spi, patch_overrides):
+        author_name, author_email, author_date = self.get_commit_authorship(ref, patch_overrides)
         if spi.date_published is None:
             # XXX: is this a good fallback?
             committer_date = author_date
@@ -367,7 +424,7 @@ class USDGitRepository:
         if changelog_parent_commit is not None:
             commit_tree += ['-p', changelog_parent_commit]
         commit_env = self._env
-        commit_env.update(self.get_commit_environment(tree_hash, spi))
+        commit_env.update(self.get_commit_environment(tree_hash, spi, patch_overrides))
         cp = subprocess.run(
                     commit_tree,
                     stdout=subprocess.PIPE,
@@ -414,16 +471,27 @@ class USDGitRepository:
                 )
         except subprocess.CalledProcessError:
             try:
-                cp = self.run_command_in_patched_tree(treeish,
-                                                      patch_overrides,
-                                                      'dpkg-parsechangelog --format rfc822 -SVersion --all'
-                                                     )
-            except:
-                logging.error(
-                    'Unable to parse %s:debian/changelog' %
-                    treeish
-                    )
-                sys.exit(1)
+                cp = subprocess.run(
+                     'git show %s:debian/changelog | grep \'^\S\' | sed \'s/.*(\(.*\)).*/\1/\'' % treeish,
+                     stdout=subprocess.PIPE,
+                     stderr=subprocess.DEVNULL,
+                     universal_newlines=True,
+                     check=True,
+                     shell=True,
+                     env=self._env
+                     )
+            except subprocess.CalledProcessError:
+                try:
+                    cp = self.run_command_in_patched_tree(treeish,
+                                                          patch_overrides,
+                                                          'dpkg-parsechangelog --format rfc822 -SVersion --all'
+                                                         )
+                except:
+                    logging.error(
+                        'Unable to parse %s:debian/changelog' %
+                        treeish
+                        )
+                    sys.exit(1)
         versions = list()
         for version in cp.stdout.splitlines():
             version = version.strip()
