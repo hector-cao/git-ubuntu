@@ -70,7 +70,6 @@ class USDGitRepository:
             self._local_dir = local_dir
 
         fetch_url = "git://%s" % (remote_url)
-        push_url = "git+ssh://%s@%s" % (user, remote_url)
 
         logging.info('Cloning %s at %s', fetch_url, self._local_dir)
 
@@ -91,36 +90,20 @@ class USDGitRepository:
         self._env['GIT_DIR'] = self._local_repo.path
         self._env['GIT_WORK_TREE'] = self._local_repo.workdir
 
-        remote_name = '%s-%s' % (owner, pkgname)
+        self._remote_name = '%s-%s' % (owner, pkgname)
 
+        # namespaces
+        # user
+        # origin
+        # importer
+        # git fetch will mirror origin to importer
         try:
-            self._local_repo.remotes.set_url(remote_name, fetch_url)
-        except KeyError:
-            self._local_repo.remotes.create(
-                remote_name,
-                fetch_url)
-
-        self._local_repo.remotes.set_push_url(remote_name, push_url)
-        self._local_repo.remotes.add_fetch(remote_name,
-                                           '+refs/heads/*:refs/remotes/%s/*' % remote_name
-                                          )
-        self._target_remote = self._local_repo.remotes[remote_name]
-
-        try:
-            subprocess.run('git fetch -q %s' % remote_name,
+            subprocess.run('git fetch -q %s +refs/heads/*:refs/heads/importer/*' % fetch_url,
+                           check=True,
                            shell=True,
                            env=self._env
                           )
-            for branch in self._local_repo.listall_branches(pygit2.GIT_BRANCH_REMOTE):
-                if not branch.startswith(remote_name):
-                    continue
-                orig_prefix = '%s/' % remote_name
-                _, prefix, local_head_name = branch.partition(orig_prefix)
-                assert prefix == orig_prefix
-                # ensure local heads exist, tracking remotes if they are
-                # being freshly created
-                self.get_or_create_head(local_head_name, self._local_repo.lookup_branch(branch, pygit2.GIT_BRANCH_REMOTE))
-        except pygit2.GitError:
+        except subprocess.CalledProcessError:
             logging.warning('No objects found in remote %s', fetch_url)
 
     @property
@@ -131,19 +114,23 @@ class USDGitRepository:
     def local_repo(self):
         return self._local_repo
 
-    @property
-    def target_remote(self):
-        return self._target_remote
-
     def garbage_collect(self):
         subprocess.run('git gc', shell=True, env=self._env)
 
-    def push(self):
-        subprocess.run('git push --all %s' % self._target_remote.name,
+    def push(self, remote_url, user):
+        push_url = "git+ssh://%s@%s" % (user, remote_url)
+        logging.info('Pushing branches')
+        subprocess.run('git push -q %s refs/heads/importer/*:refs/heads/*' % push_url,
                        shell=True,
                        env=self._env
                       )
-        subprocess.run('git push --tags %s' % self._target_remote.name,
+        logging.info('Pushing upload tags')
+        subprocess.run('git push -q %s refs/tags/upload/*:refs/tags/upload/*' % push_url,
+                       shell=True,
+                       env=self._env
+                      )
+        logging.info('Pushing import tags')
+        subprocess.run('git push -q %s refs/tags/import/*:refs/tags/import/*' % push_url,
                        shell=True,
                        env=self._env
                       )
@@ -188,12 +175,13 @@ class USDGitRepository:
 
         return (current_version, last_version)
 
-    def get_heads_and_versions(self, head_prefix=None):
+    def get_imported_heads_and_versions(self, head_prefix=None):
         versions = dict()
         for head in self._local_repo.listall_branches():
-            if (head_prefix is not None and
-                not head.startswith(head_prefix)
-               ):
+            prefix = 'importer'
+            if head_prefix is not None:
+                prefix = '%s/%s' % (prefix, head_prefix)
+            if not head.startswith(prefix):
                 continue
             versions[head] = dict()
             versions[head]['head'] = self._local_repo.lookup_branch(head)
@@ -211,10 +199,11 @@ class USDGitRepository:
             return self._local_repo.lookup_branch(name)
         return None
 
-    def get_or_create_head(self, local_head_name, remote_branch):
-        if local_head_name in self._local_repo.listall_branches():
-            return self._local_repo.lookup_branch(local_head_name)
-        return self._local_repo.create_branch(local_head_name, remote_branch.peel())
+    def get_importer_head(self, name):
+        name = 'importer/%s' % name
+        if name in self._local_repo.listall_branches():
+            return self._local_repo.lookup_branch(name)
+        return None
 
     def tag_exists(self, tag):
         try:
@@ -290,6 +279,14 @@ class USDGitRepository:
                 'GIT_COMMITTER_EMAIL':'ubuntu-server@lists.ubuntu.com',
                 'GIT_COMMITTER_DATE':committer_date}
 
+    def update_importer_head_to_commit(self, head_name, commit_hash):
+        head_name = 'importer/%s' % head_name
+        if head_name not in self._local_repo.listall_branches():
+            # first commit in this series
+            self._local_repo.create_branch(head_name, self._local_repo.get(commit_hash))
+        else:
+            self._local_repo.lookup_branch(head_name).set_target(commit_hash)
+
     def update_head_to_commit(self, head_name, commit_hash):
         if head_name not in self._local_repo.listall_branches():
             # first commit in this series
@@ -325,13 +322,15 @@ class USDGitRepository:
     def commit_import(self, publish_parent_commit, changelog_parent_commit, tree_hash, head_name, spi):
         tag = None
 
+        _, _, pretty_head_name = head_name.partition('importer/')
+
         if publish_parent_commit is None and \
             changelog_parent_commit is None and \
             head_name in self._local_repo.listall_branches():
             tag = self.orphan_tag(spi.version)
         elif self.get_import_tag(spi.version) is None:
             tag = self.import_tag(spi.version)
-        commit_tree = 'git commit-tree %s -m \'Import version %s to %s\n\nImported using usd-importer.\'' % (tree_hash, spi.version, head_name)
+        commit_tree = 'git commit-tree %s -m \'Import version %s to %s\n\nImported using usd-importer.\'' % (tree_hash, spi.version, pretty_head_name)
         if publish_parent_commit is not None:
             commit_tree += ' -p %s' % publish_parent_commit
         if changelog_parent_commit is not None:
@@ -351,7 +350,7 @@ class USDGitRepository:
         self.update_head_to_commit(head_name, commit_hash)
 
         logging.info('Committed import of %s as %s in %s',
-                     spi.version, commit_hash, head_name
+                     spi.version, commit_hash, pretty_head_name
                     )
 
         if tag is not None:
@@ -486,10 +485,10 @@ class USDGitRepository:
     # imports a package based upon source package information
     def import_spi(self, spi, parent_overrides, patch_overrides):
         srcpkg = spi.archive_srcpkg
-        head_name = spi.head_name
+        _, _, pretty_head_name = spi.head_name.partition('importer/')
 
-        print('Importing %s to %s' % (spi.version, head_name))
-        tip_head = self.get_head(head_name)
+        print('Importing %s to %s' % (spi.version, pretty_head_name))
+        tip_head = self.get_head(spi.head_name)
 
         for i in range(3):
             try:
@@ -541,7 +540,7 @@ class USDGitRepository:
                     import_tree_hash, str(tip_head.peel().id)
                 ):
                 logging.warn('%s is identical to %s',
-                             head_name, spi.version
+                             pretty_head_name, spi.version
                             )
                 return
             tip_version, _ = self.get_changelog_versions_from_treeish(str(tip_head.peel().id), patch_overrides)
@@ -645,7 +644,7 @@ class USDGitRepository:
 
             if self.version_compare(str(srcpkg.version), tip_version) <= 0:
                 logging.warn('Version to import (%s) is before %s tip (%s)',
-                              spi.version, head_name, tip_version
+                              spi.version, pretty_head_name, tip_version
                              )
 
             # Walk changelog backwards until we find an imported version
@@ -732,10 +731,10 @@ class USDGitRepository:
                     if changelog_parent_commit is None:
                         commit_hash = str(upload_tag.peel().id)
 
-                        self.update_head_to_commit(head_name, commit_hash)
+                        self.update_head_to_commit(spi.head_name, commit_hash)
 
                         logging.info('Committed import of %s as %s in %s',
-                                     spi.version, str(upload_tag.peel().id), head_name
+                                     spi.version, str(upload_tag.peel().id), pretty_head_name
                                     )
 
                         # should be annotated to use create_tag API
@@ -759,7 +758,7 @@ class USDGitRepository:
             publish_parent_commit,
             changelog_parent_commit,
             import_tree_hash,
-            head_name,
+            spi.head_name,
             spi
             )
 
@@ -818,12 +817,12 @@ class USDSourcePackageInformation:
     @property
     def head_name(self):
         if self._spphr.pocket.lower() == 'release':
-            head_name = '%s/%s' % (
+            head_name = 'importer/%s/%s' % (
             self.distribution.name.lower(),
             self.series.name.lower(),
             )
         else:
-            head_name = '%s/%s-%s' % (
+            head_name = 'importer/%s/%s-%s' % (
             self.distribution.name.lower(),
             self.series.name.lower(),
             self.pocket.lower()
@@ -836,13 +835,13 @@ class USDSourcePackageInformation:
             return None
         if self.pocket.lower() == 'release':
             # release pockets descend from prior series
-            head_name = '%s/%s' % (
+            head_name = 'importer/%s/%s' % (
             self.distribution.name.lower(),
             self.parent_series.name.lower()
             )
         else:
             # non-release pockets descend from release
-            head_name = '%s/%s' % (
+            head_name = 'importer/%s/%s' % (
             self.distribution.name.lower(),
             self.series.name.lower()
             )
@@ -1086,17 +1085,19 @@ def main():
     debian_source_information = USDSourceInformation('debian', pkgname)
     ubuntu_source_information = USDSourceInformation('ubuntu', pkgname)
 
-    debian_head_versions = local_repo.get_heads_and_versions('debian')
+    debian_head_versions = local_repo.get_imported_heads_and_versions('debian')
     for head_name in sorted(debian_head_versions):
-        logging.info('Last %s version is %s',
-            head_name,
+        _, _, pretty_head_name = head_name.partition('importer/')
+        logging.info('Last imported %s version is %s',
+            pretty_head_name,
             debian_head_versions[head_name]['version']
             )
 
-    ubuntu_head_versions = local_repo.get_heads_and_versions('ubuntu')
+    ubuntu_head_versions = local_repo.get_imported_heads_and_versions('ubuntu')
     for head_name in sorted(ubuntu_head_versions):
-        logging.info('Last %s version is %s',
-            head_name,
+        _, _, pretty_head_name = head_name.partition('importer/')
+        logging.info('Last imported %s version is %s',
+            pretty_head_name,
             ubuntu_head_versions[head_name]['version']
             )
 
@@ -1124,10 +1125,10 @@ def main():
         sys.exit(1)
 
     devel_series = ubuntu_source_information.current_series_name
-    devel_head = local_repo.get_head('ubuntu/%s-proposed' % devel_series)
+    devel_head = local_repo.get_importer_head('ubuntu/%s-proposed' % devel_series)
     if devel_head is None:
-        devel_head = local_repo.get_head('ubuntu/%s' % devel_series)
-    local_repo.update_head_to_commit("ubuntu/devel",
+        devel_head = local_repo.get_importer_head('ubuntu/%s' % devel_series)
+    local_repo.update_importer_head_to_commit("ubuntu/devel",
                                      str(devel_head.peel().id))
 
     os.chdir(oldcwd)
@@ -1137,4 +1138,4 @@ def main():
     if no_push:
         print('Not pushing to remote as specified')
     else:
-        local_repo.push()
+        local_repo.push(remote_url, user)
