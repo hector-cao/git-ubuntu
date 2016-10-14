@@ -323,7 +323,45 @@ class USDGitRepository:
             tag = self.orphan_tag(spi.version)
         elif self.get_import_tag(spi.version) is None:
             tag = self.import_tag(spi.version)
-        commit_tree = ['git', 'commit-tree', tree_hash, '-m', 'Import version %s to %s\n\nImported using usd-importer.' % (spi.version, pretty_head_name)]
+        raw_changelog_entry = ''
+        if changelog_parent_commit is not None:
+            cp = subprocess.run(
+                        ['git', 'diff-tree', '-p', changelog_parent_commit, tree_hash, '--', 'debian/changelog'],
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.DEVNULL,
+                        universal_newlines=True,
+                        check=True,
+                        env=self._env
+                        )
+            raw_changelog_entry = cp.stdout.strip()
+        elif publish_parent_commit is not None:
+            cp = subprocess.run(
+                        ['git', 'diff-tree', '-p', publish_parent_commit, tree_hash, '--', 'debian/changelog'],
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.DEVNULL,
+                        universal_newlines=True,
+                        check=True,
+                        env=self._env
+                        )
+            raw_changelog_entry = cp.stdout.strip()
+        changelog_entry = ''
+        changelog_prefix = ''
+        newest_entry_found = False
+        for line in raw_changelog_entry.split('\n'):
+            if not line.startswith('+'):
+                # in case there are stray changelog changes, just take
+                # the first complete section of changelog additions
+                if newest_entry_found:
+                    break
+                continue
+            newest_entry_found = True
+            line = re.sub('^[+]', '', line)
+            if not line.startswith('  '):
+                continue
+            changelog_entry += '%s\n' % line
+        if len(changelog_entry) > 0:
+            changelog_prefix = '\n\nNew changelog entries:\n'
+        commit_tree = ['git', 'commit-tree', tree_hash, '-m', 'Import version %s to %s\n\nImported using usd-importer.%s%s' % (spi.version, pretty_head_name, changelog_prefix, changelog_entry)]
         if publish_parent_commit is not None:
             commit_tree += ['-p', publish_parent_commit]
         if changelog_parent_commit is not None:
