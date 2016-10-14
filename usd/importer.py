@@ -98,9 +98,8 @@ class USDGitRepository:
         # importer
         # git fetch will mirror origin to importer
         try:
-            subprocess.run('git fetch -q %s +refs/heads/*:refs/heads/importer/*' % fetch_url,
+            subprocess.run(['git', 'fetch', '-q', fetch_url, '+refs/heads/*:refs/heads/importer/*'],
                            check=True,
-                           shell=True,
                            env=self._env
                           )
         except subprocess.CalledProcessError:
@@ -115,23 +114,20 @@ class USDGitRepository:
         return self._local_repo
 
     def garbage_collect(self):
-        subprocess.run('git gc', shell=True, env=self._env)
+        subprocess.run(['git', 'gc'], env=self._env)
 
     def push(self, remote_url, user):
         push_url = "git+ssh://%s@%s" % (user, remote_url)
         logging.info('Pushing branches')
-        subprocess.run('git push -q %s refs/heads/importer/*:refs/heads/*' % push_url,
-                       shell=True,
+        subprocess.run(['git', 'push', '-q', push_url, 'refs/heads/importer/*:refs/heads/*'],
                        env=self._env
                       )
         logging.info('Pushing upload tags')
-        subprocess.run('git push -q %s refs/tags/upload/*:refs/tags/upload/*' % push_url,
-                       shell=True,
+        subprocess.run(['git', 'push', '-q', push_url, 'refs/tags/upload/*:refs/tags/upload/*'],
                        env=self._env
                       )
         logging.info('Pushing import tags')
-        subprocess.run('git push -q %s refs/tags/import/*:refs/tags/import/*' % push_url,
-                       shell=True,
+        subprocess.run(['git', 'push', '-q', push_url, 'refs/tags/import/*:refs/tags/import/*'],
                        env=self._env
                       )
 
@@ -298,25 +294,22 @@ class USDGitRepository:
         # in case a local patch was applied as a fixup, reset the
         # working tree
         subprocess.run(
-             'git checkout --orphan master',
+             ['git', 'checkout', '--orphan', 'master'],
              stdout=subprocess.DEVNULL,
              stderr=subprocess.DEVNULL,
              check=True,
-             shell=True,
              env=self._env)
         subprocess.run(
-             'git reset --hard',
+             ['git', 'reset', '--hard'],
              stdout=subprocess.DEVNULL,
              stderr=subprocess.DEVNULL,
              check=True,
-             shell=True,
              env=self._env)
         subprocess.run(
-             'git clean -f -d',
+             ['git', 'clean', '-f', '-d'],
              stdout=subprocess.DEVNULL,
              stderr=subprocess.DEVNULL,
              check=True,
-             shell=True,
              env=self._env)
 
     def commit_import(self, publish_parent_commit, changelog_parent_commit, tree_hash, head_name, spi):
@@ -330,11 +323,11 @@ class USDGitRepository:
             tag = self.orphan_tag(spi.version)
         elif self.get_import_tag(spi.version) is None:
             tag = self.import_tag(spi.version)
-        commit_tree = 'git commit-tree %s -m \'Import version %s to %s\n\nImported using usd-importer.\'' % (tree_hash, spi.version, pretty_head_name)
+        commit_tree = ['git', 'commit-tree', tree_hash, '-m', 'Import version %s to %s\n\nImported using usd-importer.' % (spi.version, pretty_head_name)]
         if publish_parent_commit is not None:
-            commit_tree += ' -p %s' % publish_parent_commit
+            commit_tree += ['-p', publish_parent_commit]
         if changelog_parent_commit is not None:
-            commit_tree += ' -p %s' % changelog_parent_commit
+            commit_tree += ['-p', changelog_parent_commit]
         commit_env = self._env
         commit_env.update(self.get_commit_environment(tree_hash, spi))
         cp = subprocess.run(
@@ -343,7 +336,6 @@ class USDGitRepository:
                     stderr=subprocess.DEVNULL,
                     universal_newlines=True,
                     check=True,
-                    shell=True,
                     env=commit_env
                     )
         commit_hash = cp.stdout.strip()
@@ -357,9 +349,8 @@ class USDGitRepository:
             # should be annotated to use create_tag API
             logging.info('Creating tag %s pointing to %s', tag, commit_hash)
             subprocess.run(
-                    'git tag %s %s' % (tag, commit_hash),
+                    ['git', 'tag', tag, commit_hash],
                     check=True,
-                    shell=True,
                     env=self._env)
 
     @staticmethod
@@ -502,12 +493,11 @@ class USDGitRepository:
 
         # relies on this API being present, handle error if not?
         cp = subprocess.run(
-             'git dsc-commit --tree-only %s' % srcpkg.dsc_pathname,
+             ['git', 'dsc-commit', '--tree-only', srcpkg.dsc_pathname],
              stdout=subprocess.PIPE,
              stderr=subprocess.DEVNULL,
              universal_newlines=True,
              check=True,
-             shell=True,
              env=self._env)
         import_tree_hash = cp.stdout.strip()
         logging.info('Imported version %s as tree %s',
@@ -697,12 +687,11 @@ class USDGitRepository:
                 if publish_parent_commit is not None:
                     try:
                         subprocess.run(
-                             'git merge-base --is-ancestor %s %s' % (publish_parent_commit, str(upload_tag.peel().id)),
+                             ['git', 'merge-base', '--is-ancestor', publish_parent_commit, str(upload_tag.peel().id)],
                              stdout=subprocess.PIPE,
                              stderr=subprocess.DEVNULL,
                              universal_newlines=True,
                              check=True,
-                             shell=True,
                              env=self._env)
                         print('publish parent is ancestor of upload tag')
                         publish_parent_commit = None
@@ -713,12 +702,11 @@ class USDGitRepository:
                 if changelog_parent_commit is not None:
                     try:
                         subprocess.run(
-                             'git merge-base --is-ancestor %s %s' % (changelog_parent_commit, str(upload_tag.peel().id)),
+                             ['git', 'merge-base', '--is-ancestor', changelog_parent_commit, str(upload_tag.peel().id)],
                              stdout=subprocess.PIPE,
                              stderr=subprocess.DEVNULL,
                              universal_newlines=True,
                              check=True,
-                             shell=True,
                              env=self._env)
                         print('changelog parent is ancestor of upload tag')
                         changelog_parent_commit = None
@@ -741,9 +729,8 @@ class USDGitRepository:
                         tag = self.import_tag(spi.version)
                         logging.info('Creating tag %s pointing to %s', tag, commit_hash)
                         subprocess.run(
-                                'git tag %s %s' % (self.import_tag(spi.version), commit_hash),
+                                ['git', 'tag', self.import_tag(spi.version), commit_hash],
                                 check=True,
-                                shell=True,
                                 env=self._env)
                         return
                     # if only one is good
