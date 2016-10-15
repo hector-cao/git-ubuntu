@@ -369,14 +369,14 @@ class USDGitRepository:
              check=True,
              env=self._env)
 
-    def commit_import(self, publish_parent_commit, changelog_parent_commit, tree_hash, head_name, spi):
+    def commit_import(self, publish_parent_commit, changelog_parent_commit, tree_hash, spi, patch_overrides):
         tag = None
 
-        _, _, pretty_head_name = head_name.partition('importer/')
+        _, _, pretty_head_name = spi.head_name.partition('importer/')
 
         if publish_parent_commit is None and \
             changelog_parent_commit is None and \
-            head_name in self._local_repo.listall_branches():
+            spi.head_name in self._local_repo.listall_branches():
             tag = self.orphan_tag(spi.version)
         elif self.get_import_tag(spi.version) is None:
             tag = self.import_tag(spi.version)
@@ -434,7 +434,7 @@ class USDGitRepository:
                     env=commit_env
                     )
         commit_hash = cp.stdout.strip()
-        self.update_head_to_commit(head_name, commit_hash)
+        self.update_head_to_commit(spi.head_name, commit_hash)
 
         logging.info('Committed import of %s as %s in %s',
                      spi.version, commit_hash, pretty_head_name
@@ -848,8 +848,8 @@ class USDGitRepository:
             publish_parent_commit,
             changelog_parent_commit,
             import_tree_hash,
-            spi.head_name,
-            spi
+            spi,
+            patch_overrides
             )
 
 
