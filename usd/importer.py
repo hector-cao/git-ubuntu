@@ -376,7 +376,12 @@ class USDGitRepository:
         changelog_entry = ''
         changelog_prefix = ''
         newest_entry_found = False
+        i = 0
         for line in raw_changelog_entry.split('\n'):
+            # skip the header lines
+            if i < 4:
+                i += 1
+                continue
             if not line.startswith('+'):
                 # in case there are stray changelog changes, just take
                 # the first complete section of changelog additions
