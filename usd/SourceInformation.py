@@ -1,0 +1,182 @@
+import logging
+import sys
+try:
+    pkg = 'python3-launchpadlib'
+    from launchpadlib.launchpad import Launchpad
+    pkg = 'python3-ubuntutools'
+    from ubuntutools.archive import UbuntuSourcePackage, DebianSourcePackage
+except ImportError:
+    logging.error('Is %s installed?', pkg)
+    sys.exit(1)
+
+
+class USDSourcePackageInformation:
+    def __init__(self, spphr):
+        self._spphr = spphr
+        self._pkgname = self.spphr.source_package_name
+        self._version = self.spphr.source_package_version
+
+        if self.distribution.name.lower() == 'ubuntu':
+            func = UbuntuSourcePackage
+        else:
+            func = DebianSourcePackage
+
+        self._archive_srcpkg = func(package=self._pkgname,
+                                    version=self._version,
+                                    quiet=True)
+
+    @property
+    def spphr(self):
+        return self._spphr
+
+    @property
+    def version(self):
+        return self._version
+
+    @property
+    def name(self):
+        return self._pkgname
+
+    @property
+    def archive_srcpkg(self):
+        return self._archive_srcpkg
+
+    @property
+    def series(self):
+        return self._spphr.distro_series
+
+    @property
+    def parent_series(self):
+        return self._spphr.distro_series.previous_series
+
+    @property
+    def distribution(self):
+        return self._spphr.distro_series.distribution
+
+    @property
+    def date_published(self):
+        return self._spphr.date_published
+
+    @property
+    def pocket(self):
+        return self._spphr.pocket
+
+    @property
+    def head_name(self):
+        if self._spphr.pocket.lower() == 'release':
+            head_name = 'importer/%s/%s' % (
+            self.distribution.name.lower(),
+            self.series.name.lower(),
+            )
+        else:
+            head_name = 'importer/%s/%s-%s' % (
+            self.distribution.name.lower(),
+            self.series.name.lower(),
+            self.pocket.lower()
+            )
+        return head_name
+
+    @property
+    def parent_head_name(self):
+        if self.parent_series == None:
+            return None
+        if self.pocket.lower() == 'release':
+            # release pockets descend from prior series
+            head_name = 'importer/%s/%s' % (
+            self.distribution.name.lower(),
+            self.parent_series.name.lower()
+            )
+        else:
+            # non-release pockets descend from release
+            head_name = 'importer/%s/%s' % (
+            self.distribution.name.lower(),
+            self.series.name.lower()
+            )
+        return head_name
+
+
+class NoPublicationHistoryException(Exception):
+    pass
+
+
+# An abstraction of an information source about source packages
+class USDSourceInformation:
+    launchpad = Launchpad.login_anonymously('usd-importer', 'production', version='devel')
+    def __init__(self, dist_name, pkgname):
+        self.dist = self.launchpad.distributions[dist_name]
+        self.pkgname = pkgname
+
+    @staticmethod
+    def _head_version_is_equal(head_versions, spi):
+        try:
+            if (head_versions[spi.head_name]['version'] == spi.version and
+                (spi.date_published is None or
+                 int(spi.date_published.timestamp()) == head_versions[spi.head_name]['head'].peel().commit_time)
+                ):
+                 return True
+            return False
+        except KeyError:
+            return False
+
+    @property
+    def current_series_name(self):
+        return self.dist.current_series.name
+
+    def launchpad_versions_published_after(self, head_versions):
+        args = {
+                'exact_match':True,
+                'source_name':self.pkgname,
+                'order_by_date':True,
+               }
+
+        # we have the date of the commit too, so we can double-check
+        # that it matches
+        # iterate from the newest to oldest publish
+        # if published version is != corresponding head's version
+        #     save off publish
+        # once we see the first version matching exactly a head, we
+        # assume that all prior versions have been imported/uploaded and
+        # so we start the following loop from there
+        # this favors (performance-wise) updating an existing tree, but
+        # that's the expected use-case.
+
+        # do not do a sanity check on versions less than the head
+        # versions, as there are cases (clamav 0.91.2-3ubuntu2.2~feisty1
+        # in feisty-backports of a 'next' version being prior in the
+        # ordering)
+        spph = self.dist.main_archive.getPublishedSources(**args)
+        # Sanity check that the passed in srcpkg name has a publication
+        # history
+        if len(spph) == 0:
+            raise NoPublicationHistoryException
+        if len(head_versions) > 0:
+            _spph = list()
+            for spphr in spph:
+                spi = USDSourcePackageInformation(spphr)
+                if self._head_version_is_equal(head_versions, spi):
+                    break
+                _spph.append(spphr)
+            spph = _spph
+        spph_iter = reversed(spph)
+
+        seen_versions = list()
+        for srcpkg in spph_iter:
+            # skip carried forward versions between series/pocket
+            if (
+                srcpkg.source_package_version,
+                srcpkg.distro_series,
+                srcpkg.pocket,
+                srcpkg.date_published
+               ) \
+                 in seen_versions:
+                continue
+            seen_versions.append(
+                (
+                srcpkg.source_package_version,
+                srcpkg.distro_series,
+                srcpkg.pocket,
+                srcpkg.date_published
+                )
+               )
+            yield USDSourcePackageInformation(srcpkg)
+        raise StopIteration
