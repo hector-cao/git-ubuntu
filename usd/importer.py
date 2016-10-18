@@ -35,6 +35,7 @@ import shutil
 import sys
 from usd.GitRepository import USDGitRepository
 from usd.SourceInformation import USDSourceInformation, NoPublicationHistoryException
+from usd.version import VERSION
 try:
     pkg = 'python3-debian'
     import debian
@@ -227,6 +228,8 @@ def main():
 
     if args.verbose:
         logging.basicConfig(level=logging.DEBUG)
+
+    logging.info('Ubuntu Server Team importer v%s' % VERSION)
 
     parent_overrides = parse_parentfile(pkgname,
                                         os.path.abspath(args.parentfile)
