@@ -188,7 +188,7 @@ class USDGitRepository:
                 continue
             versions[head] = dict()
             versions[head]['head'] = self._local_repo.lookup_branch(head)
-            import_tag = self.tag_exists(self.nearest_import_tag(str(versions[head]['head'].peel().id)))
+            import_tag = self.get_tag_reference(self.nearest_import_tag(str(versions[head]['head'].peel().id)))
             versions[head]['version'], _ = self.get_changelog_versions_from_treeish(str(import_tag.peel().id))
         return versions
 
@@ -200,7 +200,8 @@ class USDGitRepository:
     def get_head_by_name(self, name):
         return self._local_repo.lookup_branch(name)
 
-    def tag_exists(self, tag):
+    def get_tag_reference(self, tag):
+        """Return the tag object if it exists in the repository"""
         try:
             return self._local_repo.lookup_reference('refs/tags/%s' % tag)
         except (KeyError, ValueError):
@@ -224,10 +225,10 @@ class USDGitRepository:
         return 'orphan/%s' % USDGitRepository.git_dsc_commit_tag(version)
 
     def get_import_tag(self, version):
-        return self.tag_exists(self.import_tag(version))
+        return self.get_tag_reference(self.import_tag(version))
 
     def get_upload_tag(self, version):
-        return self.tag_exists(self.upload_tag(version))
+        return self.get_tag_reference(self.upload_tag(version))
 
     def nearest_import_tag(self, commit):
         return self._local_repo.describe(
@@ -676,8 +677,8 @@ class USDGitRepository:
         # check if the version to import has already been uploaded to
         # this head -- we leverage the above code to perform a 'dry-run'
         # of the import tree, to obtain the (up to) two parents
-        upload_tag = self.tag_exists(self.upload_tag(spi.version))
-        import_tag = self.tag_exists(self.import_tag(spi.version))
+        upload_tag = self.get_upload_tag(spi.version)
+        import_tag = self.get_import_tag(spi.version)
         if upload_tag and not import_tag:
             if str(upload_tag.peel().tree.id) != import_tree_hash:
                 logging.warn('Found upload tag %s, '
