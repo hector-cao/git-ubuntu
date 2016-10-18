@@ -197,7 +197,7 @@ class USDGitRepository:
             return False
         return len(self._local_repo.diff(self._local_repo.get(treeish1), self._local_repo.get(treeish2))) == 0
 
-    def get_head(self, name):
+    def get_head_by_name(self, name):
         if name in self._local_repo.listall_branches():
             return self._local_repo.lookup_branch(name)
         return None
@@ -504,7 +504,7 @@ class USDGitRepository:
         _, _, pretty_head_name = spi.head_name.partition('importer/')
 
         print('Importing %s to %s' % (spi.version, pretty_head_name))
-        tip_head = self.get_head(spi.head_name)
+        tip_head = self.get_head_by_name(spi.head_name)
 
         for i in range(3):
             try:
@@ -643,7 +643,7 @@ class USDGitRepository:
             # Get parent from publishing history (which is the last
             # published version in the corresponding series)
             if tip_head is None:
-                 parent_head = self.get_head(spi.parent_head_name)
+                 parent_head = self.get_head_by_name(spi.parent_head_name)
                  if parent_head is not None:
                      logging.info('Publishing parent (tag) is %s',
                          self.nearest_import_tag(str(parent_head.peel().id))
