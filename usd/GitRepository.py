@@ -341,7 +341,7 @@ class USDGitRepository:
             changelog_entry_found = True
         return changelog_entry
 
-    def commit_import(self, publish_parent_commit, changelog_parent_commit, tree_hash, spi, patch_overrides):
+    def commit_import(self, spi, tree_hash, publish_parent_commit, changelog_parent_commit, patch_overrides):
         tag = None
 
         _, _, pretty_head_name = spi.head_name.partition('importer/')
@@ -752,9 +752,9 @@ class USDGitRepository:
                         changelog_parent_commit = str(upload_tag.peel().id)
 
         self.commit_import(
+            spi,
+            import_tree_hash,
             publish_parent_commit,
             changelog_parent_commit,
-            import_tree_hash,
-            spi,
             patch_overrides
             )
