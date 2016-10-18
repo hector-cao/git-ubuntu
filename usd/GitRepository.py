@@ -198,9 +198,7 @@ class USDGitRepository:
         return len(self._local_repo.diff(self._local_repo.get(treeish1), self._local_repo.get(treeish2))) == 0
 
     def get_head_by_name(self, name):
-        if name in self._local_repo.listall_branches():
-            return self._local_repo.lookup_branch(name)
-        return None
+        return self._local_repo.lookup_branch(name)
 
     def tag_exists(self, tag):
         try:
@@ -269,11 +267,10 @@ class USDGitRepository:
                 'GIT_COMMITTER_DATE':committer_date}
 
     def update_head_to_commit(self, head_name, commit_hash):
-        if head_name not in self._local_repo.listall_branches():
-            # first commit in this series
-            self._local_repo.create_branch(head_name, self._local_repo.get(commit_hash))
-        else:
+        try:
             self._local_repo.lookup_branch(head_name).set_target(commit_hash)
+        except AttributeError:
+            self._local_repo.create_branch(head_name, self._local_repo.get(commit_hash))
 
     def clean_repository_state(self):
         # in case a local patch was applied as a fixup, reset the
