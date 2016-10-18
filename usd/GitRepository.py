@@ -328,8 +328,7 @@ class USDGitRepository:
                         )
             raw_changelog_entry = cp.stdout.strip()
         changelog_entry = ''
-        changelog_prefix = ''
-        newest_entry_found = False
+        changelog_entry_found = False
         i = 0
         for line in raw_changelog_entry.split('\n'):
             # skip the header lines
@@ -339,17 +338,17 @@ class USDGitRepository:
             if not line.startswith('+'):
                 # in case there are stray changelog changes, just take
                 # the first complete section of changelog additions
-                if newest_entry_found:
+                if changelog_entry_found:
                     break
                 continue
-            newest_entry_found = True
             line = re.sub('^[+]', '', line)
             if not line.startswith('  '):
                 continue
+            if not changelog_entry_found:
+                changelog_entry = '\n\nNew changelog entries:\n'
             changelog_entry += '%s\n' % line
-        if len(changelog_entry) > 0:
-            changelog_prefix = '\n\nNew changelog entries:\n'
-        commit_tree = ['git', 'commit-tree', tree_hash, '-m', 'Import version %s to %s\n\nImported using usd-importer.%s%s' % (spi.version, pretty_head_name, changelog_prefix, changelog_entry)]
+            changelog_entry_found = True
+        commit_tree = ['git', 'commit-tree', tree_hash, '-m', 'Import version %s to %s\n\nImported using usd-importer.%s' % (spi.version, pretty_head_name, changelog_entry)]
         if publish_parent_commit is not None:
             commit_tree += ['-p', publish_parent_commit]
         if changelog_parent_commit is not None:
