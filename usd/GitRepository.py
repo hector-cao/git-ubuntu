@@ -85,10 +85,11 @@ class USDGitRepository:
         except FileExistsError:
             pass
 
-        self._local_repo = pygit2.init_repository(local_repo_dir,
-                                   flags=pygit2.GIT_REPOSITORY_INIT_NO_DOTGIT_DIR,
-                                   workdir_path=local_repo_wdir
-                                  )
+        self._local_repo = pygit2.init_repository(
+                               local_repo_dir,
+                               flags=pygit2.GIT_REPOSITORY_INIT_NO_DOTGIT_DIR,
+                               workdir_path=local_repo_wdir
+                                                 )
 
         self._env = os.environ.copy()
         self._env['GIT_DIR'] = self._local_repo.path
@@ -99,7 +100,9 @@ class USDGitRepository:
         # importer/ (local)
         # fetch will mirror origin to importer, grabbing tags as needed
         try:
-            subprocess.run(['git', 'fetch', '-q', fetch_url, '+refs/heads/*:refs/heads/importer/*'],
+            subprocess.run(['git', 'fetch', '-q', fetch_url,
+                            '+refs/heads/*:refs/heads/importer/*'
+                           ],
                            check=True,
                            env=self._env
                           )
@@ -127,15 +130,21 @@ class USDGitRepository:
         # Namespace changes back:
         # importer/ (local)
         # '' (Launchpad)
-        subprocess.run(['git', 'push', '-q', push_url, 'refs/heads/importer/*:refs/heads/*'],
+        subprocess.run(['git', 'push', '-q', push_url,
+                        'refs/heads/importer/*:refs/heads/*'
+                       ],
                        env=self._env
                       )
         logging.info('Pushing upload tags')
-        subprocess.run(['git', 'push', '-q', push_url, 'refs/tags/upload/*:refs/tags/upload/*'],
+        subprocess.run(['git', 'push', '-q', push_url,
+                        'refs/tags/upload/*:refs/tags/upload/*'
+                       ],
                        env=self._env
                       )
         logging.info('Pushing import tags')
-        subprocess.run(['git', 'push', '-q', push_url, 'refs/tags/import/*:refs/tags/import/*'],
+        subprocess.run(['git', 'push', '-q', push_url,
+                        'refs/tags/import/*:refs/tags/import/*'
+                       ],
                        env=self._env
                       )
 
@@ -183,28 +192,35 @@ class USDGitRepository:
 
         try:
             cp = subprocess.run(
-                'git show %s:debian/changelog | dpkg-parsechangelog -l- %s' % (treeish, parse_params),
-                stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL,
-                universal_newlines=True,
-                check=True,
-                shell=True,
-                env=self._env)
+                     'git show %s:debian/changelog | dpkg-parsechangelog -l- %s' % (
+                         treeish, parse_params
+                                                                                   ),
+                     stdout=subprocess.PIPE,
+                     stderr=subprocess.DEVNULL,
+                     universal_newlines=True,
+                     check=True,
+                     shell=True,
+                     env=self._env
+                               )
         except subprocess.CalledProcessError:
             try:
                 cp = subprocess.run(
-                    'git show %s:debian/changelog | %s' % (treeish, shell_cmd),
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.DEVNULL,
-                    universal_newlines=True,
-                    check=True,
-                    shell=True,
-                    env=self._env)
+                         'git show %s:debian/changelog | %s' % (
+                             treeish, shell_cmd
+                                                               ),
+                         stdout=subprocess.PIPE,
+                         stderr=subprocess.DEVNULL,
+                         universal_newlines=True,
+                         check=True,
+                         shell=True,
+                         env=self._env
+                                   )
             except subprocess.CalledProcessError:
                 try:
-                    cp = self.run_command_in_patched_tree(treeish,
-                                                          patch_overrides,
-                                                          'dpkg-parsechangelog %s' % parse_params
+                    cp = self.run_command_in_patched_tree(
+                             treeish,
+                             patch_overrides,
+                             'dpkg-parsechangelog %s' % parse_params
                                                          )
                 except:
                     raise Exception('Unable to parse changelog')
@@ -219,9 +235,17 @@ class USDGitRepository:
         last_version = None
         if treeish is not None:
             try:
-                cp = self.parse_changelog_field_in_treeish(treeish, ChangelogField.version, patch_overrides)
+                cp = self.parse_changelog_field_in_treeish(
+                         treeish,
+                         ChangelogField.version,
+                         patch_overrides
+                                                          )
                 current_version = cp.stdout.strip()
-                cp = self.parse_changelog_field_in_treeish(treeish, ChangelogField.previous_version, patch_overrides)
+                cp = self.parse_changelog_field_in_treeish(
+                         treeish,
+                         ChangelogField.previous_version,
+                         patch_overrides
+                                                          )
                 last_version = cp.stdout.strip()
             except:
                 logging.exception('Cannot get changelog versions')
@@ -242,17 +266,30 @@ class USDGitRepository:
                 continue
             versions[head] = dict()
             versions[head]['head'] = self._local_repo.lookup_branch(head)
-            import_tag = self.get_tag_reference(self.nearest_import_tag(str(versions[head]['head'].peel().id)))
-            versions[head]['version'], _ = self.get_changelog_versions_from_treeish(str(import_tag.peel().id))
+            import_tag = self.get_tag_reference(
+                             self.nearest_import_tag(
+                                 str(versions[head]['head'].peel().id)
+                                                    )
+                                               )
+            versions[head]['version'], _ = self.get_changelog_versions_from_treeish(
+                                               str(import_tag.peel().id)
+                                                                                   )
         return versions
 
     def treeishs_identical(self, treeish1, treeish2):
         if treeish1 is None or treeish2 is None:
             return False
-        return len(self._local_repo.diff(self._local_repo.get(treeish1), self._local_repo.get(treeish2))) == 0
+        return len(self._local_repo.diff(
+                       self._local_repo.get(treeish1),
+                       self._local_repo.get(treeish2)
+                                        )
+                  ) == 0
 
     def get_head_by_name(self, name):
-        return self._local_repo.lookup_branch(name)
+        try:
+            return self._local_repo.lookup_branch(name)
+        except TypeError:
+            return None
 
     def get_tag_reference(self, tag):
         """Return the tag object if it exists in the repository"""
@@ -297,9 +334,17 @@ class USDGitRepository:
     def get_commit_authorship(self, ref, patch_overrides):
         """Extract last debian/changelog entry's maintainer and date"""
         try:
-            cp = self.parse_changelog_field_in_treeish(ref, ChangelogField.maintainer, patch_overrides)
+            cp = self.parse_changelog_field_in_treeish(
+                     ref,
+                     ChangelogField.maintainer,
+                     patch_overrides
+                                                      )
             author = cp.stdout.strip()
-            cp = self.parse_changelog_field_in_treeish(ref, ChangelogField.date, patch_overrides)
+            cp = self.parse_changelog_field_in_treeish(
+                     ref,
+                     ChangelogField.date,
+                     patch_overrides
+                                                      )
             date = cp.stdout.strip()
         except:
             logging.exception('Cannot get commit authorship for %s' % ref)
@@ -313,7 +358,10 @@ class USDGitRepository:
         subprocess.* containing GIT_* variables that will force a commit
         to match values from debian/changelog.
         """
-        author_name, author_email, author_date = self.get_commit_authorship(ref, patch_overrides)
+        author_name, author_email, author_date = self.get_commit_authorship(
+                                                     ref,
+                                                     patch_overrides
+                                                                           )
         if spi.date_published is None:
             # XXX: is this a good fallback?
             committer_date = author_date
@@ -332,7 +380,9 @@ class USDGitRepository:
         try:
             self._local_repo.lookup_branch(head_name).set_target(commit_hash)
         except AttributeError:
-            self._local_repo.create_branch(head_name, self._local_repo.get(commit_hash))
+            self._local_repo.create_branch(head_name,
+                                           self._local_repo.get(commit_hash)
+                                          )
 
     def clean_repository_state(self):
         """Cleanup working tree"""
@@ -363,23 +413,27 @@ class USDGitRepository:
         raw_changelog_entry = ''
         if changelog_parent_commit is not None:
             cp = subprocess.run(
-                        ['git', 'diff-tree', '-p', changelog_parent_commit, tree_hash, '--', 'debian/changelog'],
-                        stdout=subprocess.PIPE,
-                        stderr=subprocess.DEVNULL,
-                        universal_newlines=True,
-                        check=True,
-                        env=self._env
-                        )
+                     ['git', 'diff-tree', '-p', changelog_parent_commit,
+                      tree_hash, '--', 'debian/changelog'
+                     ],
+                     stdout=subprocess.PIPE,
+                     stderr=subprocess.DEVNULL,
+                     universal_newlines=True,
+                     check=True,
+                     env=self._env
+                              )
             raw_changelog_entry = cp.stdout.strip()
         elif publish_parent_commit is not None:
             cp = subprocess.run(
-                        ['git', 'diff-tree', '-p', publish_parent_commit, tree_hash, '--', 'debian/changelog'],
-                        stdout=subprocess.PIPE,
-                        stderr=subprocess.DEVNULL,
-                        universal_newlines=True,
-                        check=True,
-                        env=self._env
-                        )
+                     ['git', 'diff-tree', '-p', publish_parent_commit,
+                      tree_hash, '--', 'debian/changelog'
+                     ],
+                     stdout=subprocess.PIPE,
+                     stderr=subprocess.DEVNULL,
+                     universal_newlines=True,
+                     check=True,
+                     env=self._env
+                              )
             raw_changelog_entry = cp.stdout.strip()
         changelog_entry = ''
         changelog_entry_found = False
@@ -434,10 +488,19 @@ class USDGitRepository:
             tag = self.import_tag(spi.version)
         changelog_entry = self.get_changelog_for_commit(
                               tree_hash,
-			      publish_parent_commit,
+                              publish_parent_commit,
                               changelog_parent_commit
                                                        )
-        commit_tree = ['git', 'commit-tree', tree_hash, '-m', 'Import version %s to %s\n\nImported using usd-importer.%s' % (spi.version, pretty_head_name, changelog_entry)]
+        commit_tree = ['git',
+                       'commit-tree',
+                       tree_hash,
+                       '-m',
+                       'Import version %s to %s\n\nImported using usd-importer.%s' % (
+                           spi.version,
+                           pretty_head_name,
+                           changelog_entry
+                                                                                     )
+                      ]
         if publish_parent_commit is not None:
             commit_tree += ['-p', publish_parent_commit]
         if changelog_parent_commit is not None:
@@ -463,9 +526,10 @@ class USDGitRepository:
             # should be annotated to use create_tag API
             logging.info('Creating tag %s pointing to %s', tag, commit_hash)
             subprocess.run(
-                    ['git', 'tag', tag, commit_hash],
-                    check=True,
-                    env=self._env)
+                ['git', 'tag', tag, commit_hash],
+                 check=True,
+                 env=self._env
+                          )
 
     @staticmethod
     def version_compare(a, b):
@@ -479,7 +543,11 @@ class USDGitRepository:
 
     def get_all_changelog_versions_from_treeish(self, treeish, patch_overrides):
         try:
-            cp = self.parse_changelog_field_in_treeish(treeish, ChangelogField.all_versions, patch_overrides)
+            cp = self.parse_changelog_field_in_treeish(
+                     treeish,
+                     ChangelogField.all_versions,
+                     patch_overrides
+                                                      )
         except:
             logging.exception('Cannot get all versions from changelog')
             sys.exit(1)
@@ -642,7 +710,10 @@ class USDGitRepository:
                              pretty_head_name, spi.version
                             )
                 return
-            tip_version, _ = self.get_changelog_versions_from_treeish(str(tip_head.peel().id), patch_overrides)
+            tip_version, _ = self.get_changelog_versions_from_treeish(
+                                 str(tip_head.peel().id),
+                                 patch_overrides
+                                                                     )
 
         logging.info('Tip version is %s', tip_version)
 
@@ -661,7 +732,10 @@ class USDGitRepository:
                 # sanity check that version from d/changelog of the
                 # tagged commit matches ours
                 parent_publish_version, _ = \
-                    self.get_changelog_versions_from_treeish(str(publish_parent_tag.peel().id), patch_overrides)
+                    self.get_changelog_versions_from_treeish(
+                        str(publish_parent_tag.peel().id),
+                        patch_overrides
+                                                            )
                 if parent_publish_version != parent_overrides[spi.version]['publish_parent']:
                     logging.error('Found a tag corresponding to '
                                   'version %s, but d/changelog '
@@ -673,7 +747,9 @@ class USDGitRepository:
                                  )
                 else:
                     publish_parent_commit = str(publish_parent_tag.peel().id)
-                    logging.info('Overriding publish parent (tag) to %s', publish_parent_tag.name)
+                    logging.info('Overriding publish parent (tag) to %s',
+                                 publish_parent_tag.name
+                                )
             else:
                 if parent_overrides[spi.version]['publish_parent'] == '-':
                     logging.info('Not setting publish parent as '
@@ -696,7 +772,10 @@ class USDGitRepository:
                 # sanity check that version from d/changelog of the
                 # tagged commit matches ours
                 parent_changelog_version, _ = \
-                    self.get_changelog_versions_from_treeish(str(changelog_parent_tag.peel().id), patch_overrides)
+                    self.get_changelog_versions_from_treeish(
+                        str(changelog_parent_tag.peel().id),
+                        patch_overrides
+                                                            )
                 if parent_changelog_version != parent_overrides[spi.version]['changelog_parent']:
                     logging.error('Found a tag corresponding to '
                                   'version %s, but d/changelog '
@@ -708,7 +787,9 @@ class USDGitRepository:
                                  )
                 else:
                     changelog_parent_commit = str(changelog_parent_tag.peel().id)
-                    logging.info('Overriding changelog parent (tag) to %s', changelog_parent_tag.name)
+                    logging.info('Overriding changelog parent (tag) to %s',
+                                 changelog_parent_tag.name
+                                )
             else:
                 if parent_overrides[spi.version]['changelog_parent'] == '-':
                     logging.info('Not setting changelog parent as '
@@ -754,7 +835,10 @@ class USDGitRepository:
                     # sanity check that version from d/changelog of the
                     # tagged parent matches ours
                     parent_changelog_version, _ = \
-                        self.get_changelog_versions_from_treeish(str(changelog_parent_tag.peel(pygit2.Tree).id), patch_overrides)
+                        self.get_changelog_versions_from_treeish(
+                            str(changelog_parent_tag.peel(pygit2.Tree).id),
+                            patch_overrides
+                                                                )
                     if parent_changelog_version != version:
                         logging.error('Found a tag corresponding to '
                                       'version %s, but d/changelog '
@@ -796,7 +880,10 @@ class USDGitRepository:
                 if publish_parent_commit is not None:
                     try:
                         subprocess.run(
-                             ['git', 'merge-base', '--is-ancestor', publish_parent_commit, str(upload_tag.peel().id)],
+                             ['git', 'merge-base', '--is-ancestor',
+                              publish_parent_commit,
+                              str(upload_tag.peel().id)
+                             ],
                              stdout=subprocess.PIPE,
                              stderr=subprocess.DEVNULL,
                              universal_newlines=True,
@@ -810,7 +897,10 @@ class USDGitRepository:
                 if changelog_parent_commit is not None:
                     try:
                         subprocess.run(
-                             ['git', 'merge-base', '--is-ancestor', changelog_parent_commit, str(upload_tag.peel().id)],
+                             ['git', 'merge-base', '--is-ancestor',
+                              changelog_parent_commit,
+                              str(upload_tag.peel().id)
+                             ],
                              stdout=subprocess.PIPE,
                              stderr=subprocess.DEVNULL,
                              universal_newlines=True,
@@ -821,7 +911,8 @@ class USDGitRepository:
                         if e.returncode != 1:
                             raise
 
-                # if both are none, then we know the parenting is already good, tag, move head
+                # if both are none, then we know the parenting is
+                # already good, tag, move head
                 if publish_parent_commit is None:
                     if changelog_parent_commit is None:
                         commit_hash = str(upload_tag.peel().id)
@@ -829,14 +920,20 @@ class USDGitRepository:
                         self.update_head_to_commit(spi.head_name, commit_hash)
 
                         logging.info('Committed import of %s as %s in %s',
-                                     spi.version, str(upload_tag.peel().id), pretty_head_name
+                                     spi.version, str(upload_tag.peel().id),
+                                     pretty_head_name
                                     )
 
                         # should be annotated to use create_tag API
                         tag = self.import_tag(spi.version)
-                        logging.info('Creating tag %s pointing to %s', tag, commit_hash)
+                        logging.info('Creating tag %s pointing to %s',
+                                     tag, commit_hash
+                                    )
                         subprocess.run(
-                                ['git', 'tag', self.import_tag(spi.version), commit_hash],
+                                ['git', 'tag',
+                                 self.import_tag(spi.version),
+                                 commit_hash
+                                ],
                                 check=True,
                                 env=self._env)
                         return
