@@ -94,9 +94,6 @@ def parse_args():
                        )
     return parser.parse_args()
 
-def srcpkg_version_compare(x, y):
-    return debian.debian_support.version_compare(x.source_package_version, y.source_package_version)
-
 def cleanup(no_clean, local_dir):
     if not no_clean:
         shutil.rmtree(local_dir)
