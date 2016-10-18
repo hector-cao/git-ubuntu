@@ -19,11 +19,15 @@ except ImportError:
 
 
 class PatchException(Exception):
+    """Trivial exception class for source-patching errors"""
     pass
 
 
 @unique
 class ChangelogField(Enum):
+    """Trivial enum for specifying fields to extract from
+    debian/changelog
+    """
     version = 1
     previous_version = 2
     maintainer = 3
@@ -32,6 +36,26 @@ class ChangelogField(Enum):
 
 
 class USDGitRepository:
+    """A class for interacting with a xgitified repository
+
+    xgit is a shell snippet available from
+    https://code.launchpad.net/~usd-import-team/usd-importer/+git/usd-importer.
+    It does nothing more than sets up git/ to store what normally goes
+    in .git and gitwd/ to store the working directory. This allows:
+      - git objects to not affect the source tree
+      - downloading of upstream tarballs to build against without
+        affecting the working directory
+
+    This class attempts to put all branch objects it manipulates in an
+    'importer/' namespace. It also uses tags in one of three namespaces:
+    'import/' for successfully imported published versions (these are
+    created by the importer); 'upload/' for uploaded version by Ubuntu
+    developers (these are understood by the importer and are aliased by
+    import/ tags when succesfully imported); and 'orphan/' for published
+    versions for which no parents can be found (these are also created
+    by the importer).
+    """
+
     def __init__(self, local_dir, remote_url):
         if local_dir is None:
             self._local_dir = tempfile.mkdtemp()
@@ -70,11 +94,10 @@ class USDGitRepository:
         self._env['GIT_DIR'] = self._local_repo.path
         self._env['GIT_WORK_TREE'] = self._local_repo.workdir
 
-        # namespaces
-        # user
-        # origin
-        # importer
-        # git fetch will mirror origin to importer
+        # Namespace change:
+        # '' (Launchpad)
+        # importer/ (local)
+        # fetch will mirror origin to importer, grabbing tags as needed
         try:
             subprocess.run(['git', 'fetch', '-q', fetch_url, '+refs/heads/*:refs/heads/importer/*'],
                            check=True,
@@ -85,10 +108,14 @@ class USDGitRepository:
 
     @property
     def local_dir(self):
+        """Base directory of this git repository (contains git/ and
+        gitwd/)
+        """
         return self._local_dir
 
     @property
     def local_repo(self):
+        """Reference to pygit2 Repository object"""
         return self._local_repo
 
     def garbage_collect(self):
@@ -97,6 +124,9 @@ class USDGitRepository:
     def push(self, remote_url):
         push_url = "git+ssh://%s@%s" % remote_url
         logging.info('Pushing branches')
+        # Namespace changes back:
+        # importer/ (local)
+        # '' (Launchpad)
         subprocess.run(['git', 'push', '-q', push_url, 'refs/heads/importer/*:refs/heads/*'],
                        env=self._env
                       )
@@ -109,12 +139,30 @@ class USDGitRepository:
                        env=self._env
                       )
 
-    # returns a subprocess.run return value
     def parse_changelog_field_in_treeish(self, treeish, field, patch_overrides):
+        """Parse debian/changelog for specified field, using
+        dpkg-parsechangelog with fallback to shell munging
+
+        dpkg-parsechangelog is preferentially used, however there have
+        been multiple cases where historical changelogs have not been
+        parseable. Fallback to a relatively dumb shell-based parsing for
+        relevant fields in that case. If that also fails, as a last
+        resort, see if any source patches are applicable.
+
+        Arguments:
+        treeish -- SHA1 of treeish
+        field -- ChangelogField value corresponding to field to extract
+        patch_overrides -- List of dictionaries representing source
+        patch overrides. See usd.importer.parse_patchfile.
+
+        Returns:
+        A subprocess.CompletedProcess instance as returned by
+        subprocess.run
+        """
         # in each case:
-	# parse_params is what is passed on to dpkg-parsechangelog
+        # parse_params is what is passed on to dpkg-parsechangelog
         # shell_cmd is a suitable shell sequence to pipe the changelog
-        # through to achieve the same
+        # through to achieve the same if dpkg-parsechangelog fails
         if field is ChangelogField.version:
             parse_params = '-n1 -SVersion'
             shell_cmd = 'grep -m1 \'^\S\' | sed \'s/.*(\(.*\)).*/\1/\''
@@ -164,6 +212,9 @@ class USDGitRepository:
         return cp
 
     def get_changelog_versions_from_treeish(self, treeish, patch_overrides=list()):
+        """Extract current and prior versions from debian/changelog in a
+        given treeish
+        """
         current_version = None
         last_version = None
         if treeish is not None:
@@ -179,6 +230,9 @@ class USDGitRepository:
         return (current_version, last_version)
 
     def get_imported_heads_and_versions(self, head_prefix=None):
+        """Extract the last version in debian/changelog of all
+        'importer/' branches.
+        """
         versions = dict()
         for head in self._local_repo.listall_branches():
             prefix = 'importer'
@@ -209,7 +263,9 @@ class USDGitRepository:
 
     @staticmethod
     def git_dsc_commit_tag(version):
-        # taken from http://dep.debian.net/deps/dep14/
+        """Munge a version string according to taken from
+        http://dep.debian.net/deps/dep14/
+        """
         return str(version).replace('~', '_').replace(':', '%')
 
     @staticmethod
@@ -239,6 +295,7 @@ class USDGitRepository:
                                         )
 
     def get_commit_authorship(self, ref, patch_overrides):
+        """Extract last debian/changelog entry's maintainer and date"""
         try:
             cp = self.parse_changelog_field_in_treeish(ref, ChangelogField.maintainer, patch_overrides)
             author = cp.stdout.strip()
@@ -252,6 +309,10 @@ class USDGitRepository:
         return (m.group('name'), m.group('email'), date)
 
     def get_commit_environment(self, ref, spi, patch_overrides):
+        """Return a hash suitable for passing as the environment to
+        subprocess.* containing GIT_* variables that will force a commit
+        to match values from debian/changelog.
+        """
         author_name, author_email, author_date = self.get_commit_authorship(ref, patch_overrides)
         if spi.date_published is None:
             # XXX: is this a good fallback?
@@ -274,8 +335,7 @@ class USDGitRepository:
             self._local_repo.create_branch(head_name, self._local_repo.get(commit_hash))
 
     def clean_repository_state(self):
-        # in case a local patch was applied as a fixup, reset the
-        # working tree
+        """Cleanup working tree"""
         subprocess.run(
              ['git', 'checkout', '--orphan', 'master'],
              stdout=subprocess.DEVNULL,
@@ -296,7 +356,10 @@ class USDGitRepository:
              env=self._env)
 
     def get_changelog_for_commit(self, tree_hash, publish_parent_commit, changelog_parent_commit):
+        """Extract changes to debian/changelog in this publish
 
+        LP: #1633114 -- favor the changelog parent's diff
+        """
         raw_changelog_entry = ''
         if changelog_parent_commit is not None:
             cp = subprocess.run(
@@ -342,8 +405,25 @@ class USDGitRepository:
         return changelog_entry
 
     def commit_import(self, spi, tree_hash, publish_parent_commit, changelog_parent_commit, patch_overrides):
+        """Commit a tree object into the reposotiry with the specified
+        parents
+
+        The importer algorithm works by 'staging' the import of a
+        publication as a tree, then using that tree to determine the
+        appropriate parents from the publishing history and
+        debian/changelog.
+
+        Arguments:
+        spi - A SourcePackageInformation instance for this publish
+        tree_hash - SHA1 from git-dsc-commit --tree-only of this publish
+        publish_parent_commit = SHA1 of publishing parent
+        changelog_parent_commit = SHA1 of changelog parent
+        patch_overrides -- List of dictionaries representing source
+        patch overrides. See usd.importer.parse_patchfile.
+        """
         tag = None
 
+        # Do not show importer/ namespace to user
         _, _, pretty_head_name = spi.head_name.partition('importer/')
 
         if publish_parent_commit is None and \
@@ -410,10 +490,17 @@ class USDGitRepository:
                 versions.append(version)
         return versions
 
-    # returns the result of the command
     def run_command_in_patched_tree(self, treeish, patch_overrides, cmd):
-        # given a command, setup a working tree starting at treeish
-        # apply the patch to the local tree, but don't commit it
+        """Setup a working tree starting at treeish, applying any
+        potential patches and run the command.
+
+        Arguments:
+        treeish - SHA1 of treeish in repository
+        patch_overrides -- List of dictionaries representing source
+        patch overrides. See usd.importer.parse_patchfile.
+        cmd - String of command to run in the shell in the patched
+        source tree
+        """
         work_dir = tempfile.mkdtemp()
         self._local_repo.checkout_tree(self._local_repo.get(treeish),
                                        directory=work_dir)
@@ -487,6 +574,16 @@ class USDGitRepository:
 
     # imports a package based upon source package information
     def import_spi(self, spi, parent_overrides, patch_overrides):
+        """Imports a source package from Launchpad into the git
+        repository
+
+        Arguments:
+        spi - a SourcePackageInformation instance
+        parent_overrides -- List of dictionaries representing parent
+        overrides. See usd.importer.parse_parentfile
+        patch_overrides -- List of dictionaries representing source
+        patch overrides. See usd.importer.parse_patchfile
+        """
         srcpkg = spi.archive_srcpkg
         _, _, pretty_head_name = spi.head_name.partition('importer/')
 
