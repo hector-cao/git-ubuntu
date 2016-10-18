@@ -1,4 +1,5 @@
 from enum import Enum, unique
+import copy
 import logging
 import os
 import re
@@ -6,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from usd.version import VERSION
 try:
     pkg = 'python3-debian'
     import debian
@@ -505,7 +507,7 @@ class USDGitRepository:
             commit_tree += ['-p', publish_parent_commit]
         if changelog_parent_commit is not None:
             commit_tree += ['-p', changelog_parent_commit]
-        commit_env = self._env
+        commit_env = copy.copy(self._env)
         commit_env.update(self.get_commit_environment(tree_hash, spi, patch_overrides))
         cp = subprocess.run(
                     commit_tree,
@@ -526,7 +528,9 @@ class USDGitRepository:
             # should be annotated to use create_tag API
             logging.info('Creating tag %s pointing to %s', tag, commit_hash)
             subprocess.run(
-                ['git', 'tag', tag, commit_hash],
+                ['git', 'tag', '-a', '-m', 'usd-import v%s' % VERSION,
+                 tag, commit_hash
+                ],
                  check=True,
                  env=self._env
                           )
@@ -930,7 +934,8 @@ class USDGitRepository:
                                      tag, commit_hash
                                     )
                         subprocess.run(
-                                ['git', 'tag',
+                                ['git', 'tag', '-a', '-m',
+                                 'usd-import v%s' % VERSION,
                                  self.import_tag(spi.version),
                                  commit_hash
                                 ],
