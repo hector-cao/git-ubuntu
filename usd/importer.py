@@ -95,12 +95,38 @@ def parse_args():
     return parser.parse_args()
 
 def cleanup(no_clean, local_dir):
+    """Recursively remove local_dir if no_clean is not True"""
     if not no_clean:
         shutil.rmtree(local_dir)
     else:
         print('Leaving %s as directed' % local_dir)
 
 def parse_parentfile(pkgname, parentfile):
+    """Extract parent overrides from a file
+
+    The parent overrides file specifies parent-child relationship(s),
+    where the importer may not be able to determine them automatically.
+    The format of the file is:
+    <pkgname> <child version> <publish parent version> <changelog parent version>
+    with one override per line.
+
+    <pkgname> is the name of the source package to which this override
+    applies.
+
+    <child version> is the published version to which this override
+    applies.
+
+    The <publish parent version> is the prior version published in the
+    same series/pocket, or the immediately preceding series/pocket, if
+    this is the first publish in a series/pocket.
+
+    The <changelog parent version> is the prior version in the
+    child publish's debian/changelog.
+
+    Keyword Arguments:
+    pkgname -- Name of package to search for
+    parentfile -- Path to parent overrides file
+    """
     parent_overrides = dict()
     try:
         with open(parentfile) as f:
@@ -124,6 +150,42 @@ def parse_parentfile(pkgname, parentfile):
     return parent_overrides
 
 def parse_patchfile(pkgname, patchfile):
+    """Extract source patches from a file
+
+    The patch overrides file specifies source patches that are needed to
+    make a range of publishes importable. Typically, this might be
+    because a historical debian/changelog is not parseable by
+    dpkg-parsechangelog, but other cases may exist.
+
+    The format of the patch overrides file is:
+    <distribution>/<pkgname> <inclusive start version> <exclusive end version> <path to patch>
+    with one patch per line.
+
+    <distribution> is either 'debian' or 'ubuntu' as appropriate. The
+    separation of distributions is necessary because Ubuntu-specific
+    source patches may be needed for a range of publishes, but Debian
+    published versions may be in that range that do not need the patch.
+
+    <pkgname> is the name of the source package to which this source
+    patch applies.
+
+    <inclusive start version> is the first published version which needs
+    this patch, inclusive of that version. '-' indicates the first
+    published version in Launchpad for this source package needs this
+    patch.
+
+    <exclusive end version> is the next published version which does
+    not need this patch. '-' indicates that the current published
+    versions need the patch.
+
+    <path to patch> is a path to a patch which will apply to the
+    extracted source package. The resulting tree should be importable by
+    the importer.
+
+    Keyword Arguments:
+    pkgname -- Name of package to search for
+    patchfile -- Path to patch overrides file
+    """
     patch_overrides = list()
     try:
         with open(patchfile) as f:
