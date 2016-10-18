@@ -410,11 +410,6 @@ class USDGitRepository:
                 versions.append(version)
         return versions
 
-    def version_is_tagged(self, version):
-        # cache if this version already been imported?
-        tag = self.get_import_tag(version)
-        return tag is not None
-
     # returns the result of the command
     def run_command_in_patched_tree(self, treeish, patch_overrides, cmd):
         # given a command, setup a working tree starting at treeish
@@ -562,12 +557,12 @@ class USDGitRepository:
                          spi.version
                         )
 
-            if self.version_is_tagged(parent_overrides[spi.version]['publish_parent']):
+            publish_parent_tag = self.get_import_tag(
+                 parent_overrides[spi.version]['publish_parent']
+                                                    )
+            if publish_parent_tag is not None:
                 # sanity check that version from d/changelog of the
                 # tagged commit matches ours
-                publish_parent_tag = self.get_import_tag(
-                    parent_overrides[spi.version]['publish_parent']
-                    )
                 parent_publish_version, _ = \
                     self.get_changelog_versions_from_treeish(str(publish_parent_tag.peel().id), patch_overrides)
                 if parent_publish_version != parent_overrides[spi.version]['publish_parent']:
@@ -597,12 +592,12 @@ class USDGitRepository:
                                   )
                     sys.exit(1)
 
-            if self.version_is_tagged(parent_overrides[spi.version]['changelog_parent']):
+            changelog_parent_tag = self.get_import_tag(
+                parent_overrides[spi.version]['changelog_parent']
+                                                      )
+            if changelog_parent_tag is not None:
                 # sanity check that version from d/changelog of the
                 # tagged commit matches ours
-                changelog_parent_tag = self.get_import_tag(
-                    parent_overrides[spi.version]['changelog_parent']
-                    )
                 parent_changelog_version, _ = \
                     self.get_changelog_versions_from_treeish(str(changelog_parent_tag.peel().id), patch_overrides)
                 if parent_changelog_version != parent_overrides[spi.version]['changelog_parent']:
@@ -657,8 +652,8 @@ class USDGitRepository:
                                        patch_overrides,
                                                                                )
             for version in import_tree_versions:
-                if self.version_is_tagged(version):
-                    changelog_parent_tag = self.get_import_tag(version)
+                changelog_parent_tag = self.get_import_tag(version)
+                if changelog_parent_tag is not None:
                     # sanity check that version from d/changelog of the
                     # tagged parent matches ours
                     parent_changelog_version, _ = \
