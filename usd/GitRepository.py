@@ -802,7 +802,6 @@ class USDGitRepository:
                              universal_newlines=True,
                              check=True,
                              env=self._env)
-                        print('publish parent is ancestor of upload tag')
                         publish_parent_commit = None
                     except subprocess.CalledProcessError as e:
                         if e.returncode != 1:
@@ -817,7 +816,6 @@ class USDGitRepository:
                              universal_newlines=True,
                              check=True,
                              env=self._env)
-                        print('changelog parent is ancestor of upload tag')
                         changelog_parent_commit = None
                     except subprocess.CalledProcessError as e:
                         if e.returncode != 1:
