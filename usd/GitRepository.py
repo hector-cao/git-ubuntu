@@ -389,7 +389,7 @@ class USDGitRepository:
             return 1
         return debian.debian_support.version_compare(a, b)
 
-    def get_versions_from_changelog(self, treeish, patch_overrides):
+    def get_all_changelog_versions_from_treeish(self, treeish, patch_overrides):
         try:
             cp = self.parse_changelog_field_in_treeish(treeish, ChangelogField.all_versions, patch_overrides)
         except:
@@ -644,9 +644,10 @@ class USDGitRepository:
                              )
 
             # Walk changelog backwards until we find an imported version
-            import_tree_versions = self.get_versions_from_changelog(import_tree_hash,
-                                                                    patch_overrides,
-                                                                   )
+            import_tree_versions = self.get_all_changelog_versions_from_treeish(
+                                       import_tree_hash,
+                                       patch_overrides,
+                                                                               )
             for version in import_tree_versions:
                 if self.version_is_tagged(version):
                     changelog_parent_tag = self.get_import_tag(version)
