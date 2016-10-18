@@ -110,7 +110,7 @@ class USDGitRepository:
                       )
 
     # returns a subprocess.run return value
-    def parse_changelog_field(self, ref, field, patch_overrides):
+    def parse_changelog_field_in_treeish(self, treeish, field, patch_overrides):
         # in each case:
 	# parse_params is what is passed on to dpkg-parsechangelog
         # shell_cmd is a suitable shell sequence to pipe the changelog
@@ -135,7 +135,7 @@ class USDGitRepository:
 
         try:
             cp = subprocess.run(
-                'git show %s:debian/changelog | dpkg-parsechangelog -l- %s' % (ref, parse_params),
+                'git show %s:debian/changelog | dpkg-parsechangelog -l- %s' % (treeish, parse_params),
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,
                 universal_newlines=True,
@@ -145,7 +145,7 @@ class USDGitRepository:
         except subprocess.CalledProcessError:
             try:
                 cp = subprocess.run(
-                    'git show %s:debian/changelog | %s' % (ref, shell_cmd),
+                    'git show %s:debian/changelog | %s' % (treeish, shell_cmd),
                     stdout=subprocess.PIPE,
                     stderr=subprocess.DEVNULL,
                     universal_newlines=True,
@@ -154,7 +154,7 @@ class USDGitRepository:
                     env=self._env)
             except subprocess.CalledProcessError:
                 try:
-                    cp = self.run_command_in_patched_tree(ref,
+                    cp = self.run_command_in_patched_tree(treeish,
                                                           patch_overrides,
                                                           'dpkg-parsechangelog %s' % parse_params
                                                          )
@@ -163,14 +163,14 @@ class USDGitRepository:
 
         return cp
 
-    def get_changelog_versions_from_treeish(self, ref, patch_overrides=list()):
+    def get_changelog_versions_from_treeish(self, treeish, patch_overrides=list()):
         current_version = None
         last_version = None
-        if ref is not None:
+        if treeish is not None:
             try:
-                cp = self.parse_changelog_field(ref, ChangelogField.version, patch_overrides)
+                cp = self.parse_changelog_field_in_treeish(treeish, ChangelogField.version, patch_overrides)
                 current_version = cp.stdout.strip()
-                cp = self.parse_changelog_field(ref, ChangelogField.previous_version, patch_overrides)
+                cp = self.parse_changelog_field_in_treeish(treeish, ChangelogField.previous_version, patch_overrides)
                 last_version = cp.stdout.strip()
             except:
                 logging.exception('Cannot get changelog versions')
@@ -192,10 +192,10 @@ class USDGitRepository:
             versions[head]['version'], _ = self.get_changelog_versions_from_treeish(str(import_tag.peel().id))
         return versions
 
-    def treeishs_identical(self, ref1, ref2):
-        if ref1 is None or ref2 is None:
+    def treeishs_identical(self, treeish1, treeish2):
+        if treeish1 is None or treeish2 is None:
             return False
-        return len(self._local_repo.diff(self._local_repo.get(ref1), self._local_repo.get(ref2))) == 0
+        return len(self._local_repo.diff(self._local_repo.get(treeish1), self._local_repo.get(treeish2))) == 0
 
     def get_head(self, name):
         if name in self._local_repo.listall_branches():
@@ -247,9 +247,9 @@ class USDGitRepository:
 
     def get_commit_authorship(self, ref, patch_overrides):
         try:
-            cp = self.parse_changelog_field(ref, ChangelogField.maintainer, patch_overrides)
+            cp = self.parse_changelog_field_in_treeish(ref, ChangelogField.maintainer, patch_overrides)
             author = cp.stdout.strip()
-            cp = self.parse_changelog_field(ref, ChangelogField.date, patch_overrides)
+            cp = self.parse_changelog_field_in_treeish(ref, ChangelogField.date, patch_overrides)
             date = cp.stdout.strip()
         except:
             logging.exception('Cannot get commit authorship for %s' % ref)
@@ -407,7 +407,7 @@ class USDGitRepository:
 
     def get_versions_from_changelog(self, treeish, patch_overrides):
         try:
-            cp = self.parse_changelog_field(treeish, ChangelogField.all_versions, patch_overrides)
+            cp = self.parse_changelog_field_in_treeish(treeish, ChangelogField.all_versions, patch_overrides)
         except:
             logging.exception('Cannot get all versions from changelog')
             sys.exit(1)
