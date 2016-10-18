@@ -202,12 +202,6 @@ class USDGitRepository:
             return self._local_repo.lookup_branch(name)
         return None
 
-    def get_importer_head(self, name):
-        name = 'importer/%s' % name
-        if name in self._local_repo.listall_branches():
-            return self._local_repo.lookup_branch(name)
-        return None
-
     def tag_exists(self, tag):
         try:
             return self._local_repo.lookup_reference('refs/tags/%s' % tag)
@@ -273,14 +267,6 @@ class USDGitRepository:
                 'GIT_COMMITTER_NAME':'usd-importer',
                 'GIT_COMMITTER_EMAIL':'ubuntu-server@lists.ubuntu.com',
                 'GIT_COMMITTER_DATE':committer_date}
-
-    def update_importer_head_to_commit(self, head_name, commit_hash):
-        head_name = 'importer/%s' % head_name
-        if head_name not in self._local_repo.listall_branches():
-            # first commit in this series
-            self._local_repo.create_branch(head_name, self._local_repo.get(commit_hash))
-        else:
-            self._local_repo.lookup_branch(head_name).set_target(commit_hash)
 
     def update_head_to_commit(self, head_name, commit_hash):
         if head_name not in self._local_repo.listall_branches():

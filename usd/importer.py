@@ -285,10 +285,10 @@ def main():
         sys.exit(1)
 
     devel_series = ubuntu_source_information.current_series_name
-    devel_head = local_repo.get_importer_head('ubuntu/%s-proposed' % devel_series)
+    devel_head = local_repo.get_head_by_name('importer/ubuntu/%s-proposed' % devel_series)
     if devel_head is None:
-        devel_head = local_repo.get_importer_head('ubuntu/%s' % devel_series)
-    local_repo.update_importer_head_to_commit("ubuntu/devel",
+        devel_head = local_repo.get_head_by_name('importer/ubuntu/%s' % devel_series)
+    local_repo.update_head_to_commit("importer/ubuntu/devel",
                                      str(devel_head.peel().id))
 
     os.chdir(oldcwd)
