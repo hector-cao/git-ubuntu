@@ -766,7 +766,9 @@ class USDGitRepository:
                                      )
                     else:
                         changelog_parent_commit = str(changelog_parent_tag.peel().id)
-                        logging.info('Changelog parent (tag) is %s', self.nearest_import_tag(str(changelog_parent_tag.peel().id)))
+                        logging.info('Changelog parent (tag) is %s',
+                            changelog_parent_tag.name
+                                    )
                     break
 
         # If the two parents are tree-identical, then favor publication
@@ -787,7 +789,7 @@ class USDGitRepository:
                              'does not match the published '
                              'version. Will import %s as '
                              'normal, ignoring the upload tag.',
-                             upload_tag, spi.version
+                             upload_tag.name, spi.version
                             )
                 sys.exit(1)
             else:
