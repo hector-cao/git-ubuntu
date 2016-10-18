@@ -250,16 +250,21 @@ class USDGitRepository:
         return str(self.tag_exists(tag).peel().id) == str(self._local_repo.lookup_reference(ref).peel().id)
 
     @staticmethod
+    def git_dsc_commit_tag(version):
+        # taken from http://dep.debian.net/deps/dep14/
+        return str(version).replace('~', '_').replace(':', '%')
+
+    @staticmethod
     def import_tag(version):
-        return 'import/%s' % git_dsc_commit_tag(version)
+        return 'import/%s' % USDGitRepostitory.git_dsc_commit_tag(version)
 
     @staticmethod
     def upload_tag(version):
-        return 'upload/%s' % git_dsc_commit_tag(version)
+        return 'upload/%s' % USDGitRepository.git_dsc_commit_tag(version)
 
     @staticmethod
     def orphan_tag(version):
-        return 'orphan/%s' % git_dsc_commit_tag(version)
+        return 'orphan/%s' % USDGitRepository.git_dsc_commit_tag(version)
 
     def get_import_tag(self, version):
         return self.tag_exists(self.import_tag(version))
@@ -1026,10 +1031,6 @@ def parse_args():
 
 def srcpkg_version_compare(x, y):
     return debian.debian_support.version_compare(x.source_package_version, y.source_package_version)
-
-def git_dsc_commit_tag(version):
-    # taken from http://dep.debian.net/deps/dep14/
-    return str(version).replace('~', '_').replace(':', '%')
 
 def cleanup(no_clean, local_dir):
     if not no_clean:
