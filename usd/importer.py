@@ -70,7 +70,7 @@ def parse_args():
     parser.add_argument('-P', '--parentfile', type=str,
                         help='File specifying parent-child relationship '
                              'overrides as: '
-                             '<pkgname> <child version> <parent1 version> <parent2 version> '
+                             '<pkgname> <child version> <publish parent version> <changelog parent version> '
                              'with one override per line. If not specified, '
                              'will search for a file named parent_overrides.txt '
                              'in the script\'s package.',
