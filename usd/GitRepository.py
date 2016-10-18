@@ -32,7 +32,7 @@ class ChangelogField(Enum):
 
 
 class USDGitRepository:
-    def __init__(self, pkgname, local_dir, remote_url, owner, user):
+    def __init__(self, local_dir, remote_url):
         if local_dir is None:
             self._local_dir = tempfile.mkdtemp()
         else:
@@ -70,8 +70,6 @@ class USDGitRepository:
         self._env['GIT_DIR'] = self._local_repo.path
         self._env['GIT_WORK_TREE'] = self._local_repo.workdir
 
-        self._remote_name = '%s-%s' % (owner, pkgname)
-
         # namespaces
         # user
         # origin
@@ -96,8 +94,8 @@ class USDGitRepository:
     def garbage_collect(self):
         subprocess.run(['git', 'gc'], env=self._env)
 
-    def push(self, remote_url, user):
-        push_url = "git+ssh://%s@%s" % (user, remote_url)
+    def push(self, remote_url):
+        push_url = "git+ssh://%s@%s" % remote_url
         logging.info('Pushing branches')
         subprocess.run(['git', 'push', '-q', push_url, 'refs/heads/importer/*:refs/heads/*'],
                        env=self._env

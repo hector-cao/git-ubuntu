@@ -238,11 +238,7 @@ def main():
     remote_url = ('git.launchpad.net/~%s/ubuntu/+source/%s' %
                   (owner, pkgname))
 
-    local_repo = USDGitRepository(pkgname,
-                                  args.directory,
-                                  remote_url,
-                                  owner,
-                                  user)
+    local_repo = USDGitRepository(args.directory, remote_url)
 
     atexit.register(cleanup, no_clean, local_repo.local_dir)
 
@@ -302,4 +298,4 @@ def main():
     if no_push:
         print('Not pushing to remote as specified')
     else:
-        local_repo.push(remote_url, user)
+        local_repo.push('%s@%s' % (user, remote_url))
