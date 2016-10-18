@@ -295,17 +295,8 @@ class USDGitRepository:
              check=True,
              env=self._env)
 
-    def commit_import(self, publish_parent_commit, changelog_parent_commit, tree_hash, spi, patch_overrides):
-        tag = None
+    def get_changelog_for_commit(self, tree_hash, publish_parent_commit, changelog_parent_commit):
 
-        _, _, pretty_head_name = spi.head_name.partition('importer/')
-
-        if publish_parent_commit is None and \
-            changelog_parent_commit is None and \
-            spi.head_name in self._local_repo.listall_branches():
-            tag = self.orphan_tag(spi.version)
-        elif self.get_import_tag(spi.version) is None:
-            tag = self.import_tag(spi.version)
         raw_changelog_entry = ''
         if changelog_parent_commit is not None:
             cp = subprocess.run(
@@ -348,6 +339,24 @@ class USDGitRepository:
                 changelog_entry = '\n\nNew changelog entries:\n'
             changelog_entry += '%s\n' % line
             changelog_entry_found = True
+        return changelog_entry
+
+    def commit_import(self, publish_parent_commit, changelog_parent_commit, tree_hash, spi, patch_overrides):
+        tag = None
+
+        _, _, pretty_head_name = spi.head_name.partition('importer/')
+
+        if publish_parent_commit is None and \
+            changelog_parent_commit is None and \
+            spi.head_name in self._local_repo.listall_branches():
+            tag = self.orphan_tag(spi.version)
+        elif self.get_import_tag(spi.version) is None:
+            tag = self.import_tag(spi.version)
+        changelog_entry = self.get_changelog_for_commit(
+                              tree_hash,
+			      publish_parent_commit,
+                              changelog_parent_commit
+                                                       )
         commit_tree = ['git', 'commit-tree', tree_hash, '-m', 'Import version %s to %s\n\nImported using usd-importer.%s' % (spi.version, pretty_head_name, changelog_entry)]
         if publish_parent_commit is not None:
             commit_tree += ['-p', publish_parent_commit]
