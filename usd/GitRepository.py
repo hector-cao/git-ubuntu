@@ -133,7 +133,7 @@ class USDGitRepository:
         subprocess.run(['git', 'gc'], env=self._env)
 
     def push(self, remote_url):
-        push_url = "git+ssh://%s@%s" % remote_url
+        push_url = "git+ssh://%s" % remote_url
         logging.info('Pushing branches')
         # Namespace changes back:
         # importer/ (local)
