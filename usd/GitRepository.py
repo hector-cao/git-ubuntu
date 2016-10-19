@@ -466,7 +466,7 @@ class USDGitRepository:
             changelog_entry_found = True
         return changelog_entry
 
-    def commit_import(self, spi, tree_hash, publish_parent_commit, changelog_parent_commit, patch_overrides):
+    def commit_import(self, spi, tree_hash, publish_parent_commit, changelog_parent_commit, upload_parent_commit, patch_overrides):
         """Commit a tree object into the reposotiry with the specified
         parents
 
@@ -480,6 +480,7 @@ class USDGitRepository:
         tree_hash - SHA1 from git-dsc-commit --tree-only of this publish
         publish_parent_commit = SHA1 of publishing parent
         changelog_parent_commit = SHA1 of changelog parent
+        upload_parent_commit = SHA1 of upload parent
         patch_overrides -- List of dictionaries representing source
         patch overrides. See usd.importer.parse_patchfile.
         """
@@ -490,6 +491,7 @@ class USDGitRepository:
 
         if publish_parent_commit is None and \
             changelog_parent_commit is None and \
+            upload_parent_commit is None and \
             spi.head_name in self._local_repo.listall_branches():
             tag = self.orphan_tag(spi.version)
         elif self.get_import_tag(spi.version) is None:
@@ -513,6 +515,8 @@ class USDGitRepository:
             commit_tree += ['-p', publish_parent_commit]
         if changelog_parent_commit is not None:
             commit_tree += ['-p', changelog_parent_commit]
+        if upload_parent_commit is not None:
+            commit_tree += ['-p', upload_parent_commit]
         commit_env = copy.copy(self._env)
         commit_env.update(self.get_commit_environment(tree_hash, spi, patch_overrides))
         cp = subprocess.run(
@@ -729,6 +733,7 @@ class USDGitRepository:
 
         publish_parent_commit = None
         changelog_parent_commit = None
+        upload_parent_commit = None
 
         if spi.version in parent_overrides:
             logging.info('%s is specified in the parent override file.' %
@@ -920,45 +925,13 @@ class USDGitRepository:
                         if e.returncode != 1:
                             raise
 
-                # if both are none, then we know the parenting is
-                # already good, tag, move head
-                if publish_parent_commit is None:
-                    if changelog_parent_commit is None:
-                        commit_hash = str(upload_tag.peel().id)
-
-                        self.update_head_to_commit(spi.head_name, commit_hash)
-
-                        logging.info('Committed import of %s as %s in %s',
-                                     spi.version, str(upload_tag.peel().id),
-                                     pretty_head_name
-                                    )
-
-                        # should be annotated to use create_tag API
-                        tag = self.import_tag(spi.version)
-                        logging.info('Creating tag %s pointing to %s',
-                                     tag, commit_hash
-                                    )
-                        subprocess.run(
-                                ['git', 'tag', '-a', '-m',
-                                 'usd-import v%s' % VERSION,
-                                 self.import_tag(spi.version),
-                                 commit_hash
-                                ],
-                                check=True,
-                                env=self._env)
-                        return
-                    # if only one is good
-                    else:
-                        publish_parent_commit = changelog_parent_commit
-                        changelog_parent_commit = str(upload_tag.peel().id)
-                else:
-                    if changelog_parent_commit is None:
-                        changelog_parent_commit = str(upload_tag.peel().id)
+                upload_parent_commit = str(upload_tag.peel().id)
 
         self.commit_import(
             spi,
             import_tree_hash,
             publish_parent_commit,
             changelog_parent_commit,
+            upload_parent_commit,
             patch_overrides
             )
