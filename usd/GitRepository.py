@@ -467,7 +467,7 @@ class USDGitRepository:
         return changelog_entry
 
     def commit_import(self, spi, tree_hash, publish_parent_commit, changelog_parent_commit, upload_parent_commit, patch_overrides):
-        """Commit a tree object into the reposotiry with the specified
+        """Commit a tree object into the repository with the specified
         parents
 
         The importer algorithm works by 'staging' the import of a
@@ -493,8 +493,10 @@ class USDGitRepository:
             changelog_parent_commit is None and \
             upload_parent_commit is None and \
             spi.head_name in self._local_repo.listall_branches():
+            # No parents and not creating a new branch
             tag = self.orphan_tag(spi.version)
         elif self.get_import_tag(spi.version) is None:
+            # Not imported before
             tag = self.import_tag(spi.version)
         changelog_entry = self.get_changelog_for_commit(
                               tree_hash,
