@@ -108,6 +108,12 @@ class USDGitRepository:
                            check=True,
                            env=self._env
                           )
+            subprocess.run(['git', 'fetch', '-q', fetch_url,
+                            '+refs/tags/*:refs/tags/*'
+                           ],
+                           check=True,
+                           env=self._env
+                          )
         except subprocess.CalledProcessError:
             logging.warning('No objects found in remote %s', fetch_url)
 
