@@ -860,9 +860,8 @@ class USDGitRepository:
                                      )
                     else:
                         changelog_parent_commit = str(changelog_parent_tag.peel().id)
-                        logging.info('Changelog parent (tag) is %s',
-                            changelog_parent_tag.name
-                                    )
+                        _, _, name = changelog_parent_tag.name.partition('refs/tags/')
+                        logging.info('Changelog parent (tag) is %s', name)
                     break
 
         # If the two parents are tree-identical, then favor publication
