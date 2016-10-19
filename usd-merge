@@ -140,20 +140,13 @@ do_tag()
 do_reconstruct()
 {
     versions=()
-    for version in $(git show $OLD_HEAD:debian/changelog | dpkg-parsechangelog -l- --format rfc822 -s $MERGE_BASE_VERSION -t $OLD_HEAD_VERSION -S Version); do
-        if [ ${#version} == 0 ]; then
-            continue
-        fi
-        versions+=($(usd_import_tag $version))
-    done
-
-    git checkout $MERGE_BASE
-    for ((i=${#versions[@]}-1; i>=0; i--)); do
+    git checkout ${MERGE_BASE}
+    for ref in $(git rev-list --ancestry-path --reverse ${MERGE_BASE}..${OLD_HEAD}); do
         # if a git-merge commit, use the changelog parent
-        if [ $(git cat-file -p ${versions[$i]} | grep -c ^parent) -gt 1 ]; then
-            git cherry-pick -x -m 2 ${versions[$i]}
+        if [ $(git cat-file -p ${ref} | grep -c ^parent) -gt 1 ]; then
+            git cherry-pick -x -m 2 ${version}
         else
-            git cherry-pick -x ${versions[$i]}
+            git cherry-pick -x ${version}
         fi
     done
 
