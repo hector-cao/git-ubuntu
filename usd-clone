@@ -22,12 +22,12 @@ Usage: $me [options] package [dir]
      -l | --launchpad-user  USER  launchpad user is USER
 
 Example:
-   * clone to $package
-     $me $package
+   * clone to $pkg
+     $me $pkg
    * clone to ubuntu.git
-     $me $package ubuntu.git
+     $me $pkg ubuntu.git
    * use https rather than git protocol for read-only remotes:
-     $me --https $package
+     $me --https $pkg
 EOF
 }
 
