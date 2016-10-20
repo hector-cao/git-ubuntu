@@ -20,7 +20,7 @@ usage()
     echo "     version to prepare to merge with. If not specified,"
     echo "     debian/sid is used."
     echo "     If <onto> does not already exist as a local branch, it"
-    echo "     will be created and track origin/<onto>"
+    echo "     will be created and track importer/<onto>"
     echo ""
     echo "  -f indicates to overwrite existing tags and branches, where"
     echo "  applicable"
@@ -87,8 +87,8 @@ fi
 git cat-file -e ${ONTO}
 if [ $? != 0 ]; then
     echo "$0: ${ONTO} is not a defined object in this git repository."
-    echo "$0: Creating a local branch named ${ONTO} tracking origin/${ONTO}."
-    git branch $FORCE --track ${ONTO} origin/${ONTO}
+    echo "$0: Creating a local branch named ${ONTO} tracking importer/${ONTO}."
+    git branch $FORCE --track ${ONTO} importer/${ONTO}
     if [ $? != 0 ]; then
          echo "Failed to create local branch. Does it already exist (pass -f)?"
          exit 1
