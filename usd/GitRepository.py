@@ -3,6 +3,7 @@ import copy
 import logging
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -19,6 +20,72 @@ try:
 except ImportError:
     logging.error('Is %s installed?', pkg)
     sys.exit(1)
+
+
+def quoted_cmd(args):
+    ret = []
+    needs_single = '!$(`"\n'
+    needs_double = " *&'"
+    for arg in args:
+        singles = [i for i in needs_single if i in arg]
+        doubles = [i for i in needs_double if i in arg]
+        if len(singles) + len(doubles) == 0:
+            ret.append(arg)
+            continue
+        if len(singles):
+           arg.replace("'", "'\\''")
+           ret.append("'%s'" % arg)
+        else:
+           ret.append('"%s"' % arg)
+    return ' '.join(ret)
+
+
+def runq(*args, **kwargs):
+    kwargs.update({'stdout': subprocess.DEVNULL,
+                   'stderr': subprocess.DEVNULL})
+    return run(*args, **kwargs)
+
+
+def run(args, env=None, check=True, shell=False,
+        stderr=subprocess.PIPE, stdout=subprocess.PIPE,
+        stdin=subprocess.DEVNULL):
+    if shell:
+        if isinstance(args, str):
+            pcmd = quoted_cmd(["sh", '-c', args])
+        else:
+            pcmd = quoted_cmd(["sh", '-c'] + args)
+    else:
+        pcmd = quoted_cmd(args)
+
+    try:
+        logging.debug("Executing: %s", pcmd)
+        return subprocess.run(
+            args, env=env, check=check, shell=shell,
+            stdout=stdout, stderr=stderr, stdin=stdin)
+    except subprocess.CalledProcessError as e:
+        not_captured = "[Not captured]\n"
+        err = not_captured
+        out = not_captured
+        if stderr is subprocess.PIPE:
+            err = e.stderr.decode(errors="replace")
+        if stdout is subprocess.PIPE:
+            out = e.stdout.decode(errors="replace")
+        logging.info("Command exited %d: %s", e.returncode, pcmd)
+        logging.debug("stdout: %s",
+            out.rstrip().replace("\n", "\n  "))
+        logging.debug("stderr: %s",
+            err.rstrip().replace("\n", "\n  "))
+        raise e
+
+
+def decode_binary(binary, quiet=False):
+    try:
+        return binary.decode('utf-8')
+    except UnicodeDecodeError as e:
+        if not quiet:
+            logging.warning("Failed to decode blob: %s", e)
+            logging.warning("blob=%s", binary.decode(errors='replace'))
+        return binary.decode('utf-8', errors='replace')
 
 
 class PatchException(Exception):
@@ -103,18 +170,10 @@ class USDGitRepository:
         # importer/ (local)
         # fetch will mirror origin to importer, grabbing tags as needed
         try:
-            subprocess.run(['git', 'fetch', '-q', fetch_url,
-                            '+refs/heads/*:refs/heads/importer/*'
-                           ],
-                           check=True,
-                           env=self._env
-                          )
-            subprocess.run(['git', 'fetch', '-q', fetch_url,
-                            '+refs/tags/*:refs/tags/*'
-                           ],
-                           check=True,
-                           env=self._env
-                          )
+            run(['git', 'fetch', '-q', fetch_url,
+                 '+refs/heads/*:refs/heads/importer/*'], env=self._env)
+            run(['git', 'fetch', '-q', fetch_url,
+                 '+refs/tags/*:refs/tags/*'], env=self._env)
         except subprocess.CalledProcessError:
             logging.warning('No objects found in remote %s', fetch_url)
 
@@ -131,7 +190,7 @@ class USDGitRepository:
         return self._local_repo
 
     def garbage_collect(self):
-        subprocess.run(['git', 'gc'], env=self._env)
+        run(['git', 'gc'], env=self._env)
 
     def push(self, remote_url):
         push_url = "git+ssh://%s" % remote_url
@@ -139,23 +198,14 @@ class USDGitRepository:
         # Namespace changes back:
         # importer/ (local)
         # '' (Launchpad)
-        subprocess.run(['git', 'push', '-q', push_url,
-                        'refs/heads/importer/*:refs/heads/*'
-                       ],
-                       env=self._env
-                      )
+        run(['git', 'push', '-q', push_url,
+             'refs/heads/importer/*:refs/heads/*'], env=self._env)
         logging.info('Pushing upload tags')
-        subprocess.run(['git', 'push', '-q', push_url,
-                        'refs/tags/upload/*:refs/tags/upload/*'
-                       ],
-                       env=self._env
-                      )
+        run(['git', 'push', '-q', push_url,
+             'refs/tags/upload/*:refs/tags/upload/*'], env=self._env)
         logging.info('Pushing import tags')
-        subprocess.run(['git', 'push', '-q', push_url,
-                        'refs/tags/import/*:refs/tags/import/*'
-                       ],
-                       env=self._env
-                      )
+        run(['git', 'push', '-q', push_url,
+             'refs/tags/import/*:refs/tags/import/*'], env=self._env)
 
     def parse_changelog_field_in_treeish(self, treeish, field, patch_overrides):
         """Parse debian/changelog for specified field, using
@@ -200,41 +250,24 @@ class USDGitRepository:
             raise Exception('Unknown changelog field %s' % field)
 
         try:
-            cp = subprocess.run(
-                     'git show %s:debian/changelog | dpkg-parsechangelog -l- %s' % (
-                         treeish, parse_params
-                                                                                   ),
-                     stdout=subprocess.PIPE,
-                     stderr=subprocess.DEVNULL,
-                     universal_newlines=True,
-                     check=True,
-                     shell=True,
-                     env=self._env
-                               )
+            cp = run(
+                'git show %s:debian/changelog | dpkg-parsechangelog -l- %s' %
+                (treeish, parse_params),
+                shell=True, env=self._env)
         except subprocess.CalledProcessError:
             try:
-                cp = subprocess.run(
-                         'git show %s:debian/changelog | %s' % (
-                             treeish, shell_cmd
-                                                               ),
-                         stdout=subprocess.PIPE,
-                         stderr=subprocess.DEVNULL,
-                         universal_newlines=True,
-                         check=True,
-                         shell=True,
-                         env=self._env
-                                   )
+                cp = run('git show %s:debian/changelog | %s' % (treeish,
+                                                                shell_cmd),
+                         shell=True, env=self._env)
             except subprocess.CalledProcessError:
                 try:
                     cp = self.run_command_in_patched_tree(
-                             treeish,
-                             patch_overrides,
-                             'dpkg-parsechangelog %s' % parse_params
-                                                         )
+                        treeish, patch_overrides,
+                        'dpkg-parsechangelog %s' % parse_params)
                 except:
                     raise Exception('Unable to parse changelog')
 
-        return cp
+        return decode_binary(cp.stdout).strip()
 
     def get_changelog_versions_from_treeish(self, treeish, patch_overrides=list()):
         """Extract current and prior versions from debian/changelog in a
@@ -244,18 +277,11 @@ class USDGitRepository:
         last_version = None
         if treeish is not None:
             try:
-                cp = self.parse_changelog_field_in_treeish(
-                         treeish,
-                         ChangelogField.version,
-                         patch_overrides
-                                                          )
-                current_version = cp.stdout.strip()
-                cp = self.parse_changelog_field_in_treeish(
-                         treeish,
-                         ChangelogField.previous_version,
-                         patch_overrides
-                                                          )
-                last_version = cp.stdout.strip()
+                current_version = self.parse_changelog_field_in_treeish(
+                         treeish, ChangelogField.version, patch_overrides)
+                last_version = self.parse_changelog_field_in_treeish(
+                         treeish, ChangelogField.previous_version,
+                         patch_overrides)
             except:
                 logging.exception('Cannot get changelog versions')
                 sys.exit(1)
@@ -343,18 +369,10 @@ class USDGitRepository:
     def get_commit_authorship(self, ref, patch_overrides):
         """Extract last debian/changelog entry's maintainer and date"""
         try:
-            cp = self.parse_changelog_field_in_treeish(
-                     ref,
-                     ChangelogField.maintainer,
-                     patch_overrides
-                                                      )
-            author = cp.stdout.strip()
-            cp = self.parse_changelog_field_in_treeish(
-                     ref,
-                     ChangelogField.date,
-                     patch_overrides
-                                                      )
-            date = cp.stdout.strip()
+            author = self.parse_changelog_field_in_treeish(
+                ref, ChangelogField.maintainer, patch_overrides)
+            date = self.parse_changelog_field_in_treeish(
+                ref, ChangelogField.date, patch_overrides)
         except:
             logging.exception('Cannot get commit authorship for %s' % ref)
             sys.exit(1)
@@ -395,59 +413,30 @@ class USDGitRepository:
 
     def clean_repository_state(self):
         """Cleanup working tree"""
-        subprocess.run(
-             ['git', 'checkout', '--orphan', 'master'],
-             stdout=subprocess.DEVNULL,
-             stderr=subprocess.DEVNULL,
-             check=True,
-             env=self._env)
-        subprocess.run(
-             ['git', 'reset', '--hard'],
-             stdout=subprocess.DEVNULL,
-             stderr=subprocess.DEVNULL,
-             check=True,
-             env=self._env)
-        subprocess.run(
-             ['git', 'clean', '-f', '-d'],
-             stdout=subprocess.DEVNULL,
-             stderr=subprocess.DEVNULL,
-             check=True,
-             env=self._env)
+        runq(['git', 'checkout', '--orphan', 'master'],
+             check=False, env=self._env)
+        runq(['git', 'reset', '--hard'], env=self._env)
+        runq(['git', 'clean', '-f', '-d'], env=self._env)
 
     def get_changelog_for_commit(self, tree_hash, publish_parent_commit, changelog_parent_commit):
         """Extract changes to debian/changelog in this publish
 
         LP: #1633114 -- favor the changelog parent's diff
         """
-        raw_changelog_entry = ''
+        raw_clog_entry = ''
         if changelog_parent_commit is not None:
-            cp = subprocess.run(
-                     ['git', 'diff-tree', '-p', changelog_parent_commit,
-                      tree_hash, '--', 'debian/changelog'
-                     ],
-                     stdout=subprocess.PIPE,
-                     stderr=subprocess.DEVNULL,
-                     universal_newlines=True,
-                     check=True,
-                     env=self._env
-                              )
-            raw_changelog_entry = cp.stdout.strip()
+            cmd = ['git', 'diff-tree', '-p', changelog_parent_commit,
+                   tree_hash, '--', 'debian/changelog']
+            raw_clog_entry = decode_binary(run(cmd, env=self._env).stdout)
         elif publish_parent_commit is not None:
-            cp = subprocess.run(
-                     ['git', 'diff-tree', '-p', publish_parent_commit,
-                      tree_hash, '--', 'debian/changelog'
-                     ],
-                     stdout=subprocess.PIPE,
-                     stderr=subprocess.DEVNULL,
-                     universal_newlines=True,
-                     check=True,
-                     env=self._env
-                              )
-            raw_changelog_entry = cp.stdout.strip()
+            cmd = ['git', 'diff-tree', '-p', publish_parent_commit,
+                    tree_hash, '--', 'debian/changelog']
+            raw_clog_entry = decode_binary(run(cmd, env=self._env).stdout)
+
         changelog_entry = ''
         changelog_entry_found = False
         i = 0
-        for line in raw_changelog_entry.split('\n'):
+        for line in raw_clog_entry.split('\n'):
             # skip the header lines
             if i < 4:
                 i += 1
@@ -522,15 +511,8 @@ class USDGitRepository:
             commit_tree += ['-p', upload_parent_commit]
         commit_env = copy.copy(self._env)
         commit_env.update(self.get_commit_environment(tree_hash, spi, patch_overrides))
-        cp = subprocess.run(
-                    commit_tree,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.DEVNULL,
-                    universal_newlines=True,
-                    check=True,
-                    env=commit_env
-                    )
-        commit_hash = cp.stdout.strip()
+        cp = run(commit_tree, env=commit_env)
+        commit_hash = decode_binary(cp.stdout).strip()
         self.update_head_to_commit(spi.head_name, commit_hash)
 
         logging.info('Committed import of %s as %s in %s',
@@ -540,13 +522,8 @@ class USDGitRepository:
         if tag is not None:
             # should be annotated to use create_tag API
             logging.info('Creating tag %s pointing to %s', tag, commit_hash)
-            subprocess.run(
-                ['git', 'tag', '-a', '-m', 'usd-import v%s' % VERSION,
-                 tag, commit_hash
-                ],
-                 check=True,
-                 env=self._env
-                          )
+            run(['git', 'tag', '-a', '-m', 'usd-import v%s' % VERSION,
+                 tag, commit_hash], env=self._env)
 
     @staticmethod
     def version_compare(a, b):
@@ -560,16 +537,13 @@ class USDGitRepository:
 
     def get_all_changelog_versions_from_treeish(self, treeish, patch_overrides):
         try:
-            cp = self.parse_changelog_field_in_treeish(
-                     treeish,
-                     ChangelogField.all_versions,
-                     patch_overrides
-                                                      )
+            lines = self.parse_changelog_field_in_treeish(
+                     treeish, ChangelogField.all_versions, patch_overrides)
         except:
             logging.exception('Cannot get all versions from changelog')
             sys.exit(1)
         versions = list()
-        for version in cp.stdout.splitlines():
+        for version in lines.splitlines():
             version = version.strip()
             if len(version) > 0:
                 versions.append(version)
@@ -627,13 +601,9 @@ class USDGitRepository:
                 # first try the path as given, if it fails, try relative
                 # to the path the overrides file lives in
                 try:
-                    with open(patch_override['patchpath']) as f:
-                        subprocess.run(
-                             'patch -p1 < %s' % f.name,
-                             check=True,
-                             shell=True,
-                             env=self._env
-                             )
+                    with open(patch_override['patchpath'], "rb") as f:
+                        run(['patch', '-p1'],
+                             stdin=f, env=self._env)
                     patch_found = True
                 except FileNotFoundError:
                     logging.error('Unable to find patch file %s' % patch_override['patch'])
@@ -642,16 +612,7 @@ class USDGitRepository:
             raise PatchException
 
         # Run command in resulting tree and return result
-        cp = subprocess.run(
-            cmd,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            universal_newlines=True,
-            check=True,
-            shell=True,
-            env=self._env
-            )
-
+        cp = run(cmd)
         os.chdir(oldcwd)
         shutil.rmtree(work_dir)
 
