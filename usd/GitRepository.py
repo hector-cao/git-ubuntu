@@ -642,8 +642,9 @@ class USDGitRepository:
         for i in range(3):
             try:
                 srcpkg.pull()
-            except Exception:
-                print("Failed to pull down source (attempt %d/3)" % (i+1))
+            except Exception as e:
+                print('Failed to pull down source (attempt %d/3)' % (i+1))
+                logging.debug("Source package download error: %r" % e)
                 if i >= 2:
                     raise
                 time.sleep(2 ** i)
