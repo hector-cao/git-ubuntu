@@ -677,10 +677,10 @@ class USDGitRepository:
         for i in range(3):
             try:
                 srcpkg.pull()
-            except DownloadError as e:
+            except Exception:
                 print("Failed to pull down source (attempt %d/3)" % (i+1))
                 if i >= 2:
-                    raise e
+                    raise
 
         self.clean_repository_state()
 
