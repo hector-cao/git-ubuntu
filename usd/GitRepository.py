@@ -453,7 +453,6 @@ class USDGitRepository:
                 changelog_entry = b'\n\nNew changelog entries:\n'
             changelog_entry += line + b'\n'
             changelog_entry_found = True
-        print("returning %r" % changelog_entry)
         return changelog_entry
 
     def commit_import(self, spi, tree_hash, publish_parent_commit, changelog_parent_commit, upload_parent_commit, patch_overrides):
