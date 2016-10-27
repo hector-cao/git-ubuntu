@@ -226,11 +226,15 @@ def main():
         no_clean = True
     no_push = args.no_push
 
-    logging.basicConfig(format='%(asctime)s - %(levelname)s:%(message)s',
-                        datefmt='%m/%d/%Y %H:%M:%S',
-                        )
     if args.verbose:
-        logging.basicConfig(level=logging.DEBUG)
+        logging.basicConfig(level=logging.DEBUG,
+                            format='%(asctime)s - %(levelname)s:%(message)s',
+                            datefmt='%m/%d/%Y %H:%M:%S',
+                           )
+    else:
+        logging.basicConfig(format='%(asctime)s - %(levelname)s:%(message)s',
+                            datefmt='%m/%d/%Y %H:%M:%S',
+                           )
 
     logging.info('Ubuntu Server Team importer v%s' % VERSION)
 
