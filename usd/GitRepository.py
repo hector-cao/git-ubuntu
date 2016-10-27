@@ -3,7 +3,6 @@ import copy
 import logging
 import os
 import re
-import shlex
 import shutil
 import subprocess
 import sys
@@ -423,37 +422,38 @@ class USDGitRepository:
 
         LP: #1633114 -- favor the changelog parent's diff
         """
-        raw_clog_entry = ''
+        raw_clog_entry = b''
         if changelog_parent_commit is not None:
             cmd = ['git', 'diff-tree', '-p', changelog_parent_commit,
                    tree_hash, '--', 'debian/changelog']
-            raw_clog_entry = decode_binary(run(cmd, env=self._env).stdout)
+            raw_clog_entry = run(cmd, env=self._env).stdout
         elif publish_parent_commit is not None:
             cmd = ['git', 'diff-tree', '-p', publish_parent_commit,
                     tree_hash, '--', 'debian/changelog']
-            raw_clog_entry = decode_binary(run(cmd, env=self._env).stdout)
+            raw_clog_entry = run(cmd, env=self._env).stdout
 
-        changelog_entry = ''
+        changelog_entry = b''
         changelog_entry_found = False
         i = 0
-        for line in raw_clog_entry.split('\n'):
+        for line in raw_clog_entry.split(b'\n'):
             # skip the header lines
             if i < 4:
                 i += 1
                 continue
-            if not line.startswith('+'):
+            if not line.startswith(b'+'):
                 # in case there are stray changelog changes, just take
                 # the first complete section of changelog additions
                 if changelog_entry_found:
                     break
                 continue
-            line = re.sub('^[+]', '', line)
-            if not line.startswith('  '):
+            line = re.sub(b'^[+]', b'', line)
+            if not line.startswith(b'  '):
                 continue
             if not changelog_entry_found:
-                changelog_entry = '\n\nNew changelog entries:\n'
-            changelog_entry += '%s\n' % line
+                changelog_entry = b'\n\nNew changelog entries:\n'
+            changelog_entry += line + b'\n'
             changelog_entry_found = True
+        print("returning %r" % changelog_entry)
         return changelog_entry
 
     def commit_import(self, spi, tree_hash, publish_parent_commit, changelog_parent_commit, upload_parent_commit, patch_overrides):
@@ -493,16 +493,11 @@ class USDGitRepository:
                               publish_parent_commit,
                               changelog_parent_commit
                                                        )
-        commit_tree = ['git',
-                       'commit-tree',
-                       tree_hash,
-                       '-m',
-                       'Import version %s to %s\n\nImported using usd-importer.%s' % (
-                           spi.version,
-                           pretty_head_name,
-                           changelog_entry
-                                                                                     )
-                      ]
+        msg = (b'Import version %b to %b\n\nImported using usd-importer.%b' %
+               (spi.version.encode(), pretty_head_name.encode(),
+                changelog_entry))
+        commit_tree = ['git', 'commit-tree', tree_hash]
+
         if publish_parent_commit is not None:
             commit_tree += ['-p', publish_parent_commit]
         if changelog_parent_commit is not None:
@@ -511,7 +506,16 @@ class USDGitRepository:
             commit_tree += ['-p', upload_parent_commit]
         commit_env = copy.copy(self._env)
         commit_env.update(self.get_commit_environment(tree_hash, spi, patch_overrides))
-        cp = run(commit_tree, env=commit_env)
+        try:
+            _, commit_msg_file = tempfile.mkstemp()
+            with open(commit_msg_file, "wb") as fp:
+                fp.write(msg)
+            commit_tree += ['-F', commit_msg_file]
+            cp = run(commit_tree, env=commit_env)
+        finally:
+            if commit_msg_file:
+                os.unlink(commit_msg_file)
+
         commit_hash = decode_binary(cp.stdout).strip()
         self.update_head_to_commit(spi.head_name, commit_hash)
 
