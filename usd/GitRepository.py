@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from usd.version import VERSION
 try:
     pkg = 'python3-debian'
@@ -681,6 +682,7 @@ class USDGitRepository:
                 print("Failed to pull down source (attempt %d/3)" % (i+1))
                 if i >= 2:
                     raise
+                time.sleep(2 ** i)
 
         self.clean_repository_state()
 
