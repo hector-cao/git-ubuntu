@@ -125,16 +125,25 @@ MERGE_BASE_VERSION=$(git show $MERGE_BASE:debian/changelog | dpkg-parsechangelog
 git_tag()
 {
     git tag $FORCE $@ >/dev/null 2>&1
-    if [ $? != 0 ]; then
+    rc=$?
+    if [ $rc != 0 ]; then
         echo "$0: Unable to tag $1. Does it already exist (pass -f)?"
     fi
+    return $rc
 }
 
 do_tag()
 {
     git_tag "old/ubuntu" ${OLD_HEAD}
+    rc=$?
     git_tag "old/debian" ${MERGE_BASE}
+    rc=$(($? | $rc))
     git_tag "new/debian" ${ONTO}
+    rc=$(($? | $rc))
+
+    if [ $rc != 0 ]; then
+       exit $rc
+    fi
 }
 
 do_reconstruct()
@@ -156,6 +165,9 @@ do_reconstruct()
         exit 1
     fi
     git_tag ${RECONSTRUCT_TAG}
+    if [ $? != 0 ]; then
+       exit $?
+    fi
 }
 
 do_commit()
@@ -176,6 +188,9 @@ do_commit()
     # tag that commit as upload/version (because we want the importer logic
     # to be able to follow from tagged versions back up the ancestry)
     git_tag "upload/$(dsc_commit_version ${NEW_HEAD_VERSION})" ${UPLOAD_COMMIT}
+    if [ $? != 0 ]; then
+       exit $?
+    fi
 
     # if passed in reference was a head name, move it
     git show-ref --heads $OLD_HEAD >/dev/null 2>&1
