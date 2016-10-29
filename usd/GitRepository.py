@@ -1,3 +1,6 @@
+### XXX: can we reduce number of calls to dpkg-parsechangelog
+### XXX: is any of this data in lp already?
+
 from enum import Enum, unique
 import copy
 import functools
@@ -840,10 +843,13 @@ class USDGitRepository:
 
         oldcwd = os.getcwd()
 
-        changelog_version, previous_changelog_version = \
-            self.get_changelog_versions_from_treeish(import_tree_hash,
-                                                     patch_overrides,
-                                                    )
+
+        import_tree_versions = self.get_all_changelog_versions_from_treeish(
+                                   import_tree_hash,
+                                   patch_overrides
+                                                                           )
+        changelog_version = import_tree_versions[0]
+        previous_changelog_version = import_tree_versions[1]
 
         logging.info(
             'Found changelog version %s, previous version %s '
@@ -986,10 +992,6 @@ class USDGitRepository:
                              )
 
             # Walk changelog backwards until we find an imported version
-            import_tree_versions = self.get_all_changelog_versions_from_treeish(
-                                       import_tree_hash,
-                                       patch_overrides,
-                                                                               )
             for version in import_tree_versions:
                 changelog_parent_tag = self.get_import_tag(version)
                 if changelog_parent_tag is not None:
