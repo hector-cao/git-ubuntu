@@ -16,8 +16,6 @@ try:
     import debian
     pkg = 'python3-pygit2'
     import pygit2
-    pkg = 'python3-ubuntutools'
-    from ubuntutools.archive import DownloadError
 except ImportError:
     logging.error('Is %s installed?', pkg)
     sys.exit(1)
