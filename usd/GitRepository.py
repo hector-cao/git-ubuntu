@@ -97,6 +97,13 @@ class USDGitRepository:
         self._env['GIT_DIR'] = self._local_repo.path
 
         self.create_orphan_branch('importer/dsc', 'Initial DSC branch.')
+        self.create_orphan_branch('do-not-push', 'Initial upstream branch.')
+        self.create_orphan_branch('importer/ubuntu/pristine-tar',
+                                  'Initial Ubuntu pristine-tar branch.'
+                                 )
+        self.create_orphan_branch('importer/debian/pristine-tar',
+                                  'Initial Debian pristine-tar branch.'
+                                 )
 
     def create_orphan_branch(self, branch_name, msg):
         if self.get_head_by_name(branch_name) is None:
@@ -137,6 +144,7 @@ class USDGitRepository:
                  '+refs/tags/*:refs/tags/*'], env=self._env)
         except CalledProcessError:
             logging.warning('No objects found in remote %s', fetch_url)
+
 
     @property
     def local_dir(self):
@@ -266,6 +274,11 @@ class USDGitRepository:
                 prefix = '%s/%s' % (prefix, head_prefix)
             if not head.startswith(prefix):
                 continue
+            if head in ['importer/debian/pristine-tar',
+                        'importer/ubuntu/pristine-tar',
+                        'importer/dsc'
+                       ]:
+                continue
             versions[head] = dict()
             versions[head]['head'] = self._local_repo.lookup_branch(head)
             import_tag = self.get_tag_reference(
@@ -324,6 +337,10 @@ class USDGitRepository:
         return 'upload/%s' % USDGitRepository.git_dsc_commit_tag(version)
 
     @staticmethod
+    def upstream_tag(version):
+        return 'upstream/%s' % USDGitRepository.git_dsc_commit_tag(version)
+
+    @staticmethod
     def orphan_tag(version):
         return 'orphan/%s' % USDGitRepository.git_dsc_commit_tag(version)
 
@@ -332,6 +349,9 @@ class USDGitRepository:
 
     def get_upload_tag(self, version):
         return self.get_tag_reference(self.upload_tag(version))
+
+    def get_upstream_tag(self, version):
+        return self.get_tag_reference(self.upstream_tag(version))
 
     def nearest_import_tag(self, commit):
         return self._local_repo.describe(
@@ -639,12 +659,15 @@ class USDGitRepository:
 
         return cp
 
-    def import_dsc_and_tree(self, srcpkg):
-        """Imports the given srcpkg as a tree returning the tree's hash
+    def import_dsc_orig_tree(self, spi):
+        """Imports the upstream-source and commits the corresponding
+        working tree for a given srcpkg
 
         Arguments:
-        srcpkg - A UbuntuSourcePackage or DebianSourcePackage instance
+        spi - A USDSourcePackageInformation instance
         """
+
+        srcpkg = spi.archive_srcpkg
 
         # Add DSC file to the appropriate branch
         runq(['git', 'checkout', 'importer/dsc'], env=self._env)
@@ -662,7 +685,70 @@ class USDGitRepository:
 
         self.clean_repository_state()
 
-        # import debian/ubuntu tree -- taken from git-dsc-commit
+        # adapted from ubuntutools.SourcePackage.verify_orig
+        orig_tarball = None
+        orig_re = re.compile(r'.*\.orig(-[^.]+)?\.tar\.[^.]+$')
+        for entry in srcpkg.dsc['Files']:
+            if orig_re.match(entry['name']):
+                if not orig_tarball:
+                    orig_tarball = entry['name']
+                else:
+                    logging.exception('Multiple orig tarballs in DSC '
+                                      'for version %s, currently '
+                                      'unsupported',
+                                      srcpkg.version
+                                     )
+                    sys.exit(1)
+
+        # gbp fails if the tag already exist
+        upstream_tag_name = USDGitRepository.upstream_tag(
+            srcpkg.version.upstream_version
+                                                         )
+        if (orig_tarball and
+            not self.get_upstream_tag(spi.upstream_version)
+           ):
+            # going to be deleted
+            run(['git', 'checkout', 'do-not-push'], env=self._env)
+
+            # update the branch name so that gbp is happy
+            run(['git', 'branch', '-M',
+                 'importer/%s/pristine-tar' % spi.distribution.name.lower(),
+                 'pristine-tar'
+                ],
+                env=self._env
+               )
+
+            # gbp does not support running from arbitrary git trees or
+            # working directories
+            # https://github.com/agx/git-buildpackage/pull/16
+            oldcwd = os.getcwd()
+            os.chdir(self.local_dir)
+
+            # make this non-fatal if upstream already exist as tagged?
+            run(['gbp', 'import-orig',
+                 '--no-merge',
+                 '--upstream-branch', 'do-not-push',
+                 '--pristine-tar',
+                 '--no-interactive',
+                 os.path.join(srcpkg.workdir, orig_tarball)
+                ],
+                env=self._env
+               )
+
+            os.chdir(oldcwd)
+
+            # update the branch name so that the importer is happy
+            run(['git', 'branch', '-M',
+                 'pristine-tar',
+                 'importer/%s/pristine-tar' % spi.distribution.name.lower(),
+                ],
+                env=self._env
+               )
+            run(['git', 'checkout', '--orphan', 'master'],
+                env=self._env
+               )
+
+        # import debian/ubuntu tree -- adapted from git-dsc-commit
         extract_dir = tempfile.mkdtemp()
 
         oldcwd = os.getcwd()
@@ -728,7 +814,7 @@ class USDGitRepository:
 
         self.clean_repository_state()
 
-        import_tree_hash = self.import_dsc_and_tree(srcpkg)
+        import_tree_hash = self.import_dsc_orig_tree(spi)
         logging.info('Imported version %s as tree %s',
                      spi.version, import_tree_hash
                     )
