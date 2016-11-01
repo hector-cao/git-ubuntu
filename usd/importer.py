@@ -294,12 +294,26 @@ def main():
                       "  Wrong source package name?", pkgname)
         sys.exit(1)
 
-    devel_series = ubuntu_source_information.current_series_name
-    devel_head = local_repo.get_head_by_name('importer/ubuntu/%s-proposed' % devel_series)
-    if devel_head is None:
-        devel_head = local_repo.get_head_by_name('importer/ubuntu/%s' % devel_series)
-    local_repo.update_head_to_commit("importer/ubuntu/devel",
-                                     str(devel_head.peel().id))
+    devel_hash = None
+    devel_name = None
+    for rel in ubuntu_source_information.series_list:
+        for suff in ("-proposed", ""):
+            devel_name = "importer/ubuntu/%s%s" % (rel, suff)
+            p = local_repo.get_head_by_name(devel_name)
+            if p:
+                devel_hash = p.peel().id
+                break
+        if devel_hash:
+            break
+
+    if devel_hash is None:
+        logging.warn("Package '%s' does not appear to have been published "
+                     "in Ubuntu.  No importer/ubuntu/devel branch created.",
+                     pkgname)
+    else:
+        logging.debug("Setting importer/ubuntu/devel branch to '%s' (%s)",
+                      devel_name, devel_hash)
+        local_repo.update_head_to_commit("importer/ubuntu/devel", devel_hash)
 
     os.chdir(oldcwd)
 
