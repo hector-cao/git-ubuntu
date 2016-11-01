@@ -84,31 +84,17 @@ class USDGitRepository:
                 os.mkdir(local_dir)
             except FileExistsError:
                 local_dir_list = os.listdir(local_dir)
-                if local_dir_list and ('git' not in local_dir_list or
-                                       'gitwd' not in local_dir_list):
+                if local_dir_list and '.git' not in local_dir_list:
                     logging.error('Specified directory %s must either '
                                   'be empty or have been previously '
                                   'imported to.', local_dir)
                     sys.exit(1)
             self._local_dir = local_dir
 
-        local_repo_dir = '%s/git' % self._local_dir
-        local_repo_wdir = '%s/gitwd' % self._local_dir
-        try:
-            os.mkdir(local_repo_dir)
-            os.mkdir(local_repo_wdir)
-        except FileExistsError:
-            pass
-
-        self._local_repo = pygit2.init_repository(
-                               local_repo_dir,
-                               flags=pygit2.GIT_REPOSITORY_INIT_NO_DOTGIT_DIR,
-                               workdir_path=local_repo_wdir
-                                                 )
+        self._local_repo = pygit2.init_repository(self._local_dir)
 
         self._env = os.environ.copy()
         self._env['GIT_DIR'] = self._local_repo.path
-        self._env['GIT_WORK_TREE'] = self._local_repo.workdir
 
     def add_and_fetch_remote(self, remote_url):
         fetch_url = "git://%s" % (remote_url)
