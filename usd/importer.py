@@ -306,11 +306,6 @@ def main():
             logging.warning("No publication history found for %s in %s. ",
                             pkgname, distname)
 
-    if not dl_cache:
-        # cleanup the extracted source from pull()
-        shutil.rmtree(workdir)
-
-
     if len(history_found) == 0:
         logging.error("No publication history for '%s' in debian or ubuntu."
                       "  Wrong source package name?", pkgname)
