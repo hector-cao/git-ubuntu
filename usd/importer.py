@@ -33,6 +33,7 @@ import os
 import re
 import shutil
 import sys
+import tempfile
 from usd.GitRepository import USDGitRepository
 from usd.SourceInformation import USDSourceInformation, NoPublicationHistoryException
 from usd.version import VERSION
@@ -58,6 +59,10 @@ def parse_args():
     parser.add_argument('-l', '--lp-user', type=str,
                         help='Specify the Launchpad user to use',
                         default=getpass.getuser())
+    parser.add_argument('--dl-cache', type=str,
+                        help=('Cache directory for downloads. Default is to '
+                              'put downloads in <directory>/downloads'),
+                        default=None)
     parser.add_argument('--no-push', action='store_true',
                         help='Do not push to the remote')
     parser.add_argument('--no-clean', action='store_true',
@@ -225,6 +230,7 @@ def main():
     if args.directory is not None:
         no_clean = True
     no_push = args.no_push
+    dl_cache = args.dl_cache
 
     if args.verbose:
         logging.basicConfig(level=logging.DEBUG,
@@ -274,13 +280,22 @@ def main():
     oldcwd = os.getcwd()
     os.chdir(local_repo.local_dir)
 
+    if dl_cache is None:
+        workdir = os.path.join(local_repo.local_dir, "downloads")
+    else:
+        workdir = dl_cache
+
+    if not os.path.isdir(workdir):
+        os.makedirs(workdir)
+
     history_found = []
     for distname, versions, dist_sinfo in (
             ("debian", debian_head_versions, debian_source_information),
             ("ubuntu", ubuntu_head_versions, ubuntu_source_information)):
         try:
             for srcpkg_information in \
-                    dist_sinfo.launchpad_versions_published_after(versions):
+                    dist_sinfo.launchpad_versions_published_after(versions,
+                                                                  workdir=workdir):
                 local_repo.import_spi(srcpkg_information, parent_overrides,
                                       [x for x in patch_overrides if x['distribution'] == distname]
                                      )
@@ -288,6 +303,11 @@ def main():
         except NoPublicationHistoryException:
             logging.warning("No publication history found for %s in %s. ",
                             pkgname, distname)
+
+    if not dl_cache:
+        # cleanup the extracted source from pull()
+        shutil.rmtree(workdir)
+
 
     if len(history_found) == 0:
         logging.error("No publication history for '%s' in debian or ubuntu."

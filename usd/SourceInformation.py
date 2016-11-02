@@ -11,7 +11,7 @@ except ImportError:
 
 
 class USDSourcePackageInformation:
-    def __init__(self, spphr):
+    def __init__(self, spphr, workdir=None):
         self._spphr = spphr
         self._pkgname = self.spphr.source_package_name
         self._version = self.spphr.source_package_version
@@ -100,7 +100,7 @@ class NoPublicationHistoryException(Exception):
 
 
 # An abstraction of an information source about source packages
-class USDSourceInformation:
+class USDSourceInformation(object):
     launchpad = Launchpad.login_anonymously('usd-importer', 'production', version='devel')
     _series_list = None
 
@@ -129,7 +129,7 @@ class USDSourceInformation:
             self._series_list = [r.name for r in _series]
         return self._series_list
 
-    def launchpad_versions_published_after(self, head_versions):
+    def launchpad_versions_published_after(self, head_versions, workdir=None):
         args = {
                 'exact_match':True,
                 'source_name':self.pkgname,
@@ -159,7 +159,7 @@ class USDSourceInformation:
         if len(head_versions) > 0:
             _spph = list()
             for spphr in spph:
-                spi = USDSourcePackageInformation(spphr)
+                spi = USDSourcePackageInformation(spphr, workdir=workdir)
                 if self._head_version_is_equal(head_versions, spi):
                     break
                 _spph.append(spphr)
@@ -185,5 +185,5 @@ class USDSourceInformation:
                 srcpkg.date_published
                 )
                )
-            yield USDSourcePackageInformation(srcpkg)
+            yield USDSourcePackageInformation(srcpkg, workdir=workdir)
         raise StopIteration
