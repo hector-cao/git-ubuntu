@@ -762,7 +762,12 @@ class USDGitRepository:
                             str(changelog_parent_tag.peel(pygit2.Tree).id),
                             patch_overrides
                                                                 )
-                    if parent_changelog_version != version:
+                    # if the parent was imported via a parent override
+                    # itself, assume it is valid without checking its
+                    # tree's debian/changelog, as it wasn't used
+                    if (version not in parent_overrides and
+                        parent_changelog_version != version
+                       ):
                         logging.error('Found a tag corresponding to '
                                       'version %s, but d/changelog '
                                       'version (%s) differs. Will '
