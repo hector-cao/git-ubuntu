@@ -32,6 +32,7 @@ import re
 import shutil
 import sys
 import tempfile
+from usd.cache import CACHE_PATH
 from usd.GitRepository import USDGitRepository
 from usd.SourceInformation import USDSourceInformation, NoPublicationHistoryException
 from usd.version import VERSION
@@ -59,7 +60,9 @@ def parse_args():
                         default=getpass.getuser())
     parser.add_argument('--dl-cache', type=str,
                         help=('Cache directory for downloads. Default is to '
-                              'put downloads in <directory>/downloads'),
+                              'put downloads in <directory>/.git/%s' %
+                              CACHE_PATH
+                             ),
                         default=None)
     parser.add_argument('--no-push', action='store_true',
                         help='Do not push to the remote')
@@ -280,7 +283,7 @@ def main():
     os.chdir(local_repo.local_dir)
 
     if dl_cache is None:
-        workdir = os.path.join(local_repo.local_dir, "downloads")
+        workdir = os.path.join(local_repo.git_dir, CACHE_PATH)
     else:
         workdir = dl_cache
 
