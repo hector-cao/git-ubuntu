@@ -133,6 +133,20 @@ class USDSourceInformation(object):
             self._series_list = [r.name for r in _series]
         return self._series_list
 
+    def launchpad_versions_published(self, workdir=None):
+        args = {
+                'exact_match':True,
+                'source_name':self.pkgname,
+                'order_by_date':True,
+               }
+
+        spph = self.dist.main_archive.getPublishedSources(**args)
+        if len(spph) == 0:
+            raise NoPublicationHistoryException
+
+        for srcpkg in spph:
+            yield USDSourcePackageInformation(srcpkg, workdir=workdir)
+
     def launchpad_versions_published_after(self, head_versions, workdir=None):
         args = {
                 'exact_match':True,
