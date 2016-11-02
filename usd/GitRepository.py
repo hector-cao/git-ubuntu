@@ -1,5 +1,6 @@
 from enum import Enum, unique
 import copy
+import functools
 import logging
 import os
 import re
@@ -75,6 +76,22 @@ def run(args, env=None, check=True, shell=False,
         logging.debug("stderr: %s",
             err.rstrip().replace("\n", "\n  "))
         raise e
+
+
+def memoize(obj):
+    cache = obj.cache = {}
+
+    @functools.wraps(obj)
+    def memoizer(*args, **kwargs):
+        key = str(args) + str(kwargs)
+        if key not in cache:
+            cache[key] = obj(*args, **kwargs)
+        else:
+            logging.debug("Cache hit on %s %s = %s", str(args),
+                          str(kwargs),
+                          cache[key][:30].replace("\n", "\\n") + "..")
+        return cache[key]
+    return memoizer
 
 
 def decode_binary(binary, quiet=False):
@@ -206,6 +223,7 @@ class USDGitRepository:
         run(['git', 'push', '-q', push_url,
              'refs/tags/import/*:refs/tags/import/*'], env=self._env)
 
+    @memoize
     def parse_changelog_field_in_treeish(self, treeish, field, patch_overrides):
         """Parse debian/changelog for specified field, using
         dpkg-parsechangelog with fallback to shell munging
