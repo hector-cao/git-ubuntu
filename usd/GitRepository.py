@@ -661,10 +661,11 @@ class USDGitRepository:
                                                             )
                 if parent_publish_version != parent_overrides[spi.version]['publish_parent']:
                     logging.error('Found a tag corresponding to '
+                                  'publish parent override '
                                   'version %s, but d/changelog '
                                   'version (%s) differs. Will '
                                   'orphan commit.' % (
-                                  spi.version,
+                                  parent_overrides[spi.version]['publish_parent'],
                                   parent_publish_version
                                   )
                                  )
@@ -701,10 +702,11 @@ class USDGitRepository:
                                                             )
                 if parent_changelog_version != parent_overrides[spi.version]['changelog_parent']:
                     logging.error('Found a tag corresponding to '
+                                  'changelog parent override '
                                   'version %s, but d/changelog '
                                   'version (%s) differs. Will '
                                   'orphan commit.' % (
-                                  spi.version,
+                                  parent_overrides[spi.version]['changelog_parent'],
                                   parent_changelog_version
                                   )
                                  )
@@ -769,7 +771,7 @@ class USDGitRepository:
                         parent_changelog_version != version
                        ):
                         logging.error('Found a tag corresponding to '
-                                      'version %s, but d/changelog '
+                                      'parent version %s, but d/changelog '
                                       'version (%s) differs. Will '
                                       'orphan commit.' % (
                                       version,
