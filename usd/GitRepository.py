@@ -77,7 +77,7 @@ class USDGitRepository:
     by the importer).
     """
 
-    def __init__(self, local_dir, remote_url):
+    def __init__(self, local_dir):
         if local_dir is None:
             self._local_dir = tempfile.mkdtemp()
         else:
@@ -93,10 +93,6 @@ class USDGitRepository:
                                   'imported to.', local_dir)
                     sys.exit(1)
             self._local_dir = local_dir
-
-        fetch_url = "git://%s" % (remote_url)
-
-        logging.info('Cloning %s at %s', fetch_url, self._local_dir)
 
         local_repo_dir = '%s/git' % self._local_dir
         local_repo_wdir = '%s/gitwd' % self._local_dir
@@ -115,6 +111,11 @@ class USDGitRepository:
         self._env = os.environ.copy()
         self._env['GIT_DIR'] = self._local_repo.path
         self._env['GIT_WORK_TREE'] = self._local_repo.workdir
+
+    def add_and_fetch_remote(self, remote_url):
+        fetch_url = "git://%s" % (remote_url)
+
+        logging.info('Cloning %s at %s', fetch_url, self._local_dir)
 
         # Namespace change:
         # '' (Launchpad)

@@ -251,10 +251,11 @@ def main():
                                       os.path.abspath(args.patchfile)
                                      )
 
+    local_repo = USDGitRepository(args.directory)
+
     remote_url = ('git.launchpad.net/~%s/ubuntu/+source/%s' %
                   (owner, pkgname))
-
-    local_repo = USDGitRepository(args.directory, remote_url)
+    local_repo.add_and_fetch_remote(remote_url)
 
     atexit.register(cleanup, no_clean, local_repo.local_dir)
 
