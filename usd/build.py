@@ -24,6 +24,7 @@ import shutil
 from subprocess import CalledProcessError
 from usd.run import run, runq
 from usd.SourceInformation import USDSourceInformation, NoPublicationHistoryException
+from usd.cache import CACHE_PATH
 try:
     pkg = 'python3-debian'
     from debian.changelog import Changelog
@@ -34,7 +35,7 @@ except ImportError:
     sys.exit(1)
 
 
-CACHE_DIR = os.path.join(os.getcwd(), '.git/build_cache')
+CACHE_DIR = os.path.join(os.getcwd(), '.git', CACHE_PATH)
 orig_re = re.compile(r'.*\.orig(-[^.]+)?\.tar\.[^.]+$')
 
 
