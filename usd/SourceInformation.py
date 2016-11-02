@@ -125,7 +125,7 @@ class USDSourceInformation:
         # return a list of series names sorted with newest first.
         if self._series_list is None:
             _series = sorted(self.dist.series,
-                             key=lambda s: float(s.version))
+                             key=lambda s: float(s.version), reverse=True)
             self._series_list = [r.name for r in _series]
         return self._series_list
 
