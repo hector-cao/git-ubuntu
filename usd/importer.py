@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-
 # Requirements from Barcelon sprint with Ubuntu Server Team:
 # Run with "importer-command <package>"
 # Needs access to:
