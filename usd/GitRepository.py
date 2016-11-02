@@ -121,6 +121,11 @@ class USDGitRepository:
         return self._local_dir
 
     @property
+    def git_dir(self):
+        """Same as cached object in the environment"""
+        return self._local_repo.path
+
+    @property
     def local_repo(self):
         """Reference to pygit2 Repository object"""
         return self._local_repo
