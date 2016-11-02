@@ -1,0 +1,68 @@
+import logging
+import subprocess
+
+
+def quoted_cmd(args):
+    ret = []
+    needs_single = '!$(`"\n'
+    needs_double = " *&'"
+    for arg in args:
+        singles = [i for i in needs_single if i in arg]
+        doubles = [i for i in needs_double if i in arg]
+        if len(singles) + len(doubles) == 0:
+            ret.append(arg)
+            continue
+        if len(singles):
+           arg.replace("'", "'\\''")
+           ret.append("'%s'" % arg)
+        else:
+           ret.append('"%s"' % arg)
+    return ' '.join(ret)
+
+
+def runq(*args, **kwargs):
+    kwargs.update({'stdout': subprocess.DEVNULL,
+                   'stderr': subprocess.DEVNULL})
+    return run(*args, **kwargs)
+
+
+def run(args, env=None, check=True, shell=False,
+        stderr=subprocess.PIPE, stdout=subprocess.PIPE,
+        stdin=subprocess.DEVNULL):
+    if shell:
+        if isinstance(args, str):
+            pcmd = quoted_cmd(["sh", '-c', args])
+        else:
+            pcmd = quoted_cmd(["sh", '-c'] + args)
+    else:
+        pcmd = quoted_cmd(args)
+
+    try:
+        logging.debug("Executing: %s", pcmd)
+        return subprocess.run(
+            args, env=env, check=check, shell=shell,
+            stdout=stdout, stderr=stderr, stdin=stdin)
+    except subprocess.CalledProcessError as e:
+        not_captured = "[Not captured]\n"
+        err = not_captured
+        out = not_captured
+        if stderr is subprocess.PIPE:
+            err = e.stderr.decode(errors="replace")
+        if stdout is subprocess.PIPE:
+            out = e.stdout.decode(errors="replace")
+        logging.info("Command exited %d: %s", e.returncode, pcmd)
+        logging.debug("stdout: %s",
+            out.rstrip().replace("\n", "\n  "))
+        logging.debug("stderr: %s",
+            err.rstrip().replace("\n", "\n  "))
+        raise e
+
+
+def decode_binary(binary, quiet=False):
+    try:
+        return binary.decode('utf-8')
+    except UnicodeDecodeError as e:
+        if not quiet:
+            logging.warning("Failed to decode blob: %s", e)
+            logging.warning("blob=%s", binary.decode(errors='replace'))
+        return binary.decode('utf-8', errors='replace')

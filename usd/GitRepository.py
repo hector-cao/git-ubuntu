@@ -5,11 +5,12 @@ import logging
 import os
 import re
 import shutil
-import subprocess
+from subprocess import CalledProcessError
 import sys
 import tempfile
 import time
 from usd.version import VERSION
+from usd.run import run, runq, decode_binary
 try:
     pkg = 'python3-debian'
     import debian
@@ -20,62 +21,6 @@ try:
 except ImportError:
     logging.error('Is %s installed?', pkg)
     sys.exit(1)
-
-
-def quoted_cmd(args):
-    ret = []
-    needs_single = '!$(`"\n'
-    needs_double = " *&'"
-    for arg in args:
-        singles = [i for i in needs_single if i in arg]
-        doubles = [i for i in needs_double if i in arg]
-        if len(singles) + len(doubles) == 0:
-            ret.append(arg)
-            continue
-        if len(singles):
-           arg.replace("'", "'\\''")
-           ret.append("'%s'" % arg)
-        else:
-           ret.append('"%s"' % arg)
-    return ' '.join(ret)
-
-
-def runq(*args, **kwargs):
-    kwargs.update({'stdout': subprocess.DEVNULL,
-                   'stderr': subprocess.DEVNULL})
-    return run(*args, **kwargs)
-
-
-def run(args, env=None, check=True, shell=False,
-        stderr=subprocess.PIPE, stdout=subprocess.PIPE,
-        stdin=subprocess.DEVNULL):
-    if shell:
-        if isinstance(args, str):
-            pcmd = quoted_cmd(["sh", '-c', args])
-        else:
-            pcmd = quoted_cmd(["sh", '-c'] + args)
-    else:
-        pcmd = quoted_cmd(args)
-
-    try:
-        logging.debug("Executing: %s", pcmd)
-        return subprocess.run(
-            args, env=env, check=check, shell=shell,
-            stdout=stdout, stderr=stderr, stdin=stdin)
-    except subprocess.CalledProcessError as e:
-        not_captured = "[Not captured]\n"
-        err = not_captured
-        out = not_captured
-        if stderr is subprocess.PIPE:
-            err = e.stderr.decode(errors="replace")
-        if stdout is subprocess.PIPE:
-            out = e.stdout.decode(errors="replace")
-        logging.info("Command exited %d: %s", e.returncode, pcmd)
-        logging.debug("stdout: %s",
-            out.rstrip().replace("\n", "\n  "))
-        logging.debug("stderr: %s",
-            err.rstrip().replace("\n", "\n  "))
-        raise e
 
 
 def memoize(obj):
@@ -92,16 +37,6 @@ def memoize(obj):
                           cache[key][:30].replace("\n", "\\n") + "..")
         return cache[key]
     return memoizer
-
-
-def decode_binary(binary, quiet=False):
-    try:
-        return binary.decode('utf-8')
-    except UnicodeDecodeError as e:
-        if not quiet:
-            logging.warning("Failed to decode blob: %s", e)
-            logging.warning("blob=%s", binary.decode(errors='replace'))
-        return binary.decode('utf-8', errors='replace')
 
 
 class PatchException(Exception):
@@ -190,7 +125,7 @@ class USDGitRepository:
                  '+refs/heads/*:refs/heads/importer/*'], env=self._env)
             run(['git', 'fetch', '-q', fetch_url,
                  '+refs/tags/*:refs/tags/*'], env=self._env)
-        except subprocess.CalledProcessError:
+        except CalledProcessError:
             logging.warning('No objects found in remote %s', fetch_url)
 
     @property
@@ -271,12 +206,12 @@ class USDGitRepository:
                 'git show %s:debian/changelog | dpkg-parsechangelog -l- %s' %
                 (treeish, parse_params),
                 shell=True, env=self._env)
-        except subprocess.CalledProcessError:
+        except CalledProcessError:
             try:
                 cp = run('git show %s:debian/changelog | %s' % (treeish,
                                                                 shell_cmd),
                          shell=True, env=self._env)
-            except subprocess.CalledProcessError:
+            except CalledProcessError:
                 try:
                     cp = self.run_command_in_patched_tree(
                         treeish, patch_overrides,
@@ -879,7 +814,7 @@ class USDGitRepository:
                         run(['git', 'merge-base', '--is-ancestor',
                              publish_parent_commit, upload_parent_commit])
                         publish_parent_commit = None
-                    except subprocess.CalledProcessError as e:
+                    except CalledProcessError as e:
                         if e.returncode != 1:
                             raise
 
@@ -888,7 +823,7 @@ class USDGitRepository:
                         run(['git', 'merge-base', '--is-ancestor',
                              changelog_parent_commit, upload_parent_commit])
                         changelog_parent_commit = None
-                    except subprocess.CalledProcessError as e:
+                    except CalledProcessError as e:
                         if e.returncode != 1:
                             raise
 
