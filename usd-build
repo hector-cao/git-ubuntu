@@ -1,0 +1,11 @@
+#!/usr/bin/env python3
+
+if __name__ == '__main__':
+    try:
+        import sys
+        import usd.build
+
+        usd.build.main()
+    except KeyboardInterrupt:
+        sys.stderr.write('User abort\n')
+        sys.exit(130)
