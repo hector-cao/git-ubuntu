@@ -616,9 +616,10 @@ class USDGitRepository:
             )
 
         # sanity check on spph and d/changelog agreeing on the latest version
-        assert spi.version == changelog_version, (
-            'source pkg version: {} != changelog version: {}'.format(
-                spi.version, changelog_version))
+        if spi.version not in parent_overrides:
+            assert spi.version == changelog_version, (
+                'source pkg version: {} != changelog version: {}'.format(
+                    spi.version, changelog_version))
 
         tip_version = None
         # check if the version to import has already been imported to
