@@ -23,6 +23,7 @@ class USDSourcePackageInformation:
 
         self._archive_srcpkg = func(package=self._pkgname,
                                     version=self._version,
+                                    workdir=workdir,
                                     quiet=True)
 
     @property
