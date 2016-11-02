@@ -34,6 +34,10 @@ class USDSourcePackageInformation:
         return self._version
 
     @property
+    def upstream_version(self):
+        return self._archive_srcpkg.version.upstream_version
+
+    @property
     def name(self):
         return self._pkgname
 
