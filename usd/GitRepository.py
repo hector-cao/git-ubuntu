@@ -614,7 +614,7 @@ class USDGitRepository:
         return cp
 
     # imports a package based upon source package information
-    def import_spi(self, spi, parent_overrides, patch_overrides):
+    def import_spi(self, spi, parent_overrides, patch_overrides, retries, retry_backoffs):
         """Imports a source package from Launchpad into the git
         repository
 
@@ -631,7 +631,7 @@ class USDGitRepository:
         print('Importing %s to %s' % (spi.version, pretty_head_name))
         tip_head = self.get_head_by_name(spi.head_name)
 
-        for i in range(3):
+        for i in range(retries):
             try:
                 srcpkg.pull()
             except Exception as e:
@@ -639,7 +639,7 @@ class USDGitRepository:
                 logging.debug("Source package download error: %r" % e)
                 if i >= 2:
                     raise
-                time.sleep(2 ** i)
+                time.sleep(retry_backoffs[i])
 
         self.clean_repository_state()
 

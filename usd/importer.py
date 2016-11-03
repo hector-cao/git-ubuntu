@@ -99,6 +99,18 @@ def parse_args():
                                  'patch_overrides.txt'
                                                                     )
                        )
+    parser.add_argument('--retries', type=int,
+                        help='Number of times to attempt to retry '
+                             'downloading from Launchpad.',
+                        default=3
+                       )
+    parser.add_argument('--retry-backoffs',
+                        type=lambda s : [int(item) for item in s.split(',')],
+                        help='Comma-separated list of backoffs in '
+                             'seconds to use between each retry '
+                             'attempt. Default is exponential backoff.',
+                        default=argparse.SUPPRESS
+                       )
     return parser.parse_args()
 
 def cleanup(no_clean, local_dir):
@@ -232,6 +244,16 @@ def main():
         no_clean = True
     no_push = args.no_push
     dl_cache = args.dl_cache
+    retries = args.retries
+    try:
+        retry_backoffs = args.retry_backoffs
+        if len(retry_backoffs) != retries:
+            logging.error('Number of backoffs specified in '
+                          '--retry-backoffs must match --retries.'
+                         )
+            sys.exit(1)
+    except AttributeError:
+        retry_backoffs = [2 ** i for i in range(retries)]
 
     if args.verbose:
         logging.basicConfig(level=logging.DEBUG,
@@ -299,7 +321,9 @@ def main():
                     dist_sinfo.launchpad_versions_published_after(versions,
                                                                   workdir=workdir):
                 local_repo.import_spi(srcpkg_information, parent_overrides,
-                                      [x for x in patch_overrides if x['distribution'] == distname]
+                                      [x for x in patch_overrides if x['distribution'] == distname],
+                                      args.retries,
+                                      args.retry_backoffs
                                      )
             history_found.append(distname)
         except NoPublicationHistoryException:
