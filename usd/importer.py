@@ -330,8 +330,8 @@ def main():
                                                                   workdir=workdir):
                 local_repo.import_spi(srcpkg_information, parent_overrides,
                                       [x for x in patch_overrides if x['distribution'] == distname],
-                                      args.retries,
-                                      args.retry_backoffs
+                                      retries,
+                                      retry_backoffs
                                      )
             history_found.append(distname)
         except NoPublicationHistoryException:
