@@ -338,6 +338,12 @@ class USDGitRepository:
             logging.error('Cannot get commit authorship for %s' % ref)
             sys.exit(1)
 
+        try:
+            # check that is parseable by git-commit
+            time.strptime(date, '%a, %d %b %Y %H:%M:%S %z')
+        except ValueError:
+            date = ''
+
         return (name, email, date)
 
     def get_commit_environment(self, ref, spi, patch_overrides):
@@ -350,6 +356,18 @@ class USDGitRepository:
                                                      spi,
                                                      patch_overrides
                                                                            )
+        if len(author_date) == 0:
+            logging.warn('Unable to parse changelog date entry.')
+            if spi.date_published is None:
+                logging.error('No LP source package publishing date '
+                              'available. Unable to proceed.'
+                             )
+                sys.exit(1)
+            else:
+                logging.warn('Falling back to LP source package '
+                             'publishing date.'
+                            )
+                author_date = str(spi.date_published)
         if spi.date_published is None:
             # XXX: is this a good fallback?
             committer_date = author_date
