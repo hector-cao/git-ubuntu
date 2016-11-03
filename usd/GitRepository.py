@@ -319,7 +319,7 @@ class USDGitRepository:
             logging.exception('Cannot get commit authorship for %s' % ref)
             sys.exit(1)
 
-        m = re.match(r'(?P<name>.*) <(?P<email>.*)>', author)
+        m = re.match(r'(?P<name>.*)<(?P<email>.*)>', author)
         if m is None:
             logging.error('Cannot get commit authorship for %s' % ref)
             sys.exit(1)
