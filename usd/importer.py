@@ -73,7 +73,9 @@ def parse_args():
     parser.add_argument('-d', '--directory', type=str,
                         help='Use git repository at specified location rather '
                              'than a temporary directory (implies --no-clean). '
-                             'Will create the local repository if needed.')
+                             'Will create the local repository if needed.',
+                        default=argparse.SUPPRESS
+                       )
     parser.add_argument('-P', '--parentfile', type=str,
                         help='File specifying parent-child relationship '
                              'overrides as: '
@@ -246,7 +248,10 @@ def main():
     except AttributeError:
         directory = None
     no_push = args.no_push
-    dl_cache = args.dl_cache
+    try:
+        dl_cache = args.dl_cache
+    except AttributeError:
+        dl_cache = None
     retries = args.retries
     try:
         retry_backoffs = args.retry_backoffs
