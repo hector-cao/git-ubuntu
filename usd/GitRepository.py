@@ -308,7 +308,7 @@ class USDGitRepository:
                    abbreviated_size=0
                                         )
 
-    def get_commit_authorship(self, ref, patch_overrides):
+    def get_commit_authorship(self, ref, spi, patch_overrides):
         """Extract last debian/changelog entry's maintainer and date"""
         try:
             author = self.parse_changelog_field_in_treeish(
@@ -320,10 +320,25 @@ class USDGitRepository:
             sys.exit(1)
 
         m = re.match(r'(?P<name>.*)<(?P<email>.*)>', author)
+        name = ''
+        email = ''
         if m is None:
             logging.error('Cannot get commit authorship for %s' % ref)
             sys.exit(1)
-        return (m.group('name'), m.group('email'), date)
+
+        name = m.group('name')
+        email = m.group('email')
+
+        # fallback to Launchpad's information for the name
+        # cannot do this for the email, as it require you are logged in
+        if len(name) == 0:
+            name = spi.spphr.package_creator.display_name
+
+        if len(name) == 0 or len(email) == 0:
+            logging.error('Cannot get commit authorship for %s' % ref)
+            sys.exit(1)
+
+        return (name, email, date)
 
     def get_commit_environment(self, ref, spi, patch_overrides):
         """Return a hash suitable for passing as the environment to
@@ -332,6 +347,7 @@ class USDGitRepository:
         """
         author_name, author_email, author_date = self.get_commit_authorship(
                                                      ref,
+                                                     spi,
                                                      patch_overrides
                                                                            )
         if spi.date_published is None:
