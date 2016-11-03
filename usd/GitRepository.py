@@ -280,22 +280,14 @@ class USDGitRepository:
         """Munge a version string according to taken from
         http://dep.debian.net/deps/dep14/
         """
-        orig_version = str(version)
-        version = orig_version.replace('~', '_')
+        version = str(version)
+        version = version.replace('~', '_')
         version = version.replace(':', '%')
         version = version.replace('..', '.#.')
         if version.startswith('.'):
             version = '#' + version
         if version.endswith('.'):
             version = version + '#'
-        try:
-            runq(['git', 'check-ref-format', version])
-        except CalledProcessError as e:
-            logging.exception('DEP14 compatible version (%s) for %s is '
-                              'not valid. Unable to continue.' %
-                              (version, orig_version)
-                             )
-            sys.exit(1)
         return version
 
     @staticmethod
