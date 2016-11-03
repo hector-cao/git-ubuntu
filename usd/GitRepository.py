@@ -320,6 +320,9 @@ class USDGitRepository:
             sys.exit(1)
 
         m = re.match(r'(?P<name>.*) <(?P<email>.*)>', author)
+        if m is None:
+            logging.error('Cannot get commit authorship for %s' % ref)
+            sys.exit(1)
         return (m.group('name'), m.group('email'), date)
 
     def get_commit_environment(self, ref, spi, patch_overrides):
