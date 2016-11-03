@@ -292,7 +292,7 @@ class USDGitRepository:
             runq(['git', 'check-ref-format', version])
         except CalledProcessError as e:
             logging.exception('DEP14 compatible version (%s) for %s is '
-                              'not valid. Unable to continue.',
+                              'not valid. Unable to continue.' %
                               (version, orig_version)
                              )
             sys.exit(1)
