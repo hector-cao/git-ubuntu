@@ -63,7 +63,7 @@ def parse_args():
                               'put downloads in <directory>/.git/%s' %
                               CACHE_PATH
                              ),
-                        default=None)
+                        default=argparse.SUPPRESS)
     parser.add_argument('--no-push', action='store_true',
                         help='Do not push to the remote')
     parser.add_argument('--no-clean', action='store_true',
@@ -240,8 +240,11 @@ def main():
     owner = args.lp_owner
     user = args.lp_user
     no_clean = args.no_clean
-    if args.directory is not None:
+    try:
+        directory = args.directory
         no_clean = True
+    except AttributeError:
+        directory = None
     no_push = args.no_push
     dl_cache = args.dl_cache
     retries = args.retries
@@ -274,7 +277,7 @@ def main():
                                       os.path.abspath(args.patchfile)
                                      )
 
-    local_repo = USDGitRepository(args.directory)
+    local_repo = USDGitRepository(directory)
 
     remote_url = ('git.launchpad.net/~%s/ubuntu/+source/%s' %
                   (owner, pkgname))
