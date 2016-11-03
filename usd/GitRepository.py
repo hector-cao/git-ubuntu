@@ -175,19 +175,19 @@ class USDGitRepository:
         # through to achieve the same if dpkg-parsechangelog fails
         if field is ChangelogField.version:
             parse_params = '-n1 -SVersion'
-            shell_cmd = 'grep -m1 \'^\S\' | sed \'s/.*(\(.*\)).*/\1/\''
+            shell_cmd = 'grep -m1 \'^\S\' | sed \'s/.*(\(.*\)).*/\\1/\''
         elif field is ChangelogField.previous_version:
             parse_params = '-n1 -o1 -SVersion'
-            shell_cmd = 'grep -m1 \'^\S\' | tail -1 | sed \'s/.*(\(.*\)).*/\1/\''
+            shell_cmd = 'grep -m1 \'^\S\' | tail -1 | sed \'s/.*(\(.*\)).*/\\1/\''
         elif field is ChangelogField.maintainer:
             parse_params = '-SMaintainer'
-            shell_cmd = 'grep -m1 \'^--\' | sed \'s/ -- \(.*\)  \(.*\)/\1/\''
+            shell_cmd = 'grep -m1 \'^ --\' | sed \'s/ -- \(.*\)  \(.*\)/\\1/\''
         elif field is ChangelogField.date:
             parse_params = '-SDate'
-            shell_cmd = 'grep -m1 \'^--\' | sed \'s/ -- \(.*\)  \(.*\)/\2/\''
+            shell_cmd = 'grep -m1 \'^ --\' | sed \'s/ -- \(.*\)  \(.*\)/\\2/\''
         elif field is ChangelogField.all_versions:
             parse_params = '--format rfc822 -SVersion --all'
-            shell_cmd = 'grep \'^\S\' | sed \'s/.*(\(.*\)).*/\1/\''
+            shell_cmd = 'grep \'^\S\' | sed \'s/.*(\(.*\)).*/\\1/\''
         else:
             raise Exception('Unknown changelog field %s' % field)
 
