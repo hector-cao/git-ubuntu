@@ -280,7 +280,15 @@ class USDGitRepository:
         """Munge a version string according to taken from
         http://dep.debian.net/deps/dep14/
         """
-        return str(version).replace('~', '_').replace(':', '%')
+        version = str(version)
+        version = version.replace('~', '_')
+        version = version.replace(':', '%')
+        version = version.replace('..', '.#.')
+        if version.startswith('.'):
+            version = '#' + version
+        if version.endswith('.'):
+            version = version + '#'
+        return version
 
     @staticmethod
     def import_tag(version):
