@@ -491,31 +491,40 @@ class USDGitRepository:
         # Do not show importer/ namespace to user
         _, _, pretty_head_name = spi.head_name.partition('importer/')
 
+        changelog_entry = self.get_changelog_for_commit(
+                              tree_hash,
+                              publish_parent_commit,
+                              changelog_parent_commit
+                                                       )
+        msg = (b'Import version %b to %b\n\nImported using usd-importer.' %
+               (spi.version.encode(), pretty_head_name.encode())
+              )
+        commit_tree = ['git', 'commit-tree', tree_hash]
+
         if publish_parent_commit is None and \
             changelog_parent_commit is None and \
             upload_parent_commit is None and \
             spi.head_name in self._local_repo.listall_branches():
             # No parents and not creating a new branch
             tag = self.orphan_tag(spi.version)
-        elif self.get_import_tag(spi.version) is None:
-            # Not imported before
-            tag = self.import_tag(spi.version)
-        changelog_entry = self.get_changelog_for_commit(
-                              tree_hash,
-                              publish_parent_commit,
-                              changelog_parent_commit
-                                                       )
-        msg = (b'Import version %b to %b\n\nImported using usd-importer.%b' %
-               (spi.version.encode(), pretty_head_name.encode(),
-                changelog_entry))
-        commit_tree = ['git', 'commit-tree', tree_hash]
+        else:
+            msg += b'\n'
+            if self.get_import_tag(spi.version) is None:
+                # Not imported before
+                tag = self.import_tag(spi.version)
 
         if publish_parent_commit is not None:
             commit_tree += ['-p', publish_parent_commit]
+            msg += b'\nPublish parent: %b' % publish_parent_commit.encode()
         if changelog_parent_commit is not None:
             commit_tree += ['-p', changelog_parent_commit]
+            msg += b'\nChangelog parent: %b' % changelog_parent_commit.encode()
         if upload_parent_commit is not None:
             commit_tree += ['-p', upload_parent_commit]
+            msg += b'\nUpload parent: %b' % upload_parent_commit.encode()
+
+        msg += b'%b' % changelog_entry
+
         commit_env = copy.copy(self._env)
         commit_env.update(self.get_commit_environment(tree_hash, spi, patch_overrides))
         with tempfile.NamedTemporaryFile() as fp:
