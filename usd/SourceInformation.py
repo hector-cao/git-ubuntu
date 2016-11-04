@@ -11,7 +11,7 @@ except ImportError:
 
 
 class USDSourcePackageInformation:
-    def __init__(self, spphr, workdir=None):
+    def __init__(self, spphr, workdir=None, dsc=None, files=list()):
         self._spphr = spphr
         self._pkgname = self.spphr.source_package_name
         self._version = self.spphr.source_package_version
@@ -24,7 +24,10 @@ class USDSourcePackageInformation:
         self._archive_srcpkg = func(package=self._pkgname,
                                     version=self._version,
                                     workdir=workdir,
-                                    quiet=True)
+                                    quiet=True,
+                                    dscfile=dsc)
+        for f in files:
+            self._archive_srcpkg._download_file(f, f.split('/')[-1])
 
     @property
     def spphr(self):
@@ -134,7 +137,7 @@ class USDSourceInformation(object):
             self._series_list = [r.name for r in _series]
         return self._series_list
 
-    def launchpad_versions_published(self, workdir=None):
+    def launchpad_versions_published(self, pull_overrides, workdir=None):
         args = {
                 'exact_match':True,
                 'source_name':self.pkgname,
@@ -146,9 +149,12 @@ class USDSourceInformation(object):
             raise NoPublicationHistoryException
 
         for srcpkg in spph:
-            yield USDSourcePackageInformation(srcpkg, workdir=workdir)
+            yield USDSourcePackageInformation(srcpkg,
+                                              workdir=workdir,
+                                              dsc=dsc
+                                             )
 
-    def launchpad_versions_published_after(self, head_versions, workdir=None):
+    def launchpad_versions_published_after(self, head_versions, pull_overrides, workdir=None):
         args = {
                 'exact_match':True,
                 'source_name':self.pkgname,
@@ -204,5 +210,16 @@ class USDSourceInformation(object):
                 srcpkg.date_published
                 )
                )
-            yield USDSourcePackageInformation(srcpkg, workdir=workdir)
+            try:
+                pull_override = pull_overrides[srcpkg.source_package_version]
+                dsc = pull_override['dsc']
+                files = pull_override['files']
+            except KeyError:
+                dsc = None
+                files = list()
+            yield USDSourcePackageInformation(srcpkg,
+                                              workdir=workdir,
+                                              dsc=dsc,
+                                              files=files
+                                             )
         raise StopIteration

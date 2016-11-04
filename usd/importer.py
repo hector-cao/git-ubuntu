@@ -101,6 +101,21 @@ def parse_args():
                                  'patch_overrides.txt'
                                                                     )
                        )
+    parser.add_argument('-L', '--pullfile', type=str,
+                        help='File specifying source files to use '
+                             'instead of Launchpad, to work around '
+                             'source file shadowing: '
+                             '<pkgname> <version> <URL of DSC file> <URLs of orig files>'
+                             'with one package per line. \'-\' for the '
+                             'DSC file indicates to use the one from '
+                             'Launchpad. If not specified, '
+                             'will search for a file named pull_overrides.txt '
+                             'in the script\'s package.',
+                             default=pkg_resources.resource_filename(
+                                 'usd',
+                                 'pull_overrides.txt'
+                                                                    )
+                       )
     parser.add_argument('--retries', type=int,
                         help='Number of times to attempt to retry '
                              'downloading from Launchpad.',
@@ -236,6 +251,64 @@ def parse_patchfile(pkgname, patchfile):
         pass
     return patch_overrides
 
+def parse_pullfile(pkgname, pullfile):
+    """Extract source file overrides from a file
+
+    The pull overrides file specifies sources to use for a source
+    package instead of Launchpad, so that a publish is importable.
+    Typically, this is needed when an orig tarball is republished with
+    different contents than before, but with the same name, e.g., when
+    an epoch bump occurs but the version is not changed. This is no
+    longer typical, but can be seen historically.
+
+    The format of the pull overrides file is:
+    <pkgname> <version> <URL of dsc file> <URLs of orig files>
+    with one package per line.
+
+    <pkgname> is the name of the source package to which this override 
+    applies.
+
+    <version> is the published version which needs
+    this override.
+
+    <URL of dsc file> is a URL to a valid DSC file for this publication.
+    '-' indicates to use the DSC file from Launchpad.
+
+    <URLs of orig files> is a whitespace-separated list of further URLs
+    to download that are shadowed in Launchpad.
+
+    Keyword Arguments:
+    pkgname -- Name of package to search for
+    pullfile -- Path to patch overrides file
+    """
+    pull_overrides = dict()
+    try:
+        with open(pullfile) as f:
+            for line in f:
+                if line.startswith('#'):
+                    continue
+                m = re.match(
+                    r'(?P<pkgname>\S*)\s*(?P<version>\S*)\s*(?P<dscurl>\S*)\s*(?P<files>.*)',
+                    line
+                    )
+                if m is None:
+                    continue
+                if m.group('pkgname') != pkgname:
+                    continue
+                if m.group('dscurl') == '-':
+                    # use DSC file from LP
+                    dscurl = None
+                else:
+                    dscurl = m.group('dscurl')
+                files = m.group('files').split()
+                pull_overrides[m.group('version')] = {
+                    'dsc':dscurl,
+                    'files':files
+                    }
+    except FileNotFoundError:
+        pass
+    return pull_overrides
+
 def main():
     args = parse_args()
     pkgname = args.package
@@ -281,6 +354,9 @@ def main():
     patch_overrides = parse_patchfile(pkgname,
                                       os.path.abspath(args.patchfile)
                                      )
+    pull_overrides = parse_pullfile(pkgname,
+                                    os.path.abspath(args.pullfile)
+                                   )
 
     local_repo = USDGitRepository(directory)
 
@@ -327,6 +403,7 @@ def main():
         try:
             for srcpkg_information in \
                     dist_sinfo.launchpad_versions_published_after(versions,
+                                                                  pull_overrides,
                                                                   workdir=workdir):
                 local_repo.import_spi(srcpkg_information, parent_overrides,
                                       [x for x in patch_overrides if x['distribution'] == distname],
