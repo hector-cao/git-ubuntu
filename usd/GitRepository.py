@@ -605,6 +605,49 @@ class USDGitRepository:
 
         return cp
 
+    def import_tree(self, srcpkg):
+        """Imports the given srcpkg as a tree returning the tree's hash
+
+        Arguments:
+        srcpkg - A UbuntuSourcePackage or DebianSourcePackage instance
+        """
+
+        # import debian/ubuntu tree -- taken from git-dsc-commit
+        extract_dir = tempfile.mkdtemp()
+
+        oldcwd = os.getcwd()
+        os.chdir(extract_dir)
+
+        run(['dpkg-source',
+             '-x',
+             '--skip-patches',
+             os.path.join(oldcwd, srcpkg.dsc_pathname),
+            ]
+           )
+
+        extracted_dir = None
+        for path in os.listdir(extract_dir):
+            if os.path.isdir(path):
+                extracted_dir = os.path.join(extract_dir, path)
+                break
+        if extracted_dir is None:
+            logging.exception('No source extracted?')
+
+        os.chdir(oldcwd)
+
+        run(['git', '--work-tree', extracted_dir, 'add', '-f', '-A'],
+            env=self._env
+           )
+        cp = run(['git', '--work-tree', extracted_dir, 'write-tree'],
+                 env=self._env
+                )
+        import_tree_hash = decode_binary(cp.stdout).strip()
+
+        shutil.rmtree(extract_dir)
+        self.clean_repository_state()
+
+        return import_tree_hash
+
     # imports a package based upon source package information
     def import_spi(self, spi, parent_overrides, patch_overrides, retries, retry_backoffs):
         """Imports a source package from Launchpad into the git
@@ -635,10 +678,7 @@ class USDGitRepository:
 
         self.clean_repository_state()
 
-        # relies on this API being present, handle error if not?
-        cp = run(['git', 'dsc-commit', '--tree-only', srcpkg.dsc_pathname],
-                 env=self._env)
-        import_tree_hash = cp.stdout.decode().strip()
+        import_tree_hash = self.import_tree(srcpkg)
         logging.info('Imported version %s as tree %s',
                      spi.version, import_tree_hash
                     )
