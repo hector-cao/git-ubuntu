@@ -650,13 +650,15 @@ class USDGitRepository:
         runq(['git', 'checkout', 'importer/dsc'], env=self._env)
         shutil.copy(srcpkg.dsc_pathname,
                     self.local_dir)
-        run(['git', 'add', self.local_dir])
+        run(['git', 'add', self.local_dir], env=self._env)
         try:
             # Anything to commit? (this will be 0 if, for instance, the
             # same dsc is being imported again)
-            runq(['git', 'diff', '--exit-code', 'HEAD'])
+            runq(['git', 'diff', '--exit-code', 'HEAD'], env=self._env)
         except:
-            run(['git', 'commit', '-m', 'DSC file for %s' % srcpkg.version])
+            run(['git', 'commit', '-m', 'DSC file for %s' % srcpkg.version],
+                env=self._env
+               )
 
         self.clean_repository_state()
 
