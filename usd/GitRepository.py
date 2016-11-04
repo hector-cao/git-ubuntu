@@ -96,6 +96,29 @@ class USDGitRepository:
         self._env = os.environ.copy()
         self._env['GIT_DIR'] = self._local_repo.path
 
+    def create_orphan_branch(self, branch_name, msg):
+        if self.get_head_by_name(branch_name) is None:
+            run(['git',
+                 'checkout',
+                 '--orphan',
+                 branch_name
+                ],
+                env=self._env
+               )
+            run(['git', 'commit', '--allow-empty',
+                 '-m', msg
+                ],
+                env=self._env
+               )
+            run(['git',
+                 'checkout',
+                 '--orphan',
+                 'master'
+                ],
+                env=self._env
+               )
+
+
     def add_and_fetch_remote(self, remote_url):
         fetch_url = "git://%s" % (remote_url)
 
