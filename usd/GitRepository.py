@@ -659,9 +659,8 @@ class USDGitRepository:
 
         return cp
 
-    def import_dsc_orig_tree(self, spi):
-        """Imports the upstream-source and commits the corresponding
-        working tree for a given srcpkg
+    def import_dsc(self, spi):
+        """Imports the dsc file to importer/dsc
 
         Arguments:
         spi - A USDSourcePackageInformation instance
@@ -684,6 +683,15 @@ class USDGitRepository:
                )
 
         self.clean_repository_state()
+
+    def import_orig(self, spi):
+        """Imports the orig-tarball using gbp import-org --pristine-tar
+
+        Arguments:
+        spi - A USDSourcePackageInformation instance
+        """
+
+        srcpkg = spi.archive_srcpkg
 
         # adapted from ubuntutools.SourcePackage.verify_orig
         orig_tarball = None
@@ -744,11 +752,20 @@ class USDGitRepository:
                 ],
                 env=self._env
                )
-            run(['git', 'checkout', '--orphan', 'master'],
-                env=self._env
-               )
 
-        # import debian/ubuntu tree -- adapted from git-dsc-commit
+            self.clean_repository_state()
+
+    def import_tree(self, spi):
+        """Imports the upstream-source and commits the corresponding
+        working tree for a given srcpkg
+
+        Arguments:
+        spi - A USDSourcePackageInformation instance
+        """
+
+        # adapted from git-dsc-commit --write-tree
+        srcpkg = spi.archive_srcpkg
+
         extract_dir = tempfile.mkdtemp()
 
         oldcwd = os.getcwd()
@@ -814,7 +831,9 @@ class USDGitRepository:
 
         self.clean_repository_state()
 
-        import_tree_hash = self.import_dsc_orig_tree(spi)
+        self.import_dsc(spi)
+        self.import_orig(spi)
+        import_tree_hash = self.import_tree(spi)
         logging.info('Imported version %s as tree %s',
                      spi.version, import_tree_hash
                     )
