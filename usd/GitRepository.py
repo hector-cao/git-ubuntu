@@ -96,6 +96,8 @@ class USDGitRepository:
         self._env = os.environ.copy()
         self._env['GIT_DIR'] = self._local_repo.path
 
+        self.create_orphan_branch('importer/dsc', 'Initial DSC branch.')
+
     def create_orphan_branch(self, branch_name, msg):
         if self.get_head_by_name(branch_name) is None:
             run(['git',
@@ -628,12 +630,26 @@ class USDGitRepository:
 
         return cp
 
-    def import_tree(self, srcpkg):
+    def import_dsc_and_tree(self, srcpkg):
         """Imports the given srcpkg as a tree returning the tree's hash
 
         Arguments:
         srcpkg - A UbuntuSourcePackage or DebianSourcePackage instance
         """
+
+        # Add DSC file to the appropriate branch
+        runq(['git', 'checkout', 'importer/dsc'], env=self._env)
+        shutil.copy(srcpkg.dsc_pathname,
+                    self.local_dir)
+        run(['git', 'add', self.local_dir])
+        try:
+            # Anything to commit? (this will be 0 if, for instance, the
+            # same dsc is being imported again)
+            runq(['git', 'diff', '--exit-code', 'HEAD'])
+        except:
+            run(['git', 'commit', '-m', 'DSC file for %s' % srcpkg.version])
+
+        self.clean_repository_state()
 
         # import debian/ubuntu tree -- taken from git-dsc-commit
         extract_dir = tempfile.mkdtemp()
@@ -701,7 +717,7 @@ class USDGitRepository:
 
         self.clean_repository_state()
 
-        import_tree_hash = self.import_tree(srcpkg)
+        import_tree_hash = self.import_dsc_and_tree(srcpkg)
         logging.info('Imported version %s as tree %s',
                      spi.version, import_tree_hash
                     )
