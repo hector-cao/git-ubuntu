@@ -360,11 +360,11 @@ def main():
 
     local_repo = USDGitRepository(directory)
 
+    atexit.register(cleanup, no_clean, local_repo.local_dir)
+
     remote_url = ('git.launchpad.net/~%s/ubuntu/+source/%s' %
                   (owner, pkgname))
     local_repo.add_and_fetch_remote(remote_url)
-
-    atexit.register(cleanup, no_clean, local_repo.local_dir)
 
     debian_source_information = USDSourceInformation('debian', pkgname)
     ubuntu_source_information = USDSourceInformation('ubuntu', pkgname)
