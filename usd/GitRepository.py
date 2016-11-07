@@ -670,7 +670,12 @@ class USDGitRepository:
         srcpkg = spi.archive_srcpkg
 
         # Add DSC file to the appropriate branch
-        runq(['git', 'checkout', 'importer/dsc'], env=self._env)
+        runq(['git',
+              'checkout',
+              'importer/%s/dsc' % spi.distribution.name.lower()
+             ],
+             env=self._env
+            )
         shutil.copy(srcpkg.dsc_pathname,
                     self.local_dir)
         run(['git', 'add', self.local_dir], env=self._env)
