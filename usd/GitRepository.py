@@ -674,8 +674,12 @@ class USDGitRepository:
 
         # Add DSC file to the appropriate branch
         runq(['git', 'checkout', self.dsc_branch_name(spi)], env=self._env)
+        # It is possible the same-named DSC is published multiple times
+        # with different contents, e.g. on epoch bumps
+        local_dir = os.path.join(self.local_dir, str(spi.version))
+        os.makedirs(local_dir)
         shutil.copy(srcpkg.dsc_pathname,
-                    self.local_dir)
+                    local_dir)
         run(['git', 'add', self.local_dir], env=self._env)
         try:
             # Anything to commit? (this will be 0 if, for instance, the
