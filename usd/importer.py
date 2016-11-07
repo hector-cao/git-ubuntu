@@ -33,7 +33,7 @@ import shutil
 import sys
 import tempfile
 from usd.cache import CACHE_PATH
-from usd.GitRepository import USDGitRepository
+from usd.git_repository import USDGitRepository
 from usd.SourceInformation import USDSourceInformation, NoPublicationHistoryException
 from usd.version import VERSION
 try:
