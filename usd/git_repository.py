@@ -99,7 +99,8 @@ class USDGitRepository:
         self._env = os.environ.copy()
         self._env['GIT_DIR'] = self._local_repo.path
 
-        self.create_orphan_branch('importer/dsc', 'Initial DSC branch.')
+        self.create_orphan_branch('importer/importer/ubuntu/dsc', 'Initial DSC branch.')
+        self.create_orphan_branch('importer/importer/debian/dsc', 'Initial DSC branch.')
         self.create_orphan_branch('do-not-push', 'Initial upstream branch.')
         self.create_orphan_branch('importer/importer/ubuntu/pristine-tar',
                                   'Initial Ubuntu pristine-tar branch.'
