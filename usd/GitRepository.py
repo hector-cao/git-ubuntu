@@ -101,10 +101,10 @@ class USDGitRepository:
 
         self.create_orphan_branch('importer/dsc', 'Initial DSC branch.')
         self.create_orphan_branch('do-not-push', 'Initial upstream branch.')
-        self.create_orphan_branch('importer/ubuntu/pristine-tar',
+        self.create_orphan_branch('importer/importer/ubuntu/pristine-tar',
                                   'Initial Ubuntu pristine-tar branch.'
                                  )
-        self.create_orphan_branch('importer/debian/pristine-tar',
+        self.create_orphan_branch('importer/importer/debian/pristine-tar',
                                   'Initial Debian pristine-tar branch.'
                                  )
 
@@ -268,17 +268,12 @@ class USDGitRepository:
 
     def get_imported_heads_and_versions(self, head_prefix):
         """Extract the last version in debian/changelog of all
-        'importer/' branches.
+        'importer/debian/*' and 'importer/ubuntu/*' branches.
         """
         versions = dict()
         for head in self._local_repo.listall_branches():
             prefix = 'importer/%s' % head_prefix
             if not head.startswith(prefix):
-                continue
-            if head in ['importer/debian/pristine-tar',
-                        'importer/ubuntu/pristine-tar',
-                        'importer/dsc'
-                       ]:
                 continue
             versions[head] = dict()
             versions[head]['head'] = self._local_repo.lookup_branch(head)
@@ -660,8 +655,16 @@ class USDGitRepository:
 
         return cp
 
+    @staticmethod
+    def dsc_branch_name(spi):
+        return 'importer/importer/%s/dsc' % spi.distribution.name.lower(),
+
+    @staticmethod
+    def pristine_tar_branch_name(spi):
+        return 'importer/importer/%s/pristine-tar' % spi.distribution.name.lower(),
+
     def import_dsc(self, spi):
-        """Imports the dsc file to importer/dsc
+        """Imports the dsc file to importer/{debian,ubuntu}/dsc
 
         Arguments:
         spi - A USDSourcePackageInformation instance
@@ -670,12 +673,7 @@ class USDGitRepository:
         srcpkg = spi.archive_srcpkg
 
         # Add DSC file to the appropriate branch
-        runq(['git',
-              'checkout',
-              'importer/%s/dsc' % spi.distribution.name.lower()
-             ],
-             env=self._env
-            )
+        runq(['git', 'checkout', self.dsc_branch_name(spi)], env=self._env)
         shutil.copy(srcpkg.dsc_pathname,
                     self.local_dir)
         run(['git', 'add', self.local_dir], env=self._env)
@@ -726,7 +724,7 @@ class USDGitRepository:
 
             # update the branch name so that gbp is happy
             run(['git', 'branch', '-M',
-                 'importer/%s/pristine-tar' % spi.distribution.name.lower(),
+                  self.pristine_tar_branch_name(spi),
                  'pristine-tar'
                 ],
                 env=self._env
@@ -754,7 +752,7 @@ class USDGitRepository:
             # update the branch name so that the importer is happy
             run(['git', 'branch', '-M',
                  'pristine-tar',
-                 'importer/%s/pristine-tar' % spi.distribution.name.lower(),
+                  self.pristine_tar_branch_name(spi),
                 ],
                 env=self._env
                )
