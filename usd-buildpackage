@@ -3,9 +3,9 @@
 if __name__ == '__main__':
     try:
         import sys
-        import usd.build
+        import usd.buildpackage
 
-        usd.build.main()
+        usd.buildpackage.main()
     except KeyboardInterrupt:
         sys.stderr.write('User abort\n')
         sys.exit(130)

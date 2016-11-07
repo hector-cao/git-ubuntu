@@ -1,4 +1,4 @@
-# usd-build usage
+# usd-buildpackage usage
 # Equivalent of running dpkg-buildpackage from the current directory
 
 # uses a cache in .git/
