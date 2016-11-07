@@ -48,6 +48,7 @@ def parse_args():
         description='Build a usd-cloned tree',
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
         usage='%(prog)s [options] -- [dpkg-buildpackage options]'
+                                    )
     parser.add_argument('--dl-cache', type=str,
                         help=('Cache directory for downloads. Default is to '
                               'put downloads in .git/%s' % CACHE_PATH),
