@@ -266,15 +266,13 @@ class USDGitRepository:
 
         return (current_version, last_version)
 
-    def get_imported_heads_and_versions(self, head_prefix=None):
+    def get_imported_heads_and_versions(self, head_prefix):
         """Extract the last version in debian/changelog of all
         'importer/' branches.
         """
         versions = dict()
         for head in self._local_repo.listall_branches():
-            prefix = 'importer'
-            if head_prefix is not None:
-                prefix = '%s/%s' % (prefix, head_prefix)
+            prefix = 'importer/%s' % head_prefix
             if not head.startswith(prefix):
                 continue
             if head in ['importer/debian/pristine-tar',
