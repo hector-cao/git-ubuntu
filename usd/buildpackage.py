@@ -42,14 +42,19 @@ orig_re = re.compile(r'.*\.orig(-[^.]+)?\.tar\.[^.]+$')
 class NoUpstreamFoundException(Exception):
     pass
 
-
-def parse_args():
-    parser = argparse.ArgumentParser(
+def parse_args(pparser, subparsers=None):
+    kwargs = dict(
         description='Build a usd-cloned tree',
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
         usage='%(prog)s [options] -- ...',
         epilog='Any arguments after -- are passed to dpkg-buildpackage.'
                  )
+    if subparsers:
+        parser = subparsers.add_parser('buildpackage', **kwargs)
+        pparser.usage = pparser.usage + '\nbuildpackage - %s' % kwargs['description']
+        parser.set_defaults(func=main)
+    else:
+        parser = argparse.ArgumentParser(**kwargs)
     parser.add_argument('--dl-cache', type=str,
                         help=('Cache directory for downloads. Default is to '
                               'put downloads in .git/%s' % CACHE_PATH),
@@ -58,7 +63,8 @@ def parse_args():
                         help='Increase verbosity')
     parser.add_argument('rem_args', help=argparse.SUPPRESS,
                         nargs=argparse.REMAINDER)
-    return parser.parse_args()
+    if not subparsers:
+        return parser.parse_args()
 
 def check_repository():
     try:
@@ -74,8 +80,8 @@ def check_repository():
         sys.exit(1)
 
 
-def main():
-    args, buildpackage_args = parse_args()
+def main(args=None):
+    args = args or parse_args()
     rem_args = args.rem_args
     if len(rem_args) > 0:
         rem_args = rem_args[1:]

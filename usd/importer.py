@@ -45,11 +45,17 @@ except ImportError:
     logging.error('Is %s installed?', pkg)
     sys.exit(1)
 
-def parse_args():
-    parser = argparse.ArgumentParser(
-        description='Update a launchpad git tree based upon the state of the '
-                    'Ubuntu and Debian archives',
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter)
+def parse_args(pparser, subparsers=None):
+    kwargs = dict(description='Update a launchpad git tree based upon '
+                              'the state of the Ubuntu and Debian archives',
+                  formatter_class=argparse.ArgumentDefaultsHelpFormatter
+                 )
+    if subparsers:
+        parser = subparsers.add_parser('import', **kwargs)
+        pparser.usage = pparser.usage + '\nimport - %s' % kwargs['description']
+        parser.set_defaults(func=main)
+    else:
+        parser = argparse.ArgumentParser(**kwargs)
     parser.add_argument('package', type=str,
                         help='Which package to update in the git tree')
     parser.add_argument('-o', '--lp-owner', type=str,
@@ -128,7 +134,8 @@ def parse_args():
                              'attempt. Default is exponential backoff.',
                         default=argparse.SUPPRESS
                        )
-    return parser.parse_args()
+    if not subparsers:
+        return parser.parse_args()
 
 def cleanup(no_clean, local_dir):
     """Recursively remove local_dir if no_clean is not True"""
@@ -309,8 +316,8 @@ def parse_pullfile(pkgname, pullfile):
         pass
     return pull_overrides
 
-def main():
-    args = parse_args()
+def main(args=None):
+    args = args or parse_args()
     pkgname = args.package
     owner = args.lp_owner
     user = args.lp_user
