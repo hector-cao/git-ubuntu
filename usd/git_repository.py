@@ -658,11 +658,11 @@ class USDGitRepository:
 
     @staticmethod
     def dsc_branch_name(spi):
-        return 'importer/importer/%s/dsc' % spi.distribution.name.lower(),
+        return 'importer/importer/%s/dsc' % spi.distribution.name.lower()
 
     @staticmethod
     def pristine_tar_branch_name(spi):
-        return 'importer/importer/%s/pristine-tar' % spi.distribution.name.lower(),
+        return 'importer/importer/%s/pristine-tar' % spi.distribution.name.lower()
 
     def import_dsc(self, spi):
         """Imports the dsc file to importer/{debian,ubuntu}/dsc
