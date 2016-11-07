@@ -23,7 +23,7 @@ import re
 import shutil
 from subprocess import CalledProcessError
 from usd.run import run, runq
-from usd.SourceInformation import USDSourceInformation, NoPublicationHistoryException
+from usd.source_information import USDSourceInformation, NoPublicationHistoryException
 from usd.cache import CACHE_PATH
 try:
     pkg = 'python3-debian'

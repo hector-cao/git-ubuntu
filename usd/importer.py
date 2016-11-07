@@ -34,7 +34,7 @@ import sys
 import tempfile
 from usd.cache import CACHE_PATH
 from usd.git_repository import USDGitRepository
-from usd.SourceInformation import USDSourceInformation, NoPublicationHistoryException
+from usd.source_information import USDSourceInformation, NoPublicationHistoryException
 from usd.version import VERSION
 try:
     pkg = 'python3-debian'
