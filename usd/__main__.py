@@ -4,7 +4,7 @@ def main():
     try:
         import argparse
         import sys
-        from usd.importer import parse_args as import_parse_args
+        from usd.importer import USDImport
         from usd.buildpackage import parse_args as buildpackage_parse_args
         known_subcommands = ['import', 'buildpackage']
 
@@ -20,7 +20,8 @@ def main():
         # This help ends up not being very useful to the end user
         # subparsers.required = True
 
-        import_parse_args(subparsers)
+        i = USDImport()
+        i.parse_args(subparsers)
         buildpackge_parse_args(subparsers)
 
         args = parser.parse_args()
