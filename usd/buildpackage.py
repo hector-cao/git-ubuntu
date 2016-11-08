@@ -58,7 +58,7 @@ def parse_args():
                         help='Increase verbosity')
     parser.add_argument('rem_args', help=argparse.SUPPRESS,
                         nargs=argparse.REMAINDER)
-    return parser.parse_known_args()
+    return parser.parse_args()
 
 def check_repository():
     try:
