@@ -47,14 +47,17 @@ def parse_args():
     parser = argparse.ArgumentParser(
         description='Build a usd-cloned tree',
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
-        usage='%(prog)s [options] -- [dpkg-buildpackage options]'
-                                    )
+        usage='%(prog)s [options] -- ...',
+        epilog='Any arguments after -- are passed to dpkg-buildpackage.'
+                 )
     parser.add_argument('--dl-cache', type=str,
                         help=('Cache directory for downloads. Default is to '
                               'put downloads in .git/%s' % CACHE_PATH),
                         default=None)
     parser.add_argument('-v', '--verbose', action='store_true',
                         help='Increase verbosity')
+    parser.add_argument('rem_args', help=argparse.SUPPRESS,
+                        nargs=argparse.REMAINDER)
     return parser.parse_known_args()
 
 def check_repository():
@@ -73,6 +76,9 @@ def check_repository():
 
 def main():
     args, buildpackage_args = parse_args()
+    rem_args = args.rem_args
+    if len(rem_args) > 0:
+        rem_args = rem_args[1:]
 
     if args.verbose:
         logging.basicConfig(level=logging.DEBUG,
@@ -192,4 +198,4 @@ def main():
                        os.path.join('..', entry['name'])
                       )
                              
-    run(['dpkg-buildpackage'] + buildpackage_args[1:])
+    run(['dpkg-buildpackage'] + rem_args)
