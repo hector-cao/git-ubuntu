@@ -11,10 +11,11 @@ def main():
         parser = argparse.ArgumentParser(
             description='Ubuntu Server Dev git tool',
             formatter_class=argparse.ArgumentDefaultsHelpFormatter,
-            usage='%(prog)s [-h] ' + '[%s] ...\n\n' % '|'.join(known_subcommands),
                                         )
         subparsers = parser.add_subparsers(dest='subcommand',
-                                           help=argparse.SUPPRESS)
+                                           help=argparse.SUPPRESS,
+                                           metavar='[%s]' % '|'.join(known_subcommands)
+                                          )
         # This help ends up not being very useful to the end user
         # subparsers.required = True
 
