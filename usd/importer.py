@@ -400,8 +400,7 @@ def main(args=None):
     else:
         workdir = dl_cache
 
-    if not os.path.isdir(workdir):
-        os.makedirs(workdir)
+    os.makedirs(workdir, exist_ok=True)
 
     history_found = []
     for distname, versions, dist_sinfo in (

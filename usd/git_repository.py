@@ -678,7 +678,7 @@ class USDGitRepository:
         # It is possible the same-named DSC is published multiple times
         # with different contents, e.g. on epoch bumps
         local_dir = os.path.join(self.local_dir, str(spi.version))
-        os.makedirs(local_dir)
+        os.makedirs(local_dir, exist_ok=True)
         shutil.copy(srcpkg.dsc_pathname,
                     local_dir)
         run(['git', 'add', self.local_dir], env=self._env)
