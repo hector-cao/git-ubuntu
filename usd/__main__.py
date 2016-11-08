@@ -5,8 +5,8 @@ def main():
         import argparse
         import sys
         from usd.importer import USDImport
-        from usd.buildpackage import parse_args as buildpackage_parse_args
-        known_subcommands = ['import', 'buildpackage']
+        from usd.build import USDBuild
+        known_subcommands = ['import', 'build']
 
         parser = argparse.ArgumentParser(
             description='Ubuntu Server Dev git tool',
@@ -22,7 +22,8 @@ def main():
 
         i = USDImport()
         i.parse_args(subparsers)
-        buildpackge_parse_args(subparsers)
+        b = USDBuild()
+        b.parse_args(subparsers)
 
         args = parser.parse_args()
         if 'subcommand' not in args or args.subcommand is None:
