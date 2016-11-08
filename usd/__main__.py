@@ -10,7 +10,7 @@ def main():
 
         parser = argparse.ArgumentParser(
             description='Ubuntu Server Dev git tool',
-            formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+            formatter_class=argparse.RawTextHelpFormatter,
             epilog='More information is available at https://wiki.ubuntu.com/UbuntuDevelopment/Merging/GitWorkflow.'
                                         )
         subparsers = parser.add_subparsers(dest='subcommand',
