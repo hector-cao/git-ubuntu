@@ -53,7 +53,7 @@ def parse_args():
     parser.add_argument('--dl-cache', type=str,
                         help=('Cache directory for downloads. Default is to '
                               'put downloads in .git/%s' % CACHE_PATH),
-                        default=None)
+                        default=argparse.SUPPRESS)
     parser.add_argument('-v', '--verbose', action='store_true',
                         help='Increase verbosity')
     parser.add_argument('rem_args', help=argparse.SUPPRESS,
