@@ -14,18 +14,18 @@ def main():
             epilog='More information is available at https://wiki.ubuntu.com/UbuntuDevelopment/Merging/GitWorkflow.'
                                         )
         subparsers = parser.add_subparsers(dest='subcommand',
-                                           help=argparse.SUPPRESS,
+                                           help='',
                                            metavar='[%s]' % '|'.join(known_subcommands)
                                           )
         # This help ends up not being very useful to the end user
         # subparsers.required = True
 
-        import_parse_args(parser, subparsers)
-        buildpackage_parse_args(parser, subparsers)
+        import_parse_args(subparsers)
+        buildpackge_parse_args(subparsers)
 
         args = parser.parse_args()
         if 'subcommand' not in args or args.subcommand is None:
-            parser.print_usage()
+            parser.print_help()
             sys.exit(1)
         args.func(args)
     except KeyboardInterrupt:

@@ -45,14 +45,14 @@ except ImportError:
     logging.error('Is %s installed?', pkg)
     sys.exit(1)
 
-def parse_args(pparser, subparsers=None):
+def parse_args(subparsers=None):
     kwargs = dict(description='Update a launchpad git tree based upon '
                               'the state of the Ubuntu and Debian archives',
                   formatter_class=argparse.ArgumentDefaultsHelpFormatter
                  )
     if subparsers:
         parser = subparsers.add_parser('import', **kwargs)
-        pparser.usage = pparser.usage + '\nimport - %s' % kwargs['description']
+        subparsers.help += '\nimport - %s' % kwargs['description']
         parser.set_defaults(func=main)
     else:
         parser = argparse.ArgumentParser(**kwargs)

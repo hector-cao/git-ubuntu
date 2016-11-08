@@ -42,7 +42,7 @@ orig_re = re.compile(r'.*\.orig(-[^.]+)?\.tar\.[^.]+$')
 class NoUpstreamFoundException(Exception):
     pass
 
-def parse_args(pparser, subparsers=None):
+def parse_args(subparsers=None):
     kwargs = dict(
         description='Build a usd-cloned tree',
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
@@ -51,7 +51,7 @@ def parse_args(pparser, subparsers=None):
                  )
     if subparsers:
         parser = subparsers.add_parser('buildpackage', **kwargs)
-        pparser.usage = pparser.usage + '\nbuildpackage - %s' % kwargs['description']
+        subparsers.help += '\nbuildpackage - %s' % kwargs['description']
         parser.set_defaults(func=main)
     else:
         parser = argparse.ArgumentParser(**kwargs)
