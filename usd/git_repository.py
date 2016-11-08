@@ -338,6 +338,10 @@ class USDGitRepository:
         return 'upstream/%s' % USDGitRepository.git_dsc_commit_tag(version)
 
     @staticmethod
+    def reconstruct_tag(version):
+        return 'reconstruct/%s' % USDGitRepository.git_dsc_commit_tag(version)
+
+    @staticmethod
     def orphan_tag(version):
         return 'orphan/%s' % USDGitRepository.git_dsc_commit_tag(version)
 

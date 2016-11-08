@@ -1,0 +1,222 @@
+import argparse
+import logging
+import os
+import sys
+from usd.git_repository import USDGitRepository
+from usd.run import run, decode_binary
+
+class USDMerge:
+    def __init__(self):
+        pass
+
+    def parse_args(self, subparsers=None):
+        known_subcommands = ['tag', 'reconstruct', 'commit']
+        kwargs = dict(description='Given a usd-import\'d tree, assist with an Ubuntu merge',
+                      formatter_class=argparse.RawTextHelpFormatter,
+                      epilog='Working tree must be clean.'
+                     )
+        if subparsers:
+            parser = subparsers.add_parser('merge', **kwargs)
+            subparsers.help += '\nmerge - %s' % kwargs['description']
+            parser.set_defaults(func=self.main)
+        else:
+            parser = argparse.ArgumentParser(**kwargs)
+
+        parser.add_argument(dest='subcommand',
+                            metavar='[%s]' % '|'.join(known_subcommands),
+                            choices=known_subcommands,
+                            help='tag - Create old/ubuntu, '
+                                 'old/debian and new/debian '
+                                 'tags for the specified '
+                                 'Ubuntu merge.\n'
+                                 'reconstruct - Break the specified '
+                                 'Ubuntu merge into a '
+                                 'sequence of '
+                                 'non-git-merge-commits '
+                                 'suitable for rebasing.\n'
+                                 'commit - appropriately parent the '
+                                 'executed merge to align'
+                                 'with usd-import. Also '
+                                 'possibly moves the '
+                                 'reference of <commitish>'
+                                 'if it is a head name.'
+                           )
+        parser.add_argument('commitish',
+                            help='A reference to a commit whose corresponding '
+                                 'version is to be merged.'
+                           )
+        parser.add_argument('onto',
+                            help='A reference to a commit whose corresponding '
+                                 'version to prepare to merge with. If not '
+                                 'specified, debian/sid is used. '
+                                 'If <onto> does not already exist as a '
+                                 'local branch, it will be created and track '
+                                 'importer/<onto>.',
+                            type=str,
+                            default='debian/sid',
+                            nargs='?'
+                           )
+        parser.add_argument('-d', '--directory', type=str,
+                            help='Use git repository at specified location.',
+                            default=os.path.abspath(os.getcwd())
+                           )
+        parser.add_argument('-f', '--force',
+                            help='Overwrite existing tags and branches, where '
+                                 'applicable.',
+                            action='store_true'
+                           )
+ 
+        if not subparsers:
+            return parser.parse_args()
+
+    def git_tag(self, tag_name, commitish):
+        try:
+            args = ['git', 'tag', tag_name, commitish]
+            if self.force:
+                args += ['-f']
+            run(args)
+        except:
+            logging.error('Unable to tag %s. Does it already exist (pass -f)?' %
+                          tag_name
+                         )
+
+    def do_tag(self):
+        self.git_tag('old/ubuntu', self.commitish)
+        self.git_tag('old/debian', self.merge_base)
+        self.git_tag('new/debian', self.onto)
+
+    def do_reconstruct(self):
+        versions=()
+        self.local_repo.checkout(self.merge_base)
+        cp = run(['git', 'rev-list', '--ancestry-path',
+                  '--reverse', '%s..%s' % (self.merge_base, self.commitish)
+                 ]
+                )
+        for ref in decode_binary(cp.stdout).strip():
+            ref = self.local_repo.get(ref)
+            args = ['git', 'cherry-pick', '-x',
+                    '--allow-empty', '--keep-redundant-commits',
+                   ]
+            if len(ref.peel(pygit2.Commit).parents) > 1:
+                args += ['-m', '2']
+            args += [str(ref.id)]
+            run(args)
+        if len(self.local_repo.diff(self.commitish)) != 0:
+            logging.error('Resulting cleaned-up commit is not '
+                          'source-identical to %s' % self.commitish
+                         )
+            sys.exit(1)
+        self.git_tag(self.local_repo.reconstruct_tag(VERSION),
+                     self.local_repo.get('HEAD').id
+                    )
+
+    def do_commit(self):
+        # verify ONTO is an ancestor of HEAD, meaning it does not need to be
+        # a direct parent
+        try:
+            run(['git', 'merge-base', '--is-ancestor', self.onto,
+                 'HEAD'
+                ]
+               )
+        except:
+            logging.error('%s is not an ancestor of current HEAD. '
+                          'Unable to commit.' % self.onto
+                         )
+            sys.exit(1)
+ 
+        # commit an empty commit that has as ancestors the current HEAD and
+        # (passed-in) OLDHEAD
+        new_head_version, _ = self.local_repo.get_changelog_versions_from_treeish('HEAD')
+        cp = run(['git', 'commit-tree',
+                  self.local_repo.head.peel(Pygit2.Tree).id,
+                  '-p', 'HEAD',
+                  '-p', self.commitish,
+                  '-m', 'Upload of %s' % new_head_version
+                 ]
+                )
+        upload_commit = decode_binary(cp.stdout).strip()
+ 
+        # tag that commit as upload/version (because we want the importer logic
+        # to be able to follow from tagged versions back up the ancestry)
+        # XXX: should be annotated
+        self.git_tag(USDGitRepository.upload_tag(new_head_version),
+                     upload_commit)
+ 
+        try:
+            self.local_repo.lookup_branch(self.commitish).set_target(upload_commit)
+        except:
+            pass
+
+    def main(self, args=None):
+        args = args or self.parse_args()
+
+        self.local_repo = USDGitRepository(args.directory)
+
+        self.commitish = args.commitish
+        self.onto = args.onto
+        self.force = args.force
+
+        ref = local_repo.get(self.onto)
+        if ref is None:
+            logging.info('%s is not a defined object in this '
+                         'git repository.' %
+                         self.onto
+                        )
+            logging.info('Creating a local branch named %s '
+                         'tracking importer/%s.' %
+                         (self.onto, self.onto)
+                        )
+            try:
+                branch = self.local_repo.create_tracking_branch(
+                            self.onto,
+                            'importer/%s' % self.onto,
+                            force=self.force
+                                                               )
+            except:
+                logging.error('Failed to create local branch. '
+                              'Does it already exist (pass -f)?'
+                             )
+                sys.exit(1)
+            branch.upstream = local_repo.lookup_branch('importer/%s' % self.onto)
+ 
+        ref = local_repo.get(self.commitish)
+        if ref is None:
+            logging.error('%s is not a defined object in this git '
+                          'repository.' % self.commitish
+                         )
+            sys.exit(1)
+        self.commitish_ref = ref
+
+        ref = local_repo.get(self.onto)
+        if ref is None:
+            logging.error('%s is not a defined object in this git '
+                          'repository.' % self.onto
+                         )
+            sys.exit(1)
+        self.onto_ref = ref
+ 
+        if len(local_repo.status()) != 0:
+            logging.error('Working tree must be clean to continue.')
+            sys.exit(1)
+ 
+        old_head_version, _ = self.get_changelog_versions_from_treeish(
+                                  self.commitish
+                                                                      )
+        reconstruct_tag = USDGitRepository.reconstruct_tag(old_head_version)
+ 
+        merge_base_id = local_repo.merge_base(self.onto_ref.id,
+                                              self.commitish_ref.id
+                                             )
+        if merge_base_id is None:
+            logging.error('Unable to find a common ancestor for '
+                          '%s and %s.' % (self.onto, self.commitish)
+                         )
+            sys.exit(1)
+        merge_base_version, _ = local_repo.get_changelog_versions_from_treeish(str(merge_base_id))
+ 
+        if args.subcommand == 'tag':
+            self.do_tag()
+        elif args.subcommand == 'reconstruct':
+            self.do_reconstruct()
+        elif args.subcommand == 'commit':
+            self.do_commit()
