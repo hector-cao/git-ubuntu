@@ -148,8 +148,8 @@ Example:
         else:
             return '%s://%s' % (proto, base)
 
-    def main(self, args):
-        args = args or self.parse_args()
+    def main(self):
+        args = self.parse_args()
 
         self.package = args.package
         self.proto = args.proto

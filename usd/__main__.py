@@ -43,7 +43,8 @@ def main():
         if 'subcommand' not in args or args.subcommand is None:
             parser.print_help()
             sys.exit(1)
-        args.func(args)
+        sys.argv = sys.argv[1:]
+        args.func()
     except KeyboardInterrupt:
         sys.stderr.write('User abort\n')
         sys.exit(130)

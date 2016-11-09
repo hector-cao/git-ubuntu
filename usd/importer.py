@@ -320,8 +320,8 @@ class USDImport:
             pass
         return pull_overrides
 
-    def main(self, args=None):
-        args = args or self.parse_args()
+    def main(self):
+        args = self.parse_args()
         pkgname = args.package
         owner = args.lp_owner
         user = args.lp_user
