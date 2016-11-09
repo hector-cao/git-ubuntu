@@ -98,6 +98,7 @@ class USDGitRepository:
 
         self._env = os.environ.copy()
         self._env['GIT_DIR'] = self._local_repo.path
+        self._env['GIT_WORK_TREE'] = self._local_dir
 
     def create_orphan_branch(self, branch_name, msg):
         if self.get_head_by_name(branch_name) is None:
