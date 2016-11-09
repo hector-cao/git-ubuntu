@@ -22,6 +22,7 @@ import os
 import re
 import shutil
 from subprocess import CalledProcessError
+import sys
 from usd.run import run, runq
 from usd.source_information import USDSourceInformation, NoPublicationHistoryException
 from usd.cache import CACHE_PATH
