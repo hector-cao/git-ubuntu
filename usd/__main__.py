@@ -8,10 +8,12 @@ def main():
         import textwrap
         from usd.importer import USDImport
         from usd.build import USDBuild
+        from usd.buildsource import USDBuildSource
         from usd.merge import USDMerge
         from usd.clone import USDClone
         known_subcommands = {'import':USDImport,
                              'build':USDBuild,
+                             'build-source':USDBuildSource,
                              'merge':USDMerge,
                              'clone':USDClone
                             }

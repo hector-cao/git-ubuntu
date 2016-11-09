@@ -1,0 +1,38 @@
+# usd build-source usage
+# Equivalent of running usd build -- -S -nc -d from the current directory
+
+import argparse
+import sys
+from usd.build import USDBuild
+from usd.cache import CACHE_PATH
+
+class USDBuildSource(USDBuild):
+    def __init__(self):
+        super().__init__()
+
+    def parse_args(self, subparsers=None):
+        kwargs = dict(
+            description='Build a source package and changes file',
+            formatter_class=argparse.ArgumentDefaultsHelpFormatter
+                     )
+        if subparsers:
+            parser = subparsers.add_parser('build-source', **kwargs)
+            help_text = 'build-source - Build a source package'
+            parser.set_defaults(func=self.main)
+        else:
+            parser = argparse.ArgumentParser(**kwargs)
+        parser.add_argument('--dl-cache', type=str,
+                            help=('Cache directory for downloads. Default is to '
+                                  'put downloads in .git/%s' % CACHE_PATH),
+                            default=argparse.SUPPRESS)
+        parser.add_argument('-v', '--verbose', action='store_true',
+                            help='Increase verbosity')
+        parser.add_argument('rem_args', help=argparse.SUPPRESS,
+                            nargs=argparse.REMAINDER)
+        if not subparsers:
+            return parser.parse_args()
+        return 'build-source - %s' % kwargs['description']
+
+    def main(self, args=None):
+        sys.argv += ['--', '-S', '-nc', '-d']
+        super().main()
