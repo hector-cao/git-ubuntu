@@ -64,7 +64,7 @@ class USDImport:
                             help='Which package to update in the git tree')
         parser.add_argument('-o', '--lp-owner', type=str,
                             help='Which launchpad user\'s tree to update',
-                            default='ubuntu-server-dev')
+                            default='usd-import-team')
         parser.add_argument('-l', '--lp-user', type=str,
                             help='Specify the Launchpad user to use',
                             default=getpass.getuser())
