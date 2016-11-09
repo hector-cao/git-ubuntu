@@ -451,6 +451,29 @@ class USDGitRepository:
                 force
                                           )
 
+    def checkout(self, ref):
+        try:
+            # try as a commit
+            self._local_repo.checkout(ref)
+        except:
+            try:
+                # try ref as a ref name
+                self._local_repo.checkout(self._local_repo.get(ref))
+            except:
+                try:
+                    # try to checkout a local branch
+                    # This fails with our orphaned master branch
+                    # https://github.com/libgit2/pygit2/issues/669
+                    #self._local_repo.checkout('refs/heads/%s' % ref)
+                    self.git_run(['checkout', ref])
+                except:
+                    try:
+                        # try to checkout a remote branch
+                        self._local_repo.checkout('refs/remotes/%s' % ref)
+                    except:
+                        logging.error('Unable to checkout %s' % ref)
+                        raise
+
     def update_head_to_commit(self, head_name, commit_hash):
         try:
             self._local_repo.lookup_branch(head_name).set_target(commit_hash)
