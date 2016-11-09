@@ -7,7 +7,8 @@ def main():
         from usd.importer import USDImport
         from usd.build import USDBuild
         from usd.merge import USDMerge
-        known_subcommands = ['import', 'build', 'merge']
+        from usd.clone import USDClone
+        known_subcommands = ['import', 'build', 'merge', 'clone']
 
         parser = argparse.ArgumentParser(
             description='Ubuntu Server Dev git tool',
@@ -27,6 +28,8 @@ def main():
         b.parse_args(subparsers)
         m = USDMerge()
         m.parse_args(subparsers)
+        c = USDClone()
+        c.parse_args(subparsers)
 
         args = parser.parse_args()
         if 'subcommand' not in args or args.subcommand is None:
