@@ -132,22 +132,25 @@ class USDGitRepository:
                                   'Initial Debian pristine-tar branch.'
                                  )
 
-    def add_and_fetch_remote(self, remote_url):
-        fetch_url = "git://%s" % (remote_url)
-
-        logging.info('Cloning %s at %s', fetch_url, self._local_dir)
+    def add_and_fetch_remote(self, remote_url, remote_namespace):
+        logging.info('Fetching %s into %s at %s' %
+                     (remote_url,
+                      remote_namespace,
+                      self._local_dir
+                     )
+                    )
 
         # Namespace change:
-        # '' (Launchpad)
-        # importer/ (local)
+        # '' (remote)
+        # remote_namespace/ (local)
         # fetch will mirror origin to importer, grabbing tags as needed
+        remote = self.local_repo.remotes.create(remote_namespace,
+                                                remote_url
+                                               )
         try:
-            run(['git', 'fetch', '-q', fetch_url,
-                 '+refs/heads/*:refs/heads/importer/*'], env=self._env)
-            run(['git', 'fetch', '-q', fetch_url,
-                 '+refs/tags/*:refs/tags/*'], env=self._env)
-        except CalledProcessError:
-            logging.warning('No objects found in remote %s', fetch_url)
+            remote.fetch()
+        except:
+            logging.warning('No objects found in remote %s', remote_url)
 
 
     @property

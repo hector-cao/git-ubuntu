@@ -377,7 +377,7 @@ class USDImport:
 
         remote_url = ('git.launchpad.net/~%s/ubuntu/+source/%s' %
                       (owner, pkgname))
-        local_repo.add_and_fetch_remote(remote_url)
+        local_repo.add_and_fetch_remote('git://%s' % remote_url, 'importer')
 
         debian_source_information = USDSourceInformation('debian', pkgname)
         ubuntu_source_information = USDSourceInformation('ubuntu', pkgname)
