@@ -46,7 +46,7 @@ class USDBuild:
 
     def parse_args(self, subparsers=None):
         kwargs = dict(
-            description='Build a usd-cloned tree',
+            description='Build a usd-cloned tree with dpkg-buildpackage',
             formatter_class=argparse.ArgumentDefaultsHelpFormatter,
             usage='%(prog)s [options] -- ...',
             epilog='Any arguments after -- are passed to dpkg-buildpackage.'
