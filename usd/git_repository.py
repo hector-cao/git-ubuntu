@@ -99,16 +99,6 @@ class USDGitRepository:
         self._env = os.environ.copy()
         self._env['GIT_DIR'] = self._local_repo.path
 
-        self.create_orphan_branch('importer/importer/ubuntu/dsc', 'Initial DSC branch.')
-        self.create_orphan_branch('importer/importer/debian/dsc', 'Initial DSC branch.')
-        self.create_orphan_branch('do-not-push', 'Initial upstream branch.')
-        self.create_orphan_branch('importer/importer/ubuntu/pristine-tar',
-                                  'Initial Ubuntu pristine-tar branch.'
-                                 )
-        self.create_orphan_branch('importer/importer/debian/pristine-tar',
-                                  'Initial Debian pristine-tar branch.'
-                                 )
-
     def create_orphan_branch(self, branch_name, msg):
         if self.get_head_by_name(branch_name) is None:
             run(['git',
@@ -131,6 +121,16 @@ class USDGitRepository:
                 env=self._env
                )
 
+    def ensure_importer_branches_exist(self):
+        self.create_orphan_branch('importer/importer/ubuntu/dsc', 'Initial DSC branch.')
+        self.create_orphan_branch('importer/importer/debian/dsc', 'Initial DSC branch.')
+        self.create_orphan_branch('do-not-push', 'Initial upstream branch.')
+        self.create_orphan_branch('importer/importer/ubuntu/pristine-tar',
+                                  'Initial Ubuntu pristine-tar branch.'
+                                 )
+        self.create_orphan_branch('importer/importer/debian/pristine-tar',
+                                  'Initial Debian pristine-tar branch.'
+                                 )
 
     def add_and_fetch_remote(self, remote_url):
         fetch_url = "git://%s" % (remote_url)

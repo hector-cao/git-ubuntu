@@ -371,6 +371,7 @@ class USDImport:
                                             )
 
         local_repo = USDGitRepository(directory)
+        local_repo.ensure_importer_branches_exist()
 
         atexit.register(cleanup, no_clean, local_repo.local_dir)
 
