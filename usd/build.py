@@ -77,7 +77,7 @@ class USDBuild:
 
         if not os.path.isfile('debian/changelog'):
             logging.error('No debian/changelog found, is this a source '
-                          'package repository? See usd-clone.'
+                          'package repository? See `usd clone`.'
                          )
             sys.exit(1)
 
