@@ -373,7 +373,7 @@ class USDImport:
         local_repo = USDGitRepository(directory)
         local_repo.ensure_importer_branches_exist()
 
-        atexit.register(cleanup, no_clean, local_repo.local_dir)
+        atexit.register(self.cleanup, no_clean, local_repo.local_dir)
 
         remote_url = ('git.launchpad.net/~%s/ubuntu/+source/%s' %
                       (owner, pkgname))
