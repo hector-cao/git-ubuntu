@@ -22,7 +22,7 @@ class USDMerge:
             parser = argparse.ArgumentParser(**kwargs)
 
         parser.add_argument(dest='subcommand',
-                            metavar='[%s]' % '|'.join(known_subcommands),
+                            metavar='%s' % '|'.join(sorted(known_subcommands)),
                             choices=known_subcommands,
                             help='tag - Create old/ubuntu, '
                                  'old/debian and new/debian '

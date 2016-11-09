@@ -17,7 +17,7 @@ def main():
                                         )
         subparsers = parser.add_subparsers(dest='subcommand',
                                            help='',
-                                           metavar='[%s]' % '|'.join(known_subcommands)
+                                           metavar='%s' % '|'.join(sorted(known_subcommands))
                                           )
         # This help ends up not being very useful to the end user
         # subparsers.required = True
