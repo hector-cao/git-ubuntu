@@ -131,7 +131,11 @@ class USDMerge:
                           'source-identical to %s' % self.commitish
                          )
             sys.exit(1)
-        self.git_tag(self.local_repo.reconstruct_tag(VERSION),
+
+        old_head_version, _ = self.get_changelog_versions_from_treeish(
+                                  self.commitish
+                                                                      )
+        self.git_tag(self.local_repo.reconstruct_tag(old_head_version),
                      self.local_repo.get('HEAD').id
                     )
 
@@ -164,7 +168,7 @@ class USDMerge:
         # tag that commit as upload/version (because we want the importer logic
         # to be able to follow from tagged versions back up the ancestry)
         # XXX: should be annotated
-        self.git_tag(USDGitRepository.upload_tag(new_head_version),
+        self.git_tag(self.local_repo.upload_tag(new_head_version),
                      upload_commit)
  
         try:
@@ -223,11 +227,6 @@ class USDMerge:
         if len(local_repo.status()) != 0:
             logging.error('Working tree must be clean to continue.')
             sys.exit(1)
- 
-        old_head_version, _ = self.get_changelog_versions_from_treeish(
-                                  self.commitish
-                                                                      )
-        reconstruct_tag = USDGitRepository.reconstruct_tag(old_head_version)
  
         merge_base_id = local_repo.merge_base(self.onto_ref.id,
                                               self.commitish_ref.id
