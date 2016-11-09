@@ -101,25 +101,9 @@ class USDGitRepository:
 
     def create_orphan_branch(self, branch_name, msg):
         if self.get_head_by_name(branch_name) is None:
-            run(['git',
-                 'checkout',
-                 '--orphan',
-                 branch_name
-                ],
-                env=self._env
-               )
-            run(['git', 'commit', '--allow-empty',
-                 '-m', msg
-                ],
-                env=self._env
-               )
-            run(['git',
-                 'checkout',
-                 '--orphan',
-                 'master'
-                ],
-                env=self._env
-               )
+            self.git_run(['checkout', '--orphan', branch_name])
+            self.git_run(['commit', '--allow-empty', '-m', msg])
+            self.git_run(['checkout', '--orphan', 'master'])
 
     def ensure_importer_branches_exist(self):
         self.create_orphan_branch('importer/importer/ubuntu/dsc', 'Initial DSC branch.')
@@ -170,8 +154,11 @@ class USDGitRepository:
         """Reference to pygit2 Repository object"""
         return self._local_repo
 
+    def git_run(self, args):
+        return run(['git'] + args, env=self._env)
+
     def garbage_collect(self):
-        run(['git', 'gc'], env=self._env)
+        self.git_run(['gc'])
 
     def push(self, remote_url):
         push_url = "git+ssh://%s" % remote_url
@@ -179,14 +166,20 @@ class USDGitRepository:
         # Namespace changes back:
         # importer/ (local)
         # '' (Launchpad)
-        run(['git', 'push', '-q', push_url,
-             'refs/heads/importer/*:refs/heads/*'], env=self._env)
+        self.git_run(['push', '-q', push_url,
+                      'refs/heads/importer/*:refs/heads/*'
+                     ]
+                    )
         logging.info('Pushing upload tags')
-        run(['git', 'push', '-q', push_url,
-             'refs/tags/upload/*:refs/tags/upload/*'], env=self._env)
+        self.git_run(['push', '-q', push_url,
+                      'refs/tags/upload/*:refs/tags/upload/*'
+                     ]
+                    )
         logging.info('Pushing import tags')
-        run(['git', 'push', '-q', push_url,
-             'refs/tags/import/*:refs/tags/import/*'], env=self._env)
+        self.git_run(['push', '-q', push_url,
+                      'refs/tags/import/*:refs/tags/import/*'
+                     ]
+                    )
 
     @memoize
     def parse_changelog_field_in_treeish(self, treeish, field, patch_overrides):
@@ -479,13 +472,13 @@ class USDGitRepository:
         """
         raw_clog_entry = b''
         if changelog_parent_commit is not None:
-            cmd = ['git', 'diff-tree', '-p', changelog_parent_commit,
+            cmd = ['diff-tree', '-p', changelog_parent_commit,
                    tree_hash, '--', 'debian/changelog']
-            raw_clog_entry = run(cmd, env=self._env).stdout
+            raw_clog_entry = self.git_run(cmd).stdout
         elif publish_parent_commit is not None:
-            cmd = ['git', 'diff-tree', '-p', publish_parent_commit,
+            cmd = ['diff-tree', '-p', publish_parent_commit,
                     tree_hash, '--', 'debian/changelog']
-            raw_clog_entry = run(cmd, env=self._env).stdout
+            raw_clog_entry = self.git_run(cmd).stdout
 
         changelog_entry = b''
         changelog_entry_found = False
@@ -585,8 +578,10 @@ class USDGitRepository:
         if tag is not None:
             # should be annotated to use create_tag API
             logging.info('Creating tag %s pointing to %s', tag, commit_hash)
-            run(['git', 'tag', '-a', '-m', 'usd-import v%s' % VERSION,
-                 tag, commit_hash], env=self._env)
+            self.git_run(['tag', '-a', '-m', 'usd-import v%s' % VERSION,
+                          tag, commit_hash
+                         ]
+                        )
 
     @staticmethod
     def version_compare(a, b):
@@ -706,15 +701,13 @@ class USDGitRepository:
         os.makedirs(local_dir, exist_ok=True)
         shutil.copy(srcpkg.dsc_pathname,
                     local_dir)
-        run(['git', 'add', self.local_dir], env=self._env)
+        self.git_run(['add', self.local_dir])
         try:
             # Anything to commit? (this will be 0 if, for instance, the
             # same dsc is being imported again)
             runq(['git', 'diff', '--exit-code', 'HEAD'], env=self._env)
         except:
-            run(['git', 'commit', '-m', 'DSC file for %s' % srcpkg.version],
-                env=self._env
-               )
+            self.git_run(['commit', '-m', 'DSC file for %s' % srcpkg.version])
 
         self.clean_repository_state()
 
@@ -750,15 +743,14 @@ class USDGitRepository:
             not self.get_upstream_tag(spi.upstream_version)
            ):
             # going to be deleted
-            run(['git', 'checkout', 'do-not-push'], env=self._env)
+            self.git_run(['checkout', 'do-not-push'])
 
             # update the branch name so that gbp is happy
-            run(['git', 'branch', '-M',
-                  self.pristine_tar_branch_name(spi),
-                 'pristine-tar'
-                ],
-                env=self._env
-               )
+            self.git_run(['branch', '-M',
+                          self.pristine_tar_branch_name(spi),
+                          'pristine-tar'
+                         ]
+                        )
 
             # gbp does not support running from arbitrary git trees or
             # working directories
@@ -780,12 +772,11 @@ class USDGitRepository:
             os.chdir(oldcwd)
 
             # update the branch name so that the importer is happy
-            run(['git', 'branch', '-M',
-                 'pristine-tar',
-                  self.pristine_tar_branch_name(spi),
-                ],
-                env=self._env
-               )
+            self.git_run(['branch', '-M',
+                          'pristine-tar',
+                          self.pristine_tar_branch_name(spi),
+                         ]
+                        )
 
             self.clean_repository_state()
 
@@ -822,12 +813,8 @@ class USDGitRepository:
 
         os.chdir(oldcwd)
 
-        run(['git', '--work-tree', extracted_dir, 'add', '-f', '-A'],
-            env=self._env
-           )
-        cp = run(['git', '--work-tree', extracted_dir, 'write-tree'],
-                 env=self._env
-                )
+        self.git_run(['--work-tree', extracted_dir, 'add', '-f', '-A'])
+        cp = self.git_run(['--work-tree', extracted_dir, 'write-tree'])
         import_tree_hash = decode_binary(cp.stdout).strip()
 
         shutil.rmtree(extract_dir)
@@ -1078,8 +1065,11 @@ class USDGitRepository:
                 upload_parent_commit = str(upload_tag.peel().id)
                 if publish_parent_commit is not None:
                     try:
-                        run(['git', 'merge-base', '--is-ancestor',
-                             publish_parent_commit, upload_parent_commit])
+                        self.git_run(['merge-base', '--is-ancestor',
+                                      publish_parent_commit,
+                                      upload_parent_commit
+                                     ]
+                                    )
                         publish_parent_commit = None
                     except CalledProcessError as e:
                         if e.returncode != 1:
@@ -1087,8 +1077,11 @@ class USDGitRepository:
 
                 if changelog_parent_commit is not None:
                     try:
-                        run(['git', 'merge-base', '--is-ancestor',
-                             changelog_parent_commit, upload_parent_commit])
+                        self.git_run(['merge-base', '--is-ancestor',
+                                      changelog_parent_commit,
+                                      upload_parent_commit
+                                     ]
+                                    )
                         changelog_parent_commit = None
                     except CalledProcessError as e:
                         if e.returncode != 1:

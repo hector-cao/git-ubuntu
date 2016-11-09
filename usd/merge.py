@@ -3,7 +3,7 @@ import logging
 import os
 import sys
 from usd.git_repository import USDGitRepository
-from usd.run import run, decode_binary
+from usd.run import decode_binary
 
 class USDMerge:
     def __init__(self):
@@ -71,10 +71,10 @@ class USDMerge:
 
     def git_tag(self, tag_name, commitish):
         try:
-            args = ['git', 'tag', tag_name, commitish]
+            args = ['tag', tag_name, commitish]
             if self.force:
                 args += ['-f']
-            run(args)
+            self.local_repo.git_run(args, env=self.local_repo.env)
         except:
             logging.error('Unable to tag %s. Does it already exist (pass -f)?' %
                           tag_name
@@ -88,19 +88,20 @@ class USDMerge:
     def do_reconstruct(self):
         versions=()
         self.local_repo.checkout(self.merge_base)
-        cp = run(['git', 'rev-list', '--ancestry-path',
-                  '--reverse', '%s..%s' % (self.merge_base, self.commitish)
-                 ]
-                )
+        self.local_repo.git_run(['rev-list', '--ancestry-path',
+                                 '--reverse',
+                                 '%s..%s' % (self.merge_base, self.commitish)
+                                ]
+                               )
         for ref in decode_binary(cp.stdout).strip():
             ref = self.local_repo.get(ref)
-            args = ['git', 'cherry-pick', '-x',
+            args = ['cherry-pick', '-x',
                     '--allow-empty', '--keep-redundant-commits',
                    ]
             if len(ref.peel(pygit2.Commit).parents) > 1:
                 args += ['-m', '2']
             args += [str(ref.id)]
-            run(args)
+            self.local_repo.git_run(args)
         if len(self.local_repo.diff(self.commitish)) != 0:
             logging.error('Resulting cleaned-up commit is not '
                           'source-identical to %s' % self.commitish
@@ -114,10 +115,10 @@ class USDMerge:
         # verify ONTO is an ancestor of HEAD, meaning it does not need to be
         # a direct parent
         try:
-            run(['git', 'merge-base', '--is-ancestor', self.onto,
-                 'HEAD'
-                ]
-               )
+            self.local_repo.git_run(['merge-base', '--is-ancestor',
+                                     self.onto, 'HEAD'
+                                    ]
+                                   )
         except:
             logging.error('%s is not an ancestor of current HEAD. '
                           'Unable to commit.' % self.onto
@@ -127,13 +128,13 @@ class USDMerge:
         # commit an empty commit that has as ancestors the current HEAD and
         # (passed-in) OLDHEAD
         new_head_version, _ = self.local_repo.get_changelog_versions_from_treeish('HEAD')
-        cp = run(['git', 'commit-tree',
-                  self.local_repo.head.peel(Pygit2.Tree).id,
-                  '-p', 'HEAD',
-                  '-p', self.commitish,
-                  '-m', 'Upload of %s' % new_head_version
-                 ]
-                )
+        cp = self.local_repo.git_run(['commit-tree',
+                                      self.local_repo.head.peel(Pygit2.Tree).id,
+                                      '-p', 'HEAD',
+                                      '-p', self.commitish,
+                                      '-m', 'Upload of %s' % new_head_version
+                                     ]
+                                    )
         upload_commit = decode_binary(cp.stdout).strip()
  
         # tag that commit as upload/version (because we want the importer logic
