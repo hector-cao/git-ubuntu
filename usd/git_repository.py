@@ -432,6 +432,24 @@ class USDGitRepository:
                 'GIT_COMMITTER_EMAIL':'ubuntu-server@lists.ubuntu.com',
                 'GIT_COMMITTER_DATE':committer_date}
 
+    def create_tracking_branch(self, branch_name, upstream_name, force=False):
+        try:
+            self._local_repo.create_branch(
+                branch_name,
+                self._local_repo.lookup_branch(upstream_name,
+                                               pygit2.GIT_BRANCH_LOCAL
+                                              ).peel(pygit2.Commit),
+                force
+                                          )
+        except AttributeError:
+            self._local_repo.create_branch(
+                branch_name,
+                self._local_repo.lookup_branch(upstream_name,
+                                               pygit2.GIT_BRANCH_REMOTE
+                                              ).peel(pygit2.Commit),
+                force
+                                          )
+
     def update_head_to_commit(self, head_name, commit_hash):
         try:
             self._local_repo.lookup_branch(head_name).set_target(commit_hash)
