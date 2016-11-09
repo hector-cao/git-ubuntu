@@ -87,10 +87,9 @@ class USDBuild:
         if len(rem_args) > 0:
             rem_args = rem_args[1:]
 
-        if args.dl_cache is None:
-            workdir = os.path.join(local_repo.git_dir, CACHE_PATH)
-        else:
-            workdir = dl_cache
+        dl_cache = args.dl_cache
+        if dl_cache is None:
+            dl_cache = self.CACHE_DIR
 
         if args.verbose:
             logging.basicConfig(level=logging.DEBUG,
@@ -110,7 +109,7 @@ class USDBuild:
 
         last_upstream_version = changelog.upstream_version
 
-        srcpkg_cache_dir = os.path.join(self.CACHE_DIR,
+        srcpkg_cache_dir = os.path.join(dl_cache,
                                         srcpkg_name,
                                         last_upstream_version
                                        )
