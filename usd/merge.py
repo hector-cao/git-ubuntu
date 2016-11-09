@@ -1,7 +1,9 @@
 import argparse
 import logging
 import os
+import shutil
 import sys
+import textwrap
 from usd.git_repository import USDGitRepository
 from usd.run import decode_binary
 
@@ -21,36 +23,58 @@ class USDMerge:
         else:
             parser = argparse.ArgumentParser(**kwargs)
 
+        width, _ = shutil.get_terminal_size()
+        subhelp_width = width - 30
+        subhelp_text = '\n'.join(textwrap.wrap(
+             'commit - appropriately parent the executed merge '
+             'to be compatible with `usd import`. Also possibly '
+             'moves the reference of <commitish> if it is a '
+             'head name.',
+             subhelp_width
+                                              )
+                                )
+        subhelp_text += '\n'
+        subhelp_text += '\n'.join(textwrap.wrap(
+             'reconstruct - Break the specified Ubuntu merge ' +
+             'into a sequence of non-git-merge-commits ' +
+             'suitable for rebasing.',
+             subhelp_width
+                                               )
+                                 )
+        subhelp_text += '\n'
+        subhelp_text += '\n'.join(textwrap.wrap(
+             'tag - Create old/ubuntu, old/debian and new/debian ' +
+             'tags for the specified Ubuntu merge.',
+             subhelp_width
+                                               )
+                                 )
         parser.add_argument(dest='subcommand',
                             metavar='%s' % '|'.join(sorted(known_subcommands)),
                             choices=known_subcommands,
-                            help='tag - Create old/ubuntu, '
-                                 'old/debian and new/debian '
-                                 'tags for the specified '
-                                 'Ubuntu merge.\n'
-                                 'reconstruct - Break the specified '
-                                 'Ubuntu merge into a '
-                                 'sequence of '
-                                 'non-git-merge-commits '
-                                 'suitable for rebasing.\n'
-                                 'commit - appropriately parent the '
-                                 'executed merge to align'
-                                 'with usd-import. Also '
-                                 'possibly moves the '
-                                 'reference of <commitish>'
-                                 'if it is a head name.'
+                            help=subhelp_text
                            )
+        subhelp_text = '\n'.join(textwrap.wrap(
+            'A reference to a commit whose corresponding ' +
+            'version is to be merged.',
+            subhelp_width
+                                              )
+                                )
         parser.add_argument('commitish',
-                            help='A reference to a commit whose corresponding '
-                                 'version is to be merged.'
+                            type=str,
+                            help=subhelp_text
                            )
+        subhelp_text = '\n'.join(textwrap.wrap(
+            'A reference to a commit whose corresponding ' +
+            'version to prepare to merge with. If not ' +
+            'specified, debian/sid is used. ' +
+            'If <onto> does not already exist as a ' +
+            'local branch, it will be created and track ' +
+            'importer/<onto>.',
+            subhelp_width
+                                              )
+                                )
         parser.add_argument('onto',
-                            help='A reference to a commit whose corresponding '
-                                 'version to prepare to merge with. If not '
-                                 'specified, debian/sid is used. '
-                                 'If <onto> does not already exist as a '
-                                 'local branch, it will be created and track '
-                                 'importer/<onto>.',
+                            help=subhelp_text,
                             type=str,
                             default='debian/sid',
                             nargs='?'
