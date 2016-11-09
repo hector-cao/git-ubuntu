@@ -52,7 +52,6 @@ class USDBuild:
                      )
         if subparsers:
             parser = subparsers.add_parser('build', **kwargs)
-            subparsers.help += '\nbuild - %s' % kwargs['description']
             parser.set_defaults(func=self.main)
         else:
             parser = argparse.ArgumentParser(**kwargs)
@@ -66,6 +65,7 @@ class USDBuild:
                             nargs=argparse.REMAINDER)
         if not subparsers:
             return parser.parse_args()
+        return 'build - %s' % kwargs['description']
 
     def check_repository(self):
         try:

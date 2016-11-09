@@ -30,7 +30,6 @@ Example:
                      )
         if subparsers:
             parser = subparsers.add_parser('clone', **kwargs)
-            subparsers.help += '\nclone - %s' % kwargs['description']
             parser.set_defaults(func=self.main)
         else:
             parser = argparse.ArgumentParser(**kwargs)
@@ -62,6 +61,7 @@ Example:
                            )
         if not subparsers:
             return parser.parse_args()
+        return 'clone - %s' % kwargs['description']
 
     def find_lp_user(self, user_in):
         # find a launchpad user.

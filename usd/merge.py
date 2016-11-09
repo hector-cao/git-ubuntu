@@ -17,7 +17,6 @@ class USDMerge:
                      )
         if subparsers:
             parser = subparsers.add_parser('merge', **kwargs)
-            subparsers.help += '\nmerge - %s' % kwargs['description']
             parser.set_defaults(func=self.main)
         else:
             parser = argparse.ArgumentParser(**kwargs)
@@ -68,6 +67,7 @@ class USDMerge:
  
         if not subparsers:
             return parser.parse_args()
+        return 'merge - %s' % kwargs['description']
 
     def git_tag(self, tag_name, commitish):
         try:

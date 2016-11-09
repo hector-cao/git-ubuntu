@@ -23,13 +23,21 @@ def main():
         # subparsers.required = True
 
         i = USDImport()
-        i.parse_args(subparsers)
+        help_text = i.parse_args(subparsers)
+        subparsers.help += '\n'
+        subparsers.help += help_text
         b = USDBuild()
-        b.parse_args(subparsers)
+        help_text = b.parse_args(subparsers)
+        subparsers.help += '\n'
+        subparsers.help += help_text
         m = USDMerge()
-        m.parse_args(subparsers)
+        help_text = m.parse_args(subparsers)
+        subparsers.help += '\n'
+        subparsers.help += help_text
         c = USDClone()
-        c.parse_args(subparsers)
+        help_text = c.parse_args(subparsers)
+        subparsers.help += '\n'
+        subparsers.help += help_text
 
         args = parser.parse_args()
         if 'subcommand' not in args or args.subcommand is None:

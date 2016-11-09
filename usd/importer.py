@@ -56,7 +56,6 @@ class USDImport:
                      )
         if subparsers:
             parser = subparsers.add_parser('import', **kwargs)
-            subparsers.help += '\nimport - %s' % kwargs['description']
             parser.set_defaults(func=self.main)
         else:
             parser = argparse.ArgumentParser(**kwargs)
@@ -140,6 +139,7 @@ class USDImport:
                            )
         if not subparsers:
             return parser.parse_args()
+        return 'import - %s' % kwargs['description']
 
     def cleanup(self, no_clean, local_dir):
         """Recursively remove local_dir if no_clean is not True"""
