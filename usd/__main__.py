@@ -8,7 +8,11 @@ def main():
         from usd.build import USDBuild
         from usd.merge import USDMerge
         from usd.clone import USDClone
-        known_subcommands = ['import', 'build', 'merge', 'clone']
+        known_subcommands = {'import':USDImport,
+                             'build':USDBuild,
+                             'merge':USDMerge,
+                             'clone':USDClone
+                            }
 
         parser = argparse.ArgumentParser(
             description='Ubuntu Server Dev git tool',
@@ -22,22 +26,11 @@ def main():
         # This help ends up not being very useful to the end user
         # subparsers.required = True
 
-        i = USDImport()
-        help_text = i.parse_args(subparsers)
-        subparsers.help += '\n'
-        subparsers.help += help_text
-        b = USDBuild()
-        help_text = b.parse_args(subparsers)
-        subparsers.help += '\n'
-        subparsers.help += help_text
-        m = USDMerge()
-        help_text = m.parse_args(subparsers)
-        subparsers.help += '\n'
-        subparsers.help += help_text
-        c = USDClone()
-        help_text = c.parse_args(subparsers)
-        subparsers.help += '\n'
-        subparsers.help += help_text
+        for sub in sorted(known_subcommands):
+            s = known_subcommands[sub]()
+            help_text = s.parse_args(subparsers)
+            subparsers.help += '\n'
+            subparsers.help += help_text
 
         args = parser.parse_args()
         if 'subcommand' not in args or args.subcommand is None:
