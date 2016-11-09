@@ -684,8 +684,7 @@ class USDGitRepository:
                 # to the path the overrides file lives in
                 try:
                     with open(patch_override['patchpath'], "rb") as f:
-                        run(['patch', '-p1'],
-                             stdin=f, env=self._env)
+                        run(['patch', '-p1'], stdin=f)
                     patch_found = True
                 except FileNotFoundError:
                     logging.error('Unable to find patch file %s' % patch_override['patch'])
