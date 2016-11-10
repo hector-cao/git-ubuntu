@@ -284,6 +284,8 @@ class USDGitRepository:
             prefix = 'importer/%s' % head_prefix
             if not head.startswith(prefix):
                 continue
+            if 'ubuntu/devel' in head:
+                continue
             versions[head] = dict()
             versions[head]['head'] = self._local_repo.lookup_branch(head)
             import_tag = self.get_tag_reference(
