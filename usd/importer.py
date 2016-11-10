@@ -460,4 +460,4 @@ class USDImport:
         if no_push:
             print('Not pushing to remote as specified')
         else:
-            local_repo.push('%s@%s' % (user, remote_url))
+            local_repo.push(user, '%s@%s' % (user, remote_url), 'importer')

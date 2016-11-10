@@ -137,13 +137,6 @@ class USDGitRepository:
         self.local_repo.remotes.add_fetch(remote_namespace,
             '+refs/tags/*:refs/tags/*'
         )
-        # push will switch namespace back
-        self.local_repo.remotes.add_push(remote_namespace,
-            'refs/heads/%s/*:refs/heads/*' % remote_namespace
-        )
-        self.local_repo.remotes.add_push(remote_namespace,
-            'refs/tags/*:refs/tags/*'
-        )
         try:
             self.local_repo.remotes[remote_namespace].fetch()
         except:
@@ -178,10 +171,26 @@ class USDGitRepository:
     def push(self, remote_url, remote_namespace):
         push_url = "git+ssh://%s" % remote_url
         logging.info('Pushing branches')
+        self.local_repo.remotes.set_push_url(remote_namespace,
+                                             push_url
+                                            )
         # Namespace changes back:
-        # importer/ (local)
+        # remote_namespace/ (local)
         # '' (Launchpad)
-        self._local_repo.remotes[remote_namespace].push()
+        self.local_repo.remotes.add_push(remote_namespace,
+            'refs/heads/%s/*:refs/heads/*' % remote_namespace
+        )
+        self.local_repo.remotes.add_push(remote_namespace,
+            'refs/tags/*:refs/tags/*'
+        )
+        # libgit2 currently does not support pushing by wildcard
+        # https://github.com/libgit2/libgit2/issues/1125
+        #self._local_repo.remotes[remote_namespace].push(
+        #    self._local_repo.remotes[remote_namespace].push_refspecs,
+        #    pygit2.RemoteCallbacks(credentials=pygit2.credentials.KeypairFromAgent(user)
+        #                          )
+        #                                               )
+        self.git_run(['push', remote_namespace])
 
     @memoize
     def parse_changelog_field_in_treeish(self, treeish, field, patch_overrides):
