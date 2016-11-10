@@ -279,6 +279,7 @@ class USDGitRepository:
         'importer/debian/*' and 'importer/ubuntu/*' branches.
         """
         versions = dict()
+        errors = False
         for head in self._local_repo.listall_branches():
             prefix = 'importer/%s' % head_prefix
             if not head.startswith(prefix):
@@ -293,6 +294,16 @@ class USDGitRepository:
             versions[head]['version'], _ = self.get_changelog_versions_from_treeish(
                                                str(import_tag.peel().id)
                                                                                    )
+            if (versions[head]['head'].peel(pygit2.Tree).id !=
+                import_tag.peel(pygit2.Tree).id):
+                logging.error('Tip version for %s is not an imported '
+                              'version. Please contact an '
+                              'administrator.' % head
+                             )
+                errors = True
+
+        if errors:
+            sys.exit(1)
         return versions
 
     def treeishs_identical(self, treeish1, treeish2):
