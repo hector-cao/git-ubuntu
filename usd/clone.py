@@ -204,9 +204,14 @@ Example:
             self.local_repo.add_and_fetch_remote(url, namespace)
             logging.debug("added remote %s -> %s" % (namespace, url))
 
-        self.local_repo.create_tracking_branch('ubuntu/devel',
-                                               'importer/ubuntu/devel'
-                                              )
-        self.local_repo.checkout('ubuntu/devel')
+        try:
+            self.local_repo.create_tracking_branch('ubuntu/devel',
+                                                   'importer/ubuntu/devel'
+                                                  )
+            self.local_repo.checkout('ubuntu/devel')
+        except:
+            logging.error('Unable to checkout ubuntu/devel, does '
+                          'importer/ubuntu/devel exist?'
+                         )
 
 # vi: ts=4 expandtab
