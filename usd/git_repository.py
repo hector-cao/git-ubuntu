@@ -155,6 +155,9 @@ class USDGitRepository:
         """Reference to pygit2 Repository object"""
         return self._local_repo
 
+    def get(self, ref):
+        return self._local_repo.get(ref)
+
     def git_run(self, args):
         return run(['git'] + args, env=self._env)
 

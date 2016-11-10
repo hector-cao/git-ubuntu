@@ -185,7 +185,7 @@ class USDMerge:
         self.onto = args.onto
         self.force = args.force
 
-        ref = local_repo.get(self.onto)
+        ref = self.local_repo.get(self.onto)
         if ref is None:
             logging.info('%s is not a defined object in this '
                          'git repository.' %
