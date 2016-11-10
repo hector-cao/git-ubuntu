@@ -168,7 +168,7 @@ class USDGitRepository:
     def garbage_collect(self):
         self.git_run(['gc'])
 
-    def push(self, remote_url, remote_namespace):
+    def push(self, user, remote_url, remote_namespace):
         push_url = "ssh://%s" % remote_url
         logging.info('Pushing branches')
         self.local_repo.remotes.set_push_url(remote_namespace,
