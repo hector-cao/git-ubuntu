@@ -468,12 +468,8 @@ class USDGitRepository:
                     #self._local_repo.checkout('refs/heads/%s' % ref)
                     self.git_run(['checkout', ref])
                 except:
-                    try:
-                        # try to checkout a remote branch
-                        self._local_repo.checkout('refs/remotes/%s' % ref)
-                    except:
-                        logging.error('Unable to checkout %s' % ref)
-                        raise
+                    logging.error('Unable to checkout %s' % ref)
+                    raise
 
     def update_head_to_commit(self, head_name, commit_hash):
         try:
