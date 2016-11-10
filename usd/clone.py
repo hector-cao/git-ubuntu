@@ -100,7 +100,7 @@ Example:
         if len(user) == 0:
             logging.error("pass --no-launchpad-user to avoid this prompt.")
             _RET="$none"
-            return 0
+            return self.LP_USER_NONE
         url = 'git+ssh://%s@git.launchpad.net/' % user
         args = ['config', '--global', 'url.%s.insteadof' % url, 'lp:']
         logging.error('I can store this answer for next time by adding '
