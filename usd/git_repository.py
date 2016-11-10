@@ -1045,7 +1045,7 @@ class USDGitRepository:
                  publish_parent_commit = str(tip_head.peel().id)
 
             if self.version_compare(str(srcpkg.version), tip_version) <= 0:
-                logging.warn('Version to import (%s) is before %s tip (%s)',
+                logging.warn('Version to import (%s) is not after %s tip (%s)',
                               spi.version, pretty_head_name, tip_version
                              )
 
