@@ -169,7 +169,7 @@ class USDGitRepository:
         self.git_run(['gc'])
 
     def push(self, remote_url, remote_namespace):
-        push_url = "git+ssh://%s" % remote_url
+        push_url = "ssh://%s" % remote_url
         logging.info('Pushing branches')
         self.local_repo.remotes.set_push_url(remote_namespace,
                                              push_url

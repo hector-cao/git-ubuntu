@@ -101,7 +101,7 @@ Example:
             logging.error("pass --no-launchpad-user to avoid this prompt.")
             _RET="$none"
             return self.LP_USER_NONE
-        url = 'git+ssh://%s@git.launchpad.net/' % user
+        url = 'ssh://%s@git.launchpad.net/' % user
         args = ['config', '--global', 'url.%s.insteadof' % url, 'lp:']
         logging.error('I can store this answer for next time by adding '
                       'a git config alias of "lp:" to "%s"\n'
@@ -140,9 +140,9 @@ Example:
         if self.package is None:
             logging.error('empty package')
             return None
-        if proto == 'git+ssh':
+        if proto == 'ssh':
             if self.lp_user is None or self.lp_user == self.LP_USER_NONE:
-                logging.error("git+ssh requires lpuser")
+                logging.error("ssh requires lpuser")
                 return None
             return '%s://%s@%s' % (proto, self.lp_user, base)
         else:
@@ -182,7 +182,7 @@ Example:
         if self.lp_user is None:
             self.lp_user = self.prompt_for_lpuser()
 
-        usd_proto = 'git+ssh'
+        usd_proto = 'ssh'
         if self.lp_user == self.LP_USER_NONE:
             usd_proto = self.proto
 
@@ -191,7 +191,7 @@ Example:
             (usd_proto, self.lpusd, 'lpusd')
                   ]
         if self.lp_user != self.LP_USER_NONE:
-            remotes += [('git+ssh', self.lp_user, self.lp_user)]
+            remotes += [('ssh', self.lp_user, self.lp_user)]
 
         for proto, user, namespace in remotes:
             url = self.render_url(proto, user)

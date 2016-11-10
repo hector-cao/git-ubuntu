@@ -59,7 +59,7 @@ cd "$package/git"
 git init
 echo '* -text' > .git/info/attributes # needed to prevent CRLF mangling; see src:bouncycastle 1.51-4
 
-git remote add lpusdi git+ssh://${reviewer_lpid}@git.launchpad.net/~usd-import-team/ubuntu/+source/$package
+git remote add lpusdi ssh://${reviewer_lpid}@git.launchpad.net/~usd-import-team/ubuntu/+source/$package
 git fetch lpusdi
 
 git branch debian/sid lpusdi/debian/sid

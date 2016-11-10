@@ -3,9 +3,9 @@ Specification
 git URL shortcuts used (add these to ~/.gitconfig or expand them
 manually yourself):
 
-[url "git+ssh://<LPID>@git.launchpad.net/~ubuntu-server-dev/ubuntu/+source/"]
+[url "ssh://<LPID>@git.launchpad.net/~ubuntu-server-dev/ubuntu/+source/"]
     insteadof = lpusdp:
-[url "git+ssh://<LPID>@git.launchpad.net/~<LPID>/ubuntu/+source/"]
+[url "ssh://<LPID>@git.launchpad.net/~<LPID>/ubuntu/+source/"]
     insteadof = lpmep:
 
 Definitions: "old debian", "old ubuntu", "new debian", "new ubuntu" are
@@ -165,4 +165,4 @@ merger doesn't have to reconstruct the lost information).
 3. Force push the merge branch to lpusdp:<package> ubuntu/devel.
 4. Push the "upload/<version>" tag to lpusdp:<package>.
 
-lpusdp: is: git+ssh://<LPID>@git.launchpad.net/~ubuntu-server-dev/ubuntu/+source/
+lpusdp: is: ssh://<LPID>@git.launchpad.net/~ubuntu-server-dev/ubuntu/+source/

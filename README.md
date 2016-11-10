@@ -11,7 +11,7 @@ or
         $ git clone https://git.launchpad.net/usd-importer usd-importer
 or
 
-        $ git clone git+ssh://git.launchpad.net/usd-importer usd-importer
+        $ git clone ssh://git.launchpad.net/usd-importer usd-importer
  
 
 2. Put it in your PATH
