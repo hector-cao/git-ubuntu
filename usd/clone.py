@@ -178,9 +178,9 @@ Example:
 
         self.local_repo = USDGitRepository(self.directory)
 
-        lpuser = self.find_lp_user(self.lp_user)
-        if lpuser is None:
-            lpuser = self.prompt_for_lpuser()
+        self.lp_user = self.find_lp_user(self.lp_user)
+        if self.lp_user is None:
+            self.lp_user = self.prompt_for_lpuser()
 
         usd_proto = 'git+ssh'
         if self.lp_user == self.LP_USER_NONE:
