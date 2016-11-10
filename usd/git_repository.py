@@ -128,15 +128,26 @@ class USDGitRepository:
         # Namespace change:
         # '' (remote)
         # remote_namespace/ (local)
-        # fetch will mirror origin to importer, grabbing tags as needed
-        remote = self.local_repo.remotes.create(remote_namespace,
-                                                remote_url
-                                               )
+        # fetch will mirror origin to remote_namespace, grabbing tags as needed
+        self.local_repo.remotes.create(remote_namespace,
+                                       remote_url,
+                                       '+refs/heads/*:refs/heads/%s/*' % remote_namespace
+                                      )
+        # grab unreachable tags (orphans)
+        self.local_repo.remotes.add_fetch(remote_namespace,
+            '+refs/tags/*:refs/tags/*'
+        )
+        # push will switch namespace back
+        self.local_repo.remotes.add_push(remote_namespace,
+            'refs/heads/%s/*:refs/heads/*' % remote_namespace
+        )
+        self.local_repo.remotes.add_push(remote_namespace,
+            'refs/tags/*:refs/tags/*'
+        )
         try:
-            remote.fetch()
+            self.local_repo.remotes[remote_namespace].fetch()
         except:
             logging.warning('No objects found in remote %s', remote_url)
-
 
     @property
     def local_dir(self):
@@ -164,26 +175,13 @@ class USDGitRepository:
     def garbage_collect(self):
         self.git_run(['gc'])
 
-    def push(self, remote_url):
+    def push(self, remote_url, remote_namespace):
         push_url = "git+ssh://%s" % remote_url
         logging.info('Pushing branches')
         # Namespace changes back:
         # importer/ (local)
         # '' (Launchpad)
-        self.git_run(['push', '-q', push_url,
-                      'refs/heads/importer/*:refs/heads/*'
-                     ]
-                    )
-        logging.info('Pushing upload tags')
-        self.git_run(['push', '-q', push_url,
-                      'refs/tags/upload/*:refs/tags/upload/*'
-                     ]
-                    )
-        logging.info('Pushing import tags')
-        self.git_run(['push', '-q', push_url,
-                      'refs/tags/import/*:refs/tags/import/*'
-                     ]
-                    )
+        self._local_repo.remotes[remote_namespace].push()
 
     @memoize
     def parse_changelog_field_in_treeish(self, treeish, field, patch_overrides):
