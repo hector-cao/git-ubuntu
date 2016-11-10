@@ -40,7 +40,7 @@ Example:
                             help='Local directory to clone to. If not '
                                  'specified, a directory with the same '
                                  'name as PACKAGE will be used',
-                            default=argparse.SUPPRESS,
+                            default=None,
                             nargs='?'
                            )
         known_protos = ['git', 'http', 'https']
@@ -77,7 +77,7 @@ Example:
                                         )
             instead_of_re = r'^(url.git\+ssh://(.*)@git.launchpad.*).insteadof.*'
             for instead_of in decode_binary(cp.stdout).strip():
-                m = instead_of_re.match(instead_of)
+                m = re.match(instead_of_re, instead_of)
                 if m is not None:
                     logging.debug('found user %s in %s' % (m.group(1),
                                                            m.group(0)
@@ -157,10 +157,11 @@ Example:
             self.lp_user = self.LP_USER_NONE
         else:
             self.lp_user = args.launchpad_user
-        self.directory = (os.path.abspath(args.directory) or
-                          os.path.join(os.path.abspath(os.getwcd()),
-                                       self.package
-                                      )
+        self.directory = (
+            os.path.abspath(args.directory) if args.directory else
+            os.path.join(os.path.abspath(os.getwcd()),
+                                         self.package
+                        )
                          )
         if args.verbose:
             logging.basicConfig(level=logging.DEBUG,
