@@ -159,7 +159,7 @@ Example:
             self.lp_user = args.launchpad_user
         self.directory = (
             os.path.abspath(args.directory) if args.directory else
-            os.path.join(os.path.abspath(os.getwcd()),
+            os.path.join(os.path.abspath(os.getcwd()),
                                          self.package
                         )
                          )
