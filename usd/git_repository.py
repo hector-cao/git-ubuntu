@@ -612,7 +612,7 @@ class USDGitRepository:
         if tag is not None:
             # should be annotated to use create_tag API
             logging.info('Creating tag %s pointing to %s', tag, commit_hash)
-            self.git_run(['tag', '-a', '-m', 'usd-import v%s' % VERSION,
+            self.git_run(['tag', '-a', '-m', 'usd import v%s' % VERSION,
                           tag, commit_hash
                          ]
                         )
