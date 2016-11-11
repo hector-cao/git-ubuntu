@@ -88,6 +88,8 @@ class USDMerge:
                                  'applicable.',
                             action='store_true'
                            )
+        parser.add_argument('-v', '--verbose', action='store_true',
+                            help='Increase verbosity')
  
         if not subparsers:
             return parser.parse_args()
@@ -185,6 +187,17 @@ class USDMerge:
         self.onto = args.onto
         self.force = args.force
 
+        if args.verbose:
+            logging.basicConfig(level=logging.DEBUG,
+                                format='%(asctime)s - %(levelname)s:%(message)s',
+                                datefmt='%m/%d/%Y %H:%M:%S',
+                               )
+        else:
+            logging.basicConfig(format='%(asctime)s - %(levelname)s:%(message)s',
+                                datefmt='%m/%d/%Y %H:%M:%S',
+                               )
+
+ 
         ref = self.local_repo.get(self.onto)
         if ref is None:
             logging.info('%s is not a defined object in this '
