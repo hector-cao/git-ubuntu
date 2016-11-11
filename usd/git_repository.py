@@ -905,13 +905,11 @@ class USDGitRepository:
                                    patch_overrides
                                                                            )
         changelog_version = import_tree_versions[0]
-        previous_changelog_version = import_tree_versions[1]
 
         logging.info(
-            'Found changelog version %s, previous version %s '
-            'in newly imported tree' %
-            (changelog_version, previous_changelog_version)
-            )
+            'Found changelog version %s in newly imported tree' %
+            changelog_version
+                    )
 
         # sanity check on spph and d/changelog agreeing on the latest version
         if spi.version not in parent_overrides:
