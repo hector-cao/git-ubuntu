@@ -57,9 +57,9 @@ class USDBuild:
         else:
             parser = argparse.ArgumentParser(**kwargs)
         parser.add_argument('--dl-cache', type=str,
-                            help=('Cache directory for downloads. Default is to '
-                                  'put downloads in .git/%s' % CACHE_PATH),
-                            default=argparse.SUPPRESS)
+                            help=('Cache directory for downloads.'),
+                            default=self.CACHE_DIR
+                           )
         parser.add_argument('-v', '--verbose', action='store_true',
                             help='Increase verbosity')
         parser.add_argument('rem_args', help=argparse.SUPPRESS,
