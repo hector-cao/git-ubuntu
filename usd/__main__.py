@@ -3,6 +3,7 @@
 def main():
     try:
         import argparse
+        import logging
         import shutil
         import sys
         import textwrap
@@ -11,6 +12,14 @@ def main():
         from usd.buildsource import USDBuildSource
         from usd.merge import USDMerge
         from usd.clone import USDClone
+
+        try:
+            pkg = 'python3-pkg-resources'
+            import pkg_resources
+        except:
+            logging.error('Is %s installed?', pkg)
+            sys.exit(1)
+
         known_subcommands = {'import':USDImport,
                              'build':USDBuild,
                              'build-source':USDBuildSource,
@@ -58,6 +67,71 @@ def main():
                                                        break_on_hyphens=False
                                                       )
                                         )
+        help_text = '\n'.join(textwrap.wrap('File specifying '
+                                            'parent-child relationship '
+                                            'overrides as:',
+                                            subhelp_width
+                                           )
+                             )
+        help_text += '\n'
+        help_text += '<pkgname> <child version> <publish parent version> <changelog parent version>\n'
+        help_text += '\n'.join(textwrap.wrap('with one override per '
+                                             'line.',
+                                             subhelp_width
+                                            )
+                              )
+        help_text += '\ndefault=%(default)s'
+        parser.add_argument('-P', '--parentfile', type=str,
+                            help=help_text,
+                            default=pkg_resources.resource_filename(
+                                'usd',
+                                'parent_overrides.txt'
+                                                                   )
+                           )
+        help_text = '\n'.join(textwrap.wrap('File specifying patch(es) '
+                                            'to apply to certain '
+                                            'versions to fix parse '
+                                            'errors:',
+                                            subhelp_width
+                                           )
+                             )
+        help_text += '\n'
+        help_text += '<distribution>/<pkgname> <inclusive start version> <exclusive end version> <path to patch>\n'
+        help_text += '\n'.join(textwrap.wrap('with one patch per line. '
+                                             '\'-\' indicates no limit.'
+                                            )
+                              )
+        help_text += '\ndefault=%(default)s'
+        parser.add_argument('-T', '--patchfile', type=str,
+                            help=help_text,
+                            default=pkg_resources.resource_filename(
+                                'usd',
+                                'patch_overrides.txt'
+                                                                   )
+                           )
+        help_text = '\n'.join(textwrap.wrap('File specifying source '
+                                            'files to use instead of '
+                                            'Launchpad to work around '
+                                            'source file shadowing: ',
+                                            subhelp_width
+                                           )
+                             )
+        help_text += '\n'
+        help_text += '<pkgname> <version> <URL of DSC file> <URLs of orig files>\n'
+        help_text += '\n'.join(textwrap.wrap('with one package per line. '
+                                             '\'-\' for the DSC file '
+                                             'indicates to use the one '
+                                             'from Launchpad.'
+                                            )
+                              )
+        help_text += '\ndefault=%(default)s'
+        parser.add_argument('-L', '--pullfile', type=str,
+                            help=help_text,
+                            default=pkg_resources.resource_filename(
+                                'usd',
+                                'pull_overrides.txt'
+                                                                   )
+                           )
 
         args = parser.parse_args()
         if 'subcommand' not in args or args.subcommand is None:

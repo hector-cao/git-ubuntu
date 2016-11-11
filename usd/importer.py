@@ -34,12 +34,6 @@ from usd.cache import CACHE_PATH
 from usd.git_repository import USDGitRepository
 from usd.source_information import USDSourceInformation, NoPublicationHistoryException
 from usd.version import VERSION
-try:
-    pkg = 'python3-pkg-resources'
-    import pkg_resources
-except ImportError:
-    logging.error('Is %s installed?', pkg)
-    sys.exit(1)
 
 class USDImport:
     def __init__(self):
@@ -80,46 +74,6 @@ class USDImport:
                                  'than a temporary directory (implies --no-clean). '
                                  'Will create the local repository if needed.',
                             default=argparse.SUPPRESS
-                           )
-        parser.add_argument('-P', '--parentfile', type=str,
-                            help='File specifying parent-child relationship '
-                                 'overrides as: '
-                                 '<pkgname> <child version> <publish parent version> <changelog parent version> '
-                                 'with one override per line. If not specified, '
-                                 'will search for a file named parent_overrides.txt '
-                                 'in the script\'s package.',
-                                 default=pkg_resources.resource_filename(
-                                     'usd',
-                                     'parent_overrides.txt'
-                                                                        )
-                           )
-        parser.add_argument('-T', '--patchfile', type=str,
-                            help='File specifying patch(es) to apply to '
-                                 'certain versions to fix parse errors: '
-                                 '<distribution>/<pkgname> <inclusive start version> <exclusive end version> <path to patch> '
-                                 'with one patch per line. \'-\' indicates '
-                                 'no limit. If not specified, '
-                                 'will search for a file named patch_overrides.txt '
-                                 'in the script\'s package.',
-                                 default=pkg_resources.resource_filename(
-                                     'usd',
-                                     'patch_overrides.txt'
-                                                                        )
-                           )
-        parser.add_argument('-L', '--pullfile', type=str,
-                            help='File specifying source files to use '
-                                 'instead of Launchpad, to work around '
-                                 'source file shadowing: '
-                                 '<pkgname> <version> <URL of DSC file> <URLs of orig files>'
-                                 'with one package per line. \'-\' for the '
-                                 'DSC file indicates to use the one from '
-                                 'Launchpad. If not specified, '
-                                 'will search for a file named pull_overrides.txt '
-                                 'in the script\'s package.',
-                                 default=pkg_resources.resource_filename(
-                                     'usd',
-                                     'pull_overrides.txt'
-                                                                        )
                            )
         if not subparsers:
             return parser.parse_args()
