@@ -134,72 +134,6 @@ class USDImport:
             pass
         return parent_overrides
 
-    def parse_patchfile(self, pkgname, patchfile):
-        """Extract source patches from a file
-
-        The patch overrides file specifies source patches that are needed to
-        make a range of publishes importable. Typically, this might be
-        because a historical debian/changelog is not parseable by
-        dpkg-parsechangelog, but other cases may exist.
-
-        The format of the patch overrides file is:
-        <distribution>/<pkgname> <inclusive start version> <exclusive end version> <path to patch>
-        with one patch per line.
-
-        <distribution> is either 'debian' or 'ubuntu' as appropriate. The
-        separation of distributions is necessary because Ubuntu-specific
-        source patches may be needed for a range of publishes, but Debian
-        published versions may be in that range that do not need the patch.
-
-        <pkgname> is the name of the source package to which this source
-        patch applies.
-
-        <inclusive start version> is the first published version which needs
-        this patch, inclusive of that version. '-' indicates the first
-        published version in Launchpad for this source package needs this
-        patch.
-
-        <exclusive end version> is the next published version which does
-        not need this patch. '-' indicates that the current published
-        versions need the patch.
-
-        <path to patch> is a path to a patch which will apply to the
-        extracted source package. The resulting tree should be importable by
-        the importer.
-
-        Keyword Arguments:
-        pkgname -- Name of package to search for
-        patchfile -- Path to patch overrides file
-        """
-        patch_overrides = list()
-        try:
-            with open(patchfile) as f:
-                for line in f:
-                    if line.startswith('#'):
-                        continue
-                    m = re.match(
-                        r'(?P<distribution>\S*)/(?P<pkgname>\S*)\s*(?P<startversion>\S*)\s*(?P<endversion>\S*)\s*(?P<patch>\S*)',
-                        line
-                        )
-                    if m is None:
-                        continue
-                    if m.group('pkgname') != pkgname:
-                        continue
-                    patch = m.group('patch')
-                    patchpath = patch
-                    if not os.path.isfile(patch):
-                        patchpath = os.path.join(os.path.dirname(patchfile), patch)
-                    patch_overrides.append({
-                        'distribution':m.group('distribution'),
-                        'start_version':m.group('startversion'),
-                        'end_version':m.group('endversion'),
-                        'patch':m.group('patch'),
-                        'patchpath':patchpath
-                        })
-        except FileNotFoundError:
-            pass
-        return patch_overrides
-
     def parse_pullfile(self, pkgname, pullfile):
         """Extract source file overrides from a file
 
@@ -279,9 +213,6 @@ class USDImport:
         parent_overrides = self.parse_parentfile(pkgname,
                                                  os.path.abspath(args.parentfile)
                                                 )
-        patch_overrides = self.parse_patchfile(pkgname,
-                                               os.path.abspath(args.patchfile)
-                                              )
         pull_overrides = self.parse_pullfile(pkgname,
                                              os.path.abspath(args.pullfile)
                                             )
@@ -334,7 +265,6 @@ class USDImport:
                                                                       pull_overrides,
                                                                       workdir=workdir):
                     local_repo.import_spi(srcpkg_information, parent_overrides,
-                                          [x for x in patch_overrides if x['distribution'] == distname],
                                           retries,
                                           retry_backoffs
                                          )

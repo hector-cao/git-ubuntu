@@ -197,7 +197,7 @@ class USDGitRepository:
         self.git_run(['push', remote_namespace])
 
     @memoize
-    def parse_changelog_field_in_treeish(self, treeish, field, patch_overrides):
+    def parse_changelog_field_in_treeish(self, treeish, field):
         """Parse debian/changelog for specified field, using
         dpkg-parsechangelog with fallback to shell munging
 
@@ -210,8 +210,6 @@ class USDGitRepository:
         Arguments:
         treeish -- SHA1 of treeish
         field -- ChangelogField value corresponding to field to extract
-        patch_overrides -- List of dictionaries representing source
-        patch overrides. See usd.importer.parse_patchfile.
 
         Returns:
         A subprocess.CompletedProcess instance as returned by
@@ -250,16 +248,11 @@ class USDGitRepository:
                                                                 shell_cmd),
                          shell=True, env=self._env)
             except CalledProcessError:
-                try:
-                    cp = self.run_command_in_patched_tree(
-                        treeish, patch_overrides,
-                        'dpkg-parsechangelog %s' % parse_params)
-                except:
-                    raise Exception('Unable to parse changelog')
+                raise Exception('Unable to parse changelog')
 
         return decode_binary(cp.stdout).strip()
 
-    def get_changelog_versions_from_treeish(self, treeish, patch_overrides=list()):
+    def get_changelog_versions_from_treeish(self, treeish):
         """Extract current and prior versions from debian/changelog in a
         given treeish
         """
@@ -268,10 +261,12 @@ class USDGitRepository:
         if treeish is not None:
             try:
                 current_version = self.parse_changelog_field_in_treeish(
-                         treeish, ChangelogField.version, patch_overrides)
+                         treeish, ChangelogField.version
+                                                                       )
                 last_version = self.parse_changelog_field_in_treeish(
-                         treeish, ChangelogField.previous_version,
-                         patch_overrides)
+                         treeish, ChangelogField.previous_version
+                                                                    )
+
             except:
                 logging.exception('Cannot get changelog versions')
                 sys.exit(1)
@@ -386,13 +381,15 @@ class USDGitRepository:
                    abbreviated_size=0
                                         )
 
-    def get_commit_authorship(self, ref, spi, patch_overrides):
+    def get_commit_authorship(self, ref, spi):
         """Extract last debian/changelog entry's maintainer and date"""
         try:
             author = self.parse_changelog_field_in_treeish(
-                ref, ChangelogField.maintainer, patch_overrides)
+                ref, ChangelogField.maintainer
+                                                          )
             date = self.parse_changelog_field_in_treeish(
-                ref, ChangelogField.date, patch_overrides)
+                ref, ChangelogField.date
+                                                        )
         except:
             logging.exception('Cannot get commit authorship for %s' % ref)
             sys.exit(1)
@@ -424,15 +421,14 @@ class USDGitRepository:
 
         return (name, email, date)
 
-    def get_commit_environment(self, ref, spi, patch_overrides):
+    def get_commit_environment(self, ref, spi):
         """Return a hash suitable for passing as the environment to
         subprocess.* containing GIT_* variables that will force a commit
         to match values from debian/changelog.
         """
         author_name, author_email, author_date = self.get_commit_authorship(
                                                      ref,
-                                                     spi,
-                                                     patch_overrides
+                                                     spi
                                                                            )
         if len(author_date) == 0:
             logging.warn('Unable to parse changelog date entry.')
@@ -537,7 +533,7 @@ class USDGitRepository:
             changelog_entry_found = True
         return changelog_entry
 
-    def commit_import(self, spi, tree_hash, publish_parent_commit, changelog_parent_commit, upload_parent_commit, patch_overrides):
+    def commit_import(self, spi, tree_hash, publish_parent_commit, changelog_parent_commit, upload_parent_commit):
         """Commit a tree object into the repository with the specified
         parents
 
@@ -552,8 +548,6 @@ class USDGitRepository:
         publish_parent_commit = SHA1 of publishing parent
         changelog_parent_commit = SHA1 of changelog parent
         upload_parent_commit = SHA1 of upload parent
-        patch_overrides -- List of dictionaries representing source
-        patch overrides. See usd.importer.parse_patchfile.
         """
         tag = None
 
@@ -595,7 +589,7 @@ class USDGitRepository:
         msg += b'%b' % changelog_entry
 
         commit_env = copy.copy(self._env)
-        commit_env.update(self.get_commit_environment(tree_hash, spi, patch_overrides))
+        commit_env.update(self.get_commit_environment(tree_hash, spi))
         with tempfile.NamedTemporaryFile() as fp:
             fp.write(msg)
             fp.flush()
@@ -627,10 +621,11 @@ class USDGitRepository:
             return 1
         return debian.debian_support.version_compare(a, b)
 
-    def get_all_changelog_versions_from_treeish(self, treeish, patch_overrides):
+    def get_all_changelog_versions_from_treeish(self, treeish):
         try:
             lines = self.parse_changelog_field_in_treeish(
-                     treeish, ChangelogField.all_versions, patch_overrides)
+                     treeish, ChangelogField.all_versions
+                                                         )
         except:
             logging.exception('Cannot get all versions from changelog')
             sys.exit(1)
@@ -640,74 +635,6 @@ class USDGitRepository:
             if len(version) > 0:
                 versions.append(version)
         return versions
-
-    def run_command_in_patched_tree(self, treeish, patch_overrides, cmd):
-        """Setup a working tree starting at treeish, applying any
-        potential patches and run the command.
-
-        Arguments:
-        treeish - SHA1 of treeish in repository
-        patch_overrides -- List of dictionaries representing source
-        patch overrides. See usd.importer.parse_patchfile.
-        cmd - String of command to run in the shell in the patched
-        source tree
-        """
-        work_dir = tempfile.mkdtemp()
-        self._local_repo.checkout_tree(self._local_repo.get(treeish),
-                                       directory=work_dir)
-
-        oldcwd = os.getcwd()
-        os.chdir(work_dir)
-
-        logging.debug('Running "%s" in %s against treeish %s' %
-              (cmd,
-               work_dir,
-               treeish
-              )
-             )
-
-        # extract version from treeish's debian/changelog manually, in
-        # case the changelog is wholly unparseable
-        with open('debian/changelog', 'r') as changelog:
-            first_line = changelog.readline()
-            m = re.match(
-                    r'.*\((?P<version>\S*)\).*',
-                    first_line
-                    )
-            if m is None:
-                raise PatchException('What to do if changelog is this bad?')
-            version = m.group('version')
-
-        # examine patch_overrides for applicable patches
-        patch_found = False
-        for patch_override in patch_overrides:
-            # - indicates open endpoint. not sure it makes sense for
-            # end, but doesn't hurt, technically
-            if ((patch_override['start_version'] == '-' or
-                 self.version_compare(str(version),
-                             patch_override['start_version']) >= 0) and
-                (patch_override['end_version'] == '-' or
-                 self.version_compare(str(version),
-                             patch_override['end_version']) < 0)
-               ):
-                # first try the path as given, if it fails, try relative
-                # to the path the overrides file lives in
-                try:
-                    with open(patch_override['patchpath'], "rb") as f:
-                        run(['patch', '-p1'], stdin=f)
-                    patch_found = True
-                except FileNotFoundError:
-                    logging.error('Unable to find patch file %s' % patch_override['patch'])
-                    raise PatchException
-        if not patch_found:
-            raise PatchException
-
-        # Run command in resulting tree and return result
-        cp = run(cmd)
-        os.chdir(oldcwd)
-        shutil.rmtree(work_dir)
-
-        return cp
 
     @staticmethod
     def dsc_branch_name(spi):
@@ -850,7 +777,7 @@ class USDGitRepository:
         return import_tree_hash
 
     # imports a package based upon source package information
-    def import_spi(self, spi, parent_overrides, patch_overrides, retries, retry_backoffs):
+    def import_spi(self, spi, parent_overrides, retries, retry_backoffs):
         """Imports a source package from Launchpad into the git
         repository
 
@@ -858,8 +785,6 @@ class USDGitRepository:
         spi - a SourcePackageInformation instance
         parent_overrides -- List of dictionaries representing parent
         overrides. See usd.importer.parse_parentfile
-        patch_overrides -- List of dictionaries representing source
-        patch overrides. See usd.importer.parse_patchfile
         """
         _, _, pretty_head_name = spi.head_name.partition('importer/')
 
@@ -881,8 +806,7 @@ class USDGitRepository:
 
 
         import_tree_versions = self.get_all_changelog_versions_from_treeish(
-                                   import_tree_hash,
-                                   patch_overrides
+                                   import_tree_hash
                                                                            )
         changelog_version = import_tree_versions[0]
 
@@ -910,7 +834,6 @@ class USDGitRepository:
                 return
             tip_version, _ = self.get_changelog_versions_from_treeish(
                                  str(tip_head.peel().id),
-                                 patch_overrides
                                                                      )
 
         logging.info('Tip version is %s', tip_version)
@@ -933,7 +856,6 @@ class USDGitRepository:
                 parent_publish_version, _ = \
                     self.get_changelog_versions_from_treeish(
                         str(publish_parent_tag.peel().id),
-                        patch_overrides
                                                             )
                 if parent_publish_version != parent_overrides[spi.version]['publish_parent']:
                     logging.error('Found a tag corresponding to '
@@ -974,7 +896,6 @@ class USDGitRepository:
                 parent_changelog_version, _ = \
                     self.get_changelog_versions_from_treeish(
                         str(changelog_parent_tag.peel().id),
-                        patch_overrides
                                                             )
                 if parent_changelog_version != parent_overrides[spi.version]['changelog_parent']:
                     logging.error('Found a tag corresponding to '
@@ -1034,7 +955,6 @@ class USDGitRepository:
                     parent_changelog_version, _ = \
                         self.get_changelog_versions_from_treeish(
                             str(changelog_parent_tag.peel(pygit2.Tree).id),
-                            patch_overrides
                                                                 )
                     # if the parent was imported via a parent override
                     # itself, assume it is valid without checking its
@@ -1109,5 +1029,4 @@ class USDGitRepository:
             publish_parent_commit,
             changelog_parent_commit,
             upload_parent_commit,
-            patch_overrides
             )

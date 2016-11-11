@@ -88,27 +88,6 @@ def main():
                                 'parent_overrides.txt'
                                                                    )
                            )
-        help_text = '\n'.join(textwrap.wrap('File specifying patch(es) '
-                                            'to apply to certain '
-                                            'versions to fix parse '
-                                            'errors:',
-                                            subhelp_width
-                                           )
-                             )
-        help_text += '\n'
-        help_text += '<distribution>/<pkgname> <inclusive start version> <exclusive end version> <path to patch>\n'
-        help_text += '\n'.join(textwrap.wrap('with one patch per line. '
-                                             '\'-\' indicates no limit.'
-                                            )
-                              )
-        help_text += '\ndefault=%(default)s'
-        parser.add_argument('-T', '--patchfile', type=str,
-                            help=help_text,
-                            default=pkg_resources.resource_filename(
-                                'usd',
-                                'patch_overrides.txt'
-                                                                   )
-                           )
         help_text = '\n'.join(textwrap.wrap('File specifying source '
                                             'files to use instead of '
                                             'Launchpad to work around '
