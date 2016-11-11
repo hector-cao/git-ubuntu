@@ -145,7 +145,7 @@ class USDBuild:
                     break
                 try:
                     for spi in \
-                            dist_sinfo.launchpad_versions_published():
+                            dist_sinfo.launchpad_versions_published(workdir=dl_cache):
                         logging.debug('Checking if upstream version of '
                                       'publish %s matches %s' %
                                       (spi.version, last_upstream_version)
