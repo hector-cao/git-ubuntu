@@ -134,64 +134,6 @@ class USDImport:
             pass
         return parent_overrides
 
-    def parse_pullfile(self, pkgname, pullfile):
-        """Extract source file overrides from a file
-
-        The pull overrides file specifies sources to use for a source
-        package instead of Launchpad, so that a publish is importable.
-        Typically, this is needed when an orig tarball is republished with
-        different contents than before, but with the same name, e.g., when
-        an epoch bump occurs but the version is not changed. This is no
-        longer typical, but can be seen historically.
-
-        The format of the pull overrides file is:
-        <pkgname> <version> <URL of dsc file> <URLs of orig files>
-        with one package per line.
-
-        <pkgname> is the name of the source package to which this override
-        applies.
-
-        <version> is the published version which needs
-        this override.
-
-        <URL of dsc file> is a URL to a valid DSC file for this publication.
-        '-' indicates to use the DSC file from Launchpad.
-
-        <URLs of orig files> is a whitespace-separated list of further URLs
-        to download that are shadowed in Launchpad.
-
-        Keyword Arguments:
-        pkgname -- Name of package to search for
-        pullfile -- Path to patch overrides file
-        """
-        pull_overrides = dict()
-        try:
-            with open(pullfile) as f:
-                for line in f:
-                    if line.startswith('#'):
-                        continue
-                    m = re.match(
-                        r'(?P<pkgname>\S*)\s*(?P<version>\S*)\s*(?P<dscurl>\S*)\s*(?P<files>.*)',
-                        line
-                        )
-                    if m is None:
-                        continue
-                    if m.group('pkgname') != pkgname:
-                        continue
-                    if m.group('dscurl') == '-':
-                        # use DSC file from LP
-                        dscurl = None
-                    else:
-                        dscurl = m.group('dscurl')
-                    files = m.group('files').split()
-                    pull_overrides[m.group('version')] = {
-                        'dsc':dscurl,
-                        'files':files
-                        }
-        except FileNotFoundError:
-            pass
-        return pull_overrides
-
     def main(self, args):
         pkgname = args.package
         owner = args.lp_owner
@@ -213,10 +155,6 @@ class USDImport:
         parent_overrides = self.parse_parentfile(pkgname,
                                                  os.path.abspath(args.parentfile)
                                                 )
-        pull_overrides = self.parse_pullfile(pkgname,
-                                             os.path.abspath(args.pullfile)
-                                            )
-
         local_repo = USDGitRepository(directory)
         local_repo.ensure_importer_branches_exist()
 
@@ -226,8 +164,16 @@ class USDImport:
                       (owner, pkgname))
         local_repo.add_and_fetch_remote('git://%s' % remote_url, 'importer')
 
-        debian_source_information = USDSourceInformation('debian', pkgname)
-        ubuntu_source_information = USDSourceInformation('ubuntu', pkgname)
+        debian_source_information = USDSourceInformation(
+            'debian',
+            pkgname,
+            os.path.abspath(args.pullfile)
+                                                        )
+        ubuntu_source_information = USDSourceInformation(
+            'ubuntu',
+            pkgname,
+            os.path.abspath(args.pullfile)
+                                                        )
 
         debian_head_versions = local_repo.get_imported_heads_and_versions('debian')
         for head_name in sorted(debian_head_versions):
@@ -262,7 +208,6 @@ class USDImport:
             try:
                 for srcpkg_information in \
                         dist_sinfo.launchpad_versions_published_after(versions,
-                                                                      pull_overrides,
                                                                       workdir=workdir):
                     local_repo.import_spi(srcpkg_information, parent_overrides,
                                           retries,

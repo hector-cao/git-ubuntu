@@ -132,10 +132,16 @@ class USDBuild:
             upstream_version_found = cache_is_valid
 
         if not cache_is_valid:
-            debian_source_information = USDSourceInformation('debian',
-                                                             srcpkg_name)
-            ubuntu_source_information = USDSourceInformation('ubuntu',
-                                                             srcpkg_name)
+            debian_source_information = USDSourceInformation(
+                'debian',
+                srcpkg_name,
+                os.path.abspath(args.pullfile),
+                                                            )
+            ubuntu_source_information = USDSourceInformation(
+                'ubuntu',
+                srcpkg_name,
+                os.path.abspath(args.pullfile),
+                                                            )
 
             for distname, dist_sinfo in (
                     ("ubuntu", ubuntu_source_information),

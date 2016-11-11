@@ -1,4 +1,5 @@
 import logging
+import re
 import sys
 try:
     pkg = 'python3-launchpadlib'
@@ -137,9 +138,12 @@ class USDSourceInformation(object):
     launchpad = Launchpad.login_anonymously('usd-importer', 'production', version='devel')
     _series_list = None
 
-    def __init__(self, dist_name, pkgname):
+    def __init__(self, dist_name, pkgname,
+                 pull_overrides_filename
+                ):
         self.dist = self.launchpad.distributions[dist_name]
         self.pkgname = pkgname
+        self.parse_pullfile(pull_overrides_filename)
 
     @staticmethod
     def _head_version_is_equal(head_versions, spi):
@@ -162,7 +166,21 @@ class USDSourceInformation(object):
             self._series_list = [r.name for r in _series]
         return self._series_list
 
-    def launchpad_versions_published(self, pull_overrides, workdir=None):
+    def get_corrected_spi(self, srcpkg, workdir=None):
+       try:
+           pull_override = self.pull_overrides[srcpkg.source_package_version]
+           dsc = pull_override['dsc']
+           files = pull_override['files']
+       except KeyError:
+           dsc = None
+           files = list()
+       return USDSourcePackageInformation(srcpkg,
+                                          workdir=workdir,
+                                          dsc=dsc,
+                                          files=files
+                                         )
+
+    def launchpad_versions_published(self, workdir=None):
         args = {
                 'exact_match':True,
                 'source_name':self.pkgname,
@@ -174,12 +192,9 @@ class USDSourceInformation(object):
             raise NoPublicationHistoryException
 
         for srcpkg in spph:
-            yield USDSourcePackageInformation(srcpkg,
-                                              workdir=workdir,
-                                              dsc=dsc
-                                             )
+            yield self.get_corrected_spi(srcpkg, workdir)
 
-    def launchpad_versions_published_after(self, head_versions, pull_overrides, workdir=None):
+    def launchpad_versions_published_after(self, head_versions, workdir=None):
         args = {
                 'exact_match':True,
                 'source_name':self.pkgname,
@@ -235,16 +250,62 @@ class USDSourceInformation(object):
                 srcpkg.date_published
                 )
                )
-            try:
-                pull_override = pull_overrides[srcpkg.source_package_version]
-                dsc = pull_override['dsc']
-                files = pull_override['files']
-            except KeyError:
-                dsc = None
-                files = list()
-            yield USDSourcePackageInformation(srcpkg,
-                                              workdir=workdir,
-                                              dsc=dsc,
-                                              files=files
-                                             )
+            yield self.get_corrected_spi(srcpkg, workdir)
         raise StopIteration
+
+    def parse_pullfile(self, pullfile):
+        """Extract source file overrides from a file
+
+        The pull overrides file specifies sources to use for a source
+        package instead of Launchpad, so that a publish is importable.
+        Typically, this is needed when an orig tarball is republished with
+        different contents than before, but with the same name, e.g., when
+        an epoch bump occurs but the version is not changed. This is no
+        longer typical, but can be seen historically.
+
+        The format of the pull overrides file is:
+        <pkgname> <version> <URL of dsc file> <URLs of orig files>
+        with one package per line.
+
+        <pkgname> is the name of the source package to which this override
+        applies.
+
+        <version> is the published version which needs
+        this override.
+
+        <URL of dsc file> is a URL to a valid DSC file for this publication.
+        '-' indicates to use the DSC file from Launchpad.
+
+        <URLs of orig files> is a whitespace-separated list of further URLs
+        to download that are shadowed in Launchpad.
+
+        Keyword Arguments:
+        pullfile -- Path to patch overrides file
+        """
+        pull_overrides = dict()
+        try:
+            with open(pullfile) as f:
+                for line in f:
+                    if line.startswith('#'):
+                        continue
+                    m = re.match(
+                        r'(?P<pkgname>\S*)\s*(?P<version>\S*)\s*(?P<dscurl>\S*)\s*(?P<files>.*)',
+                        line
+                        )
+                    if m is None:
+                        continue
+                    if m.group('pkgname') != self.pkgname:
+                        continue
+                    if m.group('dscurl') == '-':
+                        # use DSC file from LP
+                        dscurl = None
+                    else:
+                        dscurl = m.group('dscurl')
+                    files = m.group('files').split()
+                    pull_overrides[m.group('version')] = {
+                        'dsc':dscurl,
+                        'files':files
+                        }
+        except FileNotFoundError:
+            pass
+        self.pull_overrides = pull_overrides
