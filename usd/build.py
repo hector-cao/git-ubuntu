@@ -119,7 +119,7 @@ class USDBuild:
             dsc = Dsc(open(cached_dsc_path))
             # Adapted from ubuntutools.archive.SourcePackage.verify_orig
             for entry in dsc['Files']:
-                if orig_re.match(entry['name']):
+                if self.orig_re.match(entry['name']):
                     orig = os.path.join(srcpkg_cache_dir,
                                         entry['name']
                                        )
@@ -167,7 +167,7 @@ class USDBuild:
                                                         )
                                            )
                             for entry in spi.dsc['Files']:
-                                if orig_re.match(entry['name']):
+                                if self.orig_re.match(entry['name']):
                                     logging.debug('Caching orig tarball %s' %
                                                   entry['name']
                                                  )
@@ -186,7 +186,7 @@ class USDBuild:
 
         # symlink orig tarballs
         for entry in dsc['Files']:
-            if orig_re.match(entry['name']):
+            if self.orig_re.match(entry['name']):
                 logging.debug('Symlinking %s' % entry['name'])
                 try:
                     os.unlink(os.path.join('..', entry['name']))
