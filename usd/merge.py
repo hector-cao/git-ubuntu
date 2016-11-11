@@ -100,7 +100,7 @@ class USDMerge:
             args = ['tag', tag_name, commitish]
             if self.force:
                 args += ['-f']
-            self.local_repo.git_run(args, env=self.local_repo.env)
+            self.local_repo.git_run(args)
         except:
             logging.error('Unable to tag %s. Does it already exist (pass -f)?' %
                           tag_name
