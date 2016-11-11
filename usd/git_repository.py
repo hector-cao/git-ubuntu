@@ -70,7 +70,7 @@ class USDGitRepository:
     by the importer).
     """
 
-    def __init__(self, local_dir):
+    def __init__(self, local_dir, parent_overrides_filename=None):
         if local_dir is None:
             self._local_dir = tempfile.mkdtemp()
         else:
@@ -91,6 +91,9 @@ class USDGitRepository:
         self._env = os.environ.copy()
         self._env['GIT_DIR'] = self._local_repo.path
         self._env['GIT_WORK_TREE'] = self._local_dir
+
+        self.parent_overrides = None
+        self.parentfile = parent_overrides_filename
 
     def create_orphan_branch(self, branch_name, msg):
         if self.get_head_by_name(branch_name) is None:
@@ -776,15 +779,62 @@ class USDGitRepository:
 
         return import_tree_hash
 
+    def parse_parentfile(self, pkgname):
+        """Extract parent overrides from a file
+
+        The parent overrides file specifies parent-child relationship(s),
+        where the importer may not be able to determine them automatically.
+        The format of the file is:
+        <pkgname> <child version> <publish parent version> <changelog parent version>
+        with one override per line.
+
+        <pkgname> is the name of the source package to which this override
+        applies.
+
+        <child version> is the published version to which this override
+        applies.
+
+        The <publish parent version> is the prior version published in the
+        same series/pocket, or the immediately preceding series/pocket, if
+        this is the first publish in a series/pocket.
+
+        The <changelog parent version> is the prior version in the
+        child publish's debian/changelog.
+
+        Keyword Arguments:
+        parentfile -- Path to parent overrides file
+        """
+        if self.parent_overrides:
+            return
+        parent_overrides = dict()
+        try:
+            with open(self.parentfile) as f:
+                for line in f:
+                    if line.startswith('#'):
+                        continue
+                    m = re.match(
+                        r'(?P<pkgname>\S*)\s*(?P<childversion>\S*)\s*(?P<parent1version>\S*)\s*(?P<parent2version>\S*)',
+                        line
+                        )
+                    if m is None:
+                        continue
+                    if m.group('pkgname') != pkgname:
+                        continue
+                    parent_overrides[m.group('childversion')] = {
+                        'publish_parent':m.group('parent1version'),
+                        'changelog_parent':m.group('parent2version')
+                        }
+        except FileNotFoundError:
+            pass
+        self.parent_overrides = parent_overrides
+
     # imports a package based upon source package information
-    def import_spi(self, spi, parent_overrides, retries, retry_backoffs):
+    def import_spi(self, spi, retries, retry_backoffs):
         """Imports a source package from Launchpad into the git
         repository
 
         Arguments:
         spi - a SourcePackageInformation instance
-        parent_overrides -- List of dictionaries representing parent
-        overrides. See usd.importer.parse_parentfile
         """
         _, _, pretty_head_name = spi.head_name.partition('importer/')
 
@@ -815,8 +865,10 @@ class USDGitRepository:
             changelog_version
                     )
 
+        self.parse_parentfile(spi.name)
+
         # sanity check on spph and d/changelog agreeing on the latest version
-        if spi.version not in parent_overrides:
+        if spi.version not in self.parent_overrides:
             assert spi.version == changelog_version, (
                 'source pkg version: {} != changelog version: {}'.format(
                     spi.version, changelog_version))
@@ -842,13 +894,13 @@ class USDGitRepository:
         changelog_parent_commit = None
         upload_parent_commit = None
 
-        if spi.version in parent_overrides:
+        if spi.version in self.parent_overrides:
             logging.info('%s is specified in the parent override file.' %
                          spi.version
                         )
 
             publish_parent_tag = self.get_import_tag(
-                 parent_overrides[spi.version]['publish_parent']
+                 self.parent_overrides[spi.version]['publish_parent']
                                                     )
             if publish_parent_tag is not None:
                 # sanity check that version from d/changelog of the
@@ -857,13 +909,13 @@ class USDGitRepository:
                     self.get_changelog_versions_from_treeish(
                         str(publish_parent_tag.peel().id),
                                                             )
-                if parent_publish_version != parent_overrides[spi.version]['publish_parent']:
+                if parent_publish_version != self.parent_overrides[spi.version]['publish_parent']:
                     logging.error('Found a tag corresponding to '
                                   'publish parent override '
                                   'version %s, but d/changelog '
                                   'version (%s) differs. Will '
                                   'orphan commit.' % (
-                                  parent_overrides[spi.version]['publish_parent'],
+                                  self.parent_overrides[spi.version]['publish_parent'],
                                   parent_publish_version
                                   )
                                  )
@@ -873,7 +925,7 @@ class USDGitRepository:
                                  publish_parent_tag.name
                                 )
             else:
-                if parent_overrides[spi.version]['publish_parent'] == '-':
+                if self.parent_overrides[spi.version]['publish_parent'] == '-':
                     logging.info('Not setting publish parent as '
                                  'specified in override file.'
                                 )
@@ -881,14 +933,14 @@ class USDGitRepository:
                     logging.error('Specified publish parent override '
                                   '(%s) for version (%s) not found in tags. '
                                   'Unable to proceed.' % (
-                                   parent_overrides[spi.version]['publish_parent'],
+                                   self.parent_overrides[spi.version]['publish_parent'],
                                    spi.version
                                    )
                                   )
                     sys.exit(1)
 
             changelog_parent_tag = self.get_import_tag(
-                parent_overrides[spi.version]['changelog_parent']
+                self.parent_overrides[spi.version]['changelog_parent']
                                                       )
             if changelog_parent_tag is not None:
                 # sanity check that version from d/changelog of the
@@ -897,13 +949,13 @@ class USDGitRepository:
                     self.get_changelog_versions_from_treeish(
                         str(changelog_parent_tag.peel().id),
                                                             )
-                if parent_changelog_version != parent_overrides[spi.version]['changelog_parent']:
+                if parent_changelog_version != self.parent_overrides[spi.version]['changelog_parent']:
                     logging.error('Found a tag corresponding to '
                                   'changelog parent override '
                                   'version %s, but d/changelog '
                                   'version (%s) differs. Will '
                                   'orphan commit.' % (
-                                  parent_overrides[spi.version]['changelog_parent'],
+                                  self.parent_overrides[spi.version]['changelog_parent'],
                                   parent_changelog_version
                                   )
                                  )
@@ -913,7 +965,7 @@ class USDGitRepository:
                                  changelog_parent_tag.name
                                 )
             else:
-                if parent_overrides[spi.version]['changelog_parent'] == '-':
+                if self.parent_overrides[spi.version]['changelog_parent'] == '-':
                     logging.info('Not setting changelog parent as '
                                  'specified in override file.'
                                 )
@@ -921,7 +973,7 @@ class USDGitRepository:
                     logging.error('Specified changelog parent override '
                                   '(%s) for version (%s) not found in tags. '
                                   'Unable to proceed.' % (
-                                   parent_overrides[spi.version]['changelog_parent'],
+                                   self.parent_overrides[spi.version]['changelog_parent'],
                                    spi.version
                                    )
                                   )
@@ -959,7 +1011,7 @@ class USDGitRepository:
                     # if the parent was imported via a parent override
                     # itself, assume it is valid without checking its
                     # tree's debian/changelog, as it wasn't used
-                    if (version not in parent_overrides and
+                    if (version not in self.parent_overrides and
                         parent_changelog_version != version
                        ):
                         logging.error('Found a tag corresponding to '

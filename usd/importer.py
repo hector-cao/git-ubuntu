@@ -86,54 +86,6 @@ class USDImport:
         else:
             print('Leaving %s as directed' % local_dir)
 
-    def parse_parentfile(self, pkgname, parentfile):
-        """Extract parent overrides from a file
-
-        The parent overrides file specifies parent-child relationship(s),
-        where the importer may not be able to determine them automatically.
-        The format of the file is:
-        <pkgname> <child version> <publish parent version> <changelog parent version>
-        with one override per line.
-
-        <pkgname> is the name of the source package to which this override
-        applies.
-
-        <child version> is the published version to which this override
-        applies.
-
-        The <publish parent version> is the prior version published in the
-        same series/pocket, or the immediately preceding series/pocket, if
-        this is the first publish in a series/pocket.
-
-        The <changelog parent version> is the prior version in the
-        child publish's debian/changelog.
-
-        Keyword Arguments:
-        pkgname -- Name of package to search for
-        parentfile -- Path to parent overrides file
-        """
-        parent_overrides = dict()
-        try:
-            with open(parentfile) as f:
-                for line in f:
-                    if line.startswith('#'):
-                        continue
-                    m = re.match(
-                        r'(?P<pkgname>\S*)\s*(?P<childversion>\S*)\s*(?P<parent1version>\S*)\s*(?P<parent2version>\S*)',
-                        line
-                        )
-                    if m is None:
-                        continue
-                    if m.group('pkgname') != pkgname:
-                        continue
-                    parent_overrides[m.group('childversion')] = {
-                        'publish_parent':m.group('parent1version'),
-                        'changelog_parent':m.group('parent2version')
-                        }
-        except FileNotFoundError:
-            pass
-        return parent_overrides
-
     def main(self, args):
         pkgname = args.package
         owner = args.lp_owner
@@ -152,10 +104,9 @@ class USDImport:
 
         logging.info('Ubuntu Server Team importer v%s' % VERSION)
 
-        parent_overrides = self.parse_parentfile(pkgname,
-                                                 os.path.abspath(args.parentfile)
-                                                )
-        local_repo = USDGitRepository(directory)
+        local_repo = USDGitRepository(directory,
+                                      os.path.abspath(args.parentfile)
+                                     )
         local_repo.ensure_importer_branches_exist()
 
         atexit.register(self.cleanup, no_clean, local_repo.local_dir)
@@ -209,7 +160,7 @@ class USDImport:
                 for srcpkg_information in \
                         dist_sinfo.launchpad_versions_published_after(versions,
                                                                       workdir=workdir):
-                    local_repo.import_spi(srcpkg_information, parent_overrides,
+                    local_repo.import_spi(srcpkg_information,
                                           retries,
                                           retry_backoffs
                                          )
