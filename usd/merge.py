@@ -119,7 +119,11 @@ class USDMerge:
                                      '%s..%s' % (self.merge_base_id, self.commitish)
                                      ]
                                     )
-        for ref in decode_binary(cp.stdout).strip():
+        for ref in cp.stdout.split(b'\n'):
+            commit = decode_binary(commit).strip()
+            # empty newline
+            if len(commit) == 0:
+                continue
             ref = self.local_repo.get(ref)
             args = ['cherry-pick', '-x',
                     '--allow-empty', '--keep-redundant-commits',
