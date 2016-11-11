@@ -1,6 +1,7 @@
 import argparse
 import logging
 import os
+from pygit2 import Commit
 import shutil
 import sys
 import textwrap
@@ -119,18 +120,18 @@ class USDMerge:
                                      '%s..%s' % (self.merge_base_id, self.commitish)
                                      ]
                                     )
-        for ref in cp.stdout.split(b'\n'):
+        for commit in cp.stdout.split(b'\n'):
             commit = decode_binary(commit).strip()
             # empty newline
             if len(commit) == 0:
                 continue
-            ref = self.local_repo.get(ref)
+            obj = self.local_repo.get_commitish(commit)
             args = ['cherry-pick', '-x',
                     '--allow-empty', '--keep-redundant-commits',
                    ]
-            if len(ref.peel(pygit2.Commit).parents) > 1:
+            if len(obj.peel(Commit).parents) > 1:
                 args += ['-m', '2']
-            args += [str(ref.id)]
+            args += [str(obj.id)]
             self.local_repo.git_run(args)
         if len(self.local_repo.diff(self.commitish)) != 0:
             logging.error('Resulting cleaned-up commit is not '
