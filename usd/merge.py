@@ -234,8 +234,7 @@ class USDMerge:
                          )
             sys.exit(1)
 
- 
-        if len(local_repo.status()) != 0:
+        if len(self.local_repo.status()) != 0:
             logging.error('Working tree must be clean to continue.')
             sys.exit(1)
  
