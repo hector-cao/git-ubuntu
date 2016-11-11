@@ -159,9 +159,6 @@ class USDGitRepository:
         """Reference to pygit2 Repository object"""
         return self._local_repo
 
-    def get(self, ref):
-        return self._local_repo.get(ref)
-
     def status(self):
         return self._local_repo.status()
 
