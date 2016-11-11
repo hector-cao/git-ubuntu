@@ -139,7 +139,7 @@ class USDMerge:
                          )
             sys.exit(1)
 
-        old_head_version, _ = self.get_changelog_versions_from_treeish(
+        old_head_version, _ = self.local_repo.get_changelog_versions_from_treeish(
                                   self.commitish
                                                                       )
         self.git_tag(self.local_repo.reconstruct_tag(old_head_version),
