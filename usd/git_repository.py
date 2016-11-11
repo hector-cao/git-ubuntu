@@ -383,9 +383,9 @@ class USDGitRepository:
     def get_upstream_tag(self, version):
         return self.get_tag_reference(self.upstream_tag(version))
 
-    def nearest_import_tag(self, commit):
+    def nearest_import_tag(self, commit_hash):
         return self._local_repo.describe(
-                   committish=self._local_repo.get(commit),
+                   committish=self._local_repo.get(commit_hash),
                    describe_strategy=pygit2.GIT_DESCRIBE_TAGS,
                    pattern='import/*',
                    abbreviated_size=0
