@@ -108,7 +108,7 @@ class USDMerge:
 
     def do_tag(self):
         self.git_tag('old/ubuntu', self.commitish)
-        self.git_tag('old/debian', self.merge_base)
+        self.git_tag('old/debian', self.merge_base_id)
         self.git_tag('new/debian', self.onto)
 
     def do_reconstruct(self):
@@ -116,7 +116,7 @@ class USDMerge:
         self.local_repo.checkout_commitish(self.merge_base_id)
         self.local_repo.git_run(['rev-list', '--ancestry-path',
                                  '--reverse',
-                                 '%s..%s' % (self.merge_base, self.commitish)
+                                 '%s..%s' % (self.merge_base_id, self.commitish)
                                 ]
                                )
         for ref in decode_binary(cp.stdout).strip():
@@ -241,15 +241,16 @@ class USDMerge:
             logging.error('Working tree must be clean to continue.')
             sys.exit(1)
  
-        merge_base_id = local_repo.merge_base(self.onto_ref.id,
-                                              self.commitish_ref.id
-                                             )
+        merge_base_id = self.local_repo.merge_base(self.onto_obj.id,
+                                                   self.commitish_obj.id
+                                                  )
         if merge_base_id is None:
             logging.error('Unable to find a common ancestor for '
                           '%s and %s.' % (self.onto, self.commitish)
                          )
             sys.exit(1)
-        merge_base_version, _ = local_repo.get_changelog_versions_from_treeish(str(merge_base_id))
+        self.merge_base_id = str(merge_base_id)
+        merge_base_version, _ = self.local_repo.get_changelog_versions_from_treeish(self.merge_base_id)
  
         if args.subcommand == 'tag':
             self.do_tag()
