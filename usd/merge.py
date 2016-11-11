@@ -234,13 +234,6 @@ class USDMerge:
                          )
             sys.exit(1)
 
-        ref = local_repo.get(self.onto)
-        if ref is None:
-            logging.error('%s is not a defined object in this git '
-                          'repository.' % self.onto
-                         )
-            sys.exit(1)
-        self.onto_ref = ref
  
         if len(local_repo.status()) != 0:
             logging.error('Working tree must be clean to continue.')
