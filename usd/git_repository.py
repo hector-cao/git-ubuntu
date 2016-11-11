@@ -171,6 +171,9 @@ class USDGitRepository:
     def diff(self, *args):
         return self._local_repo.diff(*args)
 
+    def get_commitish(self, commitish):
+        return self._local_repo.revparse_single(commitish)
+
     def git_run(self, args):
         return run(['git'] + args, env=self._env)
 
@@ -483,24 +486,11 @@ class USDGitRepository:
                 force
                                           )
 
-    def checkout(self, ref):
-        try:
-            # try as a commit
-            self._local_repo.checkout(ref)
-        except:
-            try:
-                # try ref as a ref name
-                self._local_repo.checkout(self._local_repo.get(ref))
-            except:
-                try:
-                    # try to checkout a local branch
-                    # This fails with our orphaned master branch
-                    # https://github.com/libgit2/pygit2/issues/669
-                    #self._local_repo.checkout('refs/heads/%s' % ref)
-                    self.git_run(['checkout', ref])
-                except:
-                    logging.error('Unable to checkout %s' % ref)
-                    raise
+    def checkout_commitish(self, commitish):
+        # pygit2 checkout does not accept hashes
+        # https://github.com/libgit2/pygit2/issues/412
+        # self._local_repo.checkout_tree(self.get_commitish(commitish))
+        self.git_run(['checkout', commitish])
 
     def update_head_to_commit(self, head_name, commit_hash):
         try:

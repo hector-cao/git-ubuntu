@@ -111,7 +111,7 @@ class USDMerge:
 
     def do_reconstruct(self):
         versions=()
-        self.local_repo.checkout(self.merge_base)
+        self.local_repo.checkout_commitish(self.merge_base_id)
         self.local_repo.git_run(['rev-list', '--ancestry-path',
                                  '--reverse',
                                  '%s..%s' % (self.merge_base, self.commitish)

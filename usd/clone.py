@@ -195,7 +195,7 @@ Example:
             self.local_repo.create_tracking_branch('ubuntu/devel',
                                                    'importer/ubuntu/devel'
                                                   )
-            self.local_repo.checkout('ubuntu/devel')
+            self.local_repo.checkout_commitish('ubuntu/devel')
         except:
             logging.error('Unable to checkout ubuntu/devel, does '
                           'importer/ubuntu/devel exist?'
