@@ -695,9 +695,6 @@ class USDGitRepository:
                     sys.exit(1)
 
         # gbp fails if the tag already exist
-        upstream_tag_name = USDGitRepository.upstream_tag(
-            srcpkg.version.upstream_version
-                                                         )
         if (orig_tarball and
             not self.get_upstream_tag(spi.upstream_version)
            ):
