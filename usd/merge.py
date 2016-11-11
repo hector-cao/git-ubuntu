@@ -219,12 +219,12 @@ class USDMerge:
                             'importer/%s' % self.onto,
                             force=self.force
                                                                )
+                branch.upstream = self.local_repo.lookup_branch('importer/%s' % self.onto)
             except:
                 logging.error('Failed to create local branch. '
                               'Does it already exist (pass -f)?'
                              )
                 sys.exit(1)
-            branch.upstream = local_repo.lookup_branch('importer/%s' % self.onto)
  
         try:
             self.commitish_obj = self.local_repo.get_commitish(self.commitish)
