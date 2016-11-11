@@ -10,11 +10,13 @@ class USDBuildSource(USDBuild):
     def __init__(self):
         super().__init__()
 
-    def parse_args(self, subparsers=None):
+    def parse_args(self, subparsers=None, base_subparser=None):
         kwargs = dict(
             description='Build a source package and changes file',
             formatter_class=argparse.ArgumentDefaultsHelpFormatter
                      )
+        if base_subparser:
+            kwargs['parents'] = [base_subparser]
         if subparsers:
             parser = subparsers.add_parser('build-source', **kwargs)
             help_text = 'build-source - Build a source package'
@@ -25,8 +27,6 @@ class USDBuildSource(USDBuild):
                             help=('Cache directory for downloads.'),
                             default=self.CACHE_DIR
                            )
-        parser.add_argument('-v', '--verbose', action='store_true',
-                            help='Increase verbosity')
         parser.add_argument('rem_args', help=argparse.SUPPRESS,
                             nargs=argparse.REMAINDER)
         if not subparsers:

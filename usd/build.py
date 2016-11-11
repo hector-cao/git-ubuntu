@@ -44,13 +44,15 @@ class USDBuild:
         self.CACHE_DIR = os.path.join(os.getcwd(), '.git', CACHE_PATH)
         self.orig_re = re.compile(r'.*\.orig(-[^.]+)?\.tar\.[^.]+$')
 
-    def parse_args(self, subparsers=None):
+    def parse_args(self, subparsers=None, base_subparser=None):
         kwargs = dict(
             description='Build a usd-cloned tree with dpkg-buildpackage',
             formatter_class=argparse.ArgumentDefaultsHelpFormatter,
             usage='%(prog)s [options] -- ...',
             epilog='Any arguments after -- are passed to dpkg-buildpackage.'
                      )
+        if base_subparser:
+            kwargs['parents'] = [base_subparser]
         if subparsers:
             parser = subparsers.add_parser('build', **kwargs)
             parser.set_defaults(func=self.main)
@@ -60,8 +62,6 @@ class USDBuild:
                             help=('Cache directory for downloads.'),
                             default=self.CACHE_DIR
                            )
-        parser.add_argument('-v', '--verbose', action='store_true',
-                            help='Increase verbosity')
         parser.add_argument('rem_args', help=argparse.SUPPRESS,
                             nargs=argparse.REMAINDER)
         if not subparsers:
@@ -90,16 +90,6 @@ class USDBuild:
         dl_cache = args.dl_cache
         if dl_cache is None:
             dl_cache = self.CACHE_DIR
-
-        if args.verbose:
-            logging.basicConfig(level=logging.DEBUG,
-                                format='%(asctime)s - %(levelname)s:%(message)s',
-                                datefmt='%m/%d/%Y %H:%M:%S',
-                               )
-        else:
-            logging.basicConfig(format='%(asctime)s - %(levelname)s:%(message)s',
-                                datefmt='%m/%d/%Y %H:%M:%S',
-                               )
 
         self.check_repository()
 

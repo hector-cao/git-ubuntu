@@ -12,12 +12,14 @@ class USDMerge:
     def __init__(self):
         pass
 
-    def parse_args(self, subparsers=None):
+    def parse_args(self, subparsers=None, base_subparser=None):
         known_subcommands = ['tag', 'reconstruct', 'commit']
         kwargs = dict(description='Given a usd-import\'d tree, assist with an Ubuntu merge',
                       formatter_class=argparse.RawTextHelpFormatter,
                       epilog='Working tree must be clean.'
                      )
+        if base_subparser:
+            kwargs['parents'] = [base_subparser]
         if subparsers:
             parser = subparsers.add_parser('merge', **kwargs)
             parser.set_defaults(func=self.main)
@@ -89,9 +91,6 @@ class USDMerge:
                                  'applicable.',
                             action='store_true'
                            )
-        parser.add_argument('-v', '--verbose', action='store_true',
-                            help='Increase verbosity')
- 
         if not subparsers:
             return parser.parse_args()
         return 'merge - %s' % kwargs['description']
@@ -197,16 +196,6 @@ class USDMerge:
         self.commitish = args.commitish
         self.onto = args.onto
         self.force = args.force
-
-        if args.verbose:
-            logging.basicConfig(level=logging.DEBUG,
-                                format='%(asctime)s - %(levelname)s:%(message)s',
-                                datefmt='%m/%d/%Y %H:%M:%S',
-                               )
-        else:
-            logging.basicConfig(format='%(asctime)s - %(levelname)s:%(message)s',
-                                datefmt='%m/%d/%Y %H:%M:%S',
-                               )
 
         try:
             self.onto_obj = self.local_repo.get_commitish(self.onto)

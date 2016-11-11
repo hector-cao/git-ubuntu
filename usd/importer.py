@@ -49,11 +49,13 @@ class USDImport:
     def __init__(self):
         pass
 
-    def parse_args(self, subparsers=None):
+    def parse_args(self, subparsers=None, base_subparser=None):
         kwargs = dict(description='Update a launchpad git tree based upon '
                                   'the state of the Ubuntu and Debian archives',
                       formatter_class=argparse.ArgumentDefaultsHelpFormatter
                      )
+        if base_subparser:
+            kwargs['parents'] = [base_subparser]
         if subparsers:
             parser = subparsers.add_parser('import', **kwargs)
             parser.set_defaults(func=self.main)
@@ -77,8 +79,6 @@ class USDImport:
                             help='Do not push to the remote')
         parser.add_argument('--no-clean', action='store_true',
                             help='Do not clean the temporary directory')
-        parser.add_argument('-v', '--verbose', action='store_true',
-                            help='Increase verbosity')
         parser.add_argument('-d', '--directory', type=str,
                             help='Use git repository at specified location rather '
                                  'than a temporary directory (implies --no-clean). '
@@ -124,18 +124,6 @@ class USDImport:
                                      'usd',
                                      'pull_overrides.txt'
                                                                         )
-                           )
-        parser.add_argument('--retries', type=int,
-                            help='Number of times to attempt to retry '
-                                 'downloading from Launchpad.',
-                            default=3
-                           )
-        parser.add_argument('--retry-backoffs',
-                            type=lambda s : [int(item) for item in s.split(',')],
-                            help='Comma-separated list of backoffs in '
-                                 'seconds to use between each retry '
-                                 'attempt. Default is exponential backoff.',
-                            default=argparse.SUPPRESS
                            )
         if not subparsers:
             return parser.parse_args()
@@ -336,27 +324,6 @@ class USDImport:
             dl_cache = args.dl_cache
         except AttributeError:
             dl_cache = None
-        retries = args.retries
-        try:
-            retry_backoffs = args.retry_backoffs
-            if len(retry_backoffs) != retries:
-                logging.error('Number of backoffs specified in '
-                              '--retry-backoffs must match --retries.'
-                             )
-                sys.exit(1)
-        except AttributeError:
-            retry_backoffs = [2 ** i for i in range(retries)]
-
-        # push to a parent class
-        if args.verbose:
-            logging.basicConfig(level=logging.DEBUG,
-                                format='%(asctime)s - %(levelname)s:%(message)s',
-                                datefmt='%m/%d/%Y %H:%M:%S',
-                               )
-        else:
-            logging.basicConfig(format='%(asctime)s - %(levelname)s:%(message)s',
-                                datefmt='%m/%d/%Y %H:%M:%S',
-                               )
 
         logging.info('Ubuntu Server Team importer v%s' % VERSION)
 

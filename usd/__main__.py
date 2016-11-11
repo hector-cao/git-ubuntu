@@ -30,11 +30,28 @@ def main():
         # This help ends up not being very useful to the end user
         # subparsers.required = True
 
+        # common flags to all subcommands
+        base_subparser = argparse.ArgumentParser(add_help=False)
+        base_subparser.add_argument('-v', '--verbose', action='store_true',
+                                    help='Increase verbosity')
+        base_subparser.add_argument('--retries', type=int,
+                                    help='Number of times to attempt to retry '
+                                         'downloading from Launchpad.',
+                                    default=3
+                                   )
+        base_subparser.add_argument('--retry-backoffs',
+                                    type=lambda s : [int(item) for item in s.split(',')],
+                                    help='Comma-separated list of backoffs in '
+                                         'seconds to use between each retry '
+                                         'attempt. Default is exponential backoff.',
+                                    default=argparse.SUPPRESS
+                                   )
+
         width, _ = shutil.get_terminal_size()
         subhelp_width = width - 30
         for sub in sorted(known_subcommands):
             s = known_subcommands[sub]()
-            help_text = s.parse_args(subparsers)
+            help_text = s.parse_args(subparsers, base_subparser)
             subparsers.help += '\n'
             subparsers.help += '\n'.join(textwrap.wrap(help_text,
                                                        subhelp_width,
@@ -46,6 +63,28 @@ def main():
         if 'subcommand' not in args or args.subcommand is None:
             parser.print_help()
             sys.exit(1)
+
+        # fragile, assumes developers will pass the base_subparser above
+        # should make this structural in the classes
+        if args.verbose:
+            logging.basicConfig(level=logging.DEBUG,
+                                format='%(asctime)s - %(levelname)s:%(message)s',
+                                datefmt='%m/%d/%Y %H:%M:%S',
+                               )
+        else:
+            logging.basicConfig(format='%(asctime)s - %(levelname)s:%(message)s',
+                                datefmt='%m/%d/%Y %H:%M:%S',
+                               )
+        try:
+            retry_backoffs = args.retry_backoffs
+            if len(retry_backoffs) != args.retries:
+                logging.error('Number of backoffs specified in '
+                              '--retry-backoffs must match --retries.'
+                             )
+                sys.exit(1)
+        except AttributeError:
+            args.retry_backoffs = [2 ** i for i in range(args.retries)]
+
         sys.argv = sys.argv[1:]
         args.func()
     except KeyboardInterrupt:

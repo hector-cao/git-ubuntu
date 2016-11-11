@@ -15,7 +15,7 @@ class USDClone:
         self.lpusi = 'usd-import-team'
         self.lpusd = 'ubuntu-server-dev'
 
-    def parse_args(self, subparsers=None):
+    def parse_args(self, subparsers=None, base_subparser=None):
         kwargs = dict(
             description='Clone package to a directory',
             formatter_class=argparse.RawTextHelpFormatter,
@@ -29,6 +29,8 @@ Example:
      %(prog)s --https open-iscsi
 '''
                      )
+        if base_subparser:
+            kwargs['parents'] = [base_subparser]
         if subparsers:
             parser = subparsers.add_parser('clone', **kwargs)
             parser.set_defaults(func=self.main)
@@ -50,9 +52,6 @@ Example:
                             choices=known_protos,
                             help='Specify protocol to use. Default: %(default)s',
                             default='git'
-                           )
-        parser.add_argument('-v', '--verbose', action='store_true',
-                            help='Increase verbosity'
                            )
         parser.add_argument('--no-launchpad-user', action='store_true',
                             help='Do not prompt for launchpad user'
@@ -150,15 +149,6 @@ Example:
                                          self.package
                         )
                          )
-        if args.verbose:
-            logging.basicConfig(level=logging.DEBUG,
-                                format='%(asctime)s - %(levelname)s:%(message)s',
-                                datefmt='%m/%d/%Y %H:%M:%S',
-                               )
-        else:
-            logging.basicConfig(format='%(asctime)s - %(levelname)s:%(message)s',
-                                datefmt='%m/%d/%Y %H:%M:%S',
-                               )
         if os.path.isdir(self.directory):
             logging.error('directory %s exists' % self.directory)
             sys.exit(1)
