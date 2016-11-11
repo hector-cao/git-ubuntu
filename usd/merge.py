@@ -143,7 +143,7 @@ class USDMerge:
                                   self.commitish
                                                                       )
         self.git_tag(self.local_repo.reconstruct_tag(old_head_version),
-                     self.local_repo.get('HEAD').id
+                     str(self.local_repo.get_commitish('HEAD').id)
                     )
 
     def do_commit(self):
@@ -202,9 +202,9 @@ class USDMerge:
                                 datefmt='%m/%d/%Y %H:%M:%S',
                                )
 
- 
-        ref = self.local_repo.get(self.onto)
-        if ref is None:
+        try:
+            self.onto_obj = self.local_repo.get_commitish(self.onto)
+        except:
             logging.info('%s is not a defined object in this '
                          'git repository.' %
                          self.onto
@@ -226,13 +226,13 @@ class USDMerge:
                 sys.exit(1)
             branch.upstream = local_repo.lookup_branch('importer/%s' % self.onto)
  
-        ref = local_repo.get(self.commitish)
-        if ref is None:
+        try:
+            self.commitish_obj = self.local_repo.get_commitish(self.commitish)
+        except:
             logging.error('%s is not a defined object in this git '
                           'repository.' % self.commitish
                          )
             sys.exit(1)
-        self.commitish_ref = ref
 
         ref = local_repo.get(self.onto)
         if ref is None:
