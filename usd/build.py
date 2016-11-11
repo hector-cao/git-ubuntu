@@ -136,11 +136,15 @@ class USDBuild:
                 'debian',
                 srcpkg_name,
                 os.path.abspath(args.pullfile),
+                args.retries,
+                args.retry_backoffs
                                                             )
             ubuntu_source_information = USDSourceInformation(
                 'ubuntu',
                 srcpkg_name,
                 os.path.abspath(args.pullfile),
+                args.retries,
+                args.retry_backoffs
                                                             )
 
             for distname, dist_sinfo in (

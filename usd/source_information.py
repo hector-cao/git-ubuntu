@@ -12,10 +12,13 @@ except ImportError:
 
 
 class USDSourcePackageInformation:
-    def __init__(self, spphr, workdir=None, dsc=None, files=list()):
+    def __init__(self, spphr, retries=0, retry_backoffs=[],
+                 workdir=None, dsc=None, files=list()):
         self._spphr = spphr
         self._pkgname = self.spphr.source_package_name
         self._version = self.spphr.source_package_version
+        self.retries = retries
+        self.retry_backoffs = retry_backoffs
 
         if self.distribution.name.lower() == 'ubuntu':
             func = UbuntuSourcePackage
@@ -139,11 +142,15 @@ class USDSourceInformation(object):
     _series_list = None
 
     def __init__(self, dist_name, pkgname,
-                 pull_overrides_filename
+                 pull_overrides_filename,
+                 retries,
+                 retry_backoffs
                 ):
         self.dist = self.launchpad.distributions[dist_name]
         self.pkgname = pkgname
         self.parse_pullfile(pull_overrides_filename)
+        self.retries = retries
+        self.retry_backoffs = retry_backoffs
 
     @staticmethod
     def _head_version_is_equal(head_versions, spi):
@@ -175,6 +182,8 @@ class USDSourceInformation(object):
            dsc = None
            files = list()
        return USDSourcePackageInformation(srcpkg,
+                                          self.retries,
+                                          self.retry_backoffs,
                                           workdir=workdir,
                                           dsc=dsc,
                                           files=files

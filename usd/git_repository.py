@@ -829,7 +829,7 @@ class USDGitRepository:
         self.parent_overrides = parent_overrides
 
     # imports a package based upon source package information
-    def import_spi(self, spi, retries, retry_backoffs):
+    def import_spi(self, spi):
         """Imports a source package from Launchpad into the git
         repository
 

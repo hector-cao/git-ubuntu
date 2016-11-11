@@ -118,12 +118,16 @@ class USDImport:
         debian_source_information = USDSourceInformation(
             'debian',
             pkgname,
-            os.path.abspath(args.pullfile)
+            os.path.abspath(args.pullfile),
+            args.retries,
+            args.retry_backoffs
                                                         )
         ubuntu_source_information = USDSourceInformation(
             'ubuntu',
             pkgname,
-            os.path.abspath(args.pullfile)
+            os.path.abspath(args.pullfile),
+            args.retries,
+            args.retry_backoffs
                                                         )
 
         debian_head_versions = local_repo.get_imported_heads_and_versions('debian')
@@ -160,10 +164,7 @@ class USDImport:
                 for srcpkg_information in \
                         dist_sinfo.launchpad_versions_published_after(versions,
                                                                       workdir=workdir):
-                    local_repo.import_spi(srcpkg_information,
-                                          retries,
-                                          retry_backoffs
-                                         )
+                    local_repo.import_spi(srcpkg_information)
                 history_found.append(distname)
             except NoPublicationHistoryException:
                 logging.warning("No publication history found for %s in %s. ",
