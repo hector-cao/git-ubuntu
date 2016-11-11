@@ -150,7 +150,7 @@ class USDBuild:
             for distname, dist_sinfo in (
                     ("ubuntu", ubuntu_source_information),
                     ("debian", debian_source_information)
-                                                  ):
+                                        ):
                 if upstream_version_found:
                     break
                 try:
