@@ -114,11 +114,11 @@ class USDMerge:
     def do_reconstruct(self):
         versions=()
         self.local_repo.checkout_commitish(self.merge_base_id)
-        self.local_repo.git_run(['rev-list', '--ancestry-path',
-                                 '--reverse',
-                                 '%s..%s' % (self.merge_base_id, self.commitish)
-                                ]
-                               )
+        cp = self.local_repo.git_run(['rev-list', '--ancestry-path',
+                                      '--reverse',
+                                     '%s..%s' % (self.merge_base_id, self.commitish)
+                                     ]
+                                    )
         for ref in decode_binary(cp.stdout).strip():
             ref = self.local_repo.get(ref)
             args = ['cherry-pick', '-x',
