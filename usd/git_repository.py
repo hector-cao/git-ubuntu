@@ -162,6 +162,15 @@ class USDGitRepository:
     def get(self, ref):
         return self._local_repo.get(ref)
 
+    def status(self):
+        return self._local_repo.status()
+
+    def merge_base(self, *args):
+        return self._local_repo.merge_base(*args)
+
+    def diff(self, *args):
+        return self._local_repo.diff(*args)
+
     def git_run(self, args):
         return run(['git'] + args, env=self._env)
 
