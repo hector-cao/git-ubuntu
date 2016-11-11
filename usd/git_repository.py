@@ -724,15 +724,13 @@ class USDGitRepository:
         spi - A USDSourcePackageInformation instance
         """
 
-        srcpkg = spi.archive_srcpkg
-
         # Add DSC file to the appropriate branch
         runq(['git', 'checkout', self.dsc_branch_name(spi)], env=self._env)
         # It is possible the same-named DSC is published multiple times
         # with different contents, e.g. on epoch bumps
         local_dir = os.path.join(self.local_dir, str(spi.version))
         os.makedirs(local_dir, exist_ok=True)
-        shutil.copy(srcpkg.dsc_pathname,
+        shutil.copy(spi.dsc_pathname,
                     local_dir)
         self.git_run(['add', self.local_dir])
         try:
@@ -740,7 +738,7 @@ class USDGitRepository:
             # same dsc is being imported again)
             runq(['git', 'diff', '--exit-code', 'HEAD'], env=self._env)
         except:
-            self.git_run(['commit', '-m', 'DSC file for %s' % srcpkg.version])
+            self.git_run(['commit', '-m', 'DSC file for %s' % spi.version])
 
         self.clean_repository_state()
 
@@ -751,12 +749,10 @@ class USDGitRepository:
         spi - A USDSourcePackageInformation instance
         """
 
-        srcpkg = spi.archive_srcpkg
-
         # adapted from ubuntutools.SourcePackage.verify_orig
         orig_tarball = None
         orig_re = re.compile(r'.*\.orig(-[^.]+)?\.tar\.[^.]+$')
-        for entry in srcpkg.dsc['Files']:
+        for entry in spi.dsc['Files']:
             if orig_re.match(entry['name']):
                 if not orig_tarball:
                     orig_tarball = entry['name']
@@ -764,7 +760,7 @@ class USDGitRepository:
                     logging.exception('Multiple orig tarballs in DSC '
                                       'for version %s, currently '
                                       'unsupported',
-                                      srcpkg.version
+                                      spi.version
                                      )
                     sys.exit(1)
 
@@ -797,7 +793,7 @@ class USDGitRepository:
                  '--upstream-branch', 'do-not-push',
                  '--pristine-tar',
                  '--no-interactive',
-                 os.path.join(srcpkg.workdir, orig_tarball)
+                 os.path.join(spi.workdir, orig_tarball)
                 ],
                 env=self._env
                )
@@ -822,8 +818,6 @@ class USDGitRepository:
         """
 
         # adapted from git-dsc-commit --write-tree
-        srcpkg = spi.archive_srcpkg
-
         extract_dir = tempfile.mkdtemp()
 
         oldcwd = os.getcwd()
@@ -832,7 +826,7 @@ class USDGitRepository:
         run(['dpkg-source',
              '-x',
              '--skip-patches',
-             os.path.join(oldcwd, srcpkg.dsc_pathname),
+             os.path.join(oldcwd, spi.dsc_pathname),
             ]
            )
 
@@ -867,21 +861,12 @@ class USDGitRepository:
         patch_overrides -- List of dictionaries representing source
         patch overrides. See usd.importer.parse_patchfile
         """
-        srcpkg = spi.archive_srcpkg
         _, _, pretty_head_name = spi.head_name.partition('importer/')
 
         print('Importing %s to %s' % (spi.version, pretty_head_name))
         tip_head = self.get_head_by_name(spi.head_name)
 
-        for i in range(retries):
-            try:
-                srcpkg.pull()
-            except Exception as e:
-                print('Failed to pull down source (attempt %d/3)' % (i+1))
-                logging.debug("Source package download error: %r" % e)
-                if i >= 2:
-                    raise
-                time.sleep(retry_backoffs[i])
+        spi.pull()
 
         self.clean_repository_state()
 
@@ -1035,7 +1020,7 @@ class USDGitRepository:
                      self.nearest_import_tag(str(tip_head.peel().id)))
                  publish_parent_commit = str(tip_head.peel().id)
 
-            if self.version_compare(str(srcpkg.version), tip_version) <= 0:
+            if self.version_compare(str(spi.version), tip_version) <= 0:
                 logging.warn('Version to import (%s) is not after %s tip (%s)',
                               spi.version, pretty_head_name, tip_version
                              )

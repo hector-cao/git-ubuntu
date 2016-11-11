@@ -102,6 +102,31 @@ class USDSourcePackageInformation:
             )
         return head_name
 
+    @property
+    def dsc(self):
+        return self._archive_srcpkg.dsc
+
+    @property
+    def dsc_pathname(self):
+        return self._archive_srcpkg.dsc_pathname
+
+    def pull(self):
+        for i in range(self.retries):
+            try:
+                self._archive_srcpkg.pull()
+            except Exception as e:
+                logging.exception('Failed to pull down source '
+                                  '(attempt %d/%d)' %
+                                  (i+1, self.retries)
+                                 )
+                logging.debug("Source package download error: %r" % e)
+                if i >= self.retries:
+                    raise
+                time.sleep(self.retry_backoffs[i])
+
+    @property
+    def workdir(self):
+        return self._archive_srcpkg.workdir
 
 class NoPublicationHistoryException(Exception):
     pass

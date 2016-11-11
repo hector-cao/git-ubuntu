@@ -156,23 +156,22 @@ class USDBuild:
                                           ' matches' % spi.version
                                          )
                             upstream_version_found = True
-                            srcpkg = spi.archive_srcpkg
-                            srcpkg.pull()
+                            spi.pull()
                             # used later for symlinking
-                            dsc = srcpkg.dsc
+                            dsc = spi.dsc
                             # populate cache
                             logging.debug('Caching dsc file')
-                            shutil.copyfile(srcpkg.dsc_pathname,
+                            shutil.copyfile(spi.dsc_pathname,
                                             os.path.join(srcpkg_cache_dir,
                                                          'DSC'
                                                         )
                                            )
-                            for entry in srcpkg.dsc['Files']:
+                            for entry in spi.dsc['Files']:
                                 if orig_re.match(entry['name']):
                                     logging.debug('Caching orig tarball %s' %
                                                   entry['name']
                                                  )
-                                    shutil.copy(os.path.join(srcpkg.workdir,
+                                    shutil.copy(os.path.join(spi.workdir,
                                                              entry['name']
                                                             ),
                                                 srcpkg_cache_dir
