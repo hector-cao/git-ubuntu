@@ -2,6 +2,7 @@
 # Equivalent of running usd build -- -S -nc -d from the current directory
 
 import argparse
+import logging
 import sys
 from usd.build import USDBuild
 from usd.cache import CACHE_PATH
@@ -34,5 +35,12 @@ class USDBuildSource(USDBuild):
         return 'build-source - %s' % kwargs['description']
 
     def main(self, args):
-        args.rem_args = ['--', '-S', '-nc', '-d']
+        if len(args.rem_args) != 0:
+            logging.warning('Passing specified flags (%s) on to '
+                            'dpkg-buildpackage. Did you mean to '
+                            'call `usd build` instead?' %
+                            ' '.join(args.rem_args)
+                           )
+        else:
+            args.rem_args = ['--', '-S', '-nc', '-d']
         super().main(args)
