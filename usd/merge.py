@@ -133,10 +133,16 @@ class USDMerge:
                 args += ['-m', '2']
             args += [str(obj.id)]
             self.local_repo.git_run(args)
-        if len(self.local_repo.diff(self.commitish)) != 0:
+        try:
+            cp = self.local_repo.git_run(['diff', '--exit-code',
+                                          self.commitish
+                                         ]
+                                        )
+        except:
             logging.error('Resulting cleaned-up commit is not '
                           'source-identical to %s' % self.commitish
                          )
+            logging.error(decode_binary(cp.stdout))
             sys.exit(1)
 
         old_head_version, _ = self.local_repo.get_changelog_versions_from_treeish(
