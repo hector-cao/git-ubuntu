@@ -58,15 +58,7 @@ class ChangelogField(Enum):
 
 
 class USDGitRepository:
-    """A class for interacting with a xgitified repository
-
-    xgit is a shell snippet available from
-    https://code.launchpad.net/~usd-import-team/usd-importer/+git/usd-importer.
-    It does nothing more than sets up git/ to store what normally goes
-    in .git and gitwd/ to store the working directory. This allows:
-      - git objects to not affect the source tree
-      - downloading of upstream tarballs to build against without
-        affecting the working directory
+    """A class for interacting with an importer git repository
 
     This class attempts to put all branch objects it manipulates in an
     'importer/' namespace. It also uses tags in one of three namespaces:
