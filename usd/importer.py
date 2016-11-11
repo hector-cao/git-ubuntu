@@ -28,17 +28,13 @@ import atexit
 import getpass
 import logging
 import os
-import re
 import shutil
 import sys
-import tempfile
 from usd.cache import CACHE_PATH
 from usd.git_repository import USDGitRepository
 from usd.source_information import USDSourceInformation, NoPublicationHistoryException
 from usd.version import VERSION
 try:
-    pkg = 'python3-debian'
-    import debian
     pkg = 'python3-pkg-resources'
     import pkg_resources
 except ImportError:
