@@ -152,7 +152,7 @@ class USDBuild:
                                      )
                         if spi.upstream_version == last_upstream_version:
                             logging.debug('Upstream version of publish %s '
-                                          ' matches' % spi.version
+                                          'matches' % spi.version
                                          )
                             upstream_version_found = True
                             spi.pull()
