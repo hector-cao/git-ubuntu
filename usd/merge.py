@@ -188,9 +188,7 @@ class USDMerge:
         except:
             pass
 
-    def main(self):
-        args = self.parse_args()
-
+    def main(self, args):
         self.local_repo = USDGitRepository(args.directory)
 
         self.commitish = args.commitish

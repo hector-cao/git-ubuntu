@@ -134,9 +134,7 @@ Example:
         else:
             return '%s://%s' % (proto, base)
 
-    def main(self):
-        args = self.parse_args()
-
+    def main(self, args):
         self.package = args.package
         self.proto = args.proto
         if args.no_launchpad_user:

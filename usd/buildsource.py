@@ -33,6 +33,6 @@ class USDBuildSource(USDBuild):
             return parser.parse_args()
         return 'build-source - %s' % kwargs['description']
 
-    def main(self, args=None):
-        sys.argv += ['--', '-S', '-nc', '-d']
-        super().main()
+    def main(self, args):
+        args.rem_args = ['--', '-S', '-nc', '-d']
+        super().main(args)

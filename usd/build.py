@@ -81,8 +81,7 @@ class USDBuild:
                          )
             sys.exit(1)
 
-    def main(self):
-        args = self.parse_args()
+    def main(self, args):
         rem_args = args.rem_args
         if len(rem_args) > 0:
             rem_args = rem_args[1:]

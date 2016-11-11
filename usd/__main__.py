@@ -159,8 +159,7 @@ def main():
         except AttributeError:
             args.retry_backoffs = [2 ** i for i in range(args.retries)]
 
-        sys.argv = sys.argv[1:]
-        args.func()
+        args.func(args)
     except KeyboardInterrupt:
         sys.stderr.write('User abort\n')
         sys.exit(130)
