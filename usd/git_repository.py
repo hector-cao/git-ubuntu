@@ -168,6 +168,9 @@ class USDGitRepository:
     def diff(self, *args):
         return self._local_repo.diff(*args)
 
+    def lookup_branch(self, *args):
+        return self._local_repo.lookup_branch(*args)
+
     def get_commitish(self, commitish):
         return self._local_repo.revparse_single(commitish)
 
