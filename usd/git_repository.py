@@ -843,7 +843,12 @@ class USDGitRepository:
         self.clean_repository_state()
 
         self.import_dsc(spi)
-        self.import_orig(spi)
+        try:
+            self.import_orig(spi)
+        except:
+            logging.debug('Unable to import orig tarball for %s' %
+                          spi.version
+                         )
         import_tree_hash = self.import_tree(spi)
         logging.info('Imported version %s as tree %s',
                      spi.version, import_tree_hash
