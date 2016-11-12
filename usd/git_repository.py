@@ -846,7 +846,7 @@ class USDGitRepository:
         try:
             self.import_orig(spi)
         except:
-            logging.debug('Unable to import orig tarball for %s' %
+            logging.error('Unable to import orig tarball for %s' %
                           spi.version
                          )
         import_tree_hash = self.import_tree(spi)
