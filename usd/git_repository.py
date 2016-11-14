@@ -124,14 +124,22 @@ class USDGitRepository:
         # '' (remote)
         # remote_namespace/ (local)
         # fetch will mirror origin to remote_namespace, grabbing tags as needed
-        self.local_repo.remotes.create(remote_namespace,
-                                       remote_url,
-                                       '+refs/heads/*:refs/heads/%s/*' % remote_namespace
-                                      )
-        # grab unreachable tags (orphans)
-        self.local_repo.remotes.add_fetch(remote_namespace,
-            '+refs/tags/*:refs/tags/*'
-        )
+        # This should be a function in pygit2?
+        # https://github.com/libgit2/pygit2/issues/671
+        remote_exists = False
+        for remote in self.local_repo.remotes:
+            if remote.name == remote_namespace:
+                remote_exists = True
+                break
+        if not remote_exists:
+            self.local_repo.remotes.create(remote_namespace,
+                                           remote_url,
+                                           '+refs/heads/*:refs/heads/%s/*' % remote_namespace
+                                          )
+            # grab unreachable tags (orphans)
+            self.local_repo.remotes.add_fetch(remote_namespace,
+               '+refs/tags/*:refs/tags/*'
+                                             )
         try:
             self.local_repo.remotes[remote_namespace].fetch()
         except:
