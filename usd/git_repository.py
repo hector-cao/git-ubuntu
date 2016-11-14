@@ -499,21 +499,21 @@ class USDGitRepository:
 
     def create_tracking_branch(self, branch_name, upstream_name, force=False):
         try:
-            self._local_repo.create_branch(
-                branch_name,
-                self._local_repo.lookup_branch(upstream_name,
-                                               pygit2.GIT_BRANCH_LOCAL
-                                              ).peel(pygit2.Commit),
-                force
-                                          )
+            return self._local_repo.create_branch(
+                       branch_name,
+                       self._local_repo.lookup_branch(upstream_name,
+                                                      pygit2.GIT_BRANCH_LOCAL
+                                                     ).peel(pygit2.Commit),
+                       force
+                                                 )
         except AttributeError:
-            self._local_repo.create_branch(
-                branch_name,
-                self._local_repo.lookup_branch(upstream_name,
-                                               pygit2.GIT_BRANCH_REMOTE
-                                              ).peel(pygit2.Commit),
-                force
-                                          )
+            return self._local_repo.create_branch(
+                       branch_name,
+                       self._local_repo.lookup_branch(upstream_name,
+                                                      pygit2.GIT_BRANCH_REMOTE
+                                                     ).peel(pygit2.Commit),
+                       force
+                                                 )
 
     def checkout_commitish(self, commitish):
         # pygit2 checkout does not accept hashes
