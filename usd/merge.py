@@ -219,6 +219,7 @@ class USDMerge:
                               self.onto
                              )
                 sys.exit(1)
+            self.onto_obj = self.local_repo.get_commitish(self.onto)
  
         try:
             self.commitish_obj = self.local_repo.get_commitish(self.commitish)
