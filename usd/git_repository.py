@@ -92,6 +92,8 @@ class USDGitRepository:
         self._env['GIT_DIR'] = self._local_repo.path
         self._env['GIT_WORK_TREE'] = self._local_dir
 
+        self.set_git_attributes()
+
         self.parent_overrides = None
         self.parentfile = parent_overrides_filename
 
@@ -111,6 +113,34 @@ class USDGitRepository:
         self.create_orphan_branch('importer/importer/debian/pristine-tar',
                                   'Initial Debian pristine-tar branch.'
                                  )
+
+    def set_git_attributes(self):
+        git_attr_path = os.path.join(self.local_repo.path,
+                                     'info',
+                                     'attributes'
+                                    )
+        try:
+            # common-case: create an attributes file
+            with open(git_attr_path, 'x') as f:
+                f.write('* -ident')
+        except FileExistsError:
+            # next-most common-case: attributes file already exists and
+            # contains our desired value
+            try:
+                runq(['grep', '-q', '* -ident', git_attr_path])
+            except CalledProcessError:
+                # least-common case: attributes file exists, but does
+                # not contain our desired value
+                try:
+                    with open(git_attr_path, 'a') as f:
+                        f.write('* -ident')
+                except:
+                    # failed all three cases to set our desired value in
+                    # attributes file
+                    logging.exception('Unable to set \'* -ident\' in %s' %
+                                      git_attr_path
+                                     )
+                    sys.exit(1)
 
     def add_and_fetch_remote(self, remote_url, remote_namespace):
         logging.info('Fetching %s into %s at %s' %
