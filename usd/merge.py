@@ -214,8 +214,9 @@ class USDMerge:
                                                                )
                 branch.upstream = self.local_repo.lookup_branch('importer/%s' % self.onto)
             except:
-                logging.error('Failed to create local branch. '
-                              'Does it already exist (pass -f)?'
+                logging.error('Failed to create local branch (%s). '
+                              'Does it already exist (pass -f)?' %
+                              self.onto
                              )
                 sys.exit(1)
  
