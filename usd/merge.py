@@ -13,7 +13,7 @@ class USDMerge:
         pass
 
     def parse_args(self, subparsers=None, base_subparser=None):
-        known_subcommands = ['tag', 'reconstruct', 'commit']
+        known_subcommands = ['tag', 'reconstruct']
         kwargs = dict(description='Given a usd-import\'d tree, assist with an Ubuntu merge',
                       formatter_class=argparse.RawTextHelpFormatter,
                       epilog='Working tree must be clean.'
@@ -29,15 +29,6 @@ class USDMerge:
         width, _ = shutil.get_terminal_size()
         subhelp_width = width - 30
         subhelp_text = '\n'.join(textwrap.wrap(
-             'commit - appropriately parent the executed merge '
-             'to be compatible with `usd import`. Also possibly '
-             'moves the reference of <commitish> if it is a '
-             'head name.',
-             subhelp_width
-                                              )
-                                )
-        subhelp_text += '\n'
-        subhelp_text += '\n'.join(textwrap.wrap(
              'reconstruct - Break the specified Ubuntu merge ' +
              'into a sequence of non-git-merge-commits ' +
              'suitable for rebasing.',
@@ -151,43 +142,6 @@ class USDMerge:
                      str(self.local_repo.get_commitish('HEAD').id)
                     )
 
-    def do_commit(self):
-        # verify ONTO is an ancestor of HEAD, meaning it does not need to be
-        # a direct parent
-        try:
-            self.local_repo.git_run(['merge-base', '--is-ancestor',
-                                     self.onto, 'HEAD'
-                                    ]
-                                   )
-        except:
-            logging.error('%s is not an ancestor of current HEAD. '
-                          'Unable to commit.' % self.onto
-                         )
-            sys.exit(1)
- 
-        # commit an empty commit that has as ancestors the current HEAD and
-        # (passed-in) OLDHEAD
-        new_head_version, _ = self.local_repo.get_changelog_versions_from_treeish('HEAD')
-        cp = self.local_repo.git_run(['commit-tree',
-                                      self.local_repo.head.peel(Pygit2.Tree).id,
-                                      '-p', 'HEAD',
-                                      '-p', self.commitish,
-                                      '-m', 'Upload of %s' % new_head_version
-                                     ]
-                                    )
-        upload_commit = decode_binary(cp.stdout).strip()
- 
-        # tag that commit as upload/version (because we want the importer logic
-        # to be able to follow from tagged versions back up the ancestry)
-        # XXX: should be annotated
-        self.git_tag(self.local_repo.upload_tag(new_head_version),
-                     upload_commit)
- 
-        try:
-            self.local_repo.lookup_branch(self.commitish).set_target(upload_commit)
-        except:
-            pass
-
     def main(self, args):
         self.local_repo = USDGitRepository(args.directory)
 
@@ -248,5 +202,3 @@ class USDMerge:
             self.do_tag()
         elif args.subcommand == 'reconstruct':
             self.do_reconstruct()
-        elif args.subcommand == 'commit':
-            self.do_commit()
