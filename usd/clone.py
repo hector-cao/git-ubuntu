@@ -197,7 +197,9 @@ Example:
                             'package. This will affect the behavior of '
                             'git. Consider backing up the gitignore '
                             'while working on this package to ensure '
-                            'all changes are tracked.'
+                            'all changes are tracked or passing '
+                            'appropriate flags to git commands (e.g., '
+                            'git status --ignored).'
                            )
 
 # vi: ts=4 expandtab
