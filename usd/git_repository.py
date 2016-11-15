@@ -1088,7 +1088,6 @@ class USDGitRepository:
                              'normal, ignoring the upload tag.',
                              upload_tag.name, spi.version
                             )
-                sys.exit(1)
             else:
                 upload_parent_commit = str(upload_tag.peel().id)
                 if publish_parent_commit is not None:
