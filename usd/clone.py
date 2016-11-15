@@ -189,4 +189,15 @@ Example:
                           'importer/ubuntu/devel exist?'
                          )
 
+        if os.path.isfile(os.path.join(self.directory,
+                                       '.gitignore'
+                                      )
+                         ):
+            logging.warning('A .gitignore file exists in the source '
+                            'package. This will affect the behavior of '
+                            'git. Consider backing up the gitignore '
+                            'while working on this package to ensure '
+                            'all changes are tracked.'
+                           )
+
 # vi: ts=4 expandtab
