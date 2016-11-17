@@ -40,6 +40,8 @@ def memoize(obj):
     return memoizer
 
 
+class SourceExtractionException(Exception):
+    """Trivial exception class for source-extracting errors"""
     pass
 
 
@@ -815,6 +817,7 @@ class USDGitRepository:
                 break
         if extracted_dir is None:
             logging.exception('No source extracted?')
+            raise SourceExtractionException
 
         os.chdir(oldcwd)
 
