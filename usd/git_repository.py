@@ -418,12 +418,17 @@ class USDGitRepository:
             return None
 
     def nearest_import_tag(self, commit_hash):
-        return self._local_repo.describe(
-                   committish=self._local_repo.get(commit_hash),
-                   describe_strategy=pygit2.GIT_DESCRIBE_TAGS,
-                   pattern='import/*',
-                   abbreviated_size=0
-                                        )
+        try:
+            return self.get_tag_reference(
+                       self._local_repo.describe(
+                           committish=self._local_repo.get(commit_hash),
+                           describe_strategy=pygit2.GIT_DESCRIBE_TAGS,
+                           pattern='import/*',
+                           abbreviated_size=0
+                                                )
+                                         )
+        except:
+            return None
 
     @staticmethod
     def tag_to_pretty_name(tag):
