@@ -102,7 +102,7 @@ class USDImport:
         except AttributeError:
             dl_cache = None
 
-        logging.info('Ubuntu Server Team importer v%s' % VERSION)
+        print('Ubuntu Server Team importer v%s' % VERSION)
 
         local_repo = USDGitRepository(directory,
                                       os.path.abspath(args.parentfile)
