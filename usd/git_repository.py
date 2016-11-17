@@ -326,24 +326,9 @@ class USDGitRepository:
                 continue
             versions[head] = dict()
             versions[head]['head'] = self._local_repo.lookup_branch(head)
-            import_tag = self.get_tag_reference(
-                             self.nearest_import_tag(
-                                 str(versions[head]['head'].peel().id)
-                                                    )
-                                               )
             versions[head]['version'], _ = self.get_changelog_versions_from_treeish(
-                                               str(import_tag.peel().id)
+                                               str(versions[head]['head'].peel().id)
                                                                                    )
-            if (versions[head]['head'].peel(pygit2.Tree).id !=
-                import_tag.peel(pygit2.Tree).id):
-                logging.error('Tip version for %s is not an imported '
-                              'version. Please contact an '
-                              'administrator.' % head
-                             )
-                errors = True
-
-        if errors:
-            sys.exit(1)
         return versions
 
     def treeishs_identical(self, treeish1, treeish2):
