@@ -425,6 +425,11 @@ class USDGitRepository:
                    abbreviated_size=0
                                         )
 
+    @staticmethod
+    def tag_to_pretty_name(tag):
+        _, _, pretty_name = tag.name.partition('refs/tags/')
+        return pretty_name
+
     def get_commit_authorship(self, ref, spi):
         """Extract last debian/changelog entry's maintainer and date"""
         try:
@@ -1067,8 +1072,9 @@ class USDGitRepository:
                                      )
                     else:
                         changelog_parent_commit = str(changelog_parent_tag.peel().id)
-                        _, _, name = changelog_parent_tag.name.partition('refs/tags/')
-                        logging.info('Changelog parent (tag) is %s', name)
+                        logging.info('Changelog parent (tag) is %s',
+                            self.tag_to_pretty_name(changelog_parent_tag)
+                                    )
                     break
 
         # If the two parents are tree-identical, then favor publication
@@ -1089,7 +1095,8 @@ class USDGitRepository:
                              'does not match the published '
                              'version. Will import %s as '
                              'normal, ignoring the upload tag.',
-                             upload_tag.name, spi.version
+                             self.tag_to_pretty_name(upload_tag),
+                             spi.version
                             )
             else:
                 upload_parent_commit = str(upload_tag.peel().id)
