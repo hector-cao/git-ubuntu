@@ -819,6 +819,9 @@ class USDGitRepository:
             logging.exception('No source extracted?')
             raise SourceExtractionException
 
+        if os.path.isdir(os.path.join(extracted_dir, '.pc')):
+            shutil.rmtree(os.path.join(extracted_dir, '.pc'))
+
         os.chdir(oldcwd)
 
         self.git_run(['--work-tree', extracted_dir, 'add', '-f', '-A'])
