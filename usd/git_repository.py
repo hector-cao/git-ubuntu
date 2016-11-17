@@ -1054,8 +1054,8 @@ class USDGitRepository:
 
             if self.version_compare(str(spi.version), tip_version) <= 0:
                 logging.warn('Version to import (%s) is not after %s tip (%s)',
-                              spi.version, pretty_head_name, tip_version
-                             )
+                             spi.version, pretty_head_name, tip_version
+                            )
 
             # Walk changelog backwards until we find an imported version
             for version in import_tree_versions:
