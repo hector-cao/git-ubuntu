@@ -40,8 +40,6 @@ def memoize(obj):
     return memoizer
 
 
-class PatchException(Exception):
-    """Trivial exception class for source-patching errors"""
     pass
 
 
