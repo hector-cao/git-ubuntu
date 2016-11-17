@@ -373,6 +373,10 @@ class USDGitRepository:
         return 'import/%s' % USDGitRepository.git_dsc_commit_tag(version)
 
     @staticmethod
+    def applied_tag(version):
+        return 'applied/%s' % USDGitRepository.git_dsc_commit_tag(version)
+
+    @staticmethod
     def upload_tag(version):
         return 'upload/%s' % USDGitRepository.git_dsc_commit_tag(version)
 
@@ -391,11 +395,27 @@ class USDGitRepository:
     def get_import_tag(self, version):
         return self.get_tag_reference(self.import_tag(version))
 
+    def get_applied_tag(self, version):
+        return self.get_tag_reference(self.applied_tag(version))
+
     def get_upload_tag(self, version):
         return self.get_tag_reference(self.upload_tag(version))
 
     def get_upstream_tag(self, version):
         return self.get_tag_reference(self.upstream_tag(version))
+
+    def nearest_applied_tag(self, commit_hash):
+        try:
+            return self.get_tag_reference(
+                       self._local_repo.describe(
+                           committish=self._local_repo.get(commit_hash),
+                           describe_strategy=pygit2.GIT_DESCRIBE_TAGS,
+                           pattern='applied/*',
+                           abbreviated_size=0
+                                                )
+                                         )
+        except:
+            return None
 
     def nearest_import_tag(self, commit_hash):
         return self._local_repo.describe(
