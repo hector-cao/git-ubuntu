@@ -122,7 +122,8 @@ class USDGitRepository:
         try:
             # common-case: create an attributes file
             with open(git_attr_path, 'x') as f:
-                f.write('* -ident')
+                f.write('* -ident\n')
+                f.write('* -text\n')
         except FileExistsError:
             # next-most common-case: attributes file already exists and
             # contains our desired value
@@ -133,11 +134,26 @@ class USDGitRepository:
                 # not contain our desired value
                 try:
                     with open(git_attr_path, 'a') as f:
-                        f.write('* -ident')
+                        f.write('* -ident\n')
                 except:
                     # failed all three cases to set our desired value in
                     # attributes file
                     logging.exception('Unable to set \'* -ident\' in %s' %
+                                      git_attr_path
+                                     )
+                    sys.exit(1)
+            try:
+                runq(['grep', '-q', '* -text', git_attr_path])
+            except CalledProcessError:
+                # least-common case: attributes file exists, but does
+                # not contain our desired value
+                try:
+                    with open(git_attr_path, 'a') as f:
+                        f.write('* -text\n')
+                except:
+                    # failed all three cases to set our desired value in
+                    # attributes file
+                    logging.exception('Unable to set \'* -text\' in %s' %
                                       git_attr_path
                                      )
                     sys.exit(1)
