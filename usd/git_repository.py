@@ -588,7 +588,7 @@ class USDGitRepository:
             changelog_entry_found = True
         return changelog_entry
 
-    def commit_import(self, spi, tree_hash, publish_parent_commit, changelog_parent_commit, upload_parent_commit):
+    def commit_unapplied_patches_import(self, spi, tree_hash, publish_parent_commit, changelog_parent_commit, upload_parent_commit):
         """Commit a tree object into the repository with the specified
         parents
 
@@ -1131,7 +1131,7 @@ class USDGitRepository:
                         if e.returncode != 1:
                             raise
 
-        self.commit_import(
+        self.commit_unapplied_patches_import(
             spi,
             unapplied_import_tree_hash,
             unapplied_publish_parent_commit,
