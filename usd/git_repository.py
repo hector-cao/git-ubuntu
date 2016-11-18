@@ -892,7 +892,7 @@ class USDGitRepository:
         _, _, pretty_head_name = spi.head_name.partition('importer/')
 
         print('Importing %s to %s' % (spi.version, pretty_head_name))
-        tip_head = self.get_head_by_name(spi.head_name)
+        unapplied_tip_head = self.get_head_by_name(spi.head_name)
 
         spi.pull()
 
@@ -905,13 +905,13 @@ class USDGitRepository:
             logging.error('Unable to import orig tarball for %s' %
                           spi.version
                          )
-        import_tree_hash = self.import_tree(spi)
+        unapplied_import_tree_hash = self.import_tree(spi)
         logging.info('Imported version %s as tree %s',
-                     spi.version, import_tree_hash
+                     spi.version, unapplied_import_tree_hash
                     )
 
         import_tree_versions = self.get_all_changelog_versions_from_treeish(
-                                   import_tree_hash
+                                   unapplied_import_tree_hash
                                                                            )
         changelog_version = import_tree_versions[0]
 
@@ -928,25 +928,25 @@ class USDGitRepository:
                 'source pkg version: {} != changelog version: {}'.format(
                     spi.version, changelog_version))
 
-        tip_version = None
+        unapplied_tip_version = None
         # check if the version to import has already been imported to
         # this head
-        if tip_head is not None:
+        if unapplied_tip_head is not None:
             if self.treeishs_identical(
-                    import_tree_hash, str(tip_head.peel().id)
+                    unapplied_import_tree_hash, str(unapplied_tip_head.peel().id)
                 ):
                 logging.warn('%s is identical to %s',
                              pretty_head_name, spi.version
                             )
                 return
-            tip_version, _ = self.get_changelog_versions_from_treeish(
-                                 str(tip_head.peel().id),
+            unapplied_tip_version, _ = self.get_changelog_versions_from_treeish(
+                                 str(unapplied_tip_head.peel().id),
                                                                      )
 
-        logging.info('Tip version is %s', tip_version)
+        logging.info('Tip version is %s', unapplied_tip_version)
 
-        publish_parent_commit = None
-        changelog_parent_commit = None
+        unapplied_publish_parent_commit = None
+        unapplied_changelog_parent_commit = None
         upload_parent_commit = None
 
         if spi.version in self.parent_overrides:
@@ -954,15 +954,15 @@ class USDGitRepository:
                          spi.version
                         )
 
-            publish_parent_tag = self.get_import_tag(
+            unapplied_publish_parent_tag = self.get_import_tag(
                  self.parent_overrides[spi.version]['publish_parent']
-                                                    )
-            if publish_parent_tag is not None:
+                                                              )
+            if unapplied_publish_parent_tag is not None:
                 # sanity check that version from d/changelog of the
                 # tagged commit matches ours
                 parent_publish_version, _ = \
                     self.get_changelog_versions_from_treeish(
-                        str(publish_parent_tag.peel().id),
+                        str(unapplied_publish_parent_tag.peel().id),
                                                             )
                 if parent_publish_version != self.parent_overrides[spi.version]['publish_parent']:
                     logging.error('Found a tag corresponding to '
@@ -975,9 +975,9 @@ class USDGitRepository:
                                   )
                                  )
                 else:
-                    publish_parent_commit = str(publish_parent_tag.peel().id)
+                    unapplied_publish_parent_commit = str(unapplied_publish_parent_tag.peel().id)
                     logging.info('Overriding publish parent (tag) to %s',
-                                 publish_parent_tag.name
+                                 unapplied_publish_parent_tag.name
                                 )
             else:
                 if self.parent_overrides[spi.version]['publish_parent'] == '-':
@@ -994,15 +994,15 @@ class USDGitRepository:
                                   )
                     sys.exit(1)
 
-            changelog_parent_tag = self.get_import_tag(
+            unapplied_changelog_parent_tag = self.get_import_tag(
                 self.parent_overrides[spi.version]['changelog_parent']
-                                                      )
-            if changelog_parent_tag is not None:
+                                                                )
+            if unapplied_changelog_parent_tag is not None:
                 # sanity check that version from d/changelog of the
                 # tagged commit matches ours
                 parent_changelog_version, _ = \
                     self.get_changelog_versions_from_treeish(
-                        str(changelog_parent_tag.peel().id),
+                        str(unapplied_changelog_parent_tag.peel().id),
                                                             )
                 if parent_changelog_version != self.parent_overrides[spi.version]['changelog_parent']:
                     logging.error('Found a tag corresponding to '
@@ -1015,9 +1015,9 @@ class USDGitRepository:
                                   )
                                  )
                 else:
-                    changelog_parent_commit = str(changelog_parent_tag.peel().id)
+                    unapplied_changelog_parent_commit = str(unapplied_changelog_parent_tag.peel().id)
                     logging.info('Overriding changelog parent (tag) to %s',
-                                 changelog_parent_tag.name
+                                 unapplied_changelog_parent_tag.name
                                 )
             else:
                 if self.parent_overrides[spi.version]['changelog_parent'] == '-':
@@ -1036,32 +1036,32 @@ class USDGitRepository:
         else:
             # Get parent from publishing history (which is the last
             # published version in the corresponding series)
-            if tip_head is None:
-                 parent_head = self.get_head_by_name(spi.parent_head_name)
-                 if parent_head is not None:
-                     logging.info('Publishing parent (tag) is %s',
-                         self.nearest_import_tag(str(parent_head.peel().id))
-                         )
-                     publish_parent_commit = str(parent_head.peel().id)
+            if unapplied_tip_head is None:
+                unapplied_parent_head = self.get_head_by_name(spi.parent_head_name)
+                if unapplied_parent_head is not None:
+                    logging.info('Publishing parent (tag) is %s',
+                        self.nearest_import_tag(str(unapplied_parent_head.peel().id))
+                        )
+                    unapplied_publish_parent_commit = str(unapplied_parent_head.peel().id)
             else:
-                 logging.info('Publishing parent (tag) is %s',
-                     self.nearest_import_tag(str(tip_head.peel().id)))
-                 publish_parent_commit = str(tip_head.peel().id)
+                logging.info('Publishing parent (tag) is %s',
+                    self.nearest_import_tag(str(unapplied_tip_head.peel().id)))
+                unapplied_publish_parent_commit = str(tip_head.peel().id)
 
-            if self.version_compare(str(spi.version), tip_version) <= 0:
+            if self.version_compare(str(spi.version), unapplied_tip_version) <= 0:
                 logging.warn('Version to import (%s) is not after %s tip (%s)',
-                             spi.version, pretty_head_name, tip_version
+                             spi.version, pretty_head_name, unapplied_tip_version
                             )
 
             # Walk changelog backwards until we find an imported version
             for version in import_tree_versions:
-                changelog_parent_tag = self.get_import_tag(version)
-                if changelog_parent_tag is not None:
+                unapplied_changelog_parent_tag = self.get_import_tag(version)
+                if unapplied_changelog_parent_tag is not None:
                     # sanity check that version from d/changelog of the
                     # tagged parent matches ours
                     parent_changelog_version, _ = \
                         self.get_changelog_versions_from_treeish(
-                            str(changelog_parent_tag.peel(pygit2.Tree).id),
+                            str(unapplied_changelog_parent_tag.peel(pygit2.Tree).id),
                                                                 )
                     # if the parent was imported via a parent override
                     # itself, assume it is valid without checking its
@@ -1078,17 +1078,17 @@ class USDGitRepository:
                                       )
                                      )
                     else:
-                        changelog_parent_commit = str(changelog_parent_tag.peel().id)
+                        unapplied_changelog_parent_commit = str(unapplied_changelog_parent_tag.peel().id)
                         logging.info('Changelog parent (tag) is %s',
-                            self.tag_to_pretty_name(changelog_parent_tag)
+                            self.tag_to_pretty_name(unapplied_changelog_parent_tag)
                                     )
                     break
 
         # If the two parents are tree-identical, then favor publication
         # history. This deals with copy-forwards between series and with
         # syncs.
-        if self.treeishs_identical(publish_parent_commit, changelog_parent_commit):
-            changelog_parent_commit = None
+        if self.treeishs_identical(unapplied_publish_parent_commit, unapplied_changelog_parent_commit):
+            unapplied_changelog_parent_commit = None
 
         # check if the version to import has already been uploaded to
         # this head -- we leverage the above code to perform a 'dry-run'
@@ -1096,7 +1096,7 @@ class USDGitRepository:
         upload_tag = self.get_upload_tag(spi.version)
         import_tag = self.get_import_tag(spi.version)
         if upload_tag and not import_tag:
-            if str(upload_tag.peel().tree.id) != import_tree_hash:
+            if str(upload_tag.peel().tree.id) != unapplied_import_tree_hash:
                 logging.warn('Found upload tag %s, '
                              'but the corresponding tree '
                              'does not match the published '
@@ -1107,34 +1107,34 @@ class USDGitRepository:
                             )
             else:
                 upload_parent_commit = str(upload_tag.peel().id)
-                if publish_parent_commit is not None:
+                if unapplied_publish_parent_commit is not None:
                     try:
                         self.git_run(['merge-base', '--is-ancestor',
-                                      publish_parent_commit,
+                                      unapplied_publish_parent_commit,
                                       upload_parent_commit
                                      ]
                                     )
-                        publish_parent_commit = None
+                        unapplied_publish_parent_commit = None
                     except CalledProcessError as e:
                         if e.returncode != 1:
                             raise
 
-                if changelog_parent_commit is not None:
+                if unapplied_changelog_parent_commit is not None:
                     try:
                         self.git_run(['merge-base', '--is-ancestor',
-                                      changelog_parent_commit,
+                                      unapplied_changelog_parent_commit,
                                       upload_parent_commit
                                      ]
                                     )
-                        changelog_parent_commit = None
+                        unapplied_changelog_parent_commit = None
                     except CalledProcessError as e:
                         if e.returncode != 1:
                             raise
 
         self.commit_import(
             spi,
-            import_tree_hash,
-            publish_parent_commit,
-            changelog_parent_commit,
+            unapplied_import_tree_hash,
+            unapplied_publish_parent_commit,
+            unapplied_changelog_parent_commit,
             upload_parent_commit,
             )
