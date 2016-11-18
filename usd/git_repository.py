@@ -177,9 +177,7 @@ class USDGitRepository:
 
     @property
     def local_dir(self):
-        """Base directory of this git repository (contains git/ and
-        gitwd/)
-        """
+        """Base directory of this git repository (contains .git/)"""
         return self._local_dir
 
     @property
