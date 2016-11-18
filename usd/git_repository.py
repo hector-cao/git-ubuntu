@@ -1150,4 +1150,4 @@ class USDGitRepository:
             unapplied_publish_parent_commit,
             unapplied_changelog_parent_commit,
             upload_parent_commit,
-            )
+                                            )
