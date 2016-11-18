@@ -907,7 +907,7 @@ class USDGitRepository:
             else:
                 unapplied_publish_parent_commit = str(unapplied_publish_parent_tag.peel().id)
                 logging.info('Overriding publish parent (tag) to %s',
-                             unapplied_publish_parent_tag.name
+                             self.tag_to_pretty_name(unapplied_publish_parent_tag)
                             )
         else:
             if self.parent_overrides[spi.version]['publish_parent'] == '-':
@@ -947,7 +947,7 @@ class USDGitRepository:
             else:
                 unapplied_changelog_parent_commit = str(unapplied_changelog_parent_tag.peel().id)
                 logging.info('Overriding changelog parent (tag) to %s',
-                             unapplied_changelog_parent_tag.name
+                             self.tag_to_pretty_name(unapplied_changelog_parent_tag)
                             )
         else:
             if self.parent_overrides[spi.version]['changelog_parent'] == '-':
