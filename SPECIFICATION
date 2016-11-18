@@ -3,8 +3,6 @@ Specification
 git URL shortcuts used (add these to ~/.gitconfig or expand them
 manually yourself):
 
-[url "ssh://<LPID>@git.launchpad.net/~ubuntu-server-dev/ubuntu/+source/"]
-    insteadof = lpusdp:
 [url "ssh://<LPID>@git.launchpad.net/~<LPID>/ubuntu/+source/"]
     insteadof = lpmep:
 
@@ -25,7 +23,7 @@ patches are seen in debian/patches/* only.
 Common git references expected (T for tag, B for branch):
 
 Things that will be imported by a sponsor or the importer (available
-from: lpusdp:<package>; ask a sponsor if missing):
+from: lpusip:<package>; ask a sponsor if missing):
 
 * T import/<version> and T upload/<version>
   * Logically this is the tree corresponding to a particular tag;
@@ -33,7 +31,7 @@ from: lpusdp:<package>; ask a sponsor if missing):
   * The tree is identical to corresponding source package version in the
     archive.
   * For T import/<version>: imported from the archive and pushed to
-    ~ubuntu-server-dev as an authoritative source.
+    ~usd-import-team as an authoritative source.
   * For T upload/<version>: pushed to ~ubuntu-server-dev by an uploader
     to record exactly what was uploaded.
   * Pushing to ~ubuntu-server-dev is restricted to uploaders.
@@ -164,5 +162,3 @@ merger doesn't have to reconstruct the lost information).
    go ahead and annotate if you want to include any extra notes.
 3. Force push the merge branch to lpusdp:<package> ubuntu/devel.
 4. Push the "upload/<version>" tag to lpusdp:<package>.
-
-lpusdp: is: ssh://<LPID>@git.launchpad.net/~ubuntu-server-dev/ubuntu/+source/
