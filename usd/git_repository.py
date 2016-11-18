@@ -788,15 +788,14 @@ class USDGitRepository:
 
             self.clean_repository_state()
 
-    def import_tree(self, spi):
-        """Imports the upstream-source and commits the corresponding
-        working tree for a given srcpkg
+    def import_patches_unapplied_tree(self, spi):
+        """Imports the patches-unapplied source package and writes the
+        corresponding working tree for a given srcpkg
 
         Arguments:
         spi - A USDSourcePackageInformation instance
         """
 
-        # adapted from git-dsc-commit --write-tree
         extract_dir = tempfile.mkdtemp()
 
         oldcwd = os.getcwd()
@@ -991,8 +990,8 @@ class USDGitRepository:
             logging.error('Unable to import orig tarball for %s' %
                           spi.version
                          )
-        unapplied_import_tree_hash = self.import_tree(spi)
-        logging.info('Imported version %s as tree %s',
+        unapplied_import_tree_hash = self.import_patches_unapplied_tree(spi)
+        logging.info('Imported patches-unapplied version %s as tree %s',
                      spi.version, unapplied_import_tree_hash
                     )
 
