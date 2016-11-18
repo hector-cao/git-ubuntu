@@ -910,9 +910,6 @@ class USDGitRepository:
                      spi.version, import_tree_hash
                     )
 
-        oldcwd = os.getcwd()
-
-
         import_tree_versions = self.get_all_changelog_versions_from_treeish(
                                    import_tree_hash
                                                                            )
