@@ -1,7 +1,8 @@
 # Requirements from Barcelon sprint with Ubuntu Server Team:
 # Run with "importer-command <package>"
 # Needs access to:
-# 	Launchpad git push to ~ubuntu-server-dev.
+# 	Launchpad git push to ~usd-import-team, unless --no-push is
+# 	specified
 #	Local git cache (maybe optional for a prototype).
 # Must be idempotent.
 # Must pick up any (zero or more) intermediate uploads since the previous
