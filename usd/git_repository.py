@@ -354,7 +354,7 @@ class USDGitRepository:
             return None
 
     @staticmethod
-    def git_dsc_commit_tag(version):
+    def git_dep14_tag(version):
         """Munge a version string according to taken from
         http://dep.debian.net/deps/dep14/
         """
@@ -370,27 +370,27 @@ class USDGitRepository:
 
     @staticmethod
     def import_tag(version):
-        return 'import/%s' % USDGitRepository.git_dsc_commit_tag(version)
+        return 'import/%s' % USDGitRepository.git_dep14_tag(version)
 
     @staticmethod
     def applied_tag(version):
-        return 'applied/%s' % USDGitRepository.git_dsc_commit_tag(version)
+        return 'applied/%s' % USDGitRepository.git_dep14_tag(version)
 
     @staticmethod
     def upload_tag(version):
-        return 'upload/%s' % USDGitRepository.git_dsc_commit_tag(version)
+        return 'upload/%s' % USDGitRepository.git_dep14_tag(version)
 
     @staticmethod
     def upstream_tag(version):
-        return 'upstream/%s' % USDGitRepository.git_dsc_commit_tag(version)
+        return 'upstream/%s' % USDGitRepository.git_dep14_tag(version)
 
     @staticmethod
     def reconstruct_tag(version):
-        return 'reconstruct/%s' % USDGitRepository.git_dsc_commit_tag(version)
+        return 'reconstruct/%s' % USDGitRepository.git_dep14_tag(version)
 
     @staticmethod
     def orphan_tag(version):
-        return 'orphan/%s' % USDGitRepository.git_dsc_commit_tag(version)
+        return 'orphan/%s' % USDGitRepository.git_dep14_tag(version)
 
     def get_import_tag(self, version):
         return self.get_tag_reference(self.import_tag(version))
