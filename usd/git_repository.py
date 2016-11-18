@@ -1044,17 +1044,22 @@ class USDGitRepository:
         else:
             # Get parent from publishing history (which is the last
             # published version in the corresponding series)
-            if unapplied_tip_head is None:
-                unapplied_parent_head = self.get_head_by_name(spi.parent_head_name)
-                if unapplied_parent_head is not None:
+            try:
+                unapplied_publish_parent_commit = str(unapplied_tip_head.peel().id)
+            except AttributeError:
+                try:
+                    unapplied_publish_parent_head = self.get_head_by_name(spi.parent_head_name)
+                    unapplied_publish_parent_commit = str(unapplied_publish_parent_head.peel().id)
+                except AttributeError:
+                    pass
+            finally:
+                try:
+                    unapplied_publish_parent_tag = self.nearest_import_tag(unapplied_publish_parent_commit)
                     logging.info('Publishing parent (tag) is %s',
-                        self.nearest_import_tag(str(unapplied_parent_head.peel().id))
-                        )
-                    unapplied_publish_parent_commit = str(unapplied_parent_head.peel().id)
-            else:
-                logging.info('Publishing parent (tag) is %s',
-                    self.nearest_import_tag(str(unapplied_tip_head.peel().id)))
-                unapplied_publish_parent_commit = str(tip_head.peel().id)
+                        self.tag_to_pretty_name(unapplied_publish_parent_tag)
+                                )
+                except AttributeError:
+                    pass
 
             if self.version_compare(str(spi.version), unapplied_tip_version) <= 0:
                 logging.warn('Version to import (%s) is not after %s tip (%s)',
