@@ -362,10 +362,11 @@ class USDGitRepository:
         version = version.replace('~', '_')
         version = version.replace(':', '%')
         version = version.replace('..', '.#.')
-        if version.startswith('.'):
-            version = '#' + version
         if version.endswith('.'):
             version = version + '#'
+        if version.endswith('.lock'):
+            pre, _, _ = version.partition('.lock')
+            version = pre + '.#lock'
         return version
 
     @staticmethod
