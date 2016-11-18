@@ -881,6 +881,92 @@ class USDGitRepository:
             pass
         self.parent_overrides = parent_overrides
 
+    def override_parents(self, spi):
+        unapplied_publish_parent_commit = None
+        unapplied_changelog_parent_commit = None
+
+        unapplied_publish_parent_tag = self.get_import_tag(
+             self.parent_overrides[spi.version]['publish_parent']
+                                                          )
+        if unapplied_publish_parent_tag is not None:
+            # sanity check that version from d/changelog of the
+            # tagged commit matches ours
+            parent_publish_version, _ = \
+                self.get_changelog_versions_from_treeish(
+                    str(unapplied_publish_parent_tag.peel().id),
+                                                        )
+            if parent_publish_version != self.parent_overrides[spi.version]['publish_parent']:
+                logging.error('Found a tag corresponding to '
+                              'publish parent override '
+                              'version %s, but d/changelog '
+                              'version (%s) differs. Will '
+                              'orphan commit.' % (
+                              self.parent_overrides[spi.version]['publish_parent'],
+                              parent_publish_version
+                              )
+                             )
+            else:
+                unapplied_publish_parent_commit = str(unapplied_publish_parent_tag.peel().id)
+                logging.info('Overriding publish parent (tag) to %s',
+                             unapplied_publish_parent_tag.name
+                            )
+        else:
+            if self.parent_overrides[spi.version]['publish_parent'] == '-':
+                logging.info('Not setting publish parent as '
+                             'specified in override file.'
+                            )
+            else:
+                logging.error('Specified publish parent override '
+                              '(%s) for version (%s) not found in tags. '
+                              'Unable to proceed.' % (
+                               self.parent_overrides[spi.version]['publish_parent'],
+                               spi.version
+                               )
+                              )
+                sys.exit(1)
+
+        unapplied_changelog_parent_tag = self.get_import_tag(
+            self.parent_overrides[spi.version]['changelog_parent']
+                                                            )
+        if unapplied_changelog_parent_tag is not None:
+            # sanity check that version from d/changelog of the
+            # tagged commit matches ours
+            parent_changelog_version, _ = \
+                self.get_changelog_versions_from_treeish(
+                    str(unapplied_changelog_parent_tag.peel().id),
+                                                        )
+            if parent_changelog_version != self.parent_overrides[spi.version]['changelog_parent']:
+                logging.error('Found a tag corresponding to '
+                              'changelog parent override '
+                              'version %s, but d/changelog '
+                              'version (%s) differs. Will '
+                              'orphan commit.' % (
+                              self.parent_overrides[spi.version]['changelog_parent'],
+                              parent_changelog_version
+                              )
+                             )
+            else:
+                unapplied_changelog_parent_commit = str(unapplied_changelog_parent_tag.peel().id)
+                logging.info('Overriding changelog parent (tag) to %s',
+                             unapplied_changelog_parent_tag.name
+                            )
+        else:
+            if self.parent_overrides[spi.version]['changelog_parent'] == '-':
+                logging.info('Not setting changelog parent as '
+                             'specified in override file.'
+                            )
+            else:
+                logging.error('Specified changelog parent override '
+                              '(%s) for version (%s) not found in tags. '
+                              'Unable to proceed.' % (
+                               self.parent_overrides[spi.version]['changelog_parent'],
+                               spi.version
+                               )
+                              )
+                sys.exit(1)
+        return (unapplied_publish_parent_commit,
+                unapplied_changelog_parent_commit)
+
     # imports a package based upon source package information
     def import_spi(self, spi):
         """Imports a source package from Launchpad into the git
@@ -954,85 +1040,8 @@ class USDGitRepository:
                          spi.version
                         )
 
-            unapplied_publish_parent_tag = self.get_import_tag(
-                 self.parent_overrides[spi.version]['publish_parent']
-                                                              )
-            if unapplied_publish_parent_tag is not None:
-                # sanity check that version from d/changelog of the
-                # tagged commit matches ours
-                parent_publish_version, _ = \
-                    self.get_changelog_versions_from_treeish(
-                        str(unapplied_publish_parent_tag.peel().id),
-                                                            )
-                if parent_publish_version != self.parent_overrides[spi.version]['publish_parent']:
-                    logging.error('Found a tag corresponding to '
-                                  'publish parent override '
-                                  'version %s, but d/changelog '
-                                  'version (%s) differs. Will '
-                                  'orphan commit.' % (
-                                  self.parent_overrides[spi.version]['publish_parent'],
-                                  parent_publish_version
-                                  )
-                                 )
-                else:
-                    unapplied_publish_parent_commit = str(unapplied_publish_parent_tag.peel().id)
-                    logging.info('Overriding publish parent (tag) to %s',
-                                 unapplied_publish_parent_tag.name
-                                )
-            else:
-                if self.parent_overrides[spi.version]['publish_parent'] == '-':
-                    logging.info('Not setting publish parent as '
-                                 'specified in override file.'
-                                )
-                else:
-                    logging.error('Specified publish parent override '
-                                  '(%s) for version (%s) not found in tags. '
-                                  'Unable to proceed.' % (
-                                   self.parent_overrides[spi.version]['publish_parent'],
-                                   spi.version
-                                   )
-                                  )
-                    sys.exit(1)
-
-            unapplied_changelog_parent_tag = self.get_import_tag(
-                self.parent_overrides[spi.version]['changelog_parent']
-                                                                )
-            if unapplied_changelog_parent_tag is not None:
-                # sanity check that version from d/changelog of the
-                # tagged commit matches ours
-                parent_changelog_version, _ = \
-                    self.get_changelog_versions_from_treeish(
-                        str(unapplied_changelog_parent_tag.peel().id),
-                                                            )
-                if parent_changelog_version != self.parent_overrides[spi.version]['changelog_parent']:
-                    logging.error('Found a tag corresponding to '
-                                  'changelog parent override '
-                                  'version %s, but d/changelog '
-                                  'version (%s) differs. Will '
-                                  'orphan commit.' % (
-                                  self.parent_overrides[spi.version]['changelog_parent'],
-                                  parent_changelog_version
-                                  )
-                                 )
-                else:
-                    unapplied_changelog_parent_commit = str(unapplied_changelog_parent_tag.peel().id)
-                    logging.info('Overriding changelog parent (tag) to %s',
-                                 unapplied_changelog_parent_tag.name
-                                )
-            else:
-                if self.parent_overrides[spi.version]['changelog_parent'] == '-':
-                    logging.info('Not setting changelog parent as '
-                                 'specified in override file.'
-                                )
-                else:
-                    logging.error('Specified changelog parent override '
-                                  '(%s) for version (%s) not found in tags. '
-                                  'Unable to proceed.' % (
-                                   self.parent_overrides[spi.version]['changelog_parent'],
-                                   spi.version
-                                   )
-                                  )
-                    sys.exit(1)
+            (unapplied_publish_parent_commit,
+             unapplied_changelog_parent_commit) = self.override_parents(spi)
         else:
             # Get parent from publishing history (which is the last
             # published version in the corresponding series)
