@@ -13,7 +13,6 @@ LP_USER_NONE = 'NONE'
 class USDClone:
     def __init__(self):
         self.lpusi = 'usd-import-team'
-        self.lpusd = 'ubuntu-server-dev'
 
     def parse_args(self, subparsers=None, base_subparser=None):
         kwargs = dict(
@@ -163,7 +162,6 @@ Example:
 
         remotes = [
             (self.proto, self.lpusi, 'importer'),
-            (usd_proto, self.lpusd, 'lpusd')
                   ]
         if self.lp_user != LP_USER_NONE:
             remotes += [('ssh', self.lp_user, self.lp_user)]
