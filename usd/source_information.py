@@ -87,15 +87,16 @@ class USDSourcePackageInformation:
     def pocket(self):
         return self._spphr.pocket
 
-    @property
-    def head_name(self):
+    def _head_name(self, prefix):
         if self._spphr.pocket.lower() == 'release':
-            head_name = 'importer/%s/%s' % (
+            head_name = '%s/%s/%s' % (
+            prefix,
             self.distribution.name.lower(),
             self.series.name.lower(),
             )
         else:
-            head_name = 'importer/%s/%s-%s' % (
+            head_name = '%s/%s/%s-%s' % (
+            prefix,
             self.distribution.name.lower(),
             self.series.name.lower(),
             self.pocket.lower()
@@ -103,22 +104,39 @@ class USDSourcePackageInformation:
         return head_name
 
     @property
-    def parent_head_name(self):
+    def head_name(self):
+        return self._head_name('importer')
+
+    @property
+    def applied_head_name(self):
+        return self._head_name('importer/applied')
+
+    def _parent_head_name(self, prefix):
         if self.parent_series == None:
             return None
         if self.pocket.lower() == 'release':
             # release pockets descend from prior series
-            head_name = 'importer/%s/%s' % (
+            head_name = '%s/%s/%s' % (
+            prefix,
             self.distribution.name.lower(),
             self.parent_series.name.lower()
             )
         else:
             # non-release pockets descend from release
-            head_name = 'importer/%s/%s' % (
+            head_name = '%s/%s/%s' % (
+            prefix,
             self.distribution.name.lower(),
             self.series.name.lower()
             )
         return head_name
+
+    @property
+    def parent_head_name(self):
+        return self._parent_head_name('importer')
+
+    @property
+    def applied_parent_head_name(self):
+        return self._parent_head_name('importer/applied')
 
     @property
     def dsc(self):

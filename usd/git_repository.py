@@ -588,7 +588,7 @@ class USDGitRepository:
             changelog_entry_found = True
         return changelog_entry
 
-    def commit_unapplied_patches_import(self, spi, tree_hash, publish_parent_commit, changelog_parent_commit, upload_parent_commit):
+    def _commit_import(self, spi, tree_hash, publish_parent_commit, changelog_parent_commit, upload_parent_commit, unapplied_parent_commit):
         """Commit a tree object into the repository with the specified
         parents
 
@@ -603,33 +603,45 @@ class USDGitRepository:
         publish_parent_commit = SHA1 of publishing parent
         changelog_parent_commit = SHA1 of changelog parent
         upload_parent_commit = SHA1 of upload parent
+        unapplied_parent_commit = SHA1 of unapplied-patches import parent
         """
         tag = None
 
+        if unapplied_parent_commit:
+            import_type = 'patches-applied'
+            target_head_name = spi.applied_head_name
+            if self.get_applied_tag(spi.version) is None:
+                # Not imported before
+                tag = self.applied_tag(spi.version)
+        else:
+            import_type = 'patches-unapplied'
+            target_head_name = spi.head_name
+            if self.get_import_tag(spi.version) is None:
+                # Not imported before
+                tag = self.import_tag(spi.version)
+
         # Do not show importer/ namespace to user
-        _, _, pretty_head_name = spi.head_name.partition('importer/')
+        _, _, pretty_head_name = target_head_name.partition('importer/')
 
         changelog_entry = self.get_changelog_for_commit(
                               tree_hash,
                               publish_parent_commit,
                               changelog_parent_commit
                                                        )
-        msg = (b'Import version %b to %b\n\nImported using usd-importer.' %
-               (spi.version.encode(), pretty_head_name.encode())
+        msg = (b'Import %s version %b to %b\n\nImported using usd-importer.' %
+               (import_type.encode(), spi.version.encode(), pretty_head_name.encode())
               )
         commit_tree = ['git', 'commit-tree', tree_hash]
 
         if publish_parent_commit is None and \
             changelog_parent_commit is None and \
             upload_parent_commit is None and \
-            spi.head_name in self._local_repo.listall_branches():
+            unapplied_parent_commit is None and \
+            target_head_name in self._local_repo.listall_branches():
             # No parents and not creating a new branch
             tag = self.orphan_tag(spi.version)
         else:
             msg += b'\n'
-            if self.get_import_tag(spi.version) is None:
-                # Not imported before
-                tag = self.import_tag(spi.version)
 
         if publish_parent_commit is not None:
             commit_tree += ['-p', publish_parent_commit]
@@ -640,6 +652,9 @@ class USDGitRepository:
         if upload_parent_commit is not None:
             commit_tree += ['-p', upload_parent_commit]
             msg += b'\nUpload parent: %b' % upload_parent_commit.encode()
+        if unapplied_parent_commit is not None:
+            commit_tree += ['-p', unapplied_parent_commit]
+            msg += b'\nUnapplied parent: %b' % unapplied_parent_commit.encode()
 
         msg += b'%b' % changelog_entry
 
@@ -652,10 +667,11 @@ class USDGitRepository:
             cp = run(commit_tree, env=commit_env)
 
         commit_hash = decode_binary(cp.stdout).strip()
-        self.update_head_to_commit(spi.head_name, commit_hash)
 
-        logging.info('Committed import of %s as %s in %s',
-                     spi.version, commit_hash, pretty_head_name
+        self.update_head_to_commit(target_head_name, commit_hash)
+
+        logging.info('Committed %s import of %s as %s in %s',
+                     import_type, spi.version, commit_hash, pretty_head_name
                     )
 
         if tag is not None:
@@ -665,6 +681,29 @@ class USDGitRepository:
                           tag, commit_hash
                          ]
                         )
+
+    def commit_unapplied_patches_import(self, spi, import_tree_hash, publish_parent_commit, changelog_parent_commit, upload_parent_commit):
+        self._commit_import(
+            spi,
+            import_tree_hash,
+            publish_parent_commit,
+            changelog_parent_commit,
+            upload_parent_commit,
+            # unapplied trees do not have a distinct unapplied parent
+            None
+                          )
+
+    def commit_applied_patches_import(self, spi, import_tree_hash, publish_parent_commit, changelog_parent_commit, unapplied_parent_commit):
+        self._commit_import(
+           spi,
+           import_tree_hash,
+           publish_parent_commit,
+           changelog_parent_commit,
+           # uploads will be unapplied trees currently, so applied trees
+           # can not have them as direct parents
+           None,
+           unapplied_parent_commit
+                           )
 
     @staticmethod
     def version_compare(a, b):
@@ -817,19 +856,85 @@ class USDGitRepository:
             logging.exception('No source extracted?')
             raise SourceExtractionException
 
-        if os.path.isdir(os.path.join(extracted_dir, '.pc')):
-            shutil.rmtree(os.path.join(extracted_dir, '.pc'))
-
-        os.chdir(oldcwd)
-
         self.git_run(['--work-tree', extracted_dir, 'add', '-f', '-A'])
         cp = self.git_run(['--work-tree', extracted_dir, 'write-tree'])
         import_tree_hash = decode_binary(cp.stdout).strip()
 
+        os.chdir(oldcwd)
         shutil.rmtree(extract_dir)
         self.clean_repository_state()
 
         return import_tree_hash
+
+    def import_patches_applied_tree(self, spi):
+        """Imports the patches-applied source package and writes the
+        corresponding working tree for a given srcpkg, patch by patch
+
+        Arguments:
+        spi - A USDSourcePackageInformation instance
+        """
+        oldcwd = os.getcwd()
+
+        extract_dir = tempfile.mkdtemp()
+        os.chdir(extract_dir)
+
+        run(['dpkg-source', '-x',
+             '--skip-patches',
+             os.path.join(oldcwd, spi.dsc_pathname)
+            ]
+           )
+
+        extracted_dir = None
+        for path in os.listdir(extract_dir):
+            if os.path.isdir(path):
+                extracted_dir = os.path.join(extract_dir, path)
+                break
+        if extracted_dir is None:
+            logging.exception('No source extracted?')
+            raise SourceExtractionException
+
+        if os.path.isdir(os.path.join(extracted_dir, '.pc')):
+            self.git_run(['--work-tree', extracted_dir, 'add', '-f', '-A'])
+            self.git_run(['--work-tree', extracted_dir, 'rm', '.pc'])
+            cp = self.git_run(['--work-tree', extracted_dir, 'write-tree'])
+            import_tree_hash = decode_binary(cp.stdout).strip()
+            yield (import_tree_hash, None, 'Remove .pc directory from source package')
+
+        try:
+            while True:
+                try:
+                    os.chdir(extracted_dir)
+                    run(['quilt', 'push'])
+                    cp = run(['quilt', 'top'])
+                    patch_name = decode_binary(cp.stdout).strip()
+                    cp = run(['quilt', 'header'])
+                    header = decode_binary(cp.stdout).strip()
+                    patch_desc = None
+                    for regex in (r'Subject:\s*(.*?)$',
+                                  r'Description:\s*(.*?)$'
+                                 ):
+                        try:
+                            m = re.search(regex, header, re.MULTILINE)
+                            patch_desc = m.group(1)
+                        except AttributeError:
+                            pass
+                    if patch_desc is None:
+                        logging.error('Unable to find Subject or Description in %s' % header)
+                    self.git_run(['--work-tree', extracted_dir, 'add', '-f', '-A'])
+                    self.git_run(['--work-tree', extracted_dir, 'reset', 'HEAD', '--', '.pc'])
+                    cp = self.git_run(['--work-tree', extracted_dir, 'write-tree'])
+                    import_tree_hash = decode_binary(cp.stdout).strip()
+
+                    yield (import_tree_hash, patch_name, patch_desc)
+                except CalledProcessError as e:
+                    # quilt returns 2 when done pushing
+                    if e.returncode != 2:
+                        raise
+                    raise StopIteration
+        finally:
+            os.chdir(oldcwd)
+            shutil.rmtree(extract_dir)
+            self.clean_repository_state()
 
     def parse_parentfile(self, pkgname):
         """Extract parent overrides from a file
@@ -883,10 +988,15 @@ class USDGitRepository:
     def override_parents(self, spi):
         unapplied_publish_parent_commit = None
         unapplied_changelog_parent_commit = None
+        applied_publish_parent_commit = None
+        applied_changelog_parent_commit = None
 
         unapplied_publish_parent_tag = self.get_import_tag(
              self.parent_overrides[spi.version]['publish_parent']
                                                           )
+        applied_publish_parent_tag = self.get_applied_tag(
+            self.parent_overrides[spi.version]['publish_parent']
+                                                        )
         if unapplied_publish_parent_tag is not None:
             # sanity check that version from d/changelog of the
             # tagged commit matches ours
@@ -906,6 +1016,8 @@ class USDGitRepository:
                              )
             else:
                 unapplied_publish_parent_commit = str(unapplied_publish_parent_tag.peel().id)
+                if applied_publish_parent_tag is not None:
+                    applied_publish_parent_commit = str(applied_publish_parent_tag.peel().id)
                 logging.info('Overriding publish parent (tag) to %s',
                              self.tag_to_pretty_name(unapplied_publish_parent_tag)
                             )
@@ -927,6 +1039,9 @@ class USDGitRepository:
         unapplied_changelog_parent_tag = self.get_import_tag(
             self.parent_overrides[spi.version]['changelog_parent']
                                                             )
+        applied_changelog_parent_tag = self.get_applied_tag(
+            self.parent_overrides[spi.version]['changelog_parent']
+                                                          )
         if unapplied_changelog_parent_tag is not None:
             # sanity check that version from d/changelog of the
             # tagged commit matches ours
@@ -946,6 +1061,8 @@ class USDGitRepository:
                              )
             else:
                 unapplied_changelog_parent_commit = str(unapplied_changelog_parent_tag.peel().id)
+                if applied_changelog_parent_tag is not None:
+                    applied_changelog_parent_commit = str(applied_changelog_parent_tag.peel().id)
                 logging.info('Overriding changelog parent (tag) to %s',
                              self.tag_to_pretty_name(unapplied_changelog_parent_tag)
                             )
@@ -964,7 +1081,9 @@ class USDGitRepository:
                               )
                 sys.exit(1)
         return (unapplied_publish_parent_commit,
-                unapplied_changelog_parent_commit)
+                unapplied_changelog_parent_commit,
+                applied_publish_parent_commit,
+                applied_changelog_parent_commit)
 
     # imports a package based upon source package information
     def import_spi(self, spi):
@@ -978,6 +1097,7 @@ class USDGitRepository:
 
         print('Importing %s to %s' % (spi.version, pretty_head_name))
         unapplied_tip_head = self.get_head_by_name(spi.head_name)
+        applied_tip_head = self.get_head_by_name(spi.applied_head_name)
 
         spi.pull()
 
@@ -1033,6 +1153,9 @@ class USDGitRepository:
         unapplied_publish_parent_commit = None
         unapplied_changelog_parent_commit = None
         upload_parent_commit = None
+        applied_publish_parent_commit = None
+        applied_changelog_parent_commit = None
+        unapplied_parent_commit = None
 
         if spi.version in self.parent_overrides:
             logging.info('%s is specified in the parent override file.' %
@@ -1040,7 +1163,9 @@ class USDGitRepository:
                         )
 
             (unapplied_publish_parent_commit,
-             unapplied_changelog_parent_commit) = self.override_parents(spi)
+             unapplied_changelog_parent_commit,
+             applied_publish_parent_commit,
+             applied_changelog_parent_commit) = self.override_parents(spi)
         else:
             # Get parent from publishing history (which is the last
             # published version in the corresponding series)
@@ -1061,6 +1186,15 @@ class USDGitRepository:
                 except AttributeError:
                     pass
 
+            try:
+                applied_publish_parent_commit = str(applied_tip_head.peel().id)
+            except AttributeError:
+                try:
+                    applied_publish_parent_head = self.get_head_by_name(spi.applied_parent_head_name)
+                    applied_publish_parent_head_commit = str(applied_publish_parent_head.peel().id)
+                except AttributeError:
+                    pass
+
             if self.version_compare(str(spi.version), unapplied_tip_version) <= 0:
                 logging.warn('Version to import (%s) is not after %s tip (%s)',
                              spi.version, pretty_head_name, unapplied_tip_version
@@ -1069,6 +1203,7 @@ class USDGitRepository:
             # Walk changelog backwards until we find an imported version
             for version in import_tree_versions:
                 unapplied_changelog_parent_tag = self.get_import_tag(version)
+                applied_changelog_parent_tag = self.get_applied_tag(version)
                 if unapplied_changelog_parent_tag is not None:
                     # sanity check that version from d/changelog of the
                     # tagged parent matches ours
@@ -1092,6 +1227,8 @@ class USDGitRepository:
                                      )
                     else:
                         unapplied_changelog_parent_commit = str(unapplied_changelog_parent_tag.peel().id)
+                        if applied_changelog_parent_tag:
+                            applied_changelog_parent_commit = str(applied_changelog_parent_tag.peel().id)
                         logging.info('Changelog parent (tag) is %s',
                             self.tag_to_pretty_name(unapplied_changelog_parent_tag)
                                     )
@@ -1102,6 +1239,8 @@ class USDGitRepository:
         # syncs.
         if self.treeishs_identical(unapplied_publish_parent_commit, unapplied_changelog_parent_commit):
             unapplied_changelog_parent_commit = None
+        if self.treeishs_identical(applied_publish_parent_commit, applied_changelog_parent_commit):
+            applied_changelog_parent_commit = None
 
         # check if the version to import has already been uploaded to
         # this head -- we leverage the above code to perform a 'dry-run'
@@ -1151,3 +1290,43 @@ class USDGitRepository:
             unapplied_changelog_parent_commit,
             upload_parent_commit,
                                             )
+
+        # Could also obtain this from the above
+        unapplied_parent_commit = str(self.get_import_tag(spi.version).peel().id)
+        # Assume no patches to apply
+        applied_import_tree_hash = unapplied_import_tree_hash
+        for (applied_import_tree_hash, patch_name, patch_desc) in self.import_patches_applied_tree(spi):
+            # special case for .pc removal
+            if patch_name is None:
+                msg = b'%b.' % (patch_desc.encode())
+            else:
+                if patch_desc is None:
+                    patch_desc = '%s\n\nNo DEP3 Subject or Description header found' % patch_name
+                msg = b'%b\n\nGbp-Pq: %b.' % (patch_desc.encode(), patch_name.encode())
+            commit_tree = ['git', 'commit-tree', applied_import_tree_hash,
+                           '-p', unapplied_parent_commit
+                          ]
+
+            commit_env = copy.copy(self._env)
+            commit_env.update(
+                self.get_commit_environment(applied_import_tree_hash, spi)
+                             )
+            with tempfile.NamedTemporaryFile() as fp:
+                fp.write(msg)
+                fp.flush()
+                commit_tree += ['-F', fp.name]
+                cp = run(commit_tree, env=commit_env)
+
+            unapplied_parent_commit = decode_binary(cp.stdout).strip()
+
+            logging.info('Committed patch-application of %s as %s',
+                         patch_name, unapplied_parent_commit
+                        )
+
+        self.commit_applied_patches_import(
+            spi,
+            applied_import_tree_hash,
+            applied_publish_parent_commit,
+            applied_changelog_parent_commit,
+            unapplied_parent_commit
+                                          )
