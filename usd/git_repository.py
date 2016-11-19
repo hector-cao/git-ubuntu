@@ -70,7 +70,7 @@ class USDGitRepository:
     by the importer).
     """
 
-    def __init__(self, local_dir, parent_overrides_filename=None):
+    def __init__(self, local_dir, fetch_proto, parent_overrides_filename=None):
         if local_dir is None:
             self._local_dir = tempfile.mkdtemp()
         else:
@@ -96,6 +96,7 @@ class USDGitRepository:
 
         self.parent_overrides = None
         self.parentfile = parent_overrides_filename
+        self.fetch_proto = fetch_proto
 
     def create_orphan_branch(self, branch_name, msg):
         if self.get_head_by_name(branch_name) is None:
@@ -162,7 +163,7 @@ class USDGitRepository:
         remote_url = ('git.launchpad.net/~%s/ubuntu/+source/%s' %
                       (repo_owner, pkgname)
                      )
-        fetch_url = 'git://%s' % remote_url
+        fetch_url = '%s://%s' % (self.fetch_proto, remote_url)
         push_url = 'ssh://%s@%s' % (lp_user, remote_url)
         logging.info('Fetching %s into %s at %s' %
                      (fetch_url,
@@ -197,7 +198,9 @@ class USDGitRepository:
                          ]
                         )
         try:
-            self.local_repo.remotes[remote_name].fetch()
+            # Does not seem to be working with https
+            # self.local_repo.remotes[remote_name].fetch()
+            self.git_run(['fetch', remote_name])
         except:
             logging.info('No objects found in remote %s', remote_url)
 

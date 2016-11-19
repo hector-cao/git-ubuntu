@@ -55,6 +55,13 @@ def main():
                                          'attempt. Default is exponential backoff.',
                                     default=argparse.SUPPRESS
                                    )
+        known_protos = ['git', 'http', 'https']
+        base_subparser.add_argument('--proto',
+                                    metavar='[%s]' % '|'.join(known_protos),
+                                    choices=known_protos,
+                                    help='Specify protocol to use for fetch. Default: %(default)s',
+                                    default='git'
+                                   )
 
         width, _ = shutil.get_terminal_size()
         subhelp_width = width - 30

@@ -106,6 +106,7 @@ class USDImport:
         print('Ubuntu Server Team importer v%s' % VERSION)
 
         local_repo = USDGitRepository(directory,
+                                      args.proto,
                                       os.path.abspath(args.parentfile)
                                      )
         local_repo.ensure_importer_branches_exist()

@@ -45,13 +45,6 @@ Example:
                             default=None,
                             nargs='?'
                            )
-        known_protos = ['git', 'http', 'https']
-        parser.add_argument('--proto',
-                            metavar='[%s]' % '|'.join(known_protos),
-                            choices=known_protos,
-                            help='Specify protocol to use. Default: %(default)s',
-                            default='git'
-                           )
         parser.add_argument('--no-launchpad-user', action='store_true',
                             help='Do not prompt for launchpad user'
                            )
@@ -135,7 +128,6 @@ Example:
 
     def main(self, args):
         self.package = args.package
-        self.proto = args.proto
         if args.no_launchpad_user:
             self.lp_user = LP_USER_NONE
         else:
@@ -150,7 +142,7 @@ Example:
             logging.error('directory %s exists' % self.directory)
             sys.exit(1)
 
-        self.local_repo = USDGitRepository(self.directory)
+        self.local_repo = USDGitRepository(self.directory, args.proto)
 
         self.lp_user = self.find_lp_user(self.lp_user)
         if self.lp_user is None:
