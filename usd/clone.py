@@ -160,31 +160,26 @@ Example:
         if self.lp_user == LP_USER_NONE:
             usd_proto = self.proto
 
-        remotes = [
-            (self.proto, self.lpusi, 'importer'),
-                  ]
+        self.local_repo.add_and_fetch_lpusip(self.package, self.lp_user)
         if self.lp_user != LP_USER_NONE:
-            remotes += [('ssh', self.lp_user, self.lp_user)]
+            self.local_repo.add_and_fetch_remote(self.package,
+                                                 self.lp_user,
+                                                 'lpmep',
+                                                 self.lp_user
+                                                )
 
-        for proto, user, namespace in remotes:
-            url = self.render_url(proto, user)
-            if not url:
-                logging.error('Failed to render url for %s %s %s %s' %
-                              (proto, self.package, user, self.lp_user)
-                             )
-                sys.exit(1)
-
-            self.local_repo.add_and_fetch_remote(url, namespace)
-            logging.debug("added remote %s -> %s" % (namespace, url))
+            logging.debug("added remote 'lpmep' -> %s",
+                          self.local_repo.remotes['lpmep'].url
+                         )
 
         try:
             self.local_repo.create_tracking_branch('ubuntu/devel',
-                                                   'importer/ubuntu/devel'
+                                                   'lpusip/ubuntu/devel'
                                                   )
             self.local_repo.checkout_commitish('ubuntu/devel')
         except:
             logging.error('Unable to checkout ubuntu/devel, does '
-                          'importer/ubuntu/devel exist?'
+                          'lpusip/ubuntu/devel exist?'
                          )
 
         if os.path.isfile(os.path.join(self.directory,

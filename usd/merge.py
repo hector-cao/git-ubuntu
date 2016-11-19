@@ -138,7 +138,7 @@ class USDMerge:
         old_head_version, _ = self.local_repo.get_changelog_versions_from_treeish(
                                   self.commitish
                                                                       )
-        self.git_tag(self.local_repo.reconstruct_tag(old_head_version),
+        self.git_tag('reconstruct/%s' % self.local_repo.git_dep14_tag(old_head_version),
                      str(self.local_repo.get_commitish('HEAD').id)
                     )
 

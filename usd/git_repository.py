@@ -60,8 +60,8 @@ class ChangelogField(Enum):
 class USDGitRepository:
     """A class for interacting with an importer git repository
 
-    This class attempts to put all branch objects it manipulates in an
-    'importer/' namespace. It also uses tags in one of three namespaces:
+    This class attempts to put all objects it manipulates in an
+    'lpusip/' namespace. It also uses tags in one of three namespaces:
     'import/' for successfully imported published versions (these are
     created by the importer); 'upload/' for uploaded version by Ubuntu
     developers (these are understood by the importer and are aliased by
@@ -104,13 +104,13 @@ class USDGitRepository:
             self.git_run(['checkout', '--orphan', 'master'])
 
     def ensure_importer_branches_exist(self):
-        self.create_orphan_branch('importer/importer/ubuntu/dsc', 'Initial DSC branch.')
-        self.create_orphan_branch('importer/importer/debian/dsc', 'Initial DSC branch.')
+        self.create_orphan_branch('lpusip/importer/ubuntu/dsc', 'Initial DSC branch.')
+        self.create_orphan_branch('lpusip/importer/debian/dsc', 'Initial DSC branch.')
         self.create_orphan_branch('do-not-push', 'Initial upstream branch.')
-        self.create_orphan_branch('importer/importer/ubuntu/pristine-tar',
+        self.create_orphan_branch('lpusip/importer/ubuntu/pristine-tar',
                                   'Initial Ubuntu pristine-tar branch.'
                                  )
-        self.create_orphan_branch('importer/importer/debian/pristine-tar',
+        self.create_orphan_branch('lpusip/importer/debian/pristine-tar',
                                   'Initial Debian pristine-tar branch.'
                                  )
 
@@ -158,10 +158,15 @@ class USDGitRepository:
                                      )
                     sys.exit(1)
 
-    def add_and_fetch_remote(self, remote_url, remote_namespace):
+    def add_and_fetch_remote(self, pkgname, repo_owner, remote_name, lp_user):
+        remote_url = ('git.launchpad.net/~%s/ubuntu/+source/%s' %
+                      (repo_owner, pkgname)
+                     )
+        fetch_url = 'git://%s' % remote_url
+        push_url = 'ssh://%s@%s' % (lp_user, remote_url)
         logging.info('Fetching %s into %s at %s' %
-                     (remote_url,
-                      remote_namespace,
+                     (fetch_url,
+                      remote_name,
                       self._local_dir
                      )
                     )
@@ -174,22 +179,45 @@ class USDGitRepository:
         # https://github.com/libgit2/pygit2/issues/671
         remote_exists = False
         for remote in self.local_repo.remotes:
-            if remote.name == remote_namespace:
+            if remote.name == remote_name:
                 remote_exists = True
                 break
         if not remote_exists:
-            self.local_repo.remotes.create(remote_namespace,
-                                           remote_url,
-                                           '+refs/heads/*:refs/heads/%s/*' % remote_namespace
+            self.local_repo.remotes.create(remote_name,
+                                           fetch_url,
+                                           '+refs/heads/*:refs/heads/%s/*' % remote_name
                                           )
             # grab unreachable tags (orphans)
-            self.local_repo.remotes.add_fetch(remote_namespace,
-               '+refs/tags/*:refs/tags/*'
+            self.local_repo.remotes.add_fetch(remote_name,
+               '+refs/tags/*:refs/tags/%s/*' % remote_name
                                              )
+            self.git_run(['config',
+                          'remote.%s.tagOpt' % remote_name,
+                          '--no-tags'
+                         ]
+                        )
         try:
-            self.local_repo.remotes[remote_namespace].fetch()
+            self.local_repo.remotes[remote_name].fetch()
         except:
-            logging.warning('No objects found in remote %s', remote_url)
+            logging.info('No objects found in remote %s', remote_url)
+
+        self.local_repo.remotes.set_push_url(remote_name,
+                                             push_url
+                                            )
+        # Namespace changes back:
+        # remote_name/ (local)
+        # '' (Launchpad)
+        self.local_repo.remotes.add_push(remote_name,
+            'refs/heads/%s/*:refs/heads/*'
+        )
+        self.local_repo.remotes.add_push(remote_name,
+            'refs/tags/%s/*:refs/tags/*' % remote_name
+        )
+
+        self.remote_name = remote_name
+
+    def add_and_fetch_lpusip(self, pkgname, lp_user):
+        self.add_and_fetch_remote(pkgname, 'usd-import-team', 'lpusip', lp_user)
 
     @property
     def local_dir(self):
@@ -205,6 +233,10 @@ class USDGitRepository:
     def local_repo(self):
         """Reference to pygit2 Repository object"""
         return self._local_repo
+
+    @property
+    def remotes(self):
+        return self._local_repo.remotes
 
     def status(self):
         return self._local_repo.status()
@@ -227,21 +259,8 @@ class USDGitRepository:
     def garbage_collect(self):
         self.git_run(['gc'])
 
-    def push(self, user, remote_url, remote_namespace):
-        push_url = "ssh://%s" % remote_url
-        logging.info('Pushing branches')
-        self.local_repo.remotes.set_push_url(remote_namespace,
-                                             push_url
-                                            )
-        # Namespace changes back:
-        # remote_namespace/ (local)
-        # '' (Launchpad)
-        self.local_repo.remotes.add_push(remote_namespace,
-            'refs/heads/%s/*:refs/heads/*' % remote_namespace
-        )
-        self.local_repo.remotes.add_push(remote_namespace,
-            'refs/tags/*:refs/tags/*'
-        )
+    def push(self, remote_name):
+        logging.info('Pushing branches and tags')
         # libgit2 currently does not support pushing by wildcard
         # https://github.com/libgit2/libgit2/issues/1125
         #self._local_repo.remotes[remote_namespace].push(
@@ -250,6 +269,9 @@ class USDGitRepository:
         #                          )
         #                                               )
         self.git_run(['push', remote_namespace])
+
+    def push_lpusip(self):
+        self.push(user, 'lpusip')
 
     @memoize
     def parse_changelog_field_in_treeish(self, treeish, field):
@@ -330,12 +352,12 @@ class USDGitRepository:
 
     def get_imported_heads_and_versions(self, head_prefix):
         """Extract the last version in debian/changelog of all
-        'importer/debian/*' and 'importer/ubuntu/*' branches.
+        'lpusip/debian/*' and 'lpusip/ubuntu/*' branches.
         """
         versions = dict()
         errors = False
         for head in self._local_repo.listall_branches():
-            prefix = 'importer/%s' % head_prefix
+            prefix = 'lpusip/%s' % head_prefix
             if not head.startswith(prefix):
                 continue
             if 'ubuntu/devel' in head:
@@ -386,40 +408,40 @@ class USDGitRepository:
         return version
 
     @staticmethod
-    def import_tag(version):
-        return 'import/%s' % USDGitRepository.git_dep14_tag(version)
+    def lpusip_import_tag(version):
+        return 'lpusip/import/%s' % USDGitRepository.git_dep14_tag(version)
 
     @staticmethod
-    def applied_tag(version):
-        return 'applied/%s' % USDGitRepository.git_dep14_tag(version)
+    def lpusip_applied_tag(version):
+        return 'lpusip/applied/%s' % USDGitRepository.git_dep14_tag(version)
 
     @staticmethod
-    def upload_tag(version):
-        return 'upload/%s' % USDGitRepository.git_dep14_tag(version)
+    def lpusip_upload_tag(version):
+        return 'lpusip/upload/%s' % USDGitRepository.git_dep14_tag(version)
 
     @staticmethod
-    def upstream_tag(version):
-        return 'upstream/%s' % USDGitRepository.git_dep14_tag(version)
+    def lpusip_upstream_tag(version):
+        return 'lpusip/upstream/%s' % USDGitRepository.git_dep14_tag(version)
 
     @staticmethod
-    def reconstruct_tag(version):
-        return 'reconstruct/%s' % USDGitRepository.git_dep14_tag(version)
+    def lpusip_reconstruct_tag(version):
+        return 'lpusip/reconstruct/%s' % USDGitRepository.git_dep14_tag(version)
 
     @staticmethod
-    def orphan_tag(version):
-        return 'orphan/%s' % USDGitRepository.git_dep14_tag(version)
+    def lpusip_orphan_tag(version):
+        return 'lpusip/orphan/%s' % USDGitRepository.git_dep14_tag(version)
 
     def get_import_tag(self, version):
-        return self.get_tag_reference(self.import_tag(version))
+        return self.get_tag_reference(self.lpusip_import_tag(version))
 
     def get_applied_tag(self, version):
-        return self.get_tag_reference(self.applied_tag(version))
+        return self.get_tag_reference(self.lpusip_applied_tag(version))
 
     def get_upload_tag(self, version):
-        return self.get_tag_reference(self.upload_tag(version))
+        return self.get_tag_reference(self.lpusip_upload_tag(version))
 
     def get_upstream_tag(self, version):
-        return self.get_tag_reference(self.upstream_tag(version))
+        return self.get_tag_reference(self.lpusip_upstream_tag(version))
 
     def nearest_applied_tag(self, commit_hash):
         try:
@@ -427,7 +449,7 @@ class USDGitRepository:
                        self._local_repo.describe(
                            committish=self._local_repo.get(commit_hash),
                            describe_strategy=pygit2.GIT_DESCRIBE_TAGS,
-                           pattern='applied/*',
+                           pattern='lpusip/applied/*',
                            abbreviated_size=0
                                                 )
                                          )
@@ -440,7 +462,7 @@ class USDGitRepository:
                        self._local_repo.describe(
                            committish=self._local_repo.get(commit_hash),
                            describe_strategy=pygit2.GIT_DESCRIBE_TAGS,
-                           pattern='import/*',
+                           pattern='lpusip/import/*',
                            abbreviated_size=0
                                                 )
                                          )
@@ -628,16 +650,16 @@ class USDGitRepository:
             target_head_name = spi.lpusip_applied_head_name
             if self.get_applied_tag(spi.version) is None:
                 # Not imported before
-                tag = self.applied_tag(spi.version)
+                tag = self.lpusip_applied_tag(spi.version)
         else:
             import_type = 'patches-unapplied'
             target_head_name = spi.lpusip_head_name
             if self.get_import_tag(spi.version) is None:
                 # Not imported before
-                tag = self.import_tag(spi.version)
+                tag = self.lpusip_import_tag(spi.version)
 
         # Do not show importer/ namespace to user
-        _, _, pretty_head_name = target_head_name.partition('importer/')
+        _, _, pretty_head_name = target_head_name.partition('lpusip/')
 
         changelog_entry = self.get_changelog_for_commit(
                               tree_hash,
@@ -655,7 +677,7 @@ class USDGitRepository:
             unapplied_parent_commit is None and \
             target_head_name in self._local_repo.listall_branches():
             # No parents and not creating a new branch
-            tag = self.orphan_tag(spi.version)
+            tag = self.lpusip_orphan_tag(spi.version)
         else:
             msg += b'\n'
 
@@ -748,11 +770,11 @@ class USDGitRepository:
 
     @staticmethod
     def dsc_branch_name(spi):
-        return 'importer/importer/%s/dsc' % spi.distribution.name.lower()
+        return 'lpusip/importer/%s/dsc' % spi.distribution.name.lower()
 
     @staticmethod
     def pristine_tar_branch_name(spi):
-        return 'importer/importer/%s/pristine-tar' % spi.distribution.name.lower()
+        return 'lpusip/importer/%s/pristine-tar' % spi.distribution.name.lower()
 
     def import_dsc(self, spi):
         """Imports the dsc file to importer/{debian,ubuntu}/dsc
@@ -827,6 +849,7 @@ class USDGitRepository:
                  '--upstream-branch', 'do-not-push',
                  '--pristine-tar',
                  '--no-interactive',
+                 '--upstream-tag=lpusip/upstream/%(version)s',
                  os.path.join(spi.workdir, orig_tarball)
                 ],
                 env=self._env

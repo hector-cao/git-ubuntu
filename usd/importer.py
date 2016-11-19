@@ -112,9 +112,11 @@ class USDImport:
 
         atexit.register(self.cleanup, no_clean, local_repo.local_dir)
 
-        remote_url = ('git.launchpad.net/~%s/ubuntu/+source/%s' %
-                      (owner, pkgname))
-        local_repo.add_and_fetch_remote('git://%s' % remote_url, 'importer')
+
+        if owner != 'usd-import-team':
+            local_repo.add_and_fetch_remote(pkgname, owner, owner, user)
+        else:
+            local_repo.add_and_fetch_lpusip(pkgname, user)
 
         debian_source_information = USDSourceInformation(
             'debian',
@@ -133,7 +135,7 @@ class USDImport:
 
         debian_head_versions = local_repo.get_imported_heads_and_versions('debian')
         for head_name in sorted(debian_head_versions):
-            _, _, pretty_head_name = head_name.partition('importer/')
+            _, _, pretty_head_name = head_name.partition('lpusip/')
             logging.info('Last imported %s version is %s',
                 pretty_head_name,
                 debian_head_versions[head_name]['version']
@@ -141,7 +143,7 @@ class USDImport:
 
         ubuntu_head_versions = local_repo.get_imported_heads_and_versions('ubuntu')
         for head_name in sorted(ubuntu_head_versions):
-            _, _, pretty_head_name = head_name.partition('importer/')
+            _, _, pretty_head_name = head_name.partition('lpusip/')
             logging.info('Last imported %s version is %s',
                 pretty_head_name,
                 ubuntu_head_versions[head_name]['version']
@@ -180,7 +182,7 @@ class USDImport:
         devel_name = None
         for rel in ubuntu_source_information.series_list:
             for suff in ("-proposed", ""):
-                devel_name = "importer/ubuntu/%s%s" % (rel, suff)
+                devel_name = "lpusip/ubuntu/%s%s" % (rel, suff)
                 p = local_repo.get_head_by_name(devel_name)
                 if p:
                     devel_hash = p.peel().id
@@ -190,12 +192,12 @@ class USDImport:
 
         if devel_hash is None:
             logging.warn("Package '%s' does not appear to have been published "
-                         "in Ubuntu.  No importer/ubuntu/devel branch created.",
+                         "in Ubuntu.  No lpusip/ubuntu/devel branch created.",
                          pkgname)
         else:
-            logging.debug("Setting importer/ubuntu/devel branch to '%s' (%s)",
+            logging.debug("Setting lpusip/ubuntu/devel branch to '%s' (%s)",
                           devel_name, devel_hash)
-            local_repo.update_head_to_commit("importer/ubuntu/devel", devel_hash)
+            local_repo.update_head_to_commit("lpusip/ubuntu/devel", devel_hash)
 
         os.chdir(oldcwd)
 
@@ -204,4 +206,7 @@ class USDImport:
         if no_push:
             print('Not pushing to remote as specified')
         else:
-            local_repo.push(user, '%s@%s' % (user, remote_url), 'importer')
+            if owner != 'usd-import-team':
+                local_repo.push(owner)
+            else:
+                local_repo.push_lpusip()
