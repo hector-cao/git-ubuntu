@@ -1109,7 +1109,7 @@ class USDGitRepository:
         Arguments:
         spi - a SourcePackageInformation instance
         """
-        _, _, pretty_head_name = spi.head_name.partition('importer/')
+        pretty_head_name = spi.pretty_head_name
 
         print('Importing %s to %s' % (spi.version, pretty_head_name))
         unapplied_tip_head = self.get_head_by_name(spi.head_name)

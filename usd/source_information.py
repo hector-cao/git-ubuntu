@@ -87,6 +87,21 @@ class USDSourcePackageInformation:
     def pocket(self):
         return self._spphr.pocket
 
+    @property
+    def pretty_head_name(self):
+        if self._spphr.pocket.lower() == 'release':
+            head_name = '%s/%s' % (
+            self.distribution.name.lower(),
+            self.series.name.lower(),
+            )
+        else:
+            head_name = '%s/%s-%s' % (
+            self.distribution.name.lower(),
+            self.series.name.lower(),
+            self.pocket.lower()
+            )
+        return head_name
+
     def _head_name(self, prefix):
         if self._spphr.pocket.lower() == 'release':
             head_name = '%s/%s/%s' % (
