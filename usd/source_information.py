@@ -119,12 +119,12 @@ class USDSourcePackageInformation:
         return head_name
 
     @property
-    def head_name(self):
-        return self._head_name('importer')
+    def lpusip_head_name(self):
+        return self._head_name('lpusip')
 
     @property
-    def applied_head_name(self):
-        return self._head_name('importer/applied')
+    def lpusip_applied_head_name(self):
+        return self._head_name('lpusip/applied')
 
     def _parent_head_name(self, prefix):
         if self.parent_series == None:
@@ -146,12 +146,12 @@ class USDSourcePackageInformation:
         return head_name
 
     @property
-    def parent_head_name(self):
-        return self._parent_head_name('importer')
+    def lpusip_parent_head_name(self):
+        return self._parent_head_name('lpusip')
 
     @property
-    def applied_parent_head_name(self):
-        return self._parent_head_name('importer/applied')
+    def lpusip_applied_parent_head_name(self):
+        return self._parent_head_name('lpusip/applied')
 
     @property
     def dsc(self):
@@ -202,9 +202,9 @@ class USDSourceInformation(object):
     @staticmethod
     def _head_version_is_equal(head_versions, spi):
         try:
-            if (head_versions[spi.head_name]['version'] == spi.version and
+            if (head_versions[spi.lpusip_head_name]['version'] == spi.version and
                 (spi.date_published is None or
-                 int(spi.date_published.timestamp()) == head_versions[spi.head_name]['head'].peel().commit_time)
+                 int(spi.date_published.timestamp()) == head_versions[spi.lpusip_head_name]['head'].peel().commit_time)
                 ):
                  return True
             return False

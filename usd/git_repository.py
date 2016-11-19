@@ -625,13 +625,13 @@ class USDGitRepository:
 
         if unapplied_parent_commit:
             import_type = 'patches-applied'
-            target_head_name = spi.applied_head_name
+            target_head_name = spi.lpusip_applied_head_name
             if self.get_applied_tag(spi.version) is None:
                 # Not imported before
                 tag = self.applied_tag(spi.version)
         else:
             import_type = 'patches-unapplied'
-            target_head_name = spi.head_name
+            target_head_name = spi.lpusip_head_name
             if self.get_import_tag(spi.version) is None:
                 # Not imported before
                 tag = self.import_tag(spi.version)
@@ -1112,8 +1112,8 @@ class USDGitRepository:
         pretty_head_name = spi.pretty_head_name
 
         print('Importing %s to %s' % (spi.version, pretty_head_name))
-        unapplied_tip_head = self.get_head_by_name(spi.head_name)
-        applied_tip_head = self.get_head_by_name(spi.applied_head_name)
+        unapplied_tip_head = self.get_head_by_name(spi.lpusip_head_name)
+        applied_tip_head = self.get_head_by_name(spi.lpusip_applied_head_name)
 
         spi.pull()
 
@@ -1189,7 +1189,7 @@ class USDGitRepository:
                 unapplied_publish_parent_commit = str(unapplied_tip_head.peel().id)
             except AttributeError:
                 try:
-                    unapplied_publish_parent_head = self.get_head_by_name(spi.parent_head_name)
+                    unapplied_publish_parent_head = self.get_head_by_name(spi.lpusip_parent_head_name)
                     unapplied_publish_parent_commit = str(unapplied_publish_parent_head.peel().id)
                 except AttributeError:
                     pass
@@ -1206,7 +1206,7 @@ class USDGitRepository:
                 applied_publish_parent_commit = str(applied_tip_head.peel().id)
             except AttributeError:
                 try:
-                    applied_publish_parent_head = self.get_head_by_name(spi.applied_parent_head_name)
+                    applied_publish_parent_head = self.get_head_by_name(spi.lpusip_applied_parent_head_name)
                     applied_publish_parent_head_commit = str(applied_publish_parent_head.peel().id)
                 except AttributeError:
                     pass
