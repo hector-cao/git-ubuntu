@@ -777,7 +777,7 @@ class USDGitRepository:
         """
 
         # Add DSC file to the appropriate branch
-        runq(['git', 'checkout', self.dsc_branch_name(spi)], env=self._env)
+        runq(['git', 'checkout', dsc_branch_name(spi)], env=self._env)
         # It is possible the same-named DSC is published multiple times
         # with different contents, e.g. on epoch bumps
         local_dir = os.path.join(self.local_dir, str(spi.version))
@@ -825,7 +825,7 @@ class USDGitRepository:
 
             # update the branch name so that gbp is happy
             self.git_run(['branch', '-M',
-                          self.pristine_tar_branch_name(spi),
+                          pristine_tar_branch_name(spi),
                           'pristine-tar'
                          ]
                         )
@@ -853,7 +853,7 @@ class USDGitRepository:
             # update the branch name so that the importer is happy
             self.git_run(['branch', '-M',
                           'pristine-tar',
-                          self.pristine_tar_branch_name(spi),
+                          pristine_tar_branch_name(spi),
                          ]
                         )
 
