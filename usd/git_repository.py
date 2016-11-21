@@ -773,6 +773,9 @@ class USDGitRepository:
                 versions.append(version)
         return versions
 
+    def listall_branches(self):
+        return self._local_repo.listall_branches()
+
     def import_dsc(self, spi):
         """Imports the dsc file to importer/{debian,ubuntu}/dsc
 
