@@ -261,6 +261,10 @@ class USDGitRepository:
         self.add_and_fetch_remote(pkgname, 'usd-import-team', 'lpusip', lp_user)
 
     @property
+    def env(self):
+        return self._env
+
+    @property
     def local_dir(self):
         """Base directory of this git repository (contains .git/)"""
         return self._local_dir
