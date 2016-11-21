@@ -89,6 +89,12 @@ def lpusip_reconstruct_tag(version):
 def lpusip_orphan_tag(version):
     return 'lpusip/orphan/%s' % git_dep14_tag(version)
 
+def dsc_branch_name(spi):
+    return 'lpusip/importer/%s/dsc' % spi.distribution.name.lower()
+
+def pristine_tar_branch_name(spi):
+    return 'lpusip/importer/%s/pristine-tar' % spi.distribution.name.lower()
+
 class USDGitRepository:
     """A class for interacting with an importer git repository
 
@@ -762,14 +768,6 @@ class USDGitRepository:
             if len(version) > 0:
                 versions.append(version)
         return versions
-
-    @staticmethod
-    def dsc_branch_name(spi):
-        return 'lpusip/importer/%s/dsc' % spi.distribution.name.lower()
-
-    @staticmethod
-    def pristine_tar_branch_name(spi):
-        return 'lpusip/importer/%s/pristine-tar' % spi.distribution.name.lower()
 
     def import_dsc(self, spi):
         """Imports the dsc file to importer/{debian,ubuntu}/dsc
