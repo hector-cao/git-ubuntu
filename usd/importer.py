@@ -26,19 +26,30 @@
 
 import argparse
 import atexit
+import copy
 import getpass
 import logging
 import os
+import re
 import shutil
+from subprocess import CalledProcessError
 import sys
+import tempfile
 from usd.cache import CACHE_PATH
-from usd.git_repository import USDGitRepository
+from usd.git_repository import USDGitRepository, lpusip_orphan_tag, lpusip_applied_tag, lpusip_import_tag, dsc_branch_name, pristine_tar_branch_name, lpusip_upstream_tag
+from usd.run import decode_binary, run, runq
 from usd.source_information import USDSourceInformation, NoPublicationHistoryException
 from usd.version import VERSION
+try:
+    pkg = 'python3-pygit2'
+    import pygit2
+except ImportError:
+    logging.error('Is %s installed?', pkg)
+    sys.exit(1)
 
 class USDImport:
     def __init__(self):
-        pass
+        self.parent_overrides = None
 
     def parse_args(self, subparsers=None, base_subparser=None):
         kwargs = dict(description='Update a launchpad git tree based upon '
@@ -87,6 +98,752 @@ class USDImport:
         else:
             print('Leaving %s as directed' % local_dir)
 
+    def get_changelog_for_commit(self, tree_hash, publish_parent_commit, changelog_parent_commit):
+        """Extract changes to debian/changelog in this publish
+
+        LP: #1633114 -- favor the changelog parent's diff
+        """
+        raw_clog_entry = b''
+        if changelog_parent_commit is not None:
+            cmd = ['diff-tree', '-p', changelog_parent_commit,
+                   tree_hash, '--', 'debian/changelog']
+            raw_clog_entry = self.local_repo.git_run(cmd).stdout
+        elif publish_parent_commit is not None:
+            cmd = ['diff-tree', '-p', publish_parent_commit,
+                    tree_hash, '--', 'debian/changelog']
+            raw_clog_entry = self.local_repo.git_run(cmd).stdout
+
+        changelog_entry = b''
+        changelog_entry_found = False
+        i = 0
+        for line in raw_clog_entry.split(b'\n'):
+            # skip the header lines
+            if i < 4:
+                i += 1
+                continue
+            if not line.startswith(b'+'):
+                # in case there are stray changelog changes, just take
+                # the first complete section of changelog additions
+                if changelog_entry_found:
+                    break
+                continue
+            line = re.sub(b'^[+]', b'', line)
+            if not line.startswith(b'  '):
+                continue
+            if not changelog_entry_found:
+                changelog_entry = b'\n\nNew changelog entries:\n'
+            changelog_entry += line + b'\n'
+            changelog_entry_found = True
+        return changelog_entry
+
+    def _commit_import(self, spi, tree_hash, publish_parent_commit, changelog_parent_commit, upload_parent_commit, unapplied_parent_commit):
+        """Commit a tree object into the repository with the specified
+        parents
+
+        The importer algorithm works by 'staging' the import of a
+        publication as a tree, then using that tree to determine the
+        appropriate parents from the publishing history and
+        debian/changelog.
+
+        Arguments:
+        spi - A SourcePackageInformation instance for this publish
+        tree_hash - SHA1 from git-dsc-commit --tree-only of this publish
+        publish_parent_commit = SHA1 of publishing parent
+        changelog_parent_commit = SHA1 of changelog parent
+        upload_parent_commit = SHA1 of upload parent
+        unapplied_parent_commit = SHA1 of unapplied-patches import parent
+        """
+        tag = None
+
+        if unapplied_parent_commit:
+            import_type = 'patches-applied'
+            target_head_name = spi.lpusip_applied_head_name
+            if self.local_repo.get_applied_tag(spi.version) is None:
+                # Not imported before
+                tag = lpusip_applied_tag(spi.version)
+        else:
+            import_type = 'patches-unapplied'
+            target_head_name = spi.lpusip_head_name
+            if self.local_repo.get_import_tag(spi.version) is None:
+                # Not imported before
+                tag = lpusip_import_tag(spi.version)
+
+        # Do not show importer/ namespace to user
+        _, _, pretty_head_name = target_head_name.partition('lpusip/')
+
+        changelog_entry = self.get_changelog_for_commit(
+                              tree_hash,
+                              publish_parent_commit,
+                              changelog_parent_commit
+                                                       )
+        msg = (b'Import %s version %b to %b\n\nImported using usd-importer.' %
+               (import_type.encode(), spi.version.encode(), pretty_head_name.encode())
+              )
+        commit_tree = ['git', 'commit-tree', tree_hash]
+
+        if publish_parent_commit is None and \
+            changelog_parent_commit is None and \
+            upload_parent_commit is None and \
+            unapplied_parent_commit is None and \
+            target_head_name in self.local_repo.listall_branches():
+            # No parents and not creating a new branch
+            tag = lpusip_orphan_tag(spi.version)
+        else:
+            msg += b'\n'
+
+        if publish_parent_commit is not None:
+            commit_tree += ['-p', publish_parent_commit]
+            msg += b'\nPublish parent: %b' % publish_parent_commit.encode()
+        if changelog_parent_commit is not None:
+            commit_tree += ['-p', changelog_parent_commit]
+            msg += b'\nChangelog parent: %b' % changelog_parent_commit.encode()
+        if upload_parent_commit is not None:
+            commit_tree += ['-p', upload_parent_commit]
+            msg += b'\nUpload parent: %b' % upload_parent_commit.encode()
+        if unapplied_parent_commit is not None:
+            commit_tree += ['-p', unapplied_parent_commit]
+            msg += b'\nUnapplied parent: %b' % unapplied_parent_commit.encode()
+
+        msg += b'%b' % changelog_entry
+
+        commit_env = copy.copy(self.local_repo.env)
+        commit_env.update(self.local_repo.get_commit_environment(tree_hash, spi))
+        with tempfile.NamedTemporaryFile() as fp:
+            fp.write(msg)
+            fp.flush()
+            commit_tree += ['-F', fp.name]
+            cp = run(commit_tree, env=commit_env)
+
+        commit_hash = decode_binary(cp.stdout).strip()
+
+        self.local_repo.update_head_to_commit(target_head_name, commit_hash)
+
+        logging.info('Committed %s import of %s as %s in %s',
+                     import_type, spi.version, commit_hash, pretty_head_name
+                    )
+
+        if tag is not None:
+            # should be annotated to use create_tag API
+            logging.info('Creating tag %s pointing to %s', tag, commit_hash)
+            self.local_repo.git_run(['tag', '-a', '-m', 'usd import v%s' % VERSION,
+                          tag, commit_hash
+                         ]
+                        )
+
+    def commit_unapplied_patches_import(self, spi, import_tree_hash, publish_parent_commit, changelog_parent_commit, upload_parent_commit):
+        self._commit_import(
+            spi,
+            import_tree_hash,
+            publish_parent_commit,
+            changelog_parent_commit,
+            upload_parent_commit,
+            # unapplied trees do not have a distinct unapplied parent
+            None
+                          )
+
+    def commit_applied_patches_import(self, spi, import_tree_hash, publish_parent_commit, changelog_parent_commit, unapplied_parent_commit):
+        self._commit_import(
+           spi,
+           import_tree_hash,
+           publish_parent_commit,
+           changelog_parent_commit,
+           # uploads will be unapplied trees currently, so applied trees
+           # can not have them as direct parents
+           None,
+           unapplied_parent_commit
+                           )
+
+    def import_dsc(self, spi):
+        """Imports the dsc file to importer/{debian,ubuntu}/dsc
+
+        Arguments:
+        spi - A USDSourcePackageInformation instance
+        """
+
+        # Add DSC file to the appropriate branch
+        runq(['git', 'checkout', dsc_branch_name(spi)], env=self.local_repo.env)
+        # It is possible the same-named DSC is published multiple times
+        # with different contents, e.g. on epoch bumps
+        local_dir = os.path.join(self.local_repo.local_dir, str(spi.version))
+        os.makedirs(local_dir, exist_ok=True)
+        shutil.copy(spi.dsc_pathname,
+                    local_dir)
+        self.local_repo.git_run(['add', self.local_repo.local_dir])
+        try:
+            # Anything to commit? (this will be 0 if, for instance, the
+            # same dsc is being imported again)
+            runq(['git', 'diff', '--exit-code', 'HEAD'], env=self.local_repo.env)
+        except:
+            self.local_repo.git_run(['commit', '-m', 'DSC file for %s' % spi.version])
+
+        self.local_repo.clean_repository_state()
+
+    def import_orig(self, spi):
+        """Imports the orig-tarball using gbp import-org --pristine-tar
+
+        Arguments:
+        spi - A USDSourcePackageInformation instance
+        """
+
+        # adapted from ubuntutools.SourcePackage.verify_orig
+        orig_tarball = None
+        orig_re = re.compile(r'.*\.orig(-[^.]+)?\.tar\.[^.]+$')
+        for entry in spi.dsc['Files']:
+            if orig_re.match(entry['name']):
+                if not orig_tarball:
+                    orig_tarball = entry['name']
+                else:
+                    logging.exception('Multiple orig tarballs in DSC '
+                                      'for version %s, currently '
+                                      'unsupported',
+                                      spi.version
+                                     )
+                    sys.exit(1)
+
+        # gbp fails if the tag already exist
+        if (orig_tarball and
+            not self.local_repo.get_upstream_tag(spi.upstream_version)
+           ):
+            # going to be deleted
+            self.local_repo.git_run(['checkout', 'do-not-push'])
+
+            # update the branch name so that gbp is happy
+            self.local_repo.git_run(['branch', '-M',
+                          pristine_tar_branch_name(spi),
+                          'pristine-tar'
+                         ]
+                        )
+
+            # gbp does not support running from arbitrary git trees or
+            # working directories
+            # https://github.com/agx/git-buildpackage/pull/16
+            oldcwd = os.getcwd()
+            os.chdir(self.local_repo.local_dir)
+
+            # make this non-fatal if upstream already exist as tagged?
+            run(['gbp', 'import-orig',
+                 '--no-merge',
+                 '--upstream-branch', 'do-not-push',
+                 '--pristine-tar',
+                 '--no-interactive',
+                 os.path.join(spi.workdir, orig_tarball)
+                ],
+                env=self.local_repo.env
+               )
+
+            os.chdir(oldcwd)
+
+            # update the branch name so that the importer is happy
+            self.local_repo.git_run(['branch', '-M',
+                          'pristine-tar',
+                          pristine_tar_branch_name(spi),
+                         ]
+                        )
+
+            self.local_repo.clean_repository_state()
+
+    def import_patches_unapplied_tree(self, spi):
+        """Imports the patches-unapplied source package and writes the
+        corresponding working tree for a given srcpkg
+
+        Arguments:
+        spi - A USDSourcePackageInformation instance
+        """
+
+        extract_dir = tempfile.mkdtemp()
+
+        oldcwd = os.getcwd()
+        os.chdir(extract_dir)
+
+        run(['dpkg-source',
+             '-x',
+             '--skip-patches',
+             os.path.join(oldcwd, spi.dsc_pathname),
+            ]
+           )
+
+        extracted_dir = None
+        for path in os.listdir(extract_dir):
+            if os.path.isdir(path):
+                extracted_dir = os.path.join(extract_dir, path)
+                break
+        if extracted_dir is None:
+            logging.exception('No source extracted?')
+            raise SourceExtractionException
+
+        self.local_repo.git_run(['--work-tree', extracted_dir, 'add', '-f', '-A'])
+        cp = self.local_repo.git_run(['--work-tree', extracted_dir, 'write-tree'])
+        import_tree_hash = decode_binary(cp.stdout).strip()
+
+        os.chdir(oldcwd)
+        shutil.rmtree(extract_dir)
+        self.local_repo.clean_repository_state()
+
+        return import_tree_hash
+
+    def import_patches_applied_tree(self, spi):
+        """Imports the patches-applied source package and writes the
+        corresponding working tree for a given srcpkg, patch by patch
+
+        Arguments:
+        spi - A USDSourcePackageInformation instance
+        """
+        oldcwd = os.getcwd()
+
+        extract_dir = tempfile.mkdtemp()
+        os.chdir(extract_dir)
+
+        run(['dpkg-source', '-x',
+             '--skip-patches',
+             os.path.join(oldcwd, spi.dsc_pathname)
+            ]
+           )
+
+        extracted_dir = None
+        for path in os.listdir(extract_dir):
+            if os.path.isdir(path):
+                extracted_dir = os.path.join(extract_dir, path)
+                break
+        if extracted_dir is None:
+            logging.exception('No source extracted?')
+            raise SourceExtractionException
+
+        if os.path.isdir(os.path.join(extracted_dir, '.pc')):
+            self.local_repo.git_run(['--work-tree', extracted_dir, 'add', '-f', '-A'])
+            self.local_repo.git_run(['--work-tree', extracted_dir, 'rm', '.pc'])
+            cp = self.local_repo.git_run(['--work-tree', extracted_dir, 'write-tree'])
+            import_tree_hash = decode_binary(cp.stdout).strip()
+            yield (import_tree_hash, None, 'Remove .pc directory from source package')
+
+        try:
+            while True:
+                try:
+                    os.chdir(extracted_dir)
+                    run(['quilt', 'push'])
+                    cp = run(['quilt', 'top'])
+                    patch_name = decode_binary(cp.stdout).strip()
+                    cp = run(['quilt', 'header'])
+                    header = decode_binary(cp.stdout).strip()
+                    patch_desc = None
+                    for regex in (r'Subject:\s*(.*?)$',
+                                  r'Description:\s*(.*?)$'
+                                 ):
+                        try:
+                            m = re.search(regex, header, re.MULTILINE)
+                            patch_desc = m.group(1)
+                        except AttributeError:
+                            pass
+                    if patch_desc is None:
+                        logging.error('Unable to find Subject or Description in %s' % header)
+                    self.local_repo.git_run(['--work-tree', extracted_dir, 'add', '-f', '-A'])
+                    self.local_repo.git_run(['--work-tree', extracted_dir, 'reset', 'HEAD', '--', '.pc'])
+                    cp = self.local_repo.git_run(['--work-tree', extracted_dir, 'write-tree'])
+                    import_tree_hash = decode_binary(cp.stdout).strip()
+
+                    yield (import_tree_hash, patch_name, patch_desc)
+                except CalledProcessError as e:
+                    # quilt returns 2 when done pushing
+                    if e.returncode != 2:
+                        raise
+                    raise StopIteration
+        finally:
+            os.chdir(oldcwd)
+            shutil.rmtree(extract_dir)
+            self.local_repo.clean_repository_state()
+
+    def parse_parentfile(self, pkgname, parentfile):
+        """Extract parent overrides from a file
+
+        The parent overrides file specifies parent-child relationship(s),
+        where the importer may not be able to determine them automatically.
+        The format of the file is:
+        <pkgname> <child version> <publish parent version> <changelog parent version>
+        with one override per line.
+
+        <pkgname> is the name of the source package to which this override
+        applies.
+
+        <child version> is the published version to which this override
+        applies.
+
+        The <publish parent version> is the prior version published in the
+        same series/pocket, or the immediately preceding series/pocket, if
+        this is the first publish in a series/pocket.
+
+        The <changelog parent version> is the prior version in the
+        child publish's debian/changelog.
+
+        Keyword Arguments:
+        parentfile -- Path to parent overrides file
+        """
+        if self.parent_overrides:
+            return
+        parent_overrides = dict()
+        try:
+            with open(parentfile) as f:
+                for line in f:
+                    if line.startswith('#'):
+                        continue
+                    m = re.match(
+                        r'(?P<pkgname>\S*)\s*(?P<childversion>\S*)\s*(?P<parent1version>\S*)\s*(?P<parent2version>\S*)',
+                        line
+                        )
+                    if m is None:
+                        continue
+                    if m.group('pkgname') != pkgname:
+                        continue
+                    parent_overrides[m.group('childversion')] = {
+                        'publish_parent':m.group('parent1version'),
+                        'changelog_parent':m.group('parent2version')
+                        }
+        except FileNotFoundError:
+            pass
+        self.parent_overrides = parent_overrides
+
+    def override_parents(self, spi):
+        unapplied_publish_parent_commit = None
+        unapplied_changelog_parent_commit = None
+        applied_publish_parent_commit = None
+        applied_changelog_parent_commit = None
+
+        unapplied_publish_parent_tag = self.local_repo.get_import_tag(
+             self.parent_overrides[spi.version]['publish_parent']
+                                                          )
+        applied_publish_parent_tag = self.local_repo.get_applied_tag(
+            self.parent_overrides[spi.version]['publish_parent']
+                                                        )
+        if unapplied_publish_parent_tag is not None:
+            # sanity check that version from d/changelog of the
+            # tagged commit matches ours
+            parent_publish_version, _ = \
+                self.local_repo.get_changelog_versions_from_treeish(
+                    str(unapplied_publish_parent_tag.peel().id),
+                                                        )
+            if parent_publish_version != self.parent_overrides[spi.version]['publish_parent']:
+                logging.error('Found a tag corresponding to '
+                              'publish parent override '
+                              'version %s, but d/changelog '
+                              'version (%s) differs. Will '
+                              'orphan commit.' % (
+                              self.parent_overrides[spi.version]['publish_parent'],
+                              parent_publish_version
+                              )
+                             )
+            else:
+                unapplied_publish_parent_commit = str(unapplied_publish_parent_tag.peel().id)
+                if applied_publish_parent_tag is not None:
+                    applied_publish_parent_commit = str(applied_publish_parent_tag.peel().id)
+                logging.info('Overriding publish parent (tag) to %s',
+                             self.local_repo.tag_to_pretty_name(unapplied_publish_parent_tag)
+                            )
+        else:
+            if self.parent_overrides[spi.version]['publish_parent'] == '-':
+                logging.info('Not setting publish parent as '
+                             'specified in override file.'
+                            )
+            else:
+                logging.error('Specified publish parent override '
+                              '(%s) for version (%s) not found in tags. '
+                              'Unable to proceed.' % (
+                               self.parent_overrides[spi.version]['publish_parent'],
+                               spi.version
+                               )
+                              )
+                sys.exit(1)
+
+        unapplied_changelog_parent_tag = self.local_repo.get_import_tag(
+            self.parent_overrides[spi.version]['changelog_parent']
+                                                            )
+        applied_changelog_parent_tag = self.local_repo.get_applied_tag(
+            self.parent_overrides[spi.version]['changelog_parent']
+                                                          )
+        if unapplied_changelog_parent_tag is not None:
+            # sanity check that version from d/changelog of the
+            # tagged commit matches ours
+            parent_changelog_version, _ = \
+                self.local_repo.get_changelog_versions_from_treeish(
+                    str(unapplied_changelog_parent_tag.peel().id),
+                                                        )
+            if parent_changelog_version != self.parent_overrides[spi.version]['changelog_parent']:
+                logging.error('Found a tag corresponding to '
+                              'changelog parent override '
+                              'version %s, but d/changelog '
+                              'version (%s) differs. Will '
+                              'orphan commit.' % (
+                              self.parent_overrides[spi.version]['changelog_parent'],
+                              parent_changelog_version
+                              )
+                             )
+            else:
+                unapplied_changelog_parent_commit = str(unapplied_changelog_parent_tag.peel().id)
+                if applied_changelog_parent_tag is not None:
+                    applied_changelog_parent_commit = str(applied_changelog_parent_tag.peel().id)
+                logging.info('Overriding changelog parent (tag) to %s',
+                             self.local_repo.tag_to_pretty_name(unapplied_changelog_parent_tag)
+                            )
+        else:
+            if self.parent_overrides[spi.version]['changelog_parent'] == '-':
+                logging.info('Not setting changelog parent as '
+                             'specified in override file.'
+                            )
+            else:
+                logging.error('Specified changelog parent override '
+                              '(%s) for version (%s) not found in tags. '
+                              'Unable to proceed.' % (
+                               self.parent_overrides[spi.version]['changelog_parent'],
+                               spi.version
+                               )
+                              )
+                sys.exit(1)
+        return (unapplied_publish_parent_commit,
+                unapplied_changelog_parent_commit,
+                applied_publish_parent_commit,
+                applied_changelog_parent_commit)
+
+    # imports a package based upon source package information
+    def import_spi(self, spi):
+        """Imports a source package from Launchpad into the git
+        repository
+
+        Arguments:
+        spi - a SourcePackageInformation instance
+        """
+        pretty_head_name = spi.pretty_head_name
+
+        print('Importing %s to %s' % (spi.version, pretty_head_name))
+        unapplied_tip_head = self.local_repo.get_head_by_name(spi.lpusip_head_name)
+        applied_tip_head = self.local_repo.get_head_by_name(spi.lpusip_applied_head_name)
+
+        spi.pull()
+
+        self.local_repo.clean_repository_state()
+
+        self.import_dsc(spi)
+        try:
+            self.import_orig(spi)
+        except:
+            logging.error('Unable to import orig tarball for %s' %
+                          spi.version
+                         )
+        unapplied_import_tree_hash = self.import_patches_unapplied_tree(spi)
+        logging.info('Imported patches-unapplied version %s as tree %s',
+                     spi.version, unapplied_import_tree_hash
+                    )
+
+        import_tree_versions = self.local_repo.get_all_changelog_versions_from_treeish(
+                                   unapplied_import_tree_hash
+                                                                           )
+        changelog_version = import_tree_versions[0]
+
+        logging.info(
+            'Found changelog version %s in newly imported tree' %
+            changelog_version
+                    )
+
+        # sanity check on spph and d/changelog agreeing on the latest version
+        if spi.version not in self.parent_overrides:
+            assert spi.version == changelog_version, (
+                'source pkg version: {} != changelog version: {}'.format(
+                    spi.version, changelog_version))
+
+        unapplied_tip_version = None
+        # check if the version to import has already been imported to
+        # this head
+        if unapplied_tip_head is not None:
+            if self.local_repo.treeishs_identical(
+                    unapplied_import_tree_hash, str(unapplied_tip_head.peel().id)
+                ):
+                logging.warn('%s is identical to %s',
+                             pretty_head_name, spi.version
+                            )
+                return
+            unapplied_tip_version, _ = self.local_repo.get_changelog_versions_from_treeish(
+                                 str(unapplied_tip_head.peel().id),
+                                                                     )
+
+        logging.info('Tip version is %s', unapplied_tip_version)
+
+        unapplied_publish_parent_commit = None
+        unapplied_changelog_parent_commit = None
+        upload_parent_commit = None
+        applied_publish_parent_commit = None
+        applied_changelog_parent_commit = None
+        unapplied_parent_commit = None
+
+        if spi.version in self.parent_overrides:
+            logging.info('%s is specified in the parent override file.' %
+                         spi.version
+                        )
+
+            (unapplied_publish_parent_commit,
+             unapplied_changelog_parent_commit,
+             applied_publish_parent_commit,
+             applied_changelog_parent_commit) = self.override_parents(spi)
+        else:
+            # Get parent from publishing history (which is the last
+            # published version in the corresponding series)
+            try:
+                unapplied_publish_parent_commit = str(unapplied_tip_head.peel().id)
+            except AttributeError:
+                try:
+                    unapplied_publish_parent_head = self.local_repo.get_head_by_name(spi.lpusip_parent_head_name)
+                    unapplied_publish_parent_commit = str(unapplied_publish_parent_head.peel().id)
+                except AttributeError:
+                    pass
+            finally:
+                try:
+                    unapplied_publish_parent_tag = self.local_repo.nearest_import_tag(unapplied_publish_parent_commit)
+                    logging.info('Publishing parent (tag) is %s',
+                        self.local_repo.tag_to_pretty_name(unapplied_publish_parent_tag)
+                                )
+                except AttributeError:
+                    pass
+
+            try:
+                applied_publish_parent_commit = str(applied_tip_head.peel().id)
+            except AttributeError:
+                try:
+                    applied_publish_parent_head = self.local_repo.get_head_by_name(spi.lpusip_applied_parent_head_name)
+                    applied_publish_parent_head_commit = str(applied_publish_parent_head.peel().id)
+                except AttributeError:
+                    pass
+
+            if self.local_repo.version_compare(str(spi.version), unapplied_tip_version) <= 0:
+                logging.warn('Version to import (%s) is not after %s tip (%s)',
+                             spi.version, pretty_head_name, unapplied_tip_version
+                            )
+
+            # Walk changelog backwards until we find an imported version
+            for version in import_tree_versions:
+                unapplied_changelog_parent_tag = self.local_repo.get_import_tag(version)
+                applied_changelog_parent_tag = self.local_repo.get_applied_tag(version)
+                if unapplied_changelog_parent_tag is not None:
+                    # sanity check that version from d/changelog of the
+                    # tagged parent matches ours
+                    parent_changelog_version, _ = \
+                        self.local_repo.get_changelog_versions_from_treeish(
+                            str(unapplied_changelog_parent_tag.peel(pygit2.Tree).id),
+                                                                )
+                    # if the parent was imported via a parent override
+                    # itself, assume it is valid without checking its
+                    # tree's debian/changelog, as it wasn't used
+                    if (version not in self.parent_overrides and
+                        parent_changelog_version != version
+                       ):
+                        logging.error('Found a tag corresponding to '
+                                      'parent version %s, but d/changelog '
+                                      'version (%s) differs. Will '
+                                      'orphan commit.' % (
+                                      version,
+                                      parent_changelog_version
+                                      )
+                                     )
+                    else:
+                        unapplied_changelog_parent_commit = str(unapplied_changelog_parent_tag.peel().id)
+                        if applied_changelog_parent_tag:
+                            applied_changelog_parent_commit = str(applied_changelog_parent_tag.peel().id)
+                        logging.info('Changelog parent (tag) is %s',
+                            self.local_repo.tag_to_pretty_name(unapplied_changelog_parent_tag)
+                                    )
+                    break
+
+        # If the two parents are tree-identical, then favor publication
+        # history. This deals with copy-forwards between series and with
+        # syncs.
+        if self.local_repo.treeishs_identical(unapplied_publish_parent_commit, unapplied_changelog_parent_commit):
+            unapplied_changelog_parent_commit = None
+        if self.local_repo.treeishs_identical(applied_publish_parent_commit, applied_changelog_parent_commit):
+            applied_changelog_parent_commit = None
+
+        # check if the version to import has already been uploaded to
+        # this head -- we leverage the above code to perform a 'dry-run'
+        # of the import tree, to obtain the (up to) two parents
+        upload_tag = self.local_repo.get_upload_tag(spi.version)
+        import_tag = self.local_repo.get_import_tag(spi.version)
+        if upload_tag and not import_tag:
+            if str(upload_tag.peel().tree.id) != unapplied_import_tree_hash:
+                logging.warn('Found upload tag %s, '
+                             'but the corresponding tree '
+                             'does not match the published '
+                             'version. Will import %s as '
+                             'normal, ignoring the upload tag.',
+                             self.local_repo.tag_to_pretty_name(upload_tag),
+                             spi.version
+                            )
+            else:
+                upload_parent_commit = str(upload_tag.peel().id)
+                if unapplied_publish_parent_commit is not None:
+                    try:
+                        self.local_repo.git_run(['merge-base', '--is-ancestor',
+                                      unapplied_publish_parent_commit,
+                                      upload_parent_commit
+                                     ]
+                                    )
+                        unapplied_publish_parent_commit = None
+                    except CalledProcessError as e:
+                        if e.returncode != 1:
+                            raise
+
+                if unapplied_changelog_parent_commit is not None:
+                    try:
+                        self.local_repo.git_run(['merge-base', '--is-ancestor',
+                                      unapplied_changelog_parent_commit,
+                                      upload_parent_commit
+                                     ]
+                                    )
+                        unapplied_changelog_parent_commit = None
+                    except CalledProcessError as e:
+                        if e.returncode != 1:
+                            raise
+
+        self.commit_unapplied_patches_import(
+            spi,
+            unapplied_import_tree_hash,
+            unapplied_publish_parent_commit,
+            unapplied_changelog_parent_commit,
+            upload_parent_commit,
+                                            )
+
+        # Could also obtain this from the above
+        unapplied_parent_commit = str(self.local_repo.get_import_tag(spi.version).peel().id)
+        # Assume no patches to apply
+        applied_import_tree_hash = unapplied_import_tree_hash
+        for (applied_import_tree_hash, patch_name, patch_desc) in self.import_patches_applied_tree(spi):
+            # special case for .pc removal
+            if patch_name is None:
+                msg = b'%b.' % (patch_desc.encode())
+            else:
+                if patch_desc is None:
+                    patch_desc = '%s\n\nNo DEP3 Subject or Description header found' % patch_name
+                msg = b'%b\n\nGbp-Pq: %b.' % (patch_desc.encode(), patch_name.encode())
+            commit_tree = ['git', 'commit-tree', applied_import_tree_hash,
+                           '-p', unapplied_parent_commit
+                          ]
+
+            commit_env = copy.copy(self.local_repo.env)
+            commit_env.update(
+                self.local_repo.get_commit_environment(applied_import_tree_hash, spi)
+                             )
+            with tempfile.NamedTemporaryFile() as fp:
+                fp.write(msg)
+                fp.flush()
+                commit_tree += ['-F', fp.name]
+                cp = run(commit_tree, env=commit_env)
+
+            unapplied_parent_commit = decode_binary(cp.stdout).strip()
+
+            logging.info('Committed patch-application of %s as %s',
+                         patch_name, unapplied_parent_commit
+                        )
+
+        self.commit_applied_patches_import(
+            spi,
+            applied_import_tree_hash,
+            applied_publish_parent_commit,
+            applied_changelog_parent_commit,
+            unapplied_parent_commit
+                                          )
+
     def main(self, args):
         pkgname = args.package
         owner = args.lp_owner
@@ -105,19 +862,18 @@ class USDImport:
 
         print('Ubuntu Server Team importer v%s' % VERSION)
 
-        local_repo = USDGitRepository(directory,
-                                      args.proto,
-                                      os.path.abspath(args.parentfile)
-                                     )
-        local_repo.ensure_importer_branches_exist()
+        self.local_repo = USDGitRepository(directory,
+                                           args.proto
+                                          )
+        self.local_repo.ensure_importer_branches_exist()
 
-        atexit.register(self.cleanup, no_clean, local_repo.local_dir)
+        atexit.register(self.cleanup, no_clean, self.local_repo.local_dir)
 
 
         if owner != 'usd-import-team':
-            local_repo.add_and_fetch_remote(pkgname, owner, owner, user)
+            self.local_repo.add_and_fetch_remote(pkgname, owner, owner, user)
         else:
-            local_repo.add_and_fetch_lpusip(pkgname, user)
+            self.local_repo.add_and_fetch_lpusip(pkgname, user)
 
         debian_source_information = USDSourceInformation(
             'debian',
@@ -134,7 +890,7 @@ class USDImport:
             args.retry_backoffs
                                                         )
 
-        debian_head_versions = local_repo.get_imported_heads_and_versions('debian')
+        debian_head_versions = self.local_repo.get_imported_heads_and_versions('debian')
         for head_name in sorted(debian_head_versions):
             _, _, pretty_head_name = head_name.partition('lpusip/')
             logging.info('Last imported %s version is %s',
@@ -142,7 +898,7 @@ class USDImport:
                 debian_head_versions[head_name]['version']
                 )
 
-        ubuntu_head_versions = local_repo.get_imported_heads_and_versions('ubuntu')
+        ubuntu_head_versions = self.local_repo.get_imported_heads_and_versions('ubuntu')
         for head_name in sorted(ubuntu_head_versions):
             _, _, pretty_head_name = head_name.partition('lpusip/')
             logging.info('Last imported %s version is %s',
@@ -151,14 +907,16 @@ class USDImport:
                 )
 
         oldcwd = os.getcwd()
-        os.chdir(local_repo.local_dir)
+        os.chdir(self.local_repo.local_dir)
 
         if dl_cache is None:
-            workdir = os.path.join(local_repo.git_dir, CACHE_PATH)
+            workdir = os.path.join(self.local_repo.git_dir, CACHE_PATH)
         else:
             workdir = dl_cache
 
         os.makedirs(workdir, exist_ok=True)
+
+        self.parse_parentfile(pkgname, args.parentfile)
 
         history_found = []
         for distname, versions, dist_sinfo in (
@@ -168,7 +926,7 @@ class USDImport:
                 for srcpkg_information in \
                         dist_sinfo.launchpad_versions_published_after(versions,
                                                                       workdir=workdir):
-                    local_repo.import_spi(srcpkg_information)
+                    self.import_spi(srcpkg_information)
                 history_found.append(distname)
             except NoPublicationHistoryException:
                 logging.warning("No publication history found for %s in %s. ",
@@ -184,7 +942,7 @@ class USDImport:
         for rel in ubuntu_source_information.series_list:
             for suff in ("-proposed", ""):
                 devel_name = "lpusip/ubuntu/%s%s" % (rel, suff)
-                p = local_repo.get_head_by_name(devel_name)
+                p = self.local_repo.get_head_by_name(devel_name)
                 if p:
                     devel_hash = p.peel().id
                     break
@@ -198,16 +956,16 @@ class USDImport:
         else:
             logging.debug("Setting lpusip/ubuntu/devel branch to '%s' (%s)",
                           devel_name, devel_hash)
-            local_repo.update_head_to_commit("lpusip/ubuntu/devel", devel_hash)
+            self.local_repo.update_head_to_commit("lpusip/ubuntu/devel", devel_hash)
 
         os.chdir(oldcwd)
 
-        local_repo.garbage_collect()
+        self.local_repo.garbage_collect()
 
         if no_push:
             print('Not pushing to remote as specified')
         else:
             if owner != 'usd-import-team':
-                local_repo.push(owner)
+                self.local_repo.push(owner)
             else:
-                local_repo.push_lpusip()
+                self.local_repo.push_lpusip()
