@@ -56,6 +56,38 @@ class ChangelogField(Enum):
     date = 4
     all_versions = 5
 
+def git_dep14_tag(version):
+    """Munge a version string according to taken from
+    http://dep.debian.net/deps/dep14/
+    """
+    version = str(version)
+    version = version.replace('~', '_')
+    version = version.replace(':', '%')
+    version = version.replace('..', '.#.')
+    if version.endswith('.'):
+        version = version + '#'
+    if version.endswith('.lock'):
+        pre, _, _ = version.partition('.lock')
+        version = pre + '.#lock'
+    return version
+
+def lpusip_import_tag(version):
+    return 'lpusip/import/%s' % git_dep14_tag(version)
+
+def lpusip_applied_tag(version):
+    return 'lpusip/applied/%s' % git_dep14_tag(version)
+
+def lpusip_upload_tag(version):
+    return 'lpusip/upload/%s' % git_dep14_tag(version)
+
+def lpusip_upstream_tag(version):
+    return 'lpusip/upstream/%s' % git_dep14_tag(version)
+
+def lpusip_reconstruct_tag(version):
+    return 'lpusip/reconstruct/%s' % git_dep14_tag(version)
+
+def lpusip_orphan_tag(version):
+    return 'lpusip/orphan/%s' % git_dep14_tag(version)
 
 class USDGitRepository:
     """A class for interacting with an importer git repository
@@ -394,57 +426,17 @@ class USDGitRepository:
         except (KeyError, ValueError):
             return None
 
-    @staticmethod
-    def git_dep14_tag(version):
-        """Munge a version string according to taken from
-        http://dep.debian.net/deps/dep14/
-        """
-        version = str(version)
-        version = version.replace('~', '_')
-        version = version.replace(':', '%')
-        version = version.replace('..', '.#.')
-        if version.endswith('.'):
-            version = version + '#'
-        if version.endswith('.lock'):
-            pre, _, _ = version.partition('.lock')
-            version = pre + '.#lock'
-        return version
-
-    @staticmethod
-    def lpusip_import_tag(version):
-        return 'lpusip/import/%s' % USDGitRepository.git_dep14_tag(version)
-
-    @staticmethod
-    def lpusip_applied_tag(version):
-        return 'lpusip/applied/%s' % USDGitRepository.git_dep14_tag(version)
-
-    @staticmethod
-    def lpusip_upload_tag(version):
-        return 'lpusip/upload/%s' % USDGitRepository.git_dep14_tag(version)
-
-    @staticmethod
-    def lpusip_upstream_tag(version):
-        return 'lpusip/upstream/%s' % USDGitRepository.git_dep14_tag(version)
-
-    @staticmethod
-    def lpusip_reconstruct_tag(version):
-        return 'lpusip/reconstruct/%s' % USDGitRepository.git_dep14_tag(version)
-
-    @staticmethod
-    def lpusip_orphan_tag(version):
-        return 'lpusip/orphan/%s' % USDGitRepository.git_dep14_tag(version)
-
     def get_import_tag(self, version):
-        return self.get_tag_reference(self.lpusip_import_tag(version))
+        return self.get_tag_reference(lpusip_import_tag(version))
 
     def get_applied_tag(self, version):
-        return self.get_tag_reference(self.lpusip_applied_tag(version))
+        return self.get_tag_reference(lpusip_applied_tag(version))
 
     def get_upload_tag(self, version):
-        return self.get_tag_reference(self.lpusip_upload_tag(version))
+        return self.get_tag_reference(lpusip_upload_tag(version))
 
     def get_upstream_tag(self, version):
-        return self.get_tag_reference(self.lpusip_upstream_tag(version))
+        return self.get_tag_reference(lpusip_upstream_tag(version))
 
     def nearest_applied_tag(self, commit_hash):
         try:
@@ -653,13 +645,13 @@ class USDGitRepository:
             target_head_name = spi.lpusip_applied_head_name
             if self.get_applied_tag(spi.version) is None:
                 # Not imported before
-                tag = self.lpusip_applied_tag(spi.version)
+                tag = lpusip_applied_tag(spi.version)
         else:
             import_type = 'patches-unapplied'
             target_head_name = spi.lpusip_head_name
             if self.get_import_tag(spi.version) is None:
                 # Not imported before
-                tag = self.lpusip_import_tag(spi.version)
+                tag = lpusip_import_tag(spi.version)
 
         # Do not show importer/ namespace to user
         _, _, pretty_head_name = target_head_name.partition('lpusip/')
@@ -680,7 +672,7 @@ class USDGitRepository:
             unapplied_parent_commit is None and \
             target_head_name in self._local_repo.listall_branches():
             # No parents and not creating a new branch
-            tag = self.lpusip_orphan_tag(spi.version)
+            tag = lpusip_orphan_tag(spi.version)
         else:
             msg += b'\n'
 

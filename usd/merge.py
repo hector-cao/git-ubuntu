@@ -5,7 +5,7 @@ from pygit2 import Commit
 import shutil
 import sys
 import textwrap
-from usd.git_repository import USDGitRepository
+from usd.git_repository import USDGitRepository, git_dep14_tag
 from usd.run import decode_binary
 
 class USDMerge:
@@ -138,7 +138,7 @@ class USDMerge:
         old_head_version, _ = self.local_repo.get_changelog_versions_from_treeish(
                                   self.commitish
                                                                       )
-        self.git_tag('reconstruct/%s' % self.local_repo.git_dep14_tag(old_head_version),
+        self.git_tag('reconstruct/%s' % git_dep14_tag(old_head_version),
                      str(self.local_repo.get_commitish('HEAD').id)
                     )
 
