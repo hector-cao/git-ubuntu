@@ -158,6 +158,7 @@ class USDGitRepository:
             with open(git_attr_path, 'x') as f:
                 f.write('* -ident\n')
                 f.write('* -text\n')
+                f.write('* -eol\n')
         except FileExistsError:
             # next-most common-case: attributes file already exists and
             # contains our desired value
@@ -188,6 +189,21 @@ class USDGitRepository:
                     # failed all three cases to set our desired value in
                     # attributes file
                     logging.exception('Unable to set \'* -text\' in %s' %
+                                      git_attr_path
+                                     )
+                    sys.exit(1)
+            try:
+                runq(['grep', '-q', '* -eol', git_attr_path])
+            except CalledProcessError:
+                # least-common case: attributes file exists, but does
+                # not contain our desired value
+                try:
+                    with open(git_attr_path, 'a') as f:
+                        f.write('* -eol\n')
+                except:
+                    # failed all three cases to set our desired value in
+                    # attributes file
+                    logging.exception('Unable to set \'* -eol\' in %s' %
                                       git_attr_path
                                      )
                     sys.exit(1)
