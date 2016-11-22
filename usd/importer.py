@@ -942,7 +942,7 @@ class USDImport:
         for rel in ubuntu_source_information.active_series_list:
             series_devel_hash = None
             series_devel_name = None
-            for suff in ("-proposed", ""):
+            for suff in ("-proposed", "-updates", ""):
                 series_devel_name = "lpusip/ubuntu/%s%s" % (rel, suff)
                 p = self.local_repo.get_head_by_name(series_devel_name)
                 if p:
