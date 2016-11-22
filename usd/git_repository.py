@@ -311,7 +311,7 @@ class USDGitRepository:
         self.git_run(['push', remote_namespace])
 
     def push_lpusip(self):
-        self.push(user, 'lpusip')
+        self.push('lpusip')
 
     @memoize
     def parse_changelog_field_in_treeish(self, treeish, field):
