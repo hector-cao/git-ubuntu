@@ -105,7 +105,7 @@ class USDGitRepository:
     by the importer).
     """
 
-    def __init__(self, local_dir, fetch_proto):
+    def __init__(self, local_dir, fetch_proto=None):
         if local_dir is None:
             self._local_dir = tempfile.mkdtemp()
         else:
@@ -209,6 +209,8 @@ class USDGitRepository:
                     sys.exit(1)
 
     def add_and_fetch_remote(self, pkgname, repo_owner, remote_name, lp_user):
+        if not self.fetch_proto:
+            raise Exception('Cannot fetch using an object without a protocol')
         remote_url = ('git.launchpad.net/~%s/ubuntu/+source/%s' %
                       (repo_owner, pkgname)
                      )

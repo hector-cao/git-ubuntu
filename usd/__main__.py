@@ -146,15 +146,16 @@ def main():
             logging.basicConfig(format='%(asctime)s - %(levelname)s:%(message)s',
                                 datefmt='%m/%d/%Y %H:%M:%S',
                                )
-        try:
-            retry_backoffs = args.retry_backoffs
-            if len(retry_backoffs) != args.retries:
-                logging.error('Number of backoffs specified in '
-                              '--retry-backoffs must match --retries.'
-                             )
-                sys.exit(1)
-        except AttributeError:
-            args.retry_backoffs = [2 ** i for i in range(args.retries)]
+        if args.subcommand in known_network_subcommands:
+            try:
+                retry_backoffs = args.retry_backoffs
+                if len(retry_backoffs) != args.retries:
+                    logging.error('Number of backoffs specified in '
+                                  '--retry-backoffs must match --retries.'
+                                 )
+                    sys.exit(1)
+            except AttributeError:
+                args.retry_backoffs = [2 ** i for i in range(args.retries)]
 
         args.func(args)
     except KeyboardInterrupt:

@@ -136,7 +136,7 @@ class USDMerge:
                            )
 
     def main(self, args):
-        self.local_repo = USDGitRepository(args.directory, args.proto)
+        self.local_repo = USDGitRepository(args.directory)
 
         self.commitish = args.commitish
         self.onto = args.onto
