@@ -195,4 +195,4 @@ class USDMerge:
             self.do_tag()
             self.do_reconstruct()
         except (TagException, ReconstructException):
-            pass
+            sys.exit(1)
