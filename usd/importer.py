@@ -939,15 +939,27 @@ class USDImport:
 
         devel_hash = None
         devel_name = None
-        for rel in ubuntu_source_information.series_list:
+        for rel in ubuntu_source_information.active_series_list:
+            series_devel_hash = None
+            series_devel_name = None
             for suff in ("-proposed", ""):
-                devel_name = "lpusip/ubuntu/%s%s" % (rel, suff)
-                p = self.local_repo.get_head_by_name(devel_name)
+                series_devel_name = "lpusip/ubuntu/%s%s" % (rel, suff)
+                p = self.local_repo.get_head_by_name(series_devel_name)
                 if p:
-                    devel_hash = p.peel().id
+                    series_devel_hash = p.peel().id
                     break
-            if devel_hash:
-                break
+            if series_devel_hash:
+                if not devel_hash:
+                    devel_hash = series_devel_hash
+                    devel_name = series_devel_name
+                logging.debug("Setting lpusip/ubuntu/%s-devel branch to '%s' (%s)",
+                              rel, series_devel_name, series_devel_hash)
+                self.local_repo.update_head_to_commit("lpusip/ubuntu/%s-devel"
+% rel, series_devel_hash)
+            else:
+                logging.warn("Package '%s' does not appear to have been published "
+                             "in Ubuntu %s.  No lpusip/ubuntu/%s-devel branch created.",
+                             rel.capitalize(), series_devel_name, pkgname)
 
         if devel_hash is None:
             logging.warn("Package '%s' does not appear to have been published "

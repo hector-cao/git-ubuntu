@@ -212,10 +212,10 @@ class USDSourceInformation(object):
             return False
 
     @property
-    def series_list(self):
+    def active_series_list(self):
         # return a list of series names sorted with newest first.
         if self._series_list is None:
-            _series = sorted(self.dist.series,
+            _series = sorted([r for r in self.dist.series if r.active],
                              key=lambda s: float(s.version), reverse=True)
             self._series_list = [r.name for r in _series]
         return self._series_list
