@@ -642,3 +642,4 @@ class USDGitRepository:
             logging.error('Unable to tag %s. Does it already exist (pass -f)?' %
                           tag_name
                          )
+            raise

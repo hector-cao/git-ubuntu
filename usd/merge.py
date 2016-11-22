@@ -8,15 +8,25 @@ import textwrap
 from usd.git_repository import USDGitRepository, git_dep14_tag
 from usd.run import decode_binary
 
+class TagException(Exception):
+    pass
+
+class ReconstructException(Exception):
+    pass
+
 class USDMerge:
     def __init__(self):
         pass
 
     def parse_args(self, subparsers=None, base_subparser=None):
-        known_subcommands = ['tag', 'reconstruct']
         kwargs = dict(description='Given a usd-import\'d tree, assist with an Ubuntu merge',
                       formatter_class=argparse.RawTextHelpFormatter,
-                      epilog='Working tree must be clean.'
+                      epilog='Creates old/ubuntu, old/debian and new/debian '
+                             'tags for the specified Ubuntu merge.\n'
+                             'Breaks the specified Ubuntu merge '
+                             'into a sequence of non-git-merge-commits '
+                             'suitable for rebasing.\n'
+                             'Working tree must be clean.'
                      )
         if base_subparser:
             kwargs['parents'] = [base_subparser]
@@ -28,25 +38,6 @@ class USDMerge:
 
         width, _ = shutil.get_terminal_size()
         subhelp_width = width - 30
-        subhelp_text = '\n'.join(textwrap.wrap(
-             'reconstruct - Break the specified Ubuntu merge ' +
-             'into a sequence of non-git-merge-commits ' +
-             'suitable for rebasing.',
-             subhelp_width
-                                               )
-                                 )
-        subhelp_text += '\n'
-        subhelp_text += '\n'.join(textwrap.wrap(
-             'tag - Create old/ubuntu, old/debian and new/debian ' +
-             'tags for the specified Ubuntu merge.',
-             subhelp_width
-                                               )
-                                 )
-        parser.add_argument(dest='subcommand',
-                            metavar='%s' % '|'.join(sorted(known_subcommands)),
-                            choices=known_subcommands,
-                            help=subhelp_text
-                           )
         subhelp_text = '\n'.join(textwrap.wrap(
             'A reference to a commit whose corresponding ' +
             'version is to be merged.',
@@ -87,9 +78,21 @@ class USDMerge:
         return 'merge - %s' % kwargs['description']
 
     def do_tag(self):
-        self.local_repo.tag('old/ubuntu', self.commitish, self.force)
-        self.local_repo.tag('old/debian', self.merge_base_id, self.force)
-        self.local_repo.tag('new/debian', self.onto, self.force)
+        errors = False
+        try:
+            self.local_repo.tag('old/ubuntu', self.commitish, self.force)
+        except:
+            errors = True
+        try:
+            self.local_repo.tag('old/debian', self.merge_base_id, self.force)
+        except:
+            errors = True
+        try:
+            self.local_repo.tag('new/debian', self.onto, self.force)
+        except:
+            errors = True
+        if errors:
+            raise TagException('Failed to tag commits.')
 
     def do_reconstruct(self):
         versions=()
@@ -122,7 +125,7 @@ class USDMerge:
                           'source-identical to %s' % self.commitish
                          )
             logging.error(decode_binary(cp.stdout))
-            sys.exit(1)
+            raise ReconstructException('Failed to reconstruct commit.')
 
         old_head_version, _ = self.local_repo.get_changelog_versions_from_treeish(
                                   self.commitish
@@ -188,7 +191,8 @@ class USDMerge:
         self.merge_base_id = str(merge_base_id)
         merge_base_version, _ = self.local_repo.get_changelog_versions_from_treeish(self.merge_base_id)
  
-        if args.subcommand == 'tag':
+        try:
             self.do_tag()
-        elif args.subcommand == 'reconstruct':
             self.do_reconstruct()
+        except (TagException, ReconstructException):
+            pass
