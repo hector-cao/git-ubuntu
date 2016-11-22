@@ -54,7 +54,7 @@ class USDMerge:
             'specified, debian/sid is used. ' +
             'If <onto> does not already exist as a ' +
             'local branch, it will be created and track ' +
-            'importer/<onto>.',
+            'lpusip/<onto>.',
             subhelp_width
                                               )
                                 )
