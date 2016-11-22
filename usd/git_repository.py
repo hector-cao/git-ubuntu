@@ -639,7 +639,7 @@ class USDGitRepository:
             args = ['tag', '-a', tag_name, commitish]
             if force:
                 args += ['-f']
-            self.git_run(args)
+            self.git_run(args, stdin=None, stdout=None, stderr=None)
         except:
             logging.error('Unable to tag %s. Does it already exist (pass -f)?' %
                           tag_name
