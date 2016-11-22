@@ -260,7 +260,7 @@ class USDGitRepository:
         # remote_name/ (local)
         # '' (Launchpad)
         self.local_repo.remotes.add_push(remote_name,
-            'refs/heads/%s/*:refs/heads/*'
+            'refs/heads/%s/*:refs/heads/*' % remote_name
         )
         self.local_repo.remotes.add_push(remote_name,
             'refs/tags/%s/*:refs/tags/*' % remote_name
