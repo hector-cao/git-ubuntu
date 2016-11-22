@@ -161,10 +161,10 @@ class USDMerge:
             try:
                 branch = self.local_repo.create_tracking_branch(
                             self.onto,
-                            'importer/%s' % self.onto,
+                            'lpusip/%s' % self.onto,
                             force=self.force
                                                                )
-                branch.upstream = self.local_repo.lookup_branch('importer/%s' % self.onto)
+                branch.upstream = self.local_repo.lookup_branch('lpusip/%s' % self.onto)
             except:
                 logging.error('Failed to create local branch (%s). '
                               'Does it already exist (pass -f)?' %
