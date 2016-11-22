@@ -631,3 +631,14 @@ class USDGitRepository:
 
     def listall_branches(self):
         return self._local_repo.listall_branches()
+
+    def tag(self, tag_name, commitish, force):
+        try:
+            args = ['tag', tag_name, commitish]
+            if force:
+                args += ['-f']
+            self.git_run(args)
+        except:
+            logging.error('Unable to tag %s. Does it already exist (pass -f)?' %
+                          tag_name
+                         )

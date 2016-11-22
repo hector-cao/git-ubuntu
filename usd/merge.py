@@ -86,21 +86,10 @@ class USDMerge:
             return parser.parse_args()
         return 'merge - %s' % kwargs['description']
 
-    def git_tag(self, tag_name, commitish):
-        try:
-            args = ['tag', tag_name, commitish]
-            if self.force:
-                args += ['-f']
-            self.local_repo.git_run(args)
-        except:
-            logging.error('Unable to tag %s. Does it already exist (pass -f)?' %
-                          tag_name
-                         )
-
     def do_tag(self):
-        self.git_tag('old/ubuntu', self.commitish)
-        self.git_tag('old/debian', self.merge_base_id)
-        self.git_tag('new/debian', self.onto)
+        self.local_repo.tag('old/ubuntu', self.commitish, self.force)
+        self.local_repo.tag('old/debian', self.merge_base_id, self.force)
+        self.local_repo.tag('new/debian', self.onto, self.force)
 
     def do_reconstruct(self):
         versions=()
@@ -138,9 +127,10 @@ class USDMerge:
         old_head_version, _ = self.local_repo.get_changelog_versions_from_treeish(
                                   self.commitish
                                                                       )
-        self.git_tag('reconstruct/%s' % git_dep14_tag(old_head_version),
-                     str(self.local_repo.get_commitish('HEAD').id)
-                    )
+        self.local_repo.tag('reconstruct/%s' % git_dep14_tag(old_head_version),
+                            str(self.local_repo.get_commitish('HEAD').id),
+                            self.force
+                           )
 
     def main(self, args):
         self.local_repo = USDGitRepository(args.directory, args.proto)
