@@ -73,6 +73,11 @@ class USDMerge:
                                  'applicable.',
                             action='store_true'
                            )
+        parser.add_argument('--tag-only',
+                            help='When rebasing a previous merge, only '
+                                 'tag old/ubuntu, old/debian and new/debian.',
+                            action='store_true'
+                           )
         if not subparsers:
             return parser.parse_args()
         return 'merge - %s' % kwargs['description']
@@ -193,6 +198,7 @@ class USDMerge:
  
         try:
             self.do_tag()
-            self.do_reconstruct()
+            if not args.tag_only:
+                self.do_reconstruct()
         except (TagException, ReconstructException):
             sys.exit(1)
