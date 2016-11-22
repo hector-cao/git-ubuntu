@@ -12,6 +12,7 @@ def main():
         from usd.buildsource import USDBuildSource
         from usd.merge import USDMerge
         from usd.clone import USDClone
+        from usd.tag import USDTag
 
         try:
             pkg = 'python3-pkg-resources'
@@ -24,7 +25,8 @@ def main():
                              'build':USDBuild,
                              'build-source':USDBuildSource,
                              'merge':USDMerge,
-                             'clone':USDClone
+                             'clone':USDClone,
+                             'tag':USDTag
                             }
 
         parser = argparse.ArgumentParser(

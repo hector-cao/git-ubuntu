@@ -1,0 +1,69 @@
+import argparse
+import logging
+import os
+import sys
+from usd.git_repository import USDGitRepository, git_dep14_tag
+
+class USDTag:
+    def __init__(self):
+        pass
+
+    def parse_args(self, subparsers=None, base_subparser=None):
+        kwargs = dict(description='Given a usd-import\'d tree, tag a commit respecting DEP14',
+                      formatter_class=argparse.RawTextHelpFormatter,
+                      epilog='Working tree must be clean.'
+                     )
+        if base_subparser:
+            kwargs['parents'] = [base_subparser]
+        if subparsers:
+            parser = subparsers.add_parser('tag', **kwargs)
+            parser.set_defaults(func=self.main)
+        else:
+            parser = argparse.ArgumentParser(**kwargs)
+
+        parser.add_argument('commitish',
+                            help='Commitish to tag',
+                            type=str,
+                            default='HEAD',
+                            nargs='?'
+                           )
+        parser.add_argument('--format', type=str,
+                            help='Use this format when tagging commit',
+                            default='upload/%(version)s'
+                           )
+        parser.add_argument('-d', '--directory', type=str,
+                            help='Use git repository at specified location.',
+                            default=os.path.abspath(os.getcwd())
+                           )
+        parser.add_argument('-f', '--force',
+                            help='Overwrite existing tags and branches, where '
+                                 'applicable.',
+                            action='store_true'
+                           )
+        if not subparsers:
+            return parser.parse_args()
+        return 'tag - %s' % kwargs['description']
+
+    def main(self, args):
+        self.local_repo = USDGitRepository(args.directory, args.proto)
+
+        self.commitish = args.commitish
+        self.format = args.format
+        self.force = args.force
+ 
+        try:
+            self.commitish_obj = self.local_repo.get_commitish(self.commitish)
+        except:
+            logging.error('%s is not a defined object in this git '
+                          'repository.' % self.commitish
+                         )
+            sys.exit(1)
+
+        if len(self.local_repo.status()) != 0:
+            logging.error('Working tree must be clean to continue.')
+            sys.exit(1)
+ 
+        version, _ = self.local_repo.get_changelog_versions_from_treeish(self.commitish)
+        tag = self.format % {'version': git_dep14_tag(version)}
+
+        self.local_repo.annotated_tag(self.commitish, tag, self.force)
