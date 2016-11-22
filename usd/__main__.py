@@ -29,6 +29,8 @@ def main():
                              'tag':USDTag
                             }
 
+        known_network_subcommands = {'import', 'clone'}
+
         parser = argparse.ArgumentParser(
             description='Ubuntu Server Dev git tool',
             formatter_class=argparse.RawTextHelpFormatter,
@@ -45,12 +47,15 @@ def main():
         base_subparser = argparse.ArgumentParser(add_help=False)
         base_subparser.add_argument('-v', '--verbose', action='store_true',
                                     help='Increase verbosity')
-        base_subparser.add_argument('--retries', type=int,
+        network_base_subparser = argparse.ArgumentParser(add_help=False)
+        network_base_subparser.add_argument(
+                                    '--retries', type=int,
                                     help='Number of times to attempt to retry '
                                          'downloading from Launchpad.',
                                     default=3
                                    )
-        base_subparser.add_argument('--retry-backoffs',
+        network_base_subparser.add_argument(
+                                    '--retry-backoffs',
                                     type=lambda s : [int(item) for item in s.split(',')],
                                     help='Comma-separated list of backoffs in '
                                          'seconds to use between each retry '
@@ -58,7 +63,8 @@ def main():
                                     default=argparse.SUPPRESS
                                    )
         known_protos = ['git', 'http', 'https']
-        base_subparser.add_argument('--proto',
+        network_base_subparser.add_argument(
+                                    '--proto',
                                     metavar='[%s]' % '|'.join(known_protos),
                                     choices=known_protos,
                                     help='Specify protocol to use for fetch. Default: %(default)s',
@@ -69,7 +75,10 @@ def main():
         subhelp_width = width - 30
         for sub in sorted(known_subcommands):
             s = known_subcommands[sub]()
-            help_text = s.parse_args(subparsers, base_subparser)
+            if sub in known_network_subcommands:
+                help_text = s.parse_args(subparsers, [base_subparser, network_base_subparser])
+            else:
+                help_text = s.parse_args(subparsers, [base_subparser])
             subparsers.help += '\n'
             subparsers.help += '\n'.join(textwrap.wrap(help_text,
                                                        subhelp_width,

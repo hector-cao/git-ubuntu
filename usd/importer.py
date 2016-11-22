@@ -51,13 +51,13 @@ class USDImport:
     def __init__(self):
         self.parent_overrides = None
 
-    def parse_args(self, subparsers=None, base_subparser=None):
+    def parse_args(self, subparsers=None, base_subparsers=None):
         kwargs = dict(description='Update a launchpad git tree based upon '
                                   'the state of the Ubuntu and Debian archives',
                       formatter_class=argparse.ArgumentDefaultsHelpFormatter
                      )
-        if base_subparser:
-            kwargs['parents'] = [base_subparser]
+        if base_subparsers:
+            kwargs['parents'] = base_subparsers
         if subparsers:
             parser = subparsers.add_parser('import', **kwargs)
             parser.set_defaults(func=self.main)

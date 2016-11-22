@@ -14,7 +14,7 @@ class USDClone:
     def __init__(self):
         self.lpusi = 'usd-import-team'
 
-    def parse_args(self, subparsers=None, base_subparser=None):
+    def parse_args(self, subparsers=None, base_subparsers=None):
         kwargs = dict(
             description='Clone package to a directory',
             formatter_class=argparse.RawTextHelpFormatter,
@@ -28,8 +28,8 @@ Example:
      %(prog)s --https open-iscsi
 '''
                      )
-        if base_subparser:
-            kwargs['parents'] = [base_subparser]
+        if base_subparsers:
+            kwargs['parents'] = base_subparsers
         if subparsers:
             parser = subparsers.add_parser('clone', **kwargs)
             parser.set_defaults(func=self.main)

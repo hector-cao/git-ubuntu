@@ -44,15 +44,15 @@ class USDBuild:
         self.CACHE_DIR = os.path.join(os.getcwd(), '.git', CACHE_PATH)
         self.orig_re = re.compile(r'.*\.orig(-[^.]+)?\.tar\.[^.]+$')
 
-    def parse_args(self, subparsers=None, base_subparser=None):
+    def parse_args(self, subparsers=None, base_subparsers=None):
         kwargs = dict(
             description='Build a usd-cloned tree with dpkg-buildpackage',
             formatter_class=argparse.ArgumentDefaultsHelpFormatter,
             usage='%(prog)s [options] -- ...',
             epilog='Any arguments after -- are passed to dpkg-buildpackage.'
                      )
-        if base_subparser:
-            kwargs['parents'] = [base_subparser]
+        if base_subparsers:
+            kwargs['parents'] = base_subparsers
         if subparsers:
             parser = subparsers.add_parser('build', **kwargs)
             parser.set_defaults(func=self.main)

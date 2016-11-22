@@ -18,7 +18,7 @@ class USDMerge:
     def __init__(self):
         pass
 
-    def parse_args(self, subparsers=None, base_subparser=None):
+    def parse_args(self, subparsers=None, base_subparsers=None):
         kwargs = dict(description='Given a usd-import\'d tree, assist with an Ubuntu merge',
                       formatter_class=argparse.RawTextHelpFormatter,
                       epilog='Creates old/ubuntu, old/debian and new/debian '
@@ -28,8 +28,8 @@ class USDMerge:
                              'suitable for rebasing.\n'
                              'Working tree must be clean.'
                      )
-        if base_subparser:
-            kwargs['parents'] = [base_subparser]
+        if base_subparsers:
+            kwargs['parents'] = base_subparsers
         if subparsers:
             parser = subparsers.add_parser('merge', **kwargs)
             parser.set_defaults(func=self.main)

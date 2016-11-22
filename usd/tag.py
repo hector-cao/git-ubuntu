@@ -8,13 +8,13 @@ class USDTag:
     def __init__(self):
         pass
 
-    def parse_args(self, subparsers=None, base_subparser=None):
+    def parse_args(self, subparsers=None, base_subparsers=None):
         kwargs = dict(description='Given a usd-import\'d tree, tag a commit respecting DEP14',
                       formatter_class=argparse.RawTextHelpFormatter,
                       epilog='Working tree must be clean.'
                      )
-        if base_subparser:
-            kwargs['parents'] = [base_subparser]
+        if base_subparsers:
+            kwargs['parents'] = base_subparsers
         if subparsers:
             parser = subparsers.add_parser('tag', **kwargs)
             parser.set_defaults(func=self.main)

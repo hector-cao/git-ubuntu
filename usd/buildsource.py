@@ -11,13 +11,13 @@ class USDBuildSource(USDBuild):
     def __init__(self):
         super().__init__()
 
-    def parse_args(self, subparsers=None, base_subparser=None):
+    def parse_args(self, subparsers=None, base_subparsers=None):
         kwargs = dict(
             description='Build a source package and changes file',
             formatter_class=argparse.ArgumentDefaultsHelpFormatter
                      )
-        if base_subparser:
-            kwargs['parents'] = [base_subparser]
+        if base_subparsers:
+            kwargs['parents'] = base_subparsers
         if subparsers:
             parser = subparsers.add_parser('build-source', **kwargs)
             help_text = 'build-source - Build a source package'
