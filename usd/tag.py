@@ -66,4 +66,7 @@ class USDTag:
         version, _ = self.local_repo.get_changelog_versions_from_treeish(self.commitish)
         tag = self.format % {'version': git_dep14_tag(version)}
 
-        self.local_repo.annotated_tag(self.commitish, tag, self.force)
+        try:
+            self.local_repo.annotated_tag(tag, self.commitish, self.force)
+        except:
+            sys.exit(1)
