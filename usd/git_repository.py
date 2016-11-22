@@ -311,8 +311,8 @@ class USDGitRepository:
     def get_commitish(self, commitish):
         return self._local_repo.revparse_single(commitish)
 
-    def git_run(self, args):
-        return run(['git'] + args, env=self._env)
+    def git_run(self, args, **kwargs):
+        return run(['git'] + args, env=self._env, **kwargs)
 
     def garbage_collect(self):
         self.git_run(['gc'])
