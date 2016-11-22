@@ -326,6 +326,7 @@ class USDImport:
                  '--upstream-branch', 'do-not-push',
                  '--pristine-tar',
                  '--no-interactive',
+                 '--upstream-tag=lpusip/upstream/%(version)s',
                  os.path.join(spi.workdir, orig_tarball)
                 ],
                 env=self.local_repo.env
