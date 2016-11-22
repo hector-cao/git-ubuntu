@@ -308,7 +308,7 @@ class USDGitRepository:
         #    pygit2.RemoteCallbacks(credentials=pygit2.credentials.KeypairFromAgent(user)
         #                          )
         #                                               )
-        self.git_run(['push', remote_namespace])
+        self.git_run(['push', remote_name])
 
     def push_lpusip(self):
         self.push('lpusip')
