@@ -29,7 +29,7 @@ def main():
                              'tag':USDTag
                             }
 
-        known_network_subcommands = {'import', 'clone'}
+        known_network_subcommands = {'import', 'clone', 'build', 'build-source'}
 
         parser = argparse.ArgumentParser(
             description='Ubuntu Server Dev git tool',
