@@ -957,11 +957,6 @@ class USDImport:
                               rel, series_devel_name, series_devel_hash)
                 self.local_repo.update_head_to_commit("lpusip/ubuntu/%s-devel"
 % rel, series_devel_hash)
-            else:
-                logging.warn("Package '%s' does not appear to have been published "
-                             "in Ubuntu %s.  No lpusip/ubuntu/%s-devel branch created.",
-                             rel.capitalize(), series_devel_name, pkgname)
-
         if devel_hash is None:
             logging.warn("Package '%s' does not appear to have been published "
                          "in Ubuntu.  No lpusip/ubuntu/devel branch created.",
