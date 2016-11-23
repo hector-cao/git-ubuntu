@@ -435,7 +435,7 @@ class USDImport:
                         except AttributeError:
                             pass
                     if patch_desc is None:
-                        logging.error('Unable to find Subject or Description in %s' % header)
+                        logging.warning('Unable to find Subject or Description in %s' % header)
                     self.local_repo.git_run(['--work-tree', extracted_dir, 'add', '-f', '-A'])
                     self.local_repo.git_run(['--work-tree', extracted_dir, 'reset', 'HEAD', '--', '.pc'])
                     cp = self.local_repo.git_run(['--work-tree', extracted_dir, 'write-tree'])
