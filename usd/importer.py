@@ -940,15 +940,22 @@ class USDImport:
 
         devel_hash = None
         devel_name = None
+        ubuntu_head_versions = self.local_repo.get_imported_heads_and_versions('ubuntu')
         for rel in ubuntu_source_information.active_series_list:
             series_devel_hash = None
             series_devel_name = None
-            for suff in ("-proposed", "-updates", ""):
-                series_devel_name = "lpusip/ubuntu/%s%s" % (rel, suff)
-                p = self.local_repo.get_head_by_name(series_devel_name)
-                if p:
-                    series_devel_hash = p.peel().id
-                    break
+            series_devel_version = None
+            # Find highest version publish in these pockets
+            for suff in ("-proposed", "-updates", "-security", ""):
+                name = "lpusip/ubuntu/%s%s" % (rel, suff)
+                if name in ubuntu_head_versions and \
+                    self.local_repo.version_compare(
+                        ubuntu_head_versions[name]['version'],
+                        series_devel_version
+                    ) > 0:
+                        series_devel_name = name
+                        series_devel_version = ubuntu_head_versions[name]['version']
+                        series_devel_hash = ubuntu_head_versions[name]['head'].peel().id
             if series_devel_hash:
                 if not devel_hash:
                     devel_hash = series_devel_hash
