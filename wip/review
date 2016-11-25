@@ -7,12 +7,6 @@ proposer_branch=merge
 
 reviewer_lpid=racb
 
-# See LP: 1593727 (ubuntu/devel would fix the need for this)
-# In the meantime, this should be ubuntu/yakkety-proposed if it was imported,
-# otherwise ubuntu/yakkety, and needs to be checked on a per-package basis.
-#devel_branch=ubuntu/yakkety
-devel_branch=ubuntu/yakkety-proposed
-
 # Borrowed from usd-merge
 changelog_version()
 {
@@ -66,7 +60,7 @@ git remote add lpusdi ssh://${reviewer_lpid}@git.launchpad.net/~usd-import-team/
 git fetch lpusdi
 
 git branch debian/sid lpusdi/debian/sid
-git branch $devel_branch lpusdi/$devel_branch
+git branch ubuntu/devel lpusdi/ubuntu/devel
 
 git remote add $proposer_lpid git://git.launchpad.net/~$proposer_lpid/ubuntu/+source/$package
 git config --add "remote.${proposer_lpid}.fetch" "+refs/tags/*:refs/tags/${proposer_lpid}/*"
@@ -83,7 +77,7 @@ git checkout $proposer_lpid/$proposer_branch
 # to use all other parts of the tool including the lint after this after the
 # reviewer fixes this up manually.
 
-usd merge tag $devel_branch
+usd merge tag ubuntu/devel
 
 # Lint part
 
