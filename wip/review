@@ -1,3 +1,6 @@
+#!/bin/sh
+set -e
+
 proposer_lpid=louis-bouchard
 package=clamav
 proposer_branch=merge
@@ -33,7 +36,7 @@ commit_tag_exists()
 revs_match()
 {
     local result=0
-    [ "$(git rev-parse "$1")" == "$(git rev-parse "$2")" ] || result=$?
+    [ "$(git rev-parse "$1")" = "$(git rev-parse "$2")" ] || result=$?
     return $result
 }
 
@@ -127,7 +130,8 @@ if ! source_format_is_3_0_quilt $proposer_lpid/logical/$old_ubuntu_version_tag; 
 else
     # Can this be made cleaner?
     actual_result=$(git diff --name-only $proposer_lpid/deconstruct/$old_ubuntu_version_tag $proposer_lpid/logical/$old_ubuntu_version_tag -- debian/|sort)
-    expected_result=$(echo -ne "debian/changelog\ndebian/control")
+    # Use /bin/echo to get -ne, which Bourne shell doesn't define
+    expected_result=$(/bin/echo -ne "debian/changelog\ndebian/control")
     if [ "$actual_result" != "$expected_result" ]; then
 	echo "Warning: deconstruct differs from logical beyond just debian/control and debian/changelog"
     fi
