@@ -121,7 +121,9 @@ echo "Warning: logical not checked against deconstruct yet"
 #   update-maintainer in debian/control
 #   If 3.0 (quilt), then anything not in debian/
 
-if ! source_format_is_3_0_quilt $proposer_lpid/logical/$old_ubuntu_version_tag; then
+if ! commit_tag_exists "$proposer_lpid/logical/$old_ubuntu_version_tag"; then
+    echo "Warning: logical tag $proposer_lpid/logical/$old_ubuntu_version_tag does not appear to exist"
+elif ! source_format_is_3_0_quilt $proposer_lpid/logical/$old_ubuntu_version_tag; then
     echo "Warning: cannot lint logical tag since format is not 3.0 (quilt)"
 else
     # Can this be made cleaner?
