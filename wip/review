@@ -54,7 +54,9 @@ mkdir "$package/git"
 cd "$package/git"
 
 git init
-echo '* -text' > .git/info/attributes # needed to prevent CRLF mangling; see src:bouncycastle 1.51-4
+# -text is needed to prevent CRLF mangling; see src:bouncycastle 1.51-4
+# -ident is needed to disable projects that enable it in .gitattributes like php7.0
+echo '* -text -ident' > .git/info/attributes
 
 git remote add lpusdi ssh://${reviewer_lpid}@git.launchpad.net/~usd-import-team/ubuntu/+source/$package
 git fetch lpusdi
