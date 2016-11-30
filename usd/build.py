@@ -96,6 +96,13 @@ class USDBuild:
 
         srcpkg_name = changelog.get_package()
 
+        if '-' not in changelog.full_version:
+            logging.info('%s appears to be a native package, '
+                         'not caching.' % srcpkg_name
+                        )
+            run(['dpkg-buildpackage'] + rem_args)
+            sys.exit(0)
+
         last_upstream_version = changelog.upstream_version
 
         srcpkg_cache_dir = os.path.join(dl_cache,
