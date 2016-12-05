@@ -62,6 +62,12 @@ class USDBuild:
                             help=('Cache directory for downloads.'),
                             default=self.CACHE_DIR
                            )
+        parser.add_argument('--for-merge', action='store_true',
+                            help=('Build an Ubuntu merge. Implies '
+                                  'searching Debian for published '
+                                  'versions first.'
+                                 )
+                           )
         parser.add_argument('rem_args', help=argparse.SUPPRESS,
                             nargs=argparse.REMAINDER)
         if not subparsers:
@@ -154,10 +160,17 @@ class USDBuild:
                 args.retry_backoffs
                                                             )
 
-            for distname, dist_sinfo in (
+            if args.for_merge:
+                dist_sinfos = (
+                    ("debian", debian_source_information),
+                    ("ubuntu", ubuntu_source_information)
+                              )
+            else:
+                dist_sinfos = (
                     ("ubuntu", ubuntu_source_information),
                     ("debian", debian_source_information)
-                                        ):
+                              )
+            for distname, dist_sinfo in dist_sinfos:
                 if upstream_version_found:
                     break
                 try:

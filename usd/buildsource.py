@@ -28,6 +28,13 @@ class USDBuildSource(USDBuild):
                             help=('Cache directory for downloads.'),
                             default=self.CACHE_DIR
                            )
+        parser.add_argument('--for-merge', action='store_true',
+                            help=('Build an Ubuntu merge. Implies '
+                                  'searching Debian for published '
+                                  'versions first and passing -sa '
+                                  'to dpkg-buildpackage.'
+                                 )
+                           )
         parser.add_argument('rem_args', help=argparse.SUPPRESS,
                             nargs=argparse.REMAINDER)
         if not subparsers:
@@ -42,5 +49,8 @@ class USDBuildSource(USDBuild):
                             ' '.join(args.rem_args)
                            )
         else:
-            args.rem_args = ['--', '-S', '-nc', '-d']
+            if args.for_merge:
+                args.rem_args = ['--', '-S', '-nc', '-d', '-sa']
+            else:
+                args.rem_args = ['--', '-S', '-nc', '-d']
         super().main(args)
