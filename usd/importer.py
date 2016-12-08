@@ -417,6 +417,10 @@ class USDImport:
             yield (import_tree_hash, None, 'Remove .pc directory from source package')
 
         try:
+            cp = run(['dpkg-source', '--print-format', extracted_dir])
+            fmt = decode_binary(cp.stdout).strip()
+            if '3.0 (quilt)' not in fmt:
+                raise StopIteration
             while True:
                 try:
                     os.chdir(extracted_dir)
