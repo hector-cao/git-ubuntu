@@ -13,6 +13,10 @@ except ImportError:
     logging.error('Is %s installed?', pkg)
     sys.exit(1)
 
+class SourceExtractionException(Exception):
+    """Trivial exception class for source-extracting errors"""
+    pass
+
 
 def launchpad_login():
     """Cache a single launchpad login here."""

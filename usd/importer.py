@@ -38,7 +38,7 @@ import tempfile
 from usd.cache import CACHE_PATH
 from usd.git_repository import USDGitRepository, lpusip_orphan_tag, lpusip_applied_tag, lpusip_import_tag, dsc_branch_name, pristine_tar_branch_name, lpusip_upstream_tag
 from usd.run import decode_binary, run, runq
-from usd.source_information import USDSourceInformation, NoPublicationHistoryException
+from usd.source_information import USDSourceInformation, NoPublicationHistoryException, SourceExtractionException
 from usd.version import VERSION
 try:
     pkg = 'python3-pygit2'

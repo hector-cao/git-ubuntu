@@ -37,11 +37,6 @@ def memoize(obj):
     return memoizer
 
 
-class SourceExtractionException(Exception):
-    """Trivial exception class for source-extracting errors"""
-    pass
-
-
 @unique
 class ChangelogField(Enum):
     """Trivial enum for specifying fields to extract from
