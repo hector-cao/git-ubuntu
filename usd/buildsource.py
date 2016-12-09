@@ -1,5 +1,5 @@
 # usd build-source usage
-# Equivalent of running usd build -- -S -nc -d from the current directory
+# Equivalent of running usd build -- -S -nc -d -sa -i -I from the current directory
 
 import argparse
 import logging
@@ -49,8 +49,7 @@ class USDBuildSource(USDBuild):
                             ' '.join(args.rem_args)
                            )
         else:
+            args.rem_args = ['--', '-S', '-nc', '-d', '-i', '-I']
             if args.for_merge:
-                args.rem_args = ['--', '-S', '-nc', '-d', '-sa']
-            else:
-                args.rem_args = ['--', '-S', '-nc', '-d']
+                args.rem_args += ['-sa']
         super().main(args)
