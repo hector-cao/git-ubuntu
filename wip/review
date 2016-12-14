@@ -138,6 +138,8 @@ else
     git diff $proposer_lpid/deconstruct/$old_ubuntu_version_tag $proposer_lpid/logical/$old_ubuntu_version_tag -- debian/control
 fi
 
+# TODO: check that logical doesn't change changelog
+
 # TODO: check debian/changelog between old/ubuntu and proposed merge only adds
 # changelog entries to the top
 PAGER=cat git diff old/ubuntu $proposer_lpid/$proposer_branch -- debian/changelog
