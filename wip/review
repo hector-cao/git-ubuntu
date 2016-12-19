@@ -79,7 +79,7 @@ git checkout $proposer_lpid/$proposer_branch
 # to use all other parts of the tool including the lint after this after the
 # reviewer fixes this up manually.
 
-usd merge tag ubuntu/devel
+usd merge --tag-only ubuntu/devel
 
 # Lint part
 
