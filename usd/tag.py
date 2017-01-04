@@ -11,7 +11,7 @@ class USDTag:
     def parse_args(self, subparsers=None, base_subparsers=None):
         kwargs = dict(description='Given a usd-import\'d tree, tag a commit respecting DEP14',
                       formatter_class=argparse.RawTextHelpFormatter,
-                      epilog='Working tree must be clean.'
+                      epilog='By default, an upload tag is created. Working tree must be clean.'
                      )
         if base_subparsers:
             kwargs['parents'] = base_subparsers
@@ -27,10 +27,18 @@ class USDTag:
                             default='HEAD',
                             nargs='?'
                            )
-        parser.add_argument('--format', type=str,
-                            help='Use this format when tagging commit',
-                            default='upload/%(version)s'
-                           )
+        group = parser.add_mutually_exclusive_group()
+        group.add_argument('--logical', action='store_true',
+                           help='Equivalent to --format=\'logical/%%(version)s\'')
+        group.add_argument('--deconstruct', action='store_true',
+                           help='Equivalent to --format=\'deconstruct/%%(version)s\'')
+        group.add_argument('--reconstruct', action='store_true',
+                           help='Equivalent to --format=\'reconstruct/%%(version)s\'')
+        group.add_argument('--upload', action='store_true',
+                           help='Equivalent to --format=\'upload/%%(version)s\'')
+        group.add_argument('--format', type=str,
+                           help='Use FORMAT when tagging commit'
+                          )
         parser.add_argument('-d', '--directory', type=str,
                             help='Use git repository at specified location.',
                             default=os.path.abspath(os.getcwd())
@@ -50,7 +58,20 @@ class USDTag:
         self.commitish = args.commitish
         self.format = args.format
         self.force = args.force
- 
+
+        if args.logical:
+            self.format = 'logical/%(version)s'
+        elif args.reconstruct:
+            self.format = 'reconstruct/%(version)s'
+        elif args.deconstruct:
+            self.format = 'deconstruct/%(version)s'
+        elif args.upload:
+            self.format = 'upload/%(version)s'
+        elif args.format:
+            self.format = args.format
+        else:
+            self.format = 'upload/%(version)s'
+
         try:
             self.commitish_obj = self.local_repo.get_commitish(self.commitish)
         except:
