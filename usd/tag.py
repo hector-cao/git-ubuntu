@@ -29,7 +29,7 @@ class USDTag:
                            )
         group = parser.add_mutually_exclusive_group()
         group.add_argument('--logical', action='store_true',
-                           help='Equivalent to --format=\'logical/%%(version)s\'')
+                           help='Equivalent to --format=\'logical/%%(version)s\', with version extracted from the commit tagged as old/ubuntu')
         group.add_argument('--deconstruct', action='store_true',
                            help='Equivalent to --format=\'deconstruct/%%(version)s\'')
         group.add_argument('--reconstruct', action='store_true',
@@ -56,11 +56,12 @@ class USDTag:
         self.local_repo = USDGitRepository(args.directory)
 
         self.commitish = args.commitish
-        self.format = args.format
+        self.changelog_commitish = args.commitish
         self.force = args.force
 
         if args.logical:
             self.format = 'logical/%(version)s'
+            self.changelog_commitish = 'old/ubuntu'
         elif args.reconstruct:
             self.format = 'reconstruct/%(version)s'
         elif args.deconstruct:
@@ -73,7 +74,8 @@ class USDTag:
             self.format = 'upload/%(version)s'
 
         try:
-            self.commitish_obj = self.local_repo.get_commitish(self.commitish)
+            self.local_repo.get_commitish(self.commitish)
+            self.local_repo.get_commitish(self.changelog_commitish)
         except:
             logging.error('%s is not a defined object in this git '
                           'repository.' % self.commitish
@@ -84,7 +86,7 @@ class USDTag:
             logging.error('Working tree must be clean to continue.')
             sys.exit(1)
  
-        version, _ = self.local_repo.get_changelog_versions_from_treeish(self.commitish)
+        version, _ = self.local_repo.get_changelog_versions_from_treeish(self.changelog_commitish)
         tag = self.format % {'version': git_dep14_tag(version)}
 
         try:
