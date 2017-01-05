@@ -1,0 +1,121 @@
+#!/usr/bin/python3
+
+from copy import copy
+import os
+import subprocess
+import sys
+import time
+# we know that our relative path doesn't include the module
+sys.path.insert(0,
+                os.path.abspath(os.path.join(os.path.dirname(__file__),
+                                             '..'
+                                            )
+                               )
+               )
+from usd.source_information import launchpad_login
+
+# we might want this to be contentfully stored in the importer's git
+# repository?
+import_scan_timestamps = dict()
+import_scan_timestamps['debian'] = time.time() - (24 * 60 * 60)
+import_scan_timestamps['ubuntu'] = time.time() - (24 * 60 * 60)
+import_scan_links = dict()
+import_scan_links['debian'] = None
+import_scan_links['ubuntu'] = None
+
+# minutes
+sleep_interval = 20
+
+def write_timestamps():
+    global import_scan_timestamps
+    global import_scan_links
+
+    with open('usd-cron-log', 'w+') as f:
+        for dist_name in ['debian', 'ubuntu']:
+            f.write('%s timestamp: %f' % (dist_name, import_scan_timestamps[dist_name]))
+            f.write('%s link: %f' % (dist_name, import_scan_timestamps[dist_name]))
+
+def update_timestamp(dist_name, spphr):
+    global import_scan_timestamps
+    global import_scan_links
+
+    if spphr.date_published:
+        timestamp = spphr.date_published.timestamp()
+        link = spphr.self
+        import_scan_timestamps[dist_name] = timestamp
+        import_scan_links[dist_name] = link
+        return True
+    return False
+
+def import_new_published_sources(launchpad, packages, imported_srcpkgs):
+    global import_scan_timestamps
+    global import_scan_links
+    args = {'order_by_date':True}
+
+    for dist_name in ['debian', 'ubuntu']:
+        print('Examining publishes in %s since %f' % (dist_name, import_scan_timestamps[dist_name]))
+        dist = launchpad.distributions[dist_name]
+        spph = dist.main_archive.getPublishedSources(**args)
+        if len(spph) == 0:
+            print('No publishing data found in %s' % dist_name)
+            continue
+        if import_scan_timestamps[dist_name]:
+            _spph = list()
+            for spphr in spph:
+                # only check if we should stop iterating if there is a
+                # timestamp to compare to
+                if spphr.date_published:
+                    # stop iterating (backwards chronologically) when we see
+                    # a publish timestamp before the last cron run
+                    if spphr.date_published.timestamp() < import_scan_timestamps[dist_name]:
+                        break
+                if spphr.source_package_name not in packages:
+                    continue
+                _spph.append(spphr)
+            # if no packages in our whitelist have been updated in the
+            # scan window, then bump the last scan date manually to the
+            # last valid timestamp in the window
+            if len(_spph) == 0:
+                print('No new relevant publishes found in %s relative to %f' % (dist_name, import_scan_timestamps[dist_name]))
+                for spphr in spph:
+                    if update_timestamp(dist_name, spphr):
+                        break
+            spph = _spph
+        spph_iter = reversed(spph)
+        caught_up = False
+        for spphr in spph_iter:
+            # find the matching upload to the last publish seen
+            if not caught_up:
+                if not import_scan_links[dist_name] or spphr.self == import_scan_links[dist_name]:
+                    caught_up = True
+                continue
+
+            if spphr.source_package_name not in imported_srcpkgs:
+                subprocess.check_call(['usd', 'import', spphr.source_package_name])
+                imported_srcpkgs.append(spphr.source_package_name)
+            # we want to bump the timestamp for every source package
+            # published, regardless of whether we have already run the
+            # importer for it in this cron run, since it might be published
+            # multiple times (e.g., different series for an SRU).
+            update_timestamp(dist_name, spphr)
+    return imported_srcpkgs
+
+def main():
+    try:
+        with open('usd-cron-packages.txt', 'r') as f:
+            packages = [line.strip() for line in f if not line.startswith('#')]
+    except:
+        packages = list()
+    launchpad = launchpad_login()
+    imported_srcpkgs = list()
+    while True:
+        orig_imported_srcpkgs = copy(imported_srcpkgs)
+        imported_srcpkgs = import_new_published_sources(launchpad, packages, imported_srcpkgs)
+        print('Imported %d source packages' % (len(imported_srcpkgs) - len(orig_imported_srcpkgs)))
+        if len(imported_srcpkgs) == len(orig_imported_srcpkgs):
+            write_timestamp()
+            time.sleep(sleep_interval * 60)
+            imported_srcpkgs = list()
+
+if __name__ == '__main__':
+    main()
