@@ -87,6 +87,9 @@ class USDImport:
                                  'Will create the local repository if needed.',
                             default=argparse.SUPPRESS
                            )
+        parser.add_argument('--patches-applied', action='store_true',
+                            help='Also import patches-applied history '
+                                 'the specified source package')
         if not subparsers:
             return parser.parse_args()
         return 'import - %s' % kwargs['description']
@@ -809,6 +812,10 @@ class USDImport:
             upload_parent_commit,
                                             )
 
+        # only import patches-applied publishes if explicitly specified
+        if not self.patches_applied:
+            return
+
         # Could also obtain this from the above
         unapplied_parent_commit = str(self.local_repo.get_import_tag(spi.version).peel().id)
         # Assume no patches to apply
@@ -864,6 +871,7 @@ class USDImport:
             dl_cache = args.dl_cache
         except AttributeError:
             dl_cache = None
+        self.patches_applied = args.patches_applied
 
         print('Ubuntu Server Team importer v%s' % VERSION)
 
