@@ -323,28 +323,29 @@ class USDImport:
             oldcwd = os.getcwd()
             os.chdir(self.local_repo.local_dir)
 
-            # make this non-fatal if upstream already exist as tagged?
-            run(['gbp', 'import-orig',
-                 '--no-merge',
-                 '--upstream-branch', 'do-not-push',
-                 '--pristine-tar',
-                 '--no-interactive',
-                 '--upstream-tag=lpusip/upstream/%(version)s',
-                 os.path.join(spi.workdir, orig_tarball)
-                ],
-                env=self.local_repo.env
-               )
+            try:
+                # make this non-fatal if upstream already exist as tagged?
+                run(['gbp', 'import-orig',
+                     '--no-merge',
+                     '--upstream-branch', 'do-not-push',
+                     '--pristine-tar',
+                     '--no-interactive',
+                     '--upstream-tag=lpusip/upstream/%(version)s',
+                     os.path.join(spi.workdir, orig_tarball)
+                    ],
+                    env=self.local_repo.env
+                   )
+            finally:
+                os.chdir(oldcwd)
 
-            os.chdir(oldcwd)
+                # update the branch name so that the importer is happy
+                self.local_repo.git_run(['branch', '-M',
+                              'pristine-tar',
+                              pristine_tar_branch_name(spi),
+                             ]
+                            )
 
-            # update the branch name so that the importer is happy
-            self.local_repo.git_run(['branch', '-M',
-                          'pristine-tar',
-                          pristine_tar_branch_name(spi),
-                         ]
-                        )
-
-            self.local_repo.clean_repository_state()
+                self.local_repo.clean_repository_state()
 
     def import_patches_unapplied_tree(self, spi):
         """Imports the patches-unapplied source package and writes the
