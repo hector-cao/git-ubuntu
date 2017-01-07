@@ -91,6 +91,7 @@ def import_new_published_sources(launchpad, packages, imported_srcpkgs):
                 continue
 
             if spphr.source_package_name not in imported_srcpkgs:
+                print('usd import %s' % spphr.source_package_name)
                 subprocess.check_call(['usd', 'import', spphr.source_package_name])
                 imported_srcpkgs.append(spphr.source_package_name)
             # we want to bump the timestamp for every source package
