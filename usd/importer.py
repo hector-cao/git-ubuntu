@@ -421,10 +421,23 @@ class USDImport:
             yield (import_tree_hash, None, 'Remove .pc directory from source package')
 
         try:
-            cp = run(['dpkg-source', '--print-format', extracted_dir])
-            fmt = decode_binary(cp.stdout).strip()
-            if '3.0 (quilt)' not in fmt:
-                raise StopIteration
+            try:
+                cp = run(['dpkg-source', '--print-format', extracted_dir])
+                fmt = decode_binary(cp.stdout).strip()
+                if '3.0 (quilt)' not in fmt:
+                    raise StopIteration
+            except CalledProcessError as e:
+                try:
+                    with open('debian/source/format', 'r') as f:
+                        for line in f:
+                             if re.match(r'3.0 (.*)', line):
+                                 break
+                        else:
+                             raise StopIteration
+                # `man dpkg-source` indicates no d/s/format implies 1.0
+                except OSError:
+                    raise StopIteration
+
             while True:
                 try:
                     os.chdir(extracted_dir)
