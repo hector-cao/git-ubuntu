@@ -17,6 +17,8 @@ def main():
         try:
             pkg = 'python3-pkg-resources'
             import pkg_resources
+            pkg = 'python3-argcomplete'
+            import argcomplete
         except:
             logging.error('Is %s installed?', pkg)
             sys.exit(1)
@@ -130,6 +132,7 @@ def main():
                                                                    )
                            )
 
+        argcomplete.autocomplete(parser)
         args = parser.parse_args()
         if 'subcommand' not in args or args.subcommand is None:
             parser.print_help()
