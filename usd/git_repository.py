@@ -661,6 +661,9 @@ class USDGitRepository:
     def listall_branches(self):
         return self._local_repo.listall_branches()
 
+    def listall_references_matching_regexp(self, regexp):
+        return filter(lambda r: regexp.match(r), self._local_repo.listall_references())
+
     def annotated_tag(self, tag_name, commitish, force):
         try:
             args = ['tag', '-a', tag_name, commitish]
