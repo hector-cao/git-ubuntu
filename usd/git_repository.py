@@ -466,6 +466,9 @@ class USDGitRepository:
         except TypeError:
             return None
 
+    def lookup_reference(self, reference):
+        return self._local_repo.lookup_reference(reference)
+
     def get_tag_reference(self, tag):
         """Return the tag object if it exists in the repository"""
         try:
