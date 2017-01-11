@@ -60,7 +60,8 @@ def dsc_to_tree_hash(repo, dsc_path):
         # dpkg-source -x <dsc> <output_dir> requires output_dir to not
         # exist. So we use temp_dir to contain the real output_dir, which
         # we call "x". We store the whole path, including the "x", in
-        # extracted_dir.
+        # extracted_dir. We can use temp_dir to store the index later on then
+        # also.
 
         extracted_dir = os.path.join(temp_dir, 'x')
         run(['dpkg-source',
@@ -78,8 +79,15 @@ def dsc_to_tree_hash(repo, dsc_path):
                 "dpkg-source -x"
             )
 
-        repo.git_run(['--work-tree', extracted_dir, 'add', '-f', '-A'])
-        cp = repo.git_run(['--work-tree', extracted_dir, 'write-tree'])
+        index_env = {'GIT_INDEX_FILE': os.path.join(temp_dir, 'index')}
+        repo.git_run(
+            ['--work-tree', extracted_dir, 'add', '-f', '-A'],
+            env=index_env,
+        )
+        cp = repo.git_run(
+            ['--work-tree', extracted_dir, 'write-tree'],
+            env=index_env,
+        )
         return decode_binary(cp.stdout).strip()
 
 
