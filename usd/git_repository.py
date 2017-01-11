@@ -664,11 +664,13 @@ class USDGitRepository:
     def listall_references_matching_regexp(self, regexp):
         return filter(lambda r: regexp.match(r), self._local_repo.listall_references())
 
-    def annotated_tag(self, tag_name, commitish, force):
+    def annotated_tag(self, tag_name, commitish, force, msg=None):
         try:
             args = ['tag', '-a', tag_name, commitish]
             if force:
                 args += ['-f']
+            if msg is not None:
+                args += ['-m', msg]
             self.git_run(args, stdin=None, stdout=None, stderr=None)
         except:
             logging.error('Unable to tag %s. Does it already exist (pass -f)?' %
