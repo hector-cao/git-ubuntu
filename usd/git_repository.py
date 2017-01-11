@@ -311,8 +311,13 @@ class USDGitRepository:
     def get_commitish(self, commitish):
         return self._local_repo.revparse_single(commitish)
 
-    def git_run(self, args, **kwargs):
-        return run(['git'] + args, env=self._env, **kwargs)
+    def git_run(self, args, env=None, **kwargs):
+        # Explicitly take a copy of self._env so the following update doesn't
+        # accidentally update the main instance _env dictionary in-place
+        combined_env = dict(self._env)
+        if env is not None:
+            combined_env.update(env)
+        return run(['git'] + args, env=combined_env, **kwargs)
 
     def garbage_collect(self):
         self.git_run(['gc'])
