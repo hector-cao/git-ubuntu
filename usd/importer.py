@@ -47,6 +47,42 @@ except ImportError:
     logging.error('Is %s installed?', pkg)
     sys.exit(1)
 
+
+def dsc_to_tree_hash(repo, dsc_path):
+    '''Convert a dsc file into a git tree in the given repo
+
+    repo: USDGitRepository object
+    dsc_path: string path to dsc file
+
+    Returns: tree hash as a hex string
+    '''
+    with tempfile.TemporaryDirectory() as temp_dir:
+        # dpkg-source -x <dsc> <output_dir> requires output_dir to not
+        # exist. So we use temp_dir to contain the real output_dir, which
+        # we call "x". We store the whole path, including the "x", in
+        # extracted_dir.
+
+        extracted_dir = os.path.join(temp_dir, 'x')
+        run(['dpkg-source',
+             '-x',
+             '--skip-patches',
+             dsc_path,
+             extracted_dir,  # this is <temp_dir>/x
+            ]
+           )
+
+        if not os.path.exists(extracted_dir):
+            logging.exception('No source extracted?')
+            raise SourceExtractionException(
+                "Failed to find an extracted directory from "
+                "dpkg-source -x"
+            )
+
+        repo.git_run(['--work-tree', extracted_dir, 'add', '-f', '-A'])
+        cp = repo.git_run(['--work-tree', extracted_dir, 'write-tree'])
+        return decode_binary(cp.stdout).strip()
+
+
 class USDImport:
     def __init__(self):
         self.parent_overrides = None
@@ -359,32 +395,7 @@ class USDImport:
         spi - A USDSourcePackageInformation instance
         """
 
-        with tempfile.TemporaryDirectory() as temp_dir:
-            # dpkg-source -x <dsc> <output_dir> requires output_dir to not
-            # exist. So we use temp_dir to contain the real output_dir, which
-            # we call "x". We store the whole path, including the "x", in
-            # extracted_dir.
-
-            extracted_dir = os.path.join(temp_dir, 'x')
-            run(['dpkg-source',
-                 '-x',
-                 '--skip-patches',
-                 spi.dsc_pathname,
-                 extracted_dir,  # this is <temp_dir>/x
-                ]
-               )
-
-            if not os.path.exists(extracted_dir):
-                logging.exception('No source extracted?')
-                raise SourceExtractionException(
-                    "Failed to find an extracted directory from "
-                    "dpkg-source -x"
-                )
-
-            self.local_repo.git_run(['--work-tree', extracted_dir, 'add', '-f', '-A'])
-            cp = self.local_repo.git_run(['--work-tree', extracted_dir, 'write-tree'])
-            import_tree_hash = decode_binary(cp.stdout).strip()
-
+        import_tree_hash = dsc_to_tree_hash(self.local_repo, spi.dsc_pathname)
         self.local_repo.clean_repository_state()
 
         return import_tree_hash
