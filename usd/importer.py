@@ -230,7 +230,8 @@ class USDImport:
         msg = (b'Import %s version %b to %b\n\nImported using usd-importer.' %
                (import_type.encode(), spi.version.encode(), pretty_head_name.encode())
               )
-        commit_tree = ['git', 'commit-tree', tree_hash]
+
+        parents = []
 
         if publish_parent_commit is None and \
             changelog_parent_commit is None and \
@@ -243,29 +244,26 @@ class USDImport:
             msg += b'\n'
 
         if publish_parent_commit is not None:
-            commit_tree += ['-p', publish_parent_commit]
+            parents.append(publish_parent_commit)
             msg += b'\nPublish parent: %b' % publish_parent_commit.encode()
         if changelog_parent_commit is not None:
-            commit_tree += ['-p', changelog_parent_commit]
+            parents.append(changelog_parent_commit)
             msg += b'\nChangelog parent: %b' % changelog_parent_commit.encode()
         if upload_parent_commit is not None:
-            commit_tree += ['-p', upload_parent_commit]
+            parents.append(upload_parent_commit)
             msg += b'\nUpload parent: %b' % upload_parent_commit.encode()
         if unapplied_parent_commit is not None:
-            commit_tree += ['-p', unapplied_parent_commit]
+            parents.append(unapplied_parent_commit)
             msg += b'\nUnapplied parent: %b' % unapplied_parent_commit.encode()
 
         msg += b'%b' % changelog_entry
 
-        commit_env = copy.copy(self.local_repo.env)
-        commit_env.update(self.local_repo.get_commit_environment(tree_hash, spi))
-        with tempfile.NamedTemporaryFile() as fp:
-            fp.write(msg)
-            fp.flush()
-            commit_tree += ['-F', fp.name]
-            cp = run(commit_tree, env=commit_env)
-
-        commit_hash = decode_binary(cp.stdout).strip()
+        commit_hash = self.local_repo.commit_tree_hash(
+            tree_hash,
+            parents,
+            msg,
+            environment_spi=spi
+        )
 
         self.local_repo.update_head_to_commit(target_head_name, commit_hash)
 

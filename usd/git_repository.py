@@ -674,3 +674,23 @@ class USDGitRepository:
                           tag_name
                          )
             raise
+
+    def commit_tree_hash(self, tree_hash, parents, log_message,
+                         environment_spi=None):
+        commit_tree = ['git', 'commit-tree', tree_hash]
+
+        for parent in parents:
+            commit_tree.extend(['-p', parent])
+
+        commit_env = dict(self.env)  # take a copy for modification
+        if environment_spi:
+            commit_env.update(
+                self.get_commit_environment(tree_hash, environment_spi)
+            )
+        with tempfile.NamedTemporaryFile() as fp:
+            fp.write(log_message)
+            fp.flush()
+            commit_tree += ['-F', fp.name]
+            cp = run(commit_tree, env=commit_env)
+
+        return decode_binary(cp.stdout).strip()
