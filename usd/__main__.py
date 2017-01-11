@@ -13,6 +13,7 @@ def main():
         from usd.merge import USDMerge
         from usd.clone import USDClone
         from usd.tag import USDTag
+        from usd.queue import USDQueueImporter
 
         try:
             pkg = 'python3-pkg-resources'
@@ -28,10 +29,11 @@ def main():
                              'build-source':USDBuildSource,
                              'merge':USDMerge,
                              'clone':USDClone,
-                             'tag':USDTag
+                             'tag':USDTag,
+                             'queue':USDQueueImporter,
                             }
 
-        known_network_subcommands = {'import', 'clone', 'build', 'build-source'}
+        known_network_subcommands = {'import', 'clone', 'build', 'build-source', 'queue'}
 
         parser = argparse.ArgumentParser(
             description='Ubuntu Server Dev git tool',
