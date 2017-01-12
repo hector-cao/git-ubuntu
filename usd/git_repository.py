@@ -311,6 +311,13 @@ class USDGitRepository:
     def get_commitish(self, commitish):
         return self._local_repo.revparse_single(commitish)
 
+    def get_short_hash(self, hash):
+        """Return an unambiguous but abbreviated form of a commit hash
+
+        Note that the hash may still become ambiguous in the future.
+        """
+        return self.git_run(['rev-parse', '--short', hash]).stdout.decode().strip()
+
     def git_run(self, args, env=None, **kwargs):
         # Explicitly take a copy of self._env so the following update doesn't
         # accidentally update the main instance _env dictionary in-place
