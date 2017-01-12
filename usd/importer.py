@@ -899,10 +899,10 @@ class USDImport:
         atexit.register(self.cleanup, no_clean, self.local_repo.local_dir)
 
 
-        if owner != 'usd-import-team':
-            self.local_repo.add_and_fetch_remote(pkgname, owner, owner, user)
-        else:
+        if owner == 'usd-import-team':
             self.local_repo.add_and_fetch_lpusip(pkgname, user)
+        else:
+            self.local_repo.add_and_fetch_remote(pkgname, owner, owner, user)
 
         debian_source_information = USDSourceInformation(
             'debian',
