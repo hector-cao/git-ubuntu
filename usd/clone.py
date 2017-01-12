@@ -152,13 +152,16 @@ Example:
         if self.lp_user == LP_USER_NONE:
             usd_proto = self.proto
 
-        self.local_repo.add_and_fetch_lpusip(self.package, self.lp_user)
+        self.local_repo.add_lpusip(self.package, self.lp_user)
+        self.local_repo.fetch_remote('lpusip', ignore_nonexistent=True)
         if self.lp_user != LP_USER_NONE:
-            self.local_repo.add_and_fetch_remote(self.package,
-                                                 self.lp_user,
-                                                 'lpmep',
-                                                 self.lp_user
-                                                )
+            self.local_repo.add_remote(
+                self.package,
+                self.lp_user,
+                'lpmep',
+                self.lp_user
+            )
+            self.local_repo.fetch_remote('lpmep', ignore_nonexistent=True)
 
             logging.debug("added remote 'lpmep' -> %s",
                           self.local_repo.remotes['lpmep'].url

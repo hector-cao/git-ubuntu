@@ -203,7 +203,18 @@ class USDGitRepository:
                                      )
                     sys.exit(1)
 
-    def add_and_fetch_remote(self, pkgname, repo_owner, remote_name, lp_user):
+    def fetch_remote(self, remote_name, ignore_nonexistent=False):
+        try:
+            # Does not seem to be working with https
+            # self.local_repo.remotes[remote_name].fetch()
+            self.git_run(['fetch', remote_name])
+        except CalledProcessError:
+            if ignore_nonexistent:
+                logging.info('No objects found in remote %s', remote_name)
+            else:
+                raise
+
+    def add_remote(self, pkgname, repo_owner, remote_name, lp_user):
         if not self.fetch_proto:
             raise Exception('Cannot fetch using an object without a protocol')
         remote_url = ('git.launchpad.net/~%s/ubuntu/+source/%s' %
@@ -243,12 +254,6 @@ class USDGitRepository:
                           '--no-tags'
                          ]
                         )
-        try:
-            # Does not seem to be working with https
-            # self.local_repo.remotes[remote_name].fetch()
-            self.git_run(['fetch', remote_name])
-        except CalledProcessError:
-            logging.info('No objects found in remote %s', remote_url)
 
         self.local_repo.remotes.set_push_url(remote_name,
                                              push_url
@@ -265,8 +270,8 @@ class USDGitRepository:
 
         self.remote_name = remote_name
 
-    def add_and_fetch_lpusip(self, pkgname, lp_user):
-        self.add_and_fetch_remote(pkgname, 'usd-import-team', 'lpusip', lp_user)
+    def add_lpusip(self, pkgname, lp_user):
+        self.add_remote(pkgname, 'usd-import-team', 'lpusip', lp_user)
 
     @property
     def env(self):

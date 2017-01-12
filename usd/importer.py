@@ -900,9 +900,11 @@ class USDImport:
 
 
         if owner == 'usd-import-team':
-            self.local_repo.add_and_fetch_lpusip(pkgname, user)
+            self.local_repo.add_lpusip(pkgname, user)
+            self.local_repo.fetch_remote('lpusip', ignore_nonexistent=True)
         else:
-            self.local_repo.add_and_fetch_remote(pkgname, owner, owner, user)
+            self.local_repo.add_remote(pkgname, owner, owner, user)
+            self.local_repo.fetch_remote(owner, ignore_nonexistent=True)
 
         debian_source_information = USDSourceInformation(
             'debian',
