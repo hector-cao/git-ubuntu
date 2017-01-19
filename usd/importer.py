@@ -359,34 +359,32 @@ class USDImport:
         spi - A USDSourcePackageInformation instance
         """
 
-        extract_dir = tempfile.mkdtemp()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            # dpkg-source -x <dsc> <output_dir> requires output_dir to not
+            # exist. So we use temp_dir to contain the real output_dir, which
+            # we call "x". We store the whole path, including the "x", in
+            # extracted_dir.
 
-        oldcwd = os.getcwd()
-        os.chdir(extract_dir)
+            extracted_dir = os.path.join(temp_dir, 'x')
+            run(['dpkg-source',
+                 '-x',
+                 '--skip-patches',
+                 spi.dsc_pathname,
+                 extracted_dir,  # this is <temp_dir>/x
+                ]
+               )
 
-        run(['dpkg-source',
-             '-x',
-             '--skip-patches',
-             os.path.join(oldcwd, spi.dsc_pathname),
-            ]
-           )
+            if not os.path.exists(extracted_dir):
+                logging.exception('No source extracted?')
+                raise SourceExtractionException(
+                    "Failed to find an extracted directory from "
+                    "dpkg-source -x"
+                )
 
-        extracted_dir = None
-        for path in os.listdir(extract_dir):
-            if os.path.isdir(path):
-                extracted_dir = os.path.join(extract_dir, path)
-                break
-        if extracted_dir is None:
-            logging.exception('No source extracted?')
-            raise SourceExtractionException("Failed to find an extracted "
-                                            "directory from dpkg-source -x")
+            self.local_repo.git_run(['--work-tree', extracted_dir, 'add', '-f', '-A'])
+            cp = self.local_repo.git_run(['--work-tree', extracted_dir, 'write-tree'])
+            import_tree_hash = decode_binary(cp.stdout).strip()
 
-        self.local_repo.git_run(['--work-tree', extracted_dir, 'add', '-f', '-A'])
-        cp = self.local_repo.git_run(['--work-tree', extracted_dir, 'write-tree'])
-        import_tree_hash = decode_binary(cp.stdout).strip()
-
-        os.chdir(oldcwd)
-        shutil.rmtree(extract_dir)
         self.local_repo.clean_repository_state()
 
         return import_tree_hash
