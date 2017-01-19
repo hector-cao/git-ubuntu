@@ -77,6 +77,10 @@ class USDImport:
                                   CACHE_PATH
                                  ),
                             default=argparse.SUPPRESS)
+        parser.add_argument('--no-fetch', action='store_true',
+                            help='Do not fetch from the remote (DANGEROUS; '
+                                 'only useful for debugging); implies '
+                                 '--no-push')
         parser.add_argument('--no-push', action='store_true',
                             help='Do not push to the remote')
         parser.add_argument('--no-clean', action='store_true',
@@ -882,7 +886,7 @@ class USDImport:
             no_clean = True
         except AttributeError:
             directory = None
-        no_push = args.no_push
+        no_push = args.no_push or args.no_fetch  # --no-fetch implies --no-push
         try:
             dl_cache = args.dl_cache
         except AttributeError:
@@ -901,10 +905,12 @@ class USDImport:
 
         if owner == 'usd-import-team':
             self.local_repo.add_lpusip(pkgname, user)
-            self.local_repo.fetch_remote('lpusip', ignore_nonexistent=True)
+            if not args.no_fetch:
+                self.local_repo.fetch_remote('lpusip', ignore_nonexistent=True)
         else:
             self.local_repo.add_remote(pkgname, owner, owner, user)
-            self.local_repo.fetch_remote(owner, ignore_nonexistent=True)
+            if not args.no_fetch:
+                self.local_repo.fetch_remote(owner, ignore_nonexistent=True)
 
         debian_source_information = USDSourceInformation(
             'debian',
