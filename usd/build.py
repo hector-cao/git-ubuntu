@@ -211,7 +211,7 @@ class USDBuild:
                                     pkgname, distname)
 
         if not upstream_version_found:
-            raise NoUpstreamFoundException
+            raise NoUpstreamFoundException()
 
         # symlink orig tarballs
         for entry in dsc['Files']:

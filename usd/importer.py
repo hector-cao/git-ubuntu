@@ -374,7 +374,7 @@ class USDImport:
                 break
         if extracted_dir is None:
             logging.exception('No source extracted?')
-            raise SourceExtractionException
+            raise SourceExtractionException()
 
         self.local_repo.git_run(['--work-tree', extracted_dir, 'add', '-f', '-A'])
         cp = self.local_repo.git_run(['--work-tree', extracted_dir, 'write-tree'])
@@ -411,7 +411,7 @@ class USDImport:
                 break
         if extracted_dir is None:
             logging.exception('No source extracted?')
-            raise SourceExtractionException
+            raise SourceExtractionException()
 
         if os.path.isdir(os.path.join(extracted_dir, '.pc')):
             self.local_repo.git_run(['--work-tree', extracted_dir, 'add', '-f', '-A'])
@@ -425,7 +425,7 @@ class USDImport:
                 cp = run(['dpkg-source', '--print-format', extracted_dir])
                 fmt = decode_binary(cp.stdout).strip()
                 if '3.0 (quilt)' not in fmt:
-                    raise StopIteration
+                    raise StopIteration()
             except CalledProcessError as e:
                 try:
                     with open('debian/source/format', 'r') as f:
@@ -433,10 +433,10 @@ class USDImport:
                              if re.match(r'3.0 (.*)', line):
                                  break
                         else:
-                             raise StopIteration
+                             raise StopIteration()
                 # `man dpkg-source` indicates no d/s/format implies 1.0
                 except OSError:
-                    raise StopIteration
+                    raise StopIteration()
 
             while True:
                 try:
@@ -467,7 +467,7 @@ class USDImport:
                     # quilt returns 2 when done pushing
                     if e.returncode != 2:
                         raise
-                    raise StopIteration
+                    raise StopIteration()
         finally:
             os.chdir(oldcwd)
             shutil.rmtree(extract_dir)

@@ -249,7 +249,7 @@ class USDSourceInformation(object):
 
         spph = self.dist.main_archive.getPublishedSources(**args)
         if len(spph) == 0:
-            raise NoPublicationHistoryException
+            raise NoPublicationHistoryException()
 
         for srcpkg in spph:
             yield self.get_corrected_spi(srcpkg, workdir)
@@ -280,7 +280,7 @@ class USDSourceInformation(object):
         # Sanity check that the passed in srcpkg name has a publication
         # history
         if len(spph) == 0:
-            raise NoPublicationHistoryException
+            raise NoPublicationHistoryException()
         if len(head_versions) > 0:
             _spph = list()
             for spphr in spph:
@@ -311,7 +311,7 @@ class USDSourceInformation(object):
                 )
                )
             yield self.get_corrected_spi(srcpkg, workdir)
-        raise StopIteration
+        raise StopIteration()
 
     def parse_pullfile(self, pullfile):
         """Extract source file overrides from a file
