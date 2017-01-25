@@ -111,10 +111,23 @@ def main():
         packages = list()
     # minutes
     sleep_interval = 20
+    # hours
+    mail_interval = 1
     launchpad = launchpad_login()
     imported_srcpkgs = list()
     failed_srcpkgs = list()
+    last_mail_timestamp = time.time()
     while True:
+        if (time.time() - last_mail_timestamp >= (mail_interval * 60 * 60) and
+            (len(imported_srcpkgs) != 0 or len(failed_srcpkgs) != 0)
+           ):
+            i = b'Subject: Hourly importer report\n'
+            if len(imported_srcpkgs) != 0:
+                i += b'Successfully imported the following source packages\n' + b'\n'.join(map(lambda x : x.encode('utf-8'), imported_srcpkgs))
+            if len(failed_srcpkgs) != 0:
+                i += b'\nFailed to import the following source packages\n' + b'\n'.join(map(lambda x : x.encode('utf-8'), failed_srcpkgs))
+            run(['sendmail', '-F', 'USD Importer', '-f', 'usd-importer-do-not-mail@canonical.com', 'usd-import-announce@lists.canonical.com'], input=i)
+            last_mail_timestamp = time.time()
         orig_imported_srcpkgs = copy(imported_srcpkgs)
         imported_srcpkgs, failed_srcpkgs = import_new_published_sources(launchpad, packages, imported_srcpkgs, failed_srcpkgs)
         print('Imported %d source packages' % (len(imported_srcpkgs) - len(orig_imported_srcpkgs)))
