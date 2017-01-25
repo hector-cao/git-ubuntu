@@ -121,7 +121,7 @@ def main():
         if (time.time() - last_mail_timestamp >= (mail_interval * 60 * 60) and
             (len(imported_srcpkgs) != 0 or len(failed_srcpkgs) != 0)
            ):
-            i = b'Subject: Hourly importer report\n'
+            i = b'Subject: Importer report\n'
             if len(imported_srcpkgs) != 0:
                 i += b'Successfully imported the following source packages\n' + b'\n'.join(map(lambda x : x.encode('utf-8'), imported_srcpkgs))
             if len(failed_srcpkgs) != 0:
