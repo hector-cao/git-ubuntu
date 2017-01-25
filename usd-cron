@@ -113,7 +113,7 @@ def main():
         imported_srcpkgs = import_new_published_sources(launchpad, packages, imported_srcpkgs)
         print('Imported %d source packages' % (len(imported_srcpkgs) - len(orig_imported_srcpkgs)))
         if len(imported_srcpkgs) == len(orig_imported_srcpkgs):
-            write_timestamp()
+            write_timestamps()
             time.sleep(sleep_interval * 60)
             imported_srcpkgs = list()
 
