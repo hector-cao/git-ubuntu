@@ -32,8 +32,8 @@ def write_timestamps():
 
     with open('usd-cron-log', 'w+') as f:
         for dist_name in ['debian', 'ubuntu']:
-            f.write('%s timestamp: %f' % (dist_name, import_scan_timestamps[dist_name]))
-            f.write('%s link: %f' % (dist_name, import_scan_timestamps[dist_name]))
+            f.write('%s timestamp: %f\n' % (dist_name, import_scan_timestamps[dist_name]))
+            f.write('%s link: %s\n' % (dist_name, import_scan_links[dist_name]))
 
 def update_timestamp(dist_name, spphr):
     global import_scan_timestamps
