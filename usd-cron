@@ -33,6 +33,21 @@ def write_timestamps():
             f.write('%s timestamp: %f\n' % (dist_name, import_scan_timestamps[dist_name]))
             f.write('%s link: %s\n' % (dist_name, import_scan_links[dist_name]))
 
+def read_timestamps():
+    global import_scan_timestamps
+    global import_scan_links
+
+    # This could be more defensive
+    with open('usd-cron-log', 'r') as f:
+        for line in f:
+            dist_name, log_type, value = line.split()
+            if 'timestamp' in log_type:
+                import_scan_timestamps[dist_name] = float(value)
+            elif 'link' in log_type:
+                import_scan_links[dist_name] = value
+    except IOError:
+        pass
+
 def update_timestamp(dist_name, spphr):
     global import_scan_timestamps
     global import_scan_links
@@ -109,6 +124,7 @@ def main():
             packages = [line.strip() for line in f if not line.startswith('#')]
     except:
         packages = list()
+    read_timestamps()
     # minutes
     sleep_interval = 20
     # hours
