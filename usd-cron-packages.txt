@@ -433,11 +433,11 @@ libxml-security-java
 libxml-xpath-perl
 libxmu
 libyaml
-linux
+#linux
 linux-atm
-linux-base
-linux-firmware
-linux-meta
+#linux-base
+#linux-firmware
+#linux-meta
 lm-sensors
 lockfile-progs
 logcheck
