@@ -45,7 +45,7 @@ def update_timestamp(dist_name, spphr):
         return True
     return False
 
-def import_new_published_sources(launchpad, packages, imported_srcpkgs):
+def import_new_published_sources(launchpad, packages, imported_srcpkgs, failed_srcpkgs):
     global import_scan_timestamps
     global import_scan_links
     args = {'order_by_date':True}
@@ -95,12 +95,13 @@ def import_new_published_sources(launchpad, packages, imported_srcpkgs):
                     imported_srcpkgs.append(spphr.source_package_name)
                 except subprocess.CalledProcessError:
                     print('failed to import %s' % spphr.source_package_name)
+                    failed_srcpkgs.append(spphr.source_package_name)
             # we want to bump the timestamp for every source package
             # published, regardless of whether we have already run the
             # importer for it in this cron run, since it might be published
             # multiple times (e.g., different series for an SRU).
             update_timestamp(dist_name, spphr)
-    return imported_srcpkgs
+    return (imported_srcpkgs, failed_srcpkgs)
 
 def main():
     try:
@@ -112,14 +113,16 @@ def main():
     sleep_interval = 20
     launchpad = launchpad_login()
     imported_srcpkgs = list()
+    failed_srcpkgs = list()
     while True:
         orig_imported_srcpkgs = copy(imported_srcpkgs)
-        imported_srcpkgs = import_new_published_sources(launchpad, packages, imported_srcpkgs)
+        imported_srcpkgs, failed_srcpkgs = import_new_published_sources(launchpad, packages, imported_srcpkgs, failed_srcpkgs)
         print('Imported %d source packages' % (len(imported_srcpkgs) - len(orig_imported_srcpkgs)))
         if len(imported_srcpkgs) == len(orig_imported_srcpkgs):
             write_timestamps()
             time.sleep(sleep_interval * 60)
             imported_srcpkgs = list()
+            failed_srcpkgs = list()
 
 if __name__ == '__main__':
     main()
