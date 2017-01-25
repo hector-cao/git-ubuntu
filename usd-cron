@@ -57,7 +57,7 @@ def update_timestamp(dist_name, spphr):
         timestamp = spphr.date_published.timestamp()
         link = spphr.self
         import_scan_timestamps[dist_name] = timestamp
-        import_scan_links[dist_name] = link
+        import_scan_links[dist_name] = str(link)
         return True
     return False
 
@@ -100,7 +100,7 @@ def import_new_published_sources(launchpad, packages, imported_srcpkgs, failed_s
         for spphr in spph_iter:
             # find the matching upload to the last publish seen
             if not caught_up:
-                if not import_scan_links[dist_name] or spphr.self == import_scan_links[dist_name]:
+                if not import_scan_links[dist_name] or str(spphr.self) == import_scan_links[dist_name]:
                     caught_up = True
                 continue
 
