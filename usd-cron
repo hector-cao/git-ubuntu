@@ -13,6 +13,7 @@ sys.path.insert(0,
                                )
                )
 from usd.source_information import launchpad_login
+from usd.run import run
 
 # we might want this to be contentfully stored in the importer's git
 # repository?
@@ -89,8 +90,11 @@ def import_new_published_sources(launchpad, packages, imported_srcpkgs):
 
             if spphr.source_package_name not in imported_srcpkgs:
                 print('usd import -l usd-importer-bot %s' % spphr.source_package_name)
-                subprocess.check_call(['usd', 'import', spphr.source_package_name])
-                imported_srcpkgs.append(spphr.source_package_name)
+                try:
+                    run(['usd', 'import', '-l', 'usd-importer-bot', spphr.source_package_name, check=True])
+                    imported_srcpkgs.append(spphr.source_package_name)
+                except subprocess.CalledProcessError:
+                    print('failed to import %s' % spphr.source_package_name)
             # we want to bump the timestamp for every source package
             # published, regardless of whether we have already run the
             # importer for it in this cron run, since it might be published
