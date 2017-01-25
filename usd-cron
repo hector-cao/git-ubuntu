@@ -91,7 +91,7 @@ def import_new_published_sources(launchpad, packages, imported_srcpkgs, failed_s
             if spphr.source_package_name not in imported_srcpkgs:
                 print('usd import -l usd-importer-bot %s' % spphr.source_package_name)
                 try:
-                    run(['usd', 'import', '-l', 'usd-importer-bot', spphr.source_package_name, check=True])
+                    run(['usd', 'import', '-l', 'usd-importer-bot', spphr.source_package_name], check=True)
                     imported_srcpkgs.append(spphr.source_package_name)
                 except subprocess.CalledProcessError:
                     print('failed to import %s' % spphr.source_package_name)
