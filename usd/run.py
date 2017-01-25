@@ -27,6 +27,7 @@ def runq(*args, **kwargs):
 
 
 def run(args, env=None, check=True, shell=False,
+        input=None,
         stderr=subprocess.PIPE, stdout=subprocess.PIPE,
         stdin=subprocess.DEVNULL):
     if shell:
@@ -39,9 +40,15 @@ def run(args, env=None, check=True, shell=False,
 
     try:
         logging.debug("Executing: %s", pcmd)
-        return subprocess.run(
-            args, env=env, check=check, shell=shell,
-            stdout=stdout, stderr=stderr, stdin=stdin)
+        if input:
+            return subprocess.run(
+                args, env=env, check=check, shell=shell,
+                input=input,
+                stdout=stdout, stderr=stderr)
+        else:
+            return subprocess.run(
+                args, env=env, check=check, shell=shell,
+                stdout=stdout, stderr=stderr, stdin=stdin)
     except subprocess.CalledProcessError as e:
         not_captured = "[Not captured]\n"
         err = not_captured
