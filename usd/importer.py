@@ -374,7 +374,8 @@ class USDImport:
                 break
         if extracted_dir is None:
             logging.exception('No source extracted?')
-            raise SourceExtractionException()
+            raise SourceExtractionException("Failed to find an extracted "
+                                            "directory from dpkg-source -x")
 
         self.local_repo.git_run(['--work-tree', extracted_dir, 'add', '-f', '-A'])
         cp = self.local_repo.git_run(['--work-tree', extracted_dir, 'write-tree'])
@@ -411,7 +412,8 @@ class USDImport:
                 break
         if extracted_dir is None:
             logging.exception('No source extracted?')
-            raise SourceExtractionException()
+            raise SourceExtractionException("Failed to find an extracted "
+                                            "directory from dpkg-source -x")
 
         if os.path.isdir(os.path.join(extracted_dir, '.pc')):
             self.local_repo.git_run(['--work-tree', extracted_dir, 'add', '-f', '-A'])

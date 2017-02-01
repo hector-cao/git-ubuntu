@@ -197,6 +197,7 @@ class USDSourceInformation(object):
                  retry_backoffs
                 ):
         self.launchpad = launchpad_login()
+        self.dist_name = dist_name
         self.dist = self.launchpad.distributions[dist_name]
         self.pkgname = pkgname
         self.parse_pullfile(pull_overrides_filename)
@@ -249,7 +250,8 @@ class USDSourceInformation(object):
 
         spph = self.dist.main_archive.getPublishedSources(**args)
         if len(spph) == 0:
-            raise NoPublicationHistoryException()
+            raise NoPublicationHistoryException("Is %s published in %s?" %
+                                                (self.pkgname, self.dist_name))
 
         for srcpkg in spph:
             yield self.get_corrected_spi(srcpkg, workdir)
@@ -280,7 +282,8 @@ class USDSourceInformation(object):
         # Sanity check that the passed in srcpkg name has a publication
         # history
         if len(spph) == 0:
-            raise NoPublicationHistoryException()
+            raise NoPublicationHistoryException("Is %s published in %s?" %
+                                                (self.pkgname, self.dist_name))
         if len(head_versions) > 0:
             _spph = list()
             for spphr in spph:

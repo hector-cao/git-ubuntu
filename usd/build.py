@@ -211,7 +211,9 @@ class USDBuild:
                                     pkgname, distname)
 
         if not upstream_version_found:
-            raise NoUpstreamFoundException()
+            raise NoUpstreamFoundException("Unable to find any prior "
+                                           "publish with a matching upstream "
+                                           "version to %s" % changelog.full_version)
 
         # symlink orig tarballs
         for entry in dsc['Files']:
