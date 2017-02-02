@@ -372,7 +372,17 @@ class USDGitRepository:
         else:
             raise Exception('Unknown changelog field %s' % field)
 
-        cat_changelog_cmd = 'git show %s:debian/changelog' % treeish
+        # We cannot use "git show" since it does not follow symlinks (LP:
+        # #1661092). Instead, use "git cat-file --batch --follow-symlinks" and
+        # parse the batch output (first line) to ensure that we get a blob
+        # rather than a symlink following failure. If we don't get a blob, then
+        # print what we got and exit 1.
+        cat_changelog_cmd = (
+            "echo %s:debian/changelog | "
+            "git cat-file --batch --follow-symlinks | "
+            "sed -n '1{/^[^ ]* blob/!{p;q1}};2,$p'"
+            % treeish
+        )
 
         try:
             cp = run(
