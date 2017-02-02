@@ -372,16 +372,18 @@ class USDGitRepository:
         else:
             raise Exception('Unknown changelog field %s' % field)
 
+        cat_changelog_cmd = 'git show %s:debian/changelog' % treeish
+
         try:
             cp = run(
-                'git show %s:debian/changelog | dpkg-parsechangelog -l- %s' %
-                (treeish, parse_params),
+                '%s | dpkg-parsechangelog -l- %s' %
+                (cat_changelog_cmd, parse_params),
                 shell=True, env=self._env)
         except CalledProcessError:
             try:
-                cp = run('git show %s:debian/changelog | %s' % (treeish,
-                                                                shell_cmd),
-                         shell=True, env=self._env)
+                cp = run(
+                    '%s | %s' % (cat_changelog_cmd, shell_cmd),
+                    shell=True, env=self._env)
             except CalledProcessError:
                 raise Exception('Unable to parse changelog')
 
