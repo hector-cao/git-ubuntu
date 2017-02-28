@@ -525,6 +525,7 @@ nginx
 nis
 nmap
 nose
+nova-lxd
 nplan
 npth
 nspr
