@@ -648,7 +648,7 @@ class USDImport:
     def update_devel_branches(self, spi=None, ubuntu_source_information=None):
         # we do not maintain -devel pointers for debian
         if spi:
-            if spi.distribution != "ubuntu":
+            if str(spi.distribution) != "ubuntu":
                 return
             for devel_head in (
                 'lpusip/ubuntu/%s-devel' % spi.series,
