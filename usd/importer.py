@@ -643,6 +643,25 @@ class USDImport:
                 applied_publish_parent_commit,
                 applied_changelog_parent_commit)
 
+    def update_devel_branches(self, spi):
+        # we do not maintain -devel pointers for debian
+        if spi.distribution != "ubuntu":
+            return
+        for devel_head in (
+            'lpusip/ubuntu/%s-devel' % spi.series,
+            'lpusip/ubuntu/devel'
+                          ):
+            devel_head_version = self.local_repo.get_changelog_versions_from_treeish(
+                str(self.local_repo.get_head_by_name(devel_head).peel().id))
+            if self.local_repo.version_compare(devel_head_version, spi.version) <= 0:
+                return
+            logging.debug("Updating %s to %s" % (devel_head,
+                                                 spi.lpusip_head_name))
+            self.local_repo.merge_commit_to_head(
+                devel_head,
+                str(self.local_repo.get_head_by_name(spi.lpusip_head_name).peel().id),
+                environment_spi=spi)
+
     # imports a package based upon source package information
     def import_spi(self, spi):
         """Imports a source package from Launchpad into the git
@@ -847,6 +866,8 @@ class USDImport:
             upload_parent_commit,
                                             )
 
+        self.update_devel_branches(spi)
+
         # only import patches-applied publishes if explicitly specified
         if not self.patches_applied:
             return
@@ -988,41 +1009,6 @@ class USDImport:
             logging.error("No publication history for '%s' in debian or ubuntu."
                           "  Wrong source package name?", pkgname)
             sys.exit(1)
-
-        devel_hash = None
-        devel_name = None
-        ubuntu_head_versions = self.local_repo.get_imported_heads_and_versions('ubuntu')
-        for rel in ubuntu_source_information.active_series_list:
-            series_devel_hash = None
-            series_devel_name = None
-            series_devel_version = None
-            # Find highest version publish in these pockets
-            for suff in ("-proposed", "-updates", "-security", ""):
-                name = "lpusip/ubuntu/%s%s" % (rel, suff)
-                if name in ubuntu_head_versions and \
-                    self.local_repo.version_compare(
-                        ubuntu_head_versions[name]['version'],
-                        series_devel_version
-                    ) > 0:
-                        series_devel_name = name
-                        series_devel_version = ubuntu_head_versions[name]['version']
-                        series_devel_hash = ubuntu_head_versions[name]['head'].peel().id
-            if series_devel_hash:
-                if not devel_hash:
-                    devel_hash = series_devel_hash
-                    devel_name = series_devel_name
-                logging.debug("Setting lpusip/ubuntu/%s-devel branch to '%s' (%s)",
-                              rel, series_devel_name, series_devel_hash)
-                self.local_repo.update_head_to_commit("lpusip/ubuntu/%s-devel" % rel,
-                                                      series_devel_hash)
-        if devel_hash is None:
-            logging.warn("Package '%s' does not appear to have been published "
-                         "in Ubuntu.  No lpusip/ubuntu/devel branch created.",
-                         pkgname)
-        else:
-            logging.debug("Setting lpusip/ubuntu/devel branch to '%s' (%s)",
-                          devel_name, devel_hash)
-            self.local_repo.update_head_to_commit("lpusip/ubuntu/devel", devel_hash)
 
         os.chdir(oldcwd)
 

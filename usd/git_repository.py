@@ -616,6 +616,37 @@ class USDGitRepository:
         # self._local_repo.checkout_tree(self.get_commitish(commitish))
         self.git_run(['checkout', commitish])
 
+    # given a branch name and a commit hash will create a merge of the
+    # branch's HEAD and the commit hash and then move the branch HEAD to
+    # that merge commit (used for the -devel branches)
+    def merge_commit_to_head(self, head_name, commit_hash,
+                             environment_spi=None):
+        try:
+            commit_obj = self._local_repo.get(commit_hash)
+        except:
+            logging.error('%s is not a defined object in this '
+                          'git repository. Cannot merge to %s' %
+                          (commit_hash, head_name))
+            sys.exit(1)
+        try:
+            parents = []
+            old_head_hash = str(self._local_repo.lookup_branch(head_name).peel().id)
+            parents.append(old_head_hash)
+            parents.append(commit_hash)
+
+            new_commit_hash = self.commit_tree_hash(str(commit_obj.tree_id),
+                                                    parents,
+                                                    b'Updating %b from %b to %b' % (
+                                                        head_name.encode(),
+                                                        old_head_hash.encode(),
+                                                        commit_hash.encode()),
+                                                    environment_spi)
+            self._local_repo.lookup_branch(head_name).set_target(new_commit_hash)
+        except AttributeError:
+            self._local_repo.create_branch(head_name,
+                                           self._local_repo.get(commit_hash)
+                                          )
+
     def update_head_to_commit(self, head_name, commit_hash):
         try:
             self._local_repo.lookup_branch(head_name).set_target(commit_hash)
