@@ -544,7 +544,7 @@ class USDGitRepository:
 
         # fallback to Launchpad's information for the name
         # cannot do this for the email, as it require you are logged in
-        if len(name) == 0:
+        if len(name) == 0 and spi:
             name = spi.spphr.package_creator.display_name
 
         if len(name) == 0 or len(email) == 0:
@@ -570,23 +570,21 @@ class USDGitRepository:
                                                                            )
         if len(author_date) == 0:
             logging.warn('Unable to parse changelog date entry.')
-            if spi.date_published is None:
-                logging.error('No LP source package publishing date '
-                              'available. Unable to proceed.'
-                             )
-                sys.exit(1)
-            else:
+            try:
                 logging.warn('Falling back to LP source package '
                              'publishing date.'
                             )
                 author_date = str(spi.date_published)
-        if spi.date_published is None:
+            except:
+                logging.error('No LP source package publishing date '
+                              'available. Unable to proceed.'
+                             )
+                sys.exit(1)
+        try:
+            committer_date = str(spi.date_published)
+        except:
             # XXX: is this a good fallback?
             committer_date = author_date
-        else:
-            # this matters more with versions being present in multiple
-            # trees
-            committer_date = str(spi.date_published)
         return {'GIT_AUTHOR_NAME':author_name,
                 'GIT_AUTHOR_EMAIL':author_email,
                 'GIT_AUTHOR_DATE':author_date,
@@ -698,10 +696,9 @@ class USDGitRepository:
             commit_tree.extend(['-p', parent])
 
         commit_env = dict(self.env)  # take a copy for modification
-        if environment_spi:
-            commit_env.update(
-                self.get_commit_environment(tree_hash, environment_spi)
-            )
+        commit_env.update(
+            self.get_commit_environment(tree_hash, environment_spi)
+        )
         with tempfile.NamedTemporaryFile() as fp:
             fp.write(log_message)
             fp.flush()
