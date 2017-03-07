@@ -6,6 +6,7 @@ import functools
 import logging
 import os
 import re
+import shutil
 from subprocess import CalledProcessError
 import sys
 import tempfile
@@ -734,6 +735,13 @@ class USDGitRepository:
             fp.write(log_message)
             fp.flush()
             commit_tree += ['-F', fp.name]
-            cp = run(commit_tree, env=commit_env)
+            try:
+                 cp = run(commit_tree, env=commit_env)
+            except CalledProcessError:
+                 _, t = tempfile.mkstemp()
+                 shutil.copy(fp.name, t)
+                 logging.exception("Unable to commit tree, saved"
+                                   "temp commit message as %s", t)
+                 sys.exit(1)
 
         return decode_binary(cp.stdout).strip()
