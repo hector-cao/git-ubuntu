@@ -922,21 +922,11 @@ class USDImport:
                 if patch_desc is None:
                     patch_desc = '%s\n\nNo DEP3 Subject or Description header found' % patch_name
                 msg = b'%b\n\nGbp-Pq: %b.' % (patch_desc.encode(), patch_name.encode())
-            commit_tree = ['git', 'commit-tree', applied_import_tree_hash,
-                           '-p', unapplied_parent_commit
-                          ]
-
-            commit_env = copy.copy(self.local_repo.env)
-            commit_env.update(
-                self.local_repo.get_commit_environment(applied_import_tree_hash, spi)
-                             )
-            with tempfile.NamedTemporaryFile() as fp:
-                fp.write(msg)
-                fp.flush()
-                commit_tree += ['-F', fp.name]
-                cp = run(commit_tree, env=commit_env)
-
-            unapplied_parent_commit = decode_binary(cp.stdout).strip()
+            unapplied_parent_commit = self.local_repo.commit_tree_hash(
+                applied_import_tree_hash,
+                [unapplied_parent_commit],
+                msg,
+                spi)
 
             logging.info('Committed patch-application of %s as %s',
                          patch_name, unapplied_parent_commit
