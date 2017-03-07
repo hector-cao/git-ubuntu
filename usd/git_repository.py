@@ -556,7 +556,15 @@ class USDGitRepository:
             # check that is parseable by git-commit
             time.strptime(date, '%a, %d %b %Y %H:%M:%S %z')
         except ValueError:
-            date = ''
+            try:
+                # date_published can be None
+                if spi and spi.date_published:
+                    date = str(spi.date_published)
+            except:
+                logging.error('No LP source package publishing date '
+                              'available. Unable to proceed.'
+                             )
+                sys.exit(1)
 
         return (name, email, date)
 
@@ -569,23 +577,14 @@ class USDGitRepository:
                                                      ref,
                                                      spi
                                                                            )
-        if len(author_date) == 0:
-            logging.warn('Unable to parse changelog date entry.')
-            try:
-                logging.warn('Falling back to LP source package '
-                             'publishing date.'
-                            )
-                author_date = str(spi.date_published)
-            except:
-                logging.error('No LP source package publishing date '
-                              'available. Unable to proceed.'
-                             )
-                sys.exit(1)
-        try:
+        # committer date is the published date if present
+        # if it is not, fall back to the authorship date
+        if spi and spi.date_published:
             committer_date = str(spi.date_published)
-        except:
+        else:
             # XXX: is this a good fallback?
             committer_date = author_date
+
         return {'GIT_AUTHOR_NAME':author_name,
                 'GIT_AUTHOR_EMAIL':author_email,
                 'GIT_AUTHOR_DATE':author_date,
