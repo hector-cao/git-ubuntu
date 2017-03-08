@@ -648,10 +648,10 @@ class USDImport:
     def update_devel_branches(self, spi=None, ubuntu_source_information=None):
         # we do not maintain -devel pointers for debian
         if spi:
-            if str(spi.distribution) != "ubuntu":
+            if str(spi.distribution.name.lower()) != "ubuntu":
                 return
             for devel_head in (
-                'lpusip/ubuntu/%s-devel' % spi.series,
+                'lpusip/ubuntu/%s-devel' % spi.series.name.lower(),
                 'lpusip/ubuntu/devel'
                               ):
                 devel_head_version = self.local_repo.get_changelog_versions_from_treeish(
