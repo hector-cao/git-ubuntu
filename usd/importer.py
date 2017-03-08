@@ -654,9 +654,12 @@ class USDImport:
                 'lpusip/ubuntu/%s-devel' % spi.series.name.lower(),
                 'lpusip/ubuntu/devel'
                               ):
-                devel_head_version = self.local_repo.get_changelog_versions_from_treeish(
-                    str(self.local_repo.get_head_by_name(devel_head).peel().id))
-                if self.local_repo.version_compare(devel_head_version, spi.version) <= 0:
+                try:
+                    devel_head_hash = str(self.local_repo.get_head_by_name(devel_head).peel().id)
+                    devel_head_version, _ = self.local_repo.get_changelog_versions_from_treeish(devel_head_hash)
+                except AttributeError:
+                    devel_head_version = None
+                if self.local_repo.version_compare(spi.version, devel_head_version) <= 0:
                     return
                 logging.debug("Updating %s to %s" % (devel_head,
                                                      spi.lpusip_head_name))
