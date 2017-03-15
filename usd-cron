@@ -153,6 +153,9 @@ def main():
             time.sleep(sleep_interval * 60)
             imported_srcpkgs = list()
             failed_srcpkgs = list()
+            # I have seen transient network issues lead to timeouts and stalls
+            # so reset the connection on each iteration
+            launchpad = launchpad_login()
 
 if __name__ == '__main__':
     main()
