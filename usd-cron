@@ -120,9 +120,9 @@ def import_new_published_sources(launchpad, packages, imported_srcpkgs, failed_s
                     time.sleep(10)
                     continue
 
-             if not success:
-                 print('failed to import %s' % spphr.source_package_name)
-                 failed_srcpkgs.append(spphr.source_package_name)
+            if not success:
+                print('failed to import %s' % spphr.source_package_name)
+                failed_srcpkgs.append(spphr.source_package_name)
             # we want to bump the timestamp for every source package
             # published, regardless of whether we have already run the
             # importer for it in this cron run, since it might be published
