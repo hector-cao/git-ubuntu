@@ -104,14 +104,25 @@ def import_new_published_sources(launchpad, packages, imported_srcpkgs, failed_s
                     caught_up = True
                 continue
 
-            if spphr.source_package_name not in imported_srcpkgs:
+            # try up to 3 times before declaring failure, in case of
+            # racing with the publisher/transient download failure
+            success = False
+            for i in range(3):
+                if spphr.source_package_name in imported_srcpkgs:
+                    success = True
+                    break
                 print('usd import -l usd-importer-bot %s' % spphr.source_package_name)
                 try:
                     run(['usd', 'import', '-l', 'usd-importer-bot', spphr.source_package_name], check=True)
                     imported_srcpkgs.append(spphr.source_package_name)
                 except subprocess.CalledProcessError:
-                    print('failed to import %s' % spphr.source_package_name)
-                    failed_srcpkgs.append(spphr.source_package_name)
+                    print('failed to import %s (attempt %d/3)' % (spphr.source_package_name, i+1))
+                    time.sleep(10)
+                    continue
+
+             if not success:
+                 print('failed to import %s' % spphr.source_package_name)
+                 failed_srcpkgs.append(spphr.source_package_name)
             # we want to bump the timestamp for every source package
             # published, regardless of whether we have already run the
             # importer for it in this cron run, since it might be published
