@@ -178,7 +178,7 @@ class USDSourcePackageInformation:
                                  )
                 logging.debug("Source package download error: %r" % e)
                 time.sleep(self.retry_backoffs[i])
-         if not pulled:
+        if not pulled:
             raise Exception('Failed to pull down source')
 
     @property
