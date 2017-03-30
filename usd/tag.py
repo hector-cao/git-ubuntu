@@ -58,20 +58,26 @@ class USDTag:
         self.commitish = args.commitish
         self.changelog_commitish = args.commitish
         self.force = args.force
+        self.msg_format = None
 
         if args.logical:
             self.format = 'logical/%(version)s'
             self.changelog_commitish = 'old/ubuntu'
+            self.msg_format = 'Logical delta of %(version)s'
         elif args.reconstruct:
             self.format = 'reconstruct/%(version)s'
+            self.msg_format = 'Reconstruct delta of %(version)s'
         elif args.deconstruct:
             self.format = 'deconstruct/%(version)s'
+            self.msg_format = 'Deconstruct delta of %(version)s'
         elif args.upload:
             self.format = 'upload/%(version)s'
+            self.msg_format = 'Upload of %(version)s to %(dist)s'
         elif args.format:
             self.format = args.format
         else:
             self.format = 'upload/%(version)s'
+            self.msg_format = 'Upload of %(version)s to %(dist)s'
 
         try:
             self.local_repo.get_commitish(self.commitish)
@@ -87,9 +93,13 @@ class USDTag:
             sys.exit(1)
  
         version, _ = self.local_repo.get_changelog_versions_from_treeish(self.changelog_commitish)
+        dist = self.local_repo.get_changelog_distribution_from_treeish(self.changelog_commitish)
         tag = self.format % {'version': git_dep14_tag(version)}
+        msg = None
+        if self.msg_format:
+             msg = self.msg_format % {'version': version, 'dist': dist}
 
         try:
-            self.local_repo.annotated_tag(tag, self.commitish, self.force)
+            self.local_repo.annotated_tag(tag, self.commitish, self.force, msg)
         except:
             sys.exit(1)
