@@ -378,6 +378,7 @@ class USDImport:
                      '--upstream-branch', 'do-not-push',
                      '--pristine-tar',
                      '--no-interactive',
+                     '--no-symlink-orig',
                      '--upstream-tag=lpusip/upstream/%(version)s',
                      os.path.join(spi.workdir, orig_tarball)
                     ],
