@@ -134,11 +134,7 @@ class USDQueue:
 
         return commit_hash
 
-    def main(self, args):
-        repo = USDGitRepository(args.directory)
-        lp = usd.source_information.launchpad_login()
-        srcpkg_name = repo.get_changelog_srcpkg_from_treeish('HEAD')
-
+    def sync(self, repo, lp, srcpkg_name):
         ubuntu_source_information = USDSourceInformation(
             'ubuntu',
             srcpkg_name,
@@ -193,3 +189,13 @@ class USDQueue:
                     force=False,
                     msg=('Launchpad-URI: %s' % uri),
                 )
+
+    def main(self, args):
+        repo = USDGitRepository(args.directory)
+        lp = usd.source_information.launchpad_login()
+        srcpkg_name = repo.get_changelog_srcpkg_from_treeish('HEAD')
+
+        if args.subsubcommand == 'sync':
+            self.sync(repo, lp, srcpkg_name)
+        # elif args.subsubcommand == 'approve':
+        # elif args.subsubcommand == 'reject':
