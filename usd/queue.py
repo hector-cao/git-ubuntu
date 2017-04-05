@@ -21,9 +21,15 @@ class USDQueue:
     }
 
     def parse_args(self, subparsers=None, base_subparsers=None):
-        kwargs = dict(description='Import unapproved and new uploads',
+        kwargs = dict(description='Interact with the unapproved and new queues',
                       formatter_class=argparse.RawTextHelpFormatter,
                      )
+        # The help for now will look weird with only one subcommand
+        known_subcommands = {'sync': 'Import unapproved and new uploads',
+                             #'approve': 'Approve entries in the queue',
+                             #'reject': 'Reject entries in the queue'
+                            }
+
         if base_subparsers:
             kwargs['parents'] = base_subparsers
         if subparsers:
@@ -32,6 +38,16 @@ class USDQueue:
         else:
             parser = argparse.ArgumentParser(**kwargs)
 
+        subsubparsers = parser.add_subparsers(dest='subsubcommand',
+                            help='',
+                            metavar='%s' % '|'.join(sorted(known_subcommands.keys())),
+                           )
+        # as we add more known_subcommands, we should make this more
+        # flexible
+        for s in sorted(known_subcommands.keys()):
+            subsubparsers.add_parser(s,
+                                     help=known_subcommands[s])
+        subsubparsers.required = True
         parser.add_argument('-d', '--directory', type=str,
                             help='Use git repository at specified location.',
                             default=os.path.abspath(os.getcwd())
