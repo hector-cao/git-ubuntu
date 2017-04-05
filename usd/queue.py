@@ -32,7 +32,6 @@ class USDQueue:
         else:
             parser = argparse.ArgumentParser(**kwargs)
 
-        parser.add_argument('package')
         parser.add_argument('-d', '--directory', type=str,
                             help='Use git repository at specified location.',
                             default=os.path.abspath(os.getcwd())
@@ -122,6 +121,7 @@ class USDQueue:
     def main(self, args):
         repo = USDGitRepository(args.directory)
         lp = usd.source_information.launchpad_login()
+        srcpkg_name = repo.get_changelog_srcpkg_from_treeish('HEAD')
 
         ubuntu_source_information = USDSourceInformation(
             'ubuntu',
@@ -133,7 +133,7 @@ class USDQueue:
         for series in ubuntu_source_information.stable_series_list:
             devel_head_ref = repo.get_head_by_name('lpusip/ubuntu/%s-devel' % series)
             devel_head = devel_head_ref.target if devel_head_ref else None
-            lp_queue_items = self._fetch_lp_queue_items(lp, series, args.package)
+            lp_queue_items = self._fetch_lp_queue_items(lp, series, srcpkg_name)
             all_tag_names = self._fetch_queue_tag_names(repo, series)
             found_uris_in_repo = set()
             for tag_name in all_tag_names:
