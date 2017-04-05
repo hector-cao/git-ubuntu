@@ -14,7 +14,7 @@ import usd.source_information
 
 FIX_SERIES_LIST = ['precise', 'trusty', 'xenial', 'yakkety']
 
-class USDQueueImporter:
+class USDQueue:
     MATCH_TAG_URI = re.compile(r'^Launchpad-URI:\s*(.*)$', flags=re.MULTILINE)
     DOWNLOAD_MATCHES = {
         'changes': re.compile(r'_source\.changes$'),

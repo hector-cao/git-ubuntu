@@ -13,7 +13,7 @@ def main():
         from usd.merge import USDMerge
         from usd.clone import USDClone
         from usd.tag import USDTag
-        from usd.queue import USDQueueImporter
+        from usd.queue import USDQueue
 
         try:
             pkg = 'python3-pkg-resources'
@@ -30,7 +30,7 @@ def main():
                              'merge':USDMerge,
                              'clone':USDClone,
                              'tag':USDTag,
-                             'queue':USDQueueImporter,
+                             'queue':USDQueue,
                             }
 
         known_network_subcommands = {'import', 'clone', 'build', 'build-source', 'queue'}
