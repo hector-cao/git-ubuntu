@@ -1,4 +1,4 @@
-name: usd
+name: usd-nacc
 version: 0
 summary: Ubuntu Server Dev tooling
 description: Imports, clones, etc. a USD git tree
@@ -8,16 +8,16 @@ grade: devel
 apps:
    usd:
       command: bin/usd
-      plugs: [network]
+      plugs:
+        - network
 
 parts:
    main:
-      plugin: copy
+      plugin: dump
       source: https://git.launchpad.net/usd-importer
       source-type: git
       source-branch: master
-      files:
-         usd: bin/usd
+      organize:
          git-dsc-commit: bin/git-dsc-commit
          git-reconstruct-changelog: bin/git-reconstruct-changelog
          git-merge-changelogs: bin/git-merge-changelogs
@@ -36,7 +36,7 @@ parts:
          - libperl5.22
          - locales
          - console-setup-linux
-      snap:
+      prime:
          - -usr/share/doc
 #   launcher:
 #      plugin: copy
