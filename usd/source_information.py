@@ -3,6 +3,7 @@ import re
 import sys
 import time
 _LP_LOGIN = None
+_LP_LOGIN_AUTH = None
 
 try:
     pkg = 'python3-launchpadlib'
@@ -27,6 +28,17 @@ def launchpad_login():
     _LP_LOGIN = Launchpad.login_anonymously('usd-importer', 'production',
                                             version='devel')
     return _LP_LOGIN
+
+
+def launchpad_login_auth():
+    """Cache a single launchpad login here."""
+    global _LP_LOGIN_AUTH
+    if _LP_LOGIN_AUTH:
+        return _LP_LOGIN_AUTH
+
+    _LP_LOGIN_AUTH = Launchpad.login_with('usd-importer', 'production',
+                                            version='devel')
+    return _LP_LOGIN_AUTH
 
 
 class USDSourcePackageInformation:
