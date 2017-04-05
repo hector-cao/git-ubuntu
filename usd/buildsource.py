@@ -28,6 +28,9 @@ class USDBuildSource(USDBuild):
                             help=('Cache directory for downloads.'),
                             default=self.CACHE_DIR
                            )
+        parser.add_argument('--sign', action='store_true',
+                            help='Sign the source package.',
+                           )
         parser.add_argument('--for-merge', action='store_true',
                             help=('Build an Ubuntu merge. Implies '
                                   'searching Debian for published '
@@ -52,4 +55,6 @@ class USDBuildSource(USDBuild):
             args.rem_args = ['--', '-S', '-nc', '-d', '-i', '-I']
             if args.for_merge:
                 args.rem_args += ['-sa']
+            if not args.sign:
+                args.rem_args += ['-us', '-uc']
         super().main(args)
