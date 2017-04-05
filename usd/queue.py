@@ -9,10 +9,9 @@ import urllib
 import pygit2
 
 from usd.git_repository import USDGitRepository
+from usd.source_information import USDSourceInformation
 import usd.importer
 import usd.source_information
-
-FIX_SERIES_LIST = ['precise', 'trusty', 'xenial', 'yakkety']
 
 class USDQueue:
     MATCH_TAG_URI = re.compile(r'^Launchpad-URI:\s*(.*)$', flags=re.MULTILINE)
@@ -123,7 +122,15 @@ class USDQueue:
     def main(self, args):
         repo = USDGitRepository(args.directory)
         lp = usd.source_information.launchpad_login()
-        for series in FIX_SERIES_LIST:
+
+        ubuntu_source_information = USDSourceInformation(
+            'ubuntu',
+            srcpkg_name,
+            os.path.abspath(args.pullfile),
+            args.retries,
+            args.retry_backoffs
+                                                        )
+        for series in ubuntu_source_information.stable_series_list:
             devel_head_ref = repo.get_head_by_name('lpusip/ubuntu/%s-devel' % series)
             devel_head = devel_head_ref.target if devel_head_ref else None
             lp_queue_items = self._fetch_lp_queue_items(lp, series, args.package)
