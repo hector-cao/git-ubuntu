@@ -227,6 +227,16 @@ class USDSourceInformation(object):
             self._series_list = [r.name for r in _series]
         return self._series_list
 
+    @property
+    def stable_series_list(self):
+        # return a list of released series names sorted with newest first.
+        if self._series_list is None:
+            _series = sorted([r for r in self.dist.series if r.active and
+                              r.status in ('Current Stable Release', 'Supported')],
+                             key=lambda s: float(s.version), reverse=True)
+            self._series_list = [r.name for r in _series]
+        return self._series_list
+
     def get_corrected_spi(self, srcpkg, workdir=None):
        try:
            pull_override = self.pull_overrides[srcpkg.source_package_version]
