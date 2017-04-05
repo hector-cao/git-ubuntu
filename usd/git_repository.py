@@ -49,6 +49,7 @@ class ChangelogField(Enum):
     date = 4
     all_versions = 5
     distribution = 6
+    srcpkg = 7
 
 def git_dep14_tag(version):
     """Munge a version string according to taken from
@@ -386,6 +387,9 @@ class USDGitRepository:
         elif field is ChangelogField.distribution:
             parse_params = '-SDistribution'
             shell_cmd = 'grep -m1 \'^\S\' | sed \'s/.*\ .*\ \(.*\);.*/\\1/\''
+        elif field is ChangelogField.srcpkg:
+            parse_params = '-SSource'
+            shell_cmd = 'grep -m1 \'^\S\' | sed \'s/\(.*\)\ .*\ .*;.*/\\1/\''
         else:
             raise Exception('Unknown changelog field %s' % field)
 
@@ -452,6 +456,21 @@ class USDGitRepository:
                 sys.exit(1)
 
         return distribution
+
+    def get_changelog_srcpkg_from_treeish(self, treeish):
+        """Extract srcpkg from debian/changelog in a given treeish
+        """
+        srcpkg = None
+        if treeish is not None:
+            try:
+                srcpkg = self.parse_changelog_field_in_treeish(
+                         treeish, ChangelogField.srcpkg
+                                                                    )
+            except:
+                logging.exception('Cannot get changelog source package name')
+                sys.exit(1)
+
+        return srcpkg
 
     def get_imported_heads_and_versions(self, head_prefix):
         """Extract the last version in debian/changelog of all
