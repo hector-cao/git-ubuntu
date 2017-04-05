@@ -1025,6 +1025,7 @@ class USDImport:
         self.parse_parentfile(pkgname, args.parentfile)
 
         history_found = []
+        only_debian = False
         for distname, versions, dist_sinfo in (
                 ("debian", debian_head_versions, debian_source_information),
                 ("ubuntu", ubuntu_head_versions, ubuntu_source_information)):
@@ -1041,6 +1042,8 @@ class USDImport:
             except NoPublicationHistoryException:
                 logging.warning("No publication history found for %s in %s. ",
                                 pkgname, distname)
+                if distname == 'ubuntu':
+                    only_debian = True
 
         if len(history_found) == 0:
             logging.error("No publication history for '%s' in debian or ubuntu."
@@ -1062,5 +1065,8 @@ class USDImport:
             lp_git_repo = lp.git_repositories.getByPath(
                               path='~%s/ubuntu/+source/%s/+git/%s' %
                                    (owner, pkgname, pkgname))
-            lp_git_repo.default_branch = 'refs/heads/ubuntu/devel'
+            if only_debian:
+                lp_git_repo.default_branch = 'refs/heads/debian/sid'
+            else:
+                lp_git_repo.default_branch = 'refs/heads/ubuntu/devel'
             lp_git_repo.lp_save()
