@@ -76,9 +76,14 @@ class USDBuild:
 
     def check_repository(self):
         try:
-            runq(['git', 'status'])
+            cp = run(['git', 'status', '--porcelain'])
         except CalledProcessError:
             logging.error('Is the current directory a git repository?')
+            sys.exit(1)
+
+        if len(cp.stdout) > 0:
+            logging.error('Working tree must be clean to continue.')
+            run(['git', 'status'], stdout=None)
             sys.exit(1)
 
         if not os.path.isfile('debian/changelog'):
