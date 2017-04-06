@@ -229,4 +229,7 @@ class USDBuild:
                            os.path.join('..', entry['name'])
                           )
 
-        run(['dpkg-buildpackage'] + rem_args)
+        try:
+            run(['dpkg-buildpackage'] + rem_args)
+        except CalledProcessError as e:
+            logging.error('Failed to build package.')
