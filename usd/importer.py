@@ -329,6 +329,15 @@ class USDImport:
 
         self.local_repo.clean_repository_state()
 
+    def orig_imported(self, spi, orig_tarball):
+        """Determines if a given tarball has already been imported
+
+        Assumes that the pristine-tar branch exists
+        """
+        cp = run(['pristine-tar', 'list'])
+        tarballs = decode_binary(cp.stdout).strip()
+        return orig_tarball in tarballs
+
     def import_orig(self, spi):
         """Imports the orig-tarball using gbp import-org --pristine-tar
 
@@ -351,19 +360,18 @@ class USDImport:
                                      )
                     sys.exit(1)
 
+        # update the branch name so that gbp is happy
+        self.local_repo.git_run(['branch', '-M',
+                      pristine_tar_branch_name(spi),
+                      'pristine-tar'
+                     ]
+                    )
+
         # gbp fails if the tag already exist
         if (orig_tarball and
-            not self.local_repo.get_upstream_tag(spi.upstream_version)
-           ):
+            not self.orig_imported(spi, orig_tarball)):
             # going to be deleted
             self.local_repo.git_run(['checkout', 'do-not-push'])
-
-            # update the branch name so that gbp is happy
-            self.local_repo.git_run(['branch', '-M',
-                          pristine_tar_branch_name(spi),
-                          'pristine-tar'
-                         ]
-                        )
 
             # gbp does not support running from arbitrary git trees or
             # working directories
@@ -379,7 +387,8 @@ class USDImport:
                      '--pristine-tar',
                      '--no-interactive',
                      '--no-symlink-orig',
-                     '--upstream-tag=lpusip/upstream/%(version)s',
+                     '--upstream-tag=lpusip/upstream/%s/%%(version)s' %
+                         spi.distribution.name.lower(),
                      os.path.join(spi.workdir, orig_tarball)
                     ],
                     env=self.local_repo.env
@@ -387,14 +396,14 @@ class USDImport:
             finally:
                 os.chdir(oldcwd)
 
-                # update the branch name so that the importer is happy
-                self.local_repo.git_run(['branch', '-M',
-                              'pristine-tar',
-                              pristine_tar_branch_name(spi),
-                             ]
-                            )
-
                 self.local_repo.clean_repository_state()
+
+        # update the branch name so that the importer is happy
+        self.local_repo.git_run(['branch', '-M',
+                      'pristine-tar',
+                      pristine_tar_branch_name(spi),
+                     ]
+                    )
 
     def import_patches_unapplied_tree(self, spi):
         """Imports the patches-unapplied source package and writes the
