@@ -6,7 +6,7 @@ import shutil
 import sys
 import textwrap
 from usd.git_repository import USDGitRepository, git_dep14_tag
-from usd.run import decode_binary
+from usd.run import decode_binary, run
 
 class TagException(Exception):
     pass
@@ -183,6 +183,7 @@ class USDMerge:
 
         if len(self.local_repo.status()) != 0:
             logging.error('Working tree must be clean to continue.')
+            run(['git', 'status'], stdout=None)
             sys.exit(1)
  
         merge_base_id = self.local_repo.merge_base(self.onto_obj.id,
