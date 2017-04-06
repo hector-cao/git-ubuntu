@@ -210,6 +210,7 @@ class USDGitRepository:
         try:
             # Does not seem to be working with https
             # self.local_repo.remotes[remote_name].fetch()
+            logging.info('Fetching remote %s' % remote_name)
             self.git_run(['fetch', remote_name])
         except CalledProcessError:
             if ignore_nonexistent:
@@ -225,7 +226,7 @@ class USDGitRepository:
                      )
         fetch_url = '%s://%s' % (self.fetch_proto, remote_url)
         push_url = 'ssh://%s@%s' % (lp_user, remote_url)
-        logging.info('Fetching %s into %s at %s' %
+        logging.info('Adding %s as remote %s at %s' %
                      (fetch_url,
                       remote_name,
                       self._local_dir
