@@ -57,10 +57,10 @@ def run(args, env=None, check=True, shell=False,
             err = e.stderr.decode(errors="replace")
         if stdout is subprocess.PIPE:
             out = e.stdout.decode(errors="replace")
-        logging.info("Command exited %d: %s", e.returncode, pcmd)
-        logging.debug("stdout: %s",
+        logging.error("Command exited %d: %s", e.returncode, pcmd)
+        logging.error("stdout: %s",
             out.rstrip().replace("\n", "\n  "))
-        logging.debug("stderr: %s",
+        logging.error("stderr: %s",
             err.rstrip().replace("\n", "\n  "))
         raise e
 
