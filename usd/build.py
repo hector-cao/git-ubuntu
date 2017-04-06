@@ -82,9 +82,8 @@ class USDBuild:
             sys.exit(1)
 
         if len(cp.stdout) > 0:
-            logging.error('Working tree must be clean to continue.')
+            logging.warning('Working tree is not clean. `git status` output follows.')
             run(['git', 'status'], stdout=None)
-            sys.exit(1)
 
         if not os.path.isfile('debian/changelog'):
             logging.error('No debian/changelog found, is this a source '
