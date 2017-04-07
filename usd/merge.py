@@ -151,11 +151,11 @@ class USDMerge:
         onto_version, _ = self.local_repo.get_changelog_versions_from_treeish(self.onto)
         if self.local_repo.version_compare(commitish_version, onto_version) >= 0:
             if self.force:
-                logging.info('%s version (%s) is after %s version (%s). '
-            else
+                logging.info('%s version (%s) is after %s version (%s).')
+            else:
                 logging.error('%s version (%s) is after %s version (%s). '
                               'Are you sure you want to merge? '
-                              '(Pass -f to force the merge).'
+                              '(Pass -f to force the merge).')
                 sys.exit(1)
 
         try:
