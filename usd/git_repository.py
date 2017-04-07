@@ -206,16 +206,15 @@ class USDGitRepository:
                                      )
                     sys.exit(1)
 
-    def fetch_remote(self, remote_name, ignore_nonexistent=False):
+    def fetch_remote(self, remote_name, must_exist=False):
         try:
             # Does not seem to be working with https
             # self.local_repo.remotes[remote_name].fetch()
             logging.debug('Fetching remote %s' % remote_name)
             self.git_run(['fetch', remote_name])
         except CalledProcessError:
-            if ignore_nonexistent:
-                logging.debug('No objects found in remote %s', remote_name)
-            else:
+            logging.debug('No objects found in remote %s', remote_name)
+            if must_exist:
                 raise
 
     def add_remote(self, pkgname, repo_owner, remote_name, lp_user):
