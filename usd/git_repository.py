@@ -740,6 +740,8 @@ class USDGitRepository:
             if msg is not None:
                 args += ['-m', msg]
             self.git_run(args, stdin=None, stdout=None, stderr=None)
+            version, _ = self.get_changelog_versions_from_treeish(commitish)
+            logging.info('Created annotated tag %s for version %s' % (tag_name, version))
         except:
             logging.error('Unable to tag %s. Does it already exist (pass -f)?' %
                           tag_name
@@ -752,6 +754,8 @@ class USDGitRepository:
             if force:
                 args += ['-f']
             self.git_run(args)
+            version, _ = self.get_changelog_versions_from_treeish(commitish)
+            logging.info('Created tag %s for version %s' % (tag_name, version))
         except:
             logging.error('Unable to tag %s. Does it already exist (pass -f)?' %
                           tag_name
