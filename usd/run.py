@@ -22,14 +22,15 @@ def quoted_cmd(args):
 
 def runq(*args, **kwargs):
     kwargs.update({'stdout': subprocess.DEVNULL,
-                   'stderr': subprocess.DEVNULL})
+                   'stderr': subprocess.DEVNULL,
+                   'quiet': True})
     return run(*args, **kwargs)
 
 
 def run(args, env=None, check=True, shell=False,
         input=None,
         stderr=subprocess.PIPE, stdout=subprocess.PIPE,
-        stdin=subprocess.DEVNULL):
+        stdin=subprocess.DEVNULL, quiet=False):
     if shell:
         if isinstance(args, str):
             pcmd = quoted_cmd(["sh", '-c', args])
@@ -57,11 +58,12 @@ def run(args, env=None, check=True, shell=False,
             err = e.stderr.decode(errors="replace")
         if stdout is subprocess.PIPE:
             out = e.stdout.decode(errors="replace")
-        logging.error("Command exited %d: %s", e.returncode, pcmd)
-        logging.error("stdout: %s",
-            out.rstrip().replace("\n", "\n  "))
-        logging.error("stderr: %s",
-            err.rstrip().replace("\n", "\n  "))
+        if not quiet:
+            logging.error("Command exited %d: %s", e.returncode, pcmd)
+            logging.error("stdout: %s",
+                out.rstrip().replace("\n", "\n  "))
+            logging.error("stderr: %s",
+                err.rstrip().replace("\n", "\n  "))
         raise e
 
 
