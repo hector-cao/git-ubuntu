@@ -15,10 +15,6 @@ parts:
       source: https://git.launchpad.net/usd-importer
       source-type: git
       source-branch: master
-      organize:
-         git-dsc-commit: bin/git-dsc-commit
-         git-reconstruct-changelog: bin/git-reconstruct-changelog
-         git-merge-changelogs: bin/git-merge-changelogs
    deps:
       plugin: nil
       stage-packages:
