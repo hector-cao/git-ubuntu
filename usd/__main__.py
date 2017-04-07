@@ -148,7 +148,8 @@ def main():
                                 datefmt='%m/%d/%Y %H:%M:%S',
                                )
         else:
-            logging.basicConfig(format='%(asctime)s - %(levelname)s:%(message)s',
+            logging.basicConfig(level=logging.INFO,
+                                format='%(asctime)s - %(levelname)s:%(message)s',
                                 datefmt='%m/%d/%Y %H:%M:%S',
                                )
         if args.subcommand in known_network_subcommands:

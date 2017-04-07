@@ -149,7 +149,7 @@ class USDImport:
         if not no_clean:
             shutil.rmtree(local_dir)
         else:
-            print('Leaving %s as directed' % local_dir)
+            logging.info('Leaving %s as directed' % local_dir)
 
     def get_changelog_for_commit(self, tree_hash, publish_parent_commit, changelog_parent_commit):
         """Extract changes to debian/changelog in this publish
@@ -269,13 +269,13 @@ class USDImport:
 
         self.local_repo.update_head_to_commit(target_head_name, commit_hash)
 
-        logging.info('Committed %s import of %s as %s in %s',
+        logging.debug('Committed %s import of %s as %s in %s',
                      import_type, spi.version, commit_hash, pretty_head_name
                     )
 
         if tag is not None:
             # should be annotated to use create_tag API
-            logging.info('Creating tag %s pointing to %s', tag, commit_hash)
+            logging.debug('Creating tag %s pointing to %s', tag, commit_hash)
             self.local_repo.git_run(['tag', '-a', '-m', 'usd import v%s' % VERSION,
                           tag, commit_hash
                          ]
@@ -489,7 +489,7 @@ class USDImport:
                         except AttributeError:
                             pass
                     if patch_desc is None:
-                        logging.info('Unable to find Subject or Description in %s' % patch_name)
+                        logging.debug('Unable to find Subject or Description in %s' % patch_name)
                     self.local_repo.git_run(['--work-tree', extracted_dir, 'add', '-f', '-A'])
                     self.local_repo.git_run(['--work-tree', extracted_dir, 'reset', 'HEAD', '--', '.pc'])
                     cp = self.local_repo.git_run(['--work-tree', extracted_dir, 'write-tree'])
@@ -588,12 +588,12 @@ class USDImport:
                 unapplied_publish_parent_commit = str(unapplied_publish_parent_tag.peel().id)
                 if applied_publish_parent_tag is not None:
                     applied_publish_parent_commit = str(applied_publish_parent_tag.peel().id)
-                logging.info('Overriding publish parent (tag) to %s',
+                logging.debug('Overriding publish parent (tag) to %s',
                              self.local_repo.tag_to_pretty_name(unapplied_publish_parent_tag)
                             )
         else:
             if self.parent_overrides[spi.version]['publish_parent'] == '-':
-                logging.info('Not setting publish parent as '
+                logging.debug('Not setting publish parent as '
                              'specified in override file.'
                             )
             else:
@@ -633,12 +633,12 @@ class USDImport:
                 unapplied_changelog_parent_commit = str(unapplied_changelog_parent_tag.peel().id)
                 if applied_changelog_parent_tag is not None:
                     applied_changelog_parent_commit = str(applied_changelog_parent_tag.peel().id)
-                logging.info('Overriding changelog parent (tag) to %s',
+                logging.debug('Overriding changelog parent (tag) to %s',
                              self.local_repo.tag_to_pretty_name(unapplied_changelog_parent_tag)
                             )
         else:
             if self.parent_overrides[spi.version]['changelog_parent'] == '-':
-                logging.info('Not setting changelog parent as '
+                logging.debug('Not setting changelog parent as '
                              'specified in override file.'
                             )
             else:
@@ -723,7 +723,7 @@ class USDImport:
         """
         pretty_head_name = spi.pretty_head_name
 
-        print('Importing %s to %s' % (spi.version, pretty_head_name))
+        logging.info('Importing %s to %s' % (spi.version, pretty_head_name))
         unapplied_tip_head = self.local_repo.get_head_by_name(spi.lpusip_head_name)
         applied_tip_head = self.local_repo.get_head_by_name(spi.lpusip_applied_head_name)
 
@@ -739,7 +739,7 @@ class USDImport:
                           spi.version
                          )
         unapplied_import_tree_hash = self.import_patches_unapplied_tree(spi)
-        logging.info('Imported patches-unapplied version %s as tree %s',
+        logging.debug('Imported patches-unapplied version %s as tree %s',
                      spi.version, unapplied_import_tree_hash
                     )
 
@@ -748,7 +748,7 @@ class USDImport:
                                                                            )
         changelog_version = import_tree_versions[0]
 
-        logging.info(
+        logging.debug(
             'Found changelog version %s in newly imported tree' %
             changelog_version
                     )
@@ -774,7 +774,7 @@ class USDImport:
                                  str(unapplied_tip_head.peel().id),
                                                                      )
 
-        logging.info('Tip version is %s', unapplied_tip_version)
+        logging.debug('Tip version is %s', unapplied_tip_version)
 
         unapplied_publish_parent_commit = None
         unapplied_changelog_parent_commit = None
@@ -784,7 +784,7 @@ class USDImport:
         unapplied_parent_commit = None
 
         if spi.version in self.parent_overrides:
-            logging.info('%s is specified in the parent override file.' %
+            logging.debug('%s is specified in the parent override file.' %
                          spi.version
                         )
 
@@ -806,7 +806,7 @@ class USDImport:
             finally:
                 try:
                     unapplied_publish_parent_tag = self.local_repo.nearest_import_tag(unapplied_publish_parent_commit)
-                    logging.info('Publishing parent (tag) is %s',
+                    logging.debug('Publishing parent (tag) is %s',
                         self.local_repo.tag_to_pretty_name(unapplied_publish_parent_tag)
                                 )
                 except AttributeError:
@@ -855,7 +855,7 @@ class USDImport:
                         unapplied_changelog_parent_commit = str(unapplied_changelog_parent_tag.peel().id)
                         if applied_changelog_parent_tag:
                             applied_changelog_parent_commit = str(applied_changelog_parent_tag.peel().id)
-                        logging.info('Changelog parent (tag) is %s',
+                        logging.debug('Changelog parent (tag) is %s',
                             self.local_repo.tag_to_pretty_name(unapplied_changelog_parent_tag)
                                     )
                     break
@@ -941,7 +941,7 @@ class USDImport:
                 msg,
                 spi)
 
-            logging.info('Committed patch-application of %s as %s',
+            logging.debug('Committed patch-application of %s as %s',
                          patch_name, unapplied_parent_commit
                         )
 
@@ -971,7 +971,7 @@ class USDImport:
         self.patches_applied = args.patches_applied
         self.fixup_devel = args.fixup_devel
 
-        print('Ubuntu Server Team importer v%s' % VERSION)
+        logging.info('Ubuntu Server Team importer v%s' % VERSION)
 
         self.local_repo = USDGitRepository(directory,
                                            args.proto
@@ -1008,7 +1008,7 @@ class USDImport:
         debian_head_versions = self.local_repo.get_imported_heads_and_versions('debian')
         for head_name in sorted(debian_head_versions):
             _, _, pretty_head_name = head_name.partition('lpusip/')
-            logging.info('Last imported %s version is %s',
+            logging.debug('Last imported %s version is %s',
                 pretty_head_name,
                 debian_head_versions[head_name]['version']
                 )
@@ -1016,7 +1016,7 @@ class USDImport:
         ubuntu_head_versions = self.local_repo.get_imported_heads_and_versions('ubuntu')
         for head_name in sorted(ubuntu_head_versions):
             _, _, pretty_head_name = head_name.partition('lpusip/')
-            logging.info('Last imported %s version is %s',
+            logging.debug('Last imported %s version is %s',
                 pretty_head_name,
                 ubuntu_head_versions[head_name]['version']
                 )
@@ -1064,7 +1064,7 @@ class USDImport:
         self.local_repo.garbage_collect()
 
         if no_push:
-            print('Not pushing to remote as specified')
+            logging.info('Not pushing to remote as specified')
         else:
             if owner != 'usd-import-team':
                 self.local_repo.push(owner)

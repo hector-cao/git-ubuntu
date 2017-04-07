@@ -210,11 +210,11 @@ class USDGitRepository:
         try:
             # Does not seem to be working with https
             # self.local_repo.remotes[remote_name].fetch()
-            logging.info('Fetching remote %s' % remote_name)
+            logging.debug('Fetching remote %s' % remote_name)
             self.git_run(['fetch', remote_name])
         except CalledProcessError:
             if ignore_nonexistent:
-                logging.info('No objects found in remote %s', remote_name)
+                logging.debug('No objects found in remote %s', remote_name)
             else:
                 raise
 
@@ -226,7 +226,7 @@ class USDGitRepository:
                      )
         fetch_url = '%s://%s' % (self.fetch_proto, remote_url)
         push_url = 'ssh://%s@%s' % (lp_user, remote_url)
-        logging.info('Adding %s as remote %s at %s' %
+        logging.debug('Adding %s as remote %s at %s' %
                      (fetch_url,
                       remote_name,
                       self._local_dir
@@ -334,7 +334,7 @@ class USDGitRepository:
         self.git_run(['gc'])
 
     def push(self, remote_name):
-        logging.info('Pushing branches and tags')
+        logging.debug('Pushing branches and tags')
         # libgit2 currently does not support pushing by wildcard
         # https://github.com/libgit2/libgit2/issues/1125
         #self._local_repo.remotes[remote_namespace].push(

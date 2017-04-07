@@ -107,7 +107,7 @@ class USDBuild:
         srcpkg_name = changelog.get_package()
 
         if '-' not in changelog.full_version:
-            logging.info('%s appears to be a native package, '
+            logging.debug('%s appears to be a native package, '
                          'not caching.' % srcpkg_name
                         )
             run(['dpkg-buildpackage'] + rem_args)
@@ -130,7 +130,7 @@ class USDBuild:
         logging.debug('Checking for a DSC file at %s' % cached_dsc_path)
         if os.path.isfile(cached_dsc_path):
             cache_is_valid = True
-            logging.info('Found a DSC file at %s' % cached_dsc_path)
+            logging.debug('Found a DSC file at %s' % cached_dsc_path)
             # used later for symlinking as well
             dsc = Dsc(open(cached_dsc_path))
             # Adapted from ubuntutools.archive.SourcePackage.verify_orig

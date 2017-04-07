@@ -154,16 +154,16 @@ class USDQueue:
                 try:
                     tag = tag_ref.peel(pygit2.Tag)
                 except ValueError:
-                    print('%s is invalid; deleting' % tag_name)
+                    logging.info('%s is invalid; deleting' % tag_name)
                     tag_ref.delete()
                     continue
                 tag_uri = self._get_queue_tag_uri(tag)
                 if tag_uri not in lp_queue_items:
-                    print('%s is no longer in the queue; deleting' % tag_name)
+                    logging.info('%s is no longer in the queue; deleting' % tag_name)
                     tag_ref.delete()
                     continue
                 if lp_queue_items[tag_uri].status == 'Unapproved' and tag.peel(pygit2.Commit).parent_ids != [devel_head]:
-                    print('%s is no longer based correctly; deleting' % tag_name)
+                    logging.info('%s is no longer based correctly; deleting' % tag_name)
                     tag_ref.delete()
                     continue
                 found_uris_in_repo.add(tag_uri)
