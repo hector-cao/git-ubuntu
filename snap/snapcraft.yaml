@@ -22,6 +22,7 @@ parts:
    deps:
       plugin: nil
       stage-packages:
+         - python3-argcomplete
          - python3-debian
          - python3-pygit2
          - python3-launchpadlib
