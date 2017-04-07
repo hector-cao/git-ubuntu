@@ -155,7 +155,7 @@ class USDMerge:
                          self.onto
                         )
             logging.info('Creating a local branch named %s '
-                         'tracking importer/%s.' %
+                         'tracking lpusip/%s.' %
                          (self.onto, self.onto)
                         )
             try:
