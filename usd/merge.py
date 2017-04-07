@@ -147,6 +147,17 @@ class USDMerge:
         self.onto = args.onto
         self.force = args.force
 
+        commitish_version, _ = self.local_repo.get_changelog_versions_from_treeish(self.commitish)
+        onto_version, _ = self.local_repo.get_changelog_versions_from_treeish(self.onto)
+        if self.local_repo.version_compare(commitish_version, onto_version) >= 0:
+            if self.force:
+                logging.info('%s version (%s) is after %s version (%s). '
+            else
+                logging.error('%s version (%s) is after %s version (%s). '
+                              'Are you sure you want to merge? '
+                              '(Pass -f to force the merge).'
+                sys.exit(1)
+
         try:
             self.onto_obj = self.local_repo.get_commitish(self.onto)
         except:
