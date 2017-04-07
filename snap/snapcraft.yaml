@@ -2,7 +2,7 @@ name: usd-nacc
 version: 0
 summary: Ubuntu Server Dev tooling
 description: Imports, clones, etc. a USD git tree
-confinement: classic
+confinement: devmode
 grade: devel
 
 apps:
