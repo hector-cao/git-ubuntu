@@ -113,7 +113,7 @@ class USDMerge:
             if len(commit) == 0:
                 continue
             obj = self.local_repo.get_commitish(commit)
-            args = ['cherry-pick', '-x',
+            args = ['cherry-pick',
                     '--allow-empty', '--keep-redundant-commits',
                    ]
             if len(obj.peel(Commit).parents) > 1:
