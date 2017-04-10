@@ -64,6 +64,9 @@ class USDMerge:
                             default='debian/sid',
                             nargs='?'
                            )
+        parser.add_argument('--bug',
+                            help='Launchpad bug to close with this merge.',
+                            type=str)
         parser.add_argument('-d', '--directory', type=str,
                             help='Use git repository at specified location.',
                             default=os.path.abspath(os.getcwd())
@@ -148,6 +151,7 @@ class USDMerge:
         self.force = args.force
         self.tag_only = args.tag_only
         self.pullfile = args.pullfile
+        self.bug = args.bug
 
         commitish_version, _ = self.local_repo.get_changelog_versions_from_treeish(self.commitish)
         onto_version, _ = self.local_repo.get_changelog_versions_from_treeish(self.onto)
