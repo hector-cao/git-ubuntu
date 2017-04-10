@@ -3,10 +3,13 @@ import logging
 import os
 from pygit2 import Commit
 import shutil
+import subprocess
 import sys
+import tempfile
 import textwrap
 from usd.git_repository import USDGitRepository, git_dep14_tag
 from usd.run import decode_binary, run
+from usd.source_information import USDSourceInformation
 
 class TagException(Exception):
     pass
@@ -35,6 +38,13 @@ class USDMerge:
             parser.set_defaults(func=self.main)
         else:
             parser = argparse.ArgumentParser(**kwargs)
+
+        parser.add_argument('subsubcommand',
+                            help='start - Breakup Ubuntu delta into individual commits\n'
+                                 'finish - Construct d/changelog suitable for uploading. '
+                                 '`usd merge start` must have been run first.',
+                            metavar='start|finish',
+                            choices=['start', 'finish'])
 
         width, _ = shutil.get_terminal_size()
         subhelp_width = width - 30
@@ -153,6 +163,127 @@ class USDMerge:
                             self.force
                            )
 
+    def do_start(self):
+        try:
+            self.do_tag()
+            if not self.tag_only:
+                self.do_reconstruct()
+        except (TagException, ReconstructException):
+            sys.exit(1)
+
+    def do_merge_changelogs(self):
+        # save self.merge_base_id:debian/changelog to tmp file
+        old_debian_changelog = self.local_repo.extract_file_from_treeish(
+            self.merge_base_id, 'debian/changelog')
+        old_ubuntu_changelog = self.local_repo.extract_file_from_treeish(
+            self.commitish, 'debian/changelog')
+        new_debian_changelog = self.local_repo.extract_file_from_treeish(
+            self.onto, 'debian/changelog')
+        run(['dpkg-mergechangelogs', old_debian_changelog.name,
+             old_ubuntu_changelog.name, new_debian_changelog.name,
+             'debian/changelog'])
+        # handle conflicts
+        self.local_repo.git_run(['commit', '-m', 'merge-changelogs',
+                                 'debian/changelog'])
+        old_debian_changelog.close()
+        old_ubuntu_changelog.close()
+        new_debian_changelog.close()
+
+    def do_reconstruct_changelog(self):
+        # XXX: extract release from launchpad, add flag
+        distribution = self.release
+        if not distribution:
+	    # Don't need most arguments here as we're only grabbing some
+	    # data from launchpad about the active series
+            ubuntu_source_information = USDSourceInformation(
+                'ubuntu',
+                None,
+                os.path.abspath(self.pullfile),
+                None,
+                None,
+                                                            )
+            distribution = ubuntu_source_information.active_series_list[0]
+        run(['dch', '--force-distribution', '--distribution',
+             distribution, 'PLACEHOLDER'])
+        with tempfile.NamedTemporaryFile(mode='w+t', delete=False) as fp:
+            with open('debian/changelog', 'r+t') as dch:
+                for line in dch:
+                    if 'PLACEHOLDER' in line:
+                        fp.write('  * Merge with Debian unstable')
+                        if self.bug:
+                            fp.write(' (LP: #%s)' % self.bug)
+                            print('writing  (LP: #%s)' % self.bug)
+                        fp.write('. Remaining changes:\n')
+                        # merge-changelogs is HEAD
+                        cp = self.local_repo.git_run(['rev-list', '--reverse',
+                                                      '%s..HEAD^' % self.onto])
+                        for rev in decode_binary(cp.stdout).splitlines():
+                            cp = self.local_repo.git_run(['log', '--pretty=%B',
+                                                     '-n', '1', rev])
+                            # Don't close old bugs
+                            out = decode_binary(cp.stdout).replace('LP:', 'LP')
+                            # Skip blanklines
+                            fp.write('\n'.join(
+                                [s for s in out.splitlines() if s]))
+                            fp.write('\n')
+                    else:
+                        fp.write(line)
+                fp.flush()
+                shutil.move(fp.name, dch.name)
+                dch.flush()
+        self.local_repo.git_run(['commit', '-m', 'reconstruct-changelog',
+                                 'debian/changelog'])
+
+    def do_update_maintainer(self):
+        run(['update-maintainer'])
+        self.local_repo.git_run(['commit', '-m', 'update-maintainer',
+                                 'debian/control', 'debian/control.in'])
+
+    def do_finish(self):
+        # 0) check is either new/debian or lp#/new/debian is an ancestor
+        # of HEAD
+        ancestor_check = False
+        if self.bug:
+            try:
+                self.local_repo.git_run(['merge-base', '--is-ancestor',
+                                         'lp%s/new/debian' % self.bug, 'HEAD'])
+                ancestor_check = True
+            except subprocess.CalledProcessError as e:
+                try:
+                    self.local_repo.git_run(['merge-base', '--is-ancestor',
+                                             'new/debian' % self.bug, 'HEAD'])
+                    ancestor_check = True
+                except subprocess.CalledProcessError as e:
+                    pass
+        else:
+            try:
+                self.local_repo.git_run(['merge-base', '--is-ancestor',
+                                         'new/debian', 'HEAD'])
+                ancestor_check = True
+            except subprocess.CalledProcessError as e:
+                pass
+
+        if not ancestor_check:
+            if self.force:
+                logging.error('Neither lp%s/new/debian nor new/debian '
+                              'are ancestors of the HEAD commit, but '
+                              '--force passed.' % self.bug)
+            else:
+                logging.error('Neither lp%s/new/debian nor new/debian'
+                              'are ancestors of the HEAD commit. Did '
+                              'you run `usd merge start` first? '
+                              '(Pass -f to force the merge).')
+                sys.exit(1)
+
+        # 1) git merge-changelogs old/ubuntu old/debian new/debian
+        self.do_merge_changelogs()
+        # 2) git reconstruct-changelog <onto>
+        self.do_reconstruct_changelog()
+        # TODO elide from each entry any lines outside of changelog-markers
+        # (add flag to specify it?)
+        # 3) update-maintainer
+        self.do_update_maintainer()
+
     def main(self, args):
         self.local_repo = USDGitRepository(args.directory)
 
@@ -225,10 +356,8 @@ class USDMerge:
             sys.exit(1)
         self.merge_base_id = str(merge_base_id)
         merge_base_version, _ = self.local_repo.get_changelog_versions_from_treeish(self.merge_base_id)
- 
-        try:
-            self.do_tag()
-            if not args.tag_only:
-                self.do_reconstruct()
-        except (TagException, ReconstructException):
-            sys.exit(1)
+
+        if args.subsubcommand == 'start':
+            self.do_start()
+        elif args.subsubcommand == 'finish':
+            self.do_finish()
