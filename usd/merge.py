@@ -67,6 +67,10 @@ class USDMerge:
         parser.add_argument('--bug',
                             help='Launchpad bug to close with this merge.',
                             type=str)
+        parser.add_argument('--release',
+                            help='Ubuntu release to target with merge. If not '
+                            'specified, the current development release from '
+                            'Launchpad is used.')
         parser.add_argument('-d', '--directory', type=str,
                             help='Use git repository at specified location.',
                             default=os.path.abspath(os.getcwd())
@@ -152,6 +156,7 @@ class USDMerge:
         self.tag_only = args.tag_only
         self.pullfile = args.pullfile
         self.bug = args.bug
+        self.release = args.release
 
         commitish_version, _ = self.local_repo.get_changelog_versions_from_treeish(self.commitish)
         onto_version, _ = self.local_repo.get_changelog_versions_from_treeish(self.onto)
