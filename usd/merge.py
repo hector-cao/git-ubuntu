@@ -91,16 +91,22 @@ class USDMerge:
 
     def do_tag(self):
         errors = False
+        prefix = ''
+        if self.bug:
+            prefix = 'lp%s/' % self.bug
         try:
-            self.local_repo.tag('old/ubuntu', self.commitish, self.force)
+            self.local_repo.tag('%sold/ubuntu' % prefix, self.commitish,
+                                self.force)
         except:
             errors = True
         try:
-            self.local_repo.tag('old/debian', self.merge_base_id, self.force)
+            self.local_repo.tag('%sold/debian' % prefix, self.merge_base_id,
+                                self.force)
         except:
             errors = True
         try:
-            self.local_repo.tag('new/debian', self.onto, self.force)
+            self.local_repo.tag('%snew/debian' % prefix, self.onto,
+                                self.force)
         except:
             errors = True
         if errors:
