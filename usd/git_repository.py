@@ -346,6 +346,36 @@ class USDGitRepository:
     def push_lpusip(self):
         self.push('lpusip')
 
+    def extract_file_from_treeish(self, treeish, filename, outfile=None):
+        """extract a file from @treeish to a local file
+
+        Arguments:
+        treeish - SHA1 of treeish
+        filename - file to extract from @treeish
+        outfile - name of file to copy @filename contents to, will be overwritten.
+                  If None, will be a NamedTemporaryFile.
+        """
+        if outfile is None:
+            outfile = tempfile.NamedTemporaryFile()
+        else:
+            outfile = open(outfile, mode='w+')
+
+        cat_changelog_cmd = (
+            "echo %s:debian/changelog | "
+            "git cat-file --batch --follow-symlinks | "
+            "sed -n '1{/^[^ ]* blob/!{p;q1}};2,$p'"
+            % treeish
+        )
+
+        try:
+            cp = run(cat_changelog_cmd, shell=True, env=self._env,
+                     stdout=outfile)
+        except CalledProcessError:
+            raise Exception('Unable to extract file')
+
+        outfile.flush()
+        return outfile
+
     @memoize
     def parse_changelog_field_in_treeish(self, treeish, field):
         """Parse debian/changelog for specified field, using
