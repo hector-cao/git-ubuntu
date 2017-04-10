@@ -146,6 +146,8 @@ class USDMerge:
         self.commitish = args.commitish
         self.onto = args.onto
         self.force = args.force
+        self.tag_only = args.tag_only
+        self.pullfile = args.pullfile
 
         commitish_version, _ = self.local_repo.get_changelog_versions_from_treeish(self.commitish)
         onto_version, _ = self.local_repo.get_changelog_versions_from_treeish(self.onto)
