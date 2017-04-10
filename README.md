@@ -21,7 +21,7 @@ or
 3. Get necessary dependencies
 
         $ sudo apt update -qy
-        $ deps="dpkg-dev python3-argcomplete python3-debian python3-launchpadlib python3-pygit2 python3-ubuntutools python3-pkg-resources"
+        $ deps="dpkg-dev dpkg-source git-buildpackage python3-argcomplete python3-debian python3-launchpadlib python3-pygit2 python3-ubuntutools python3-pkg-resources"
         $ sudo apt install -qy $deps
 
 ## Getting via snap ##
