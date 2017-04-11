@@ -25,7 +25,6 @@ parts:
          - python3-ubuntutools
          - python3-pkg-resources
          - dpkg-dev
-         - dpkg-source
          - libdpkg-perl
          - git
          - git-buildpackage
