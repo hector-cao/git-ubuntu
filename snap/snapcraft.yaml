@@ -2,12 +2,12 @@ name: usd-nacc
 version: 0
 summary: Ubuntu Server Dev tooling
 description: Imports, clones, etc. a USD git tree
-confinement: devmode
+confinement: classic
 grade: devel
 
 apps:
    usd:
-      command: bin/usd
+      command: bin/snap-run.sh
 
 parts:
    main:
@@ -15,8 +15,6 @@ parts:
       source: https://git.launchpad.net/usd-importer
       source-type: git
       source-branch: master
-   deps:
-      plugin: nil
       stage-packages:
          - python3-argcomplete
          - python3-debian
@@ -28,9 +26,5 @@ parts:
          - libdpkg-perl
          - git
          - git-buildpackage
-         - perl-modules-5.22
-         - libperl5.22
-         - locales
-         - console-setup-linux
       prime:
          - -usr/share/doc
