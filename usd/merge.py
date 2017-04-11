@@ -220,12 +220,25 @@ class USDMerge:
                         for rev in decode_binary(cp.stdout).splitlines():
                             cp = self.local_repo.git_run(['log', '--pretty=%B',
                                                      '-n', '1', rev])
+                            out = decode_binary(cp.stdout)
+                            look_for_marker = False
+                            if '--CL--' in out:
+                                look_for_marker = True
                             # Don't close old bugs
-                            out = decode_binary(cp.stdout).replace('LP:', 'LP')
-                            # Skip blanklines
-                            fp.write('\n'.join(
-                                [s for s in out.splitlines() if s]))
-                            fp.write('\n')
+                            out = out.replace('LP:', 'LP')
+                            message = ''
+                            for s in out.splitlines():
+                                # Skip blanklines
+                                if not s:
+                                    continue
+                                if look_for_marker:
+                                    if '--CL--' in s:
+                                        look_for_marker = False
+                                else:
+                                    if '--CL--' in s:
+                                        break
+                                    message += s + '\n'
+                            fp.write(message)
                     else:
                         fp.write(line)
                 fp.flush()
