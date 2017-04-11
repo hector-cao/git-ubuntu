@@ -256,22 +256,16 @@ class USDMerge:
         # 0) check is either new/debian or lp#/new/debian is an ancestor
         # of HEAD
         ancestor_check = False
-        if self.bug:
+        # if --bug was not passed, merge-base will fail because it
+        # can't find the bug-specific tag
+        try:
+            self.local_repo.git_run(['merge-base', '--is-ancestor',
+                                     'lp%s/new/debian' % self.bug, 'HEAD'])
+            ancestor_check = True
+        except subprocess.CalledProcessError as e:
             try:
                 self.local_repo.git_run(['merge-base', '--is-ancestor',
-                                         'lp%s/new/debian' % self.bug, 'HEAD'])
-                ancestor_check = True
-            except subprocess.CalledProcessError as e:
-                try:
-                    self.local_repo.git_run(['merge-base', '--is-ancestor',
-                                             'new/debian' % self.bug, 'HEAD'])
-                    ancestor_check = True
-                except subprocess.CalledProcessError as e:
-                    pass
-        else:
-            try:
-                self.local_repo.git_run(['merge-base', '--is-ancestor',
-                                         'new/debian', 'HEAD'])
+                                         'new/debian' % self.bug, 'HEAD'])
                 ancestor_check = True
             except subprocess.CalledProcessError as e:
                 pass
