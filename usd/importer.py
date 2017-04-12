@@ -405,25 +405,25 @@ class USDImport:
                      ]
                     )
 
-    def import_patches_unapplied_tree(self, spi):
+    def import_patches_unapplied_tree(self, dsc_pathname):
         """Imports the patches-unapplied source package and writes the
         corresponding working tree for a given srcpkg
 
         Arguments:
-        spi - A USDSourcePackageInformation instance
+        dsc_pathname - A string path to a DSC file
         """
 
-        import_tree_hash = dsc_to_tree_hash(self.local_repo, spi.dsc_pathname)
+        import_tree_hash = dsc_to_tree_hash(self.local_repo, dsc_pathname)
         self.local_repo.clean_repository_state()
 
         return import_tree_hash
 
-    def import_patches_applied_tree(self, spi):
+    def import_patches_applied_tree(self, dsc_pathname):
         """Imports the patches-applied source package and writes the
         corresponding working tree for a given srcpkg, patch by patch
 
         Arguments:
-        spi - A USDSourcePackageInformation instance
+        dsc_pathname - A string path to a DSC file
         """
         oldcwd = os.getcwd()
 
@@ -432,7 +432,7 @@ class USDImport:
 
         run(['dpkg-source', '-x',
              '--skip-patches',
-             os.path.join(oldcwd, spi.dsc_pathname)
+             os.path.join(oldcwd, dsc_pathname)
             ]
            )
 
@@ -738,7 +738,7 @@ class USDImport:
             logging.error('Unable to import orig tarball for %s' %
                           spi.version
                          )
-        unapplied_import_tree_hash = self.import_patches_unapplied_tree(spi)
+        unapplied_import_tree_hash = self.import_patches_unapplied_tree(spi.dsc_pathname)
         logging.debug('Imported patches-unapplied version %s as tree %s',
                      spi.version, unapplied_import_tree_hash
                     )
@@ -927,7 +927,7 @@ class USDImport:
         unapplied_parent_commit = str(self.local_repo.get_import_tag(spi.version).peel().id)
         # Assume no patches to apply
         applied_import_tree_hash = unapplied_import_tree_hash
-        for (applied_import_tree_hash, patch_name, patch_desc) in self.import_patches_applied_tree(spi):
+        for (applied_import_tree_hash, patch_name, patch_desc) in self.import_patches_applied_tree(spi.dsc_pathname):
             # special case for .pc removal
             if patch_name is None:
                 msg = b'%b.' % (patch_desc.encode())
