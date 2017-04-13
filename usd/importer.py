@@ -474,7 +474,7 @@ class USDImport:
             while True:
                 try:
                     os.chdir(extracted_dir)
-                    run(['quilt', 'push'])
+                    run(['quilt', 'push'], rcs=[2])
                     cp = run(['quilt', 'top'])
                     patch_name = decode_binary(cp.stdout).strip()
                     cp = run(['quilt', 'header'])
