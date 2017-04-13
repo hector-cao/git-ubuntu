@@ -26,11 +26,10 @@ import sys
 from usd.run import run, runq
 from usd.source_information import USDSourceInformation, NoPublicationHistoryException
 from usd.cache import CACHE_PATH
+from usd.dsc import USDDsc, orig_re
 try:
     pkg = 'python3-debian'
     from debian.changelog import Changelog
-    pkg = 'python3-ubuntutools'
-    from ubuntutools.archive import Dsc
 except ImportError:
     logging.error('Is %s installed?', pkg)
     sys.exit(1)
@@ -42,7 +41,6 @@ class NoUpstreamFoundException(Exception):
 class USDBuild:
     def __init__(self):
         self.CACHE_DIR = os.path.join(os.getcwd(), '.git', CACHE_PATH)
-        self.orig_re = re.compile(r'.*\.orig(-[^.]+)?\.tar\.[^.]+$')
 
     def parse_args(self, subparsers=None, base_subparsers=None):
         kwargs = dict(
@@ -129,23 +127,13 @@ class USDBuild:
 
         logging.debug('Checking for a DSC file at %s' % cached_dsc_path)
         if os.path.isfile(cached_dsc_path):
-            cache_is_valid = True
             logging.debug('Found a DSC file at %s' % cached_dsc_path)
             # used later for symlinking as well
-            dsc = Dsc(open(cached_dsc_path))
-            # Adapted from ubuntutools.archive.SourcePackage.verify_orig
-            for entry in dsc['Files']:
-                if self.orig_re.match(entry['name']):
-                    orig = os.path.join(srcpkg_cache_dir,
-                                        entry['name']
-                                       )
-                    logging.debug('Verifying orig tarball %s' % orig)
-                    if not dsc.verify_file(orig):
-                        logging.warn('Cache dir found, but verification '
-                                     'of orig tarball %s failed.' % orig
-                                    )
-                        cache_is_valid = False
-                        break
+            cache_is_valid = True
+            if USDDsc(cached_dsc_path).verify() is None:
+                cache_is_valid = False
+                logging.warn('Cache dir found, but verification '
+                             'of orig tarball %s failed.' % orig)
             upstream_version_found = cache_is_valid
 
         if not cache_is_valid:
@@ -200,7 +188,7 @@ class USDBuild:
                                                         )
                                            )
                             for entry in spi.dsc['Files']:
-                                if self.orig_re.match(entry['name']):
+                                if orig_re.match(entry['name']):
                                     logging.debug('Caching orig tarball %s' %
                                                   entry['name']
                                                  )
@@ -221,7 +209,7 @@ class USDBuild:
 
         # symlink orig tarballs
         for entry in dsc['Files']:
-            if self.orig_re.match(entry['name']):
+            if orig_re.match(entry['name']):
                 logging.debug('Symlinking %s' % entry['name'])
                 try:
                     os.unlink(os.path.join('..', entry['name']))
