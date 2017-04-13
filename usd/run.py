@@ -30,7 +30,7 @@ def runq(*args, **kwargs):
 def run(args, env=None, check=True, shell=False,
         input=None,
         stderr=subprocess.PIPE, stdout=subprocess.PIPE,
-        stdin=subprocess.DEVNULL, quiet=False):
+        stdin=subprocess.DEVNULL, quiet=False, rcs=[]):
     if shell:
         if isinstance(args, str):
             pcmd = quoted_cmd(["sh", '-c', args])
@@ -58,7 +58,7 @@ def run(args, env=None, check=True, shell=False,
             err = e.stderr.decode(errors="replace")
         if stdout is subprocess.PIPE:
             out = e.stdout.decode(errors="replace")
-        if not quiet:
+        if not quiet and e.returncode not in rcs:
             logging.error("Command exited %d: %s", e.returncode, pcmd)
             logging.error("stdout: %s",
                 out.rstrip().replace("\n", "\n  "))
