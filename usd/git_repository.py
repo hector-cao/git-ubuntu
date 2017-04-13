@@ -293,6 +293,14 @@ class USDGitRepository:
         return self._local_repo
 
     @property
+    def head_is_unborn(self):
+        return self._local_repo.head_is_unborn
+
+    @property
+    def head(self):
+        return self._local_repo.head
+
+    @property
     def remotes(self):
         return self._local_repo.remotes
 
