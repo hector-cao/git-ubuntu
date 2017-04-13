@@ -119,6 +119,8 @@ class USDGitRepository:
                     sys.exit(1)
             self._local_dir = local_dir
 
+        logging.info('Using git repository at %s' % self._local_dir)
+
         self._local_repo = pygit2.init_repository(self._local_dir)
 
         self._env = os.environ.copy()
@@ -225,12 +227,7 @@ class USDGitRepository:
                      )
         fetch_url = '%s://%s' % (self.fetch_proto, remote_url)
         push_url = 'ssh://%s@%s' % (lp_user, remote_url)
-        logging.debug('Adding %s as remote %s at %s' %
-                     (fetch_url,
-                      remote_name,
-                      self._local_dir
-                     )
-                    )
+        logging.debug('Adding %s as remote %s', fetch_url, remote_name)
 
         # Namespace change:
         # '' (remote)
