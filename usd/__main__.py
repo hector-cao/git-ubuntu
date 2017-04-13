@@ -14,6 +14,7 @@ def main():
         from usd.clone import USDClone
         from usd.tag import USDTag
         from usd.queue import USDQueue
+        from usd.importlocal import USDImportLocal
 
         try:
             pkg = 'python3-pkg-resources'
@@ -31,9 +32,10 @@ def main():
                              'clone':USDClone,
                              'tag':USDTag,
                              'queue':USDQueue,
+                             'import-local':USDImportLocal,
                             }
 
-        known_network_subcommands = {'import', 'clone', 'build', 'build-source', 'queue'}
+        known_network_subcommands = {'import', 'import-local', 'clone', 'build', 'build-source', 'queue'}
 
         parser = argparse.ArgumentParser(
             description='Ubuntu Server Dev git tool',
