@@ -981,7 +981,7 @@ class USDImport:
         self.local_repo = USDGitRepository(directory,
                                            args.proto
                                           )
-        self.local_repo.ensure_importer_branches_exist()
+        self.local_repo.ensure_importer_branches_exist(self.namespace)
 
         atexit.register(self.cleanup, no_clean, self.local_repo.local_dir)
 
