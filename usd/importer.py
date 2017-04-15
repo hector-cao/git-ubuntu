@@ -36,7 +36,8 @@ from subprocess import CalledProcessError
 import sys
 import tempfile
 from usd.cache import CACHE_PATH
-from usd.git_repository import USDGitRepository, lpusip_orphan_tag, lpusip_applied_tag, lpusip_import_tag, dsc_branch_name, pristine_tar_branch_name, lpusip_upstream_tag
+from usd.dsc import USDDsc
+from usd.git_repository import USDGitRepository, lpusip_orphan_tag, lpusip_applied_tag, lpusip_import_tag, lpusip_upstream_tag
 from usd.run import decode_binary, run, runq
 from usd.source_information import USDSourceInformation, NoPublicationHistoryException, SourceExtractionException, launchpad_login_auth
 from usd.version import VERSION
@@ -304,7 +305,7 @@ class USDImport:
            unapplied_parent_commit
                            )
 
-    def import_dsc(self, spi):
+    def import_dsc(self, dsc, version, dist):
         """Imports the dsc file to importer/{debian,ubuntu}/dsc
 
         Arguments:
@@ -312,12 +313,12 @@ class USDImport:
         """
 
         # Add DSC file to the appropriate branch
-        runq(['git', 'checkout', dsc_branch_name(spi)], env=self.local_repo.env)
+        runq(['git', 'checkout', '%s/importer/%s/dsc' % (self.namespace, dist)], env=self.local_repo.env)
         # It is possible the same-named DSC is published multiple times
         # with different contents, e.g. on epoch bumps
-        local_dir = os.path.join(self.local_repo.local_dir, str(spi.version))
+        local_dir = os.path.join(self.local_repo.local_dir, version)
         os.makedirs(local_dir, exist_ok=True)
-        shutil.copy(spi.dsc_pathname,
+        shutil.copy(dsc.dsc_path,
                     local_dir)
         self.local_repo.git_run(['add', self.local_repo.local_dir])
         try:
@@ -325,11 +326,11 @@ class USDImport:
             # same dsc is being imported again)
             runq(['git', 'diff', '--exit-code', 'HEAD'], env=self.local_repo.env)
         except:
-            self.local_repo.git_run(['commit', '-m', 'DSC file for %s' % spi.version])
+            self.local_repo.git_run(['commit', '-m', 'DSC file for %s' % version])
 
         self.local_repo.clean_repository_state()
 
-    def orig_imported(self, spi, orig_tarball):
+    def orig_imported(self, orig_tarball):
         """Determines if a given tarball has already been imported
 
         Assumes that the pristine-tar branch exists
@@ -338,7 +339,7 @@ class USDImport:
         tarballs = decode_binary(cp.stdout).strip()
         return orig_tarball in tarballs
 
-    def import_orig(self, spi):
+    def import_orig(self, dsc, version, dist):
         """Imports the orig-tarball using gbp import-org --pristine-tar
 
         Arguments:
@@ -348,7 +349,7 @@ class USDImport:
         # adapted from ubuntutools.SourcePackage.verify_orig
         orig_tarball = None
         orig_re = re.compile(r'.*\.orig(-[^.]+)?\.tar\.[^.]+$')
-        for entry in spi.dsc['Files']:
+        for entry in dsc['Files']:
             if orig_re.match(entry['name']):
                 if not orig_tarball:
                     orig_tarball = entry['name']
@@ -356,20 +357,25 @@ class USDImport:
                     logging.exception('Multiple orig tarballs in DSC '
                                       'for version %s, currently '
                                       'unsupported',
-                                      spi.version
+                                      version
                                      )
                     sys.exit(1)
 
         # update the branch name so that gbp is happy
         self.local_repo.git_run(['branch', '-M',
-                      pristine_tar_branch_name(spi),
+                      '%s/importer/%s/pristine-tar' % (self.namespace, dist),
                       'pristine-tar'
                      ]
                     )
 
+        if not os.path.exists(dsc.orig_tarball_path):
+            logging.exception('Unable to find tarball: %s',
+                              dsc.orig_tarball_path)
+            sys.exit(1)
+
         # gbp fails if the tag already exist
         if (orig_tarball and
-            not self.orig_imported(spi, orig_tarball)):
+            not self.orig_imported(orig_tarball)):
             # going to be deleted
             self.local_repo.git_run(['checkout', 'do-not-push'])
 
@@ -387,9 +393,9 @@ class USDImport:
                      '--pristine-tar',
                      '--no-interactive',
                      '--no-symlink-orig',
-                     '--upstream-tag=lpusip/upstream/%s/%%(version)s' %
-                         spi.distribution.name.lower(),
-                     os.path.join(spi.workdir, orig_tarball)
+                     '--upstream-tag=%s/upstream/%s/%%(version)s' %
+                         (self.namespace, dist),
+                     dsc.orig_tarball_path
                     ],
                     env=self.local_repo.env
                    )
@@ -401,7 +407,7 @@ class USDImport:
         # update the branch name so that the importer is happy
         self.local_repo.git_run(['branch', '-M',
                       'pristine-tar',
-                      pristine_tar_branch_name(spi),
+                      '%s/importer/%s/pristine-tar' % (self.namespace, dist),
                      ]
                     )
 
@@ -731,9 +737,13 @@ class USDImport:
 
         self.local_repo.clean_repository_state()
 
-        self.import_dsc(spi)
+        self.import_dsc(USDDsc(spi.dsc_pathname),
+                        str(spi.version),
+                        spi.distribution.name.lower())
         try:
-            self.import_orig(spi)
+            self.import_orig(USDDsc(spi.dsc_pathname),
+                             str(spi.version),
+                             spi.distribution.name.lower())
         except:
             logging.error('Unable to import orig tarball for %s' %
                           spi.version

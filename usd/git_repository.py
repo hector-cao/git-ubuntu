@@ -84,12 +84,6 @@ def lpusip_reconstruct_tag(version):
 def lpusip_orphan_tag(version):
     return 'lpusip/orphan/%s' % git_dep14_tag(version)
 
-def dsc_branch_name(spi):
-    return 'lpusip/importer/%s/dsc' % spi.distribution.name.lower()
-
-def pristine_tar_branch_name(spi):
-    return 'lpusip/importer/%s/pristine-tar' % spi.distribution.name.lower()
-
 class USDGitRepository:
     """A class for interacting with an importer git repository
 
