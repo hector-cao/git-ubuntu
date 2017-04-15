@@ -270,9 +270,6 @@ class USDGitRepository:
 
         self.remote_name = remote_name
 
-    def add_lpusip(self, pkgname, lp_user):
-        self.add_remote(pkgname, 'usd-import-team', 'lpusip', lp_user)
-
     @property
     def env(self):
         return self._env

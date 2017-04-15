@@ -152,7 +152,8 @@ Example:
         if self.lp_user == LP_USER_NONE:
             usd_proto = self.proto
 
-        self.local_repo.add_lpusip(self.package, self.lp_user)
+        self.local_repo.add_remote(self.package, 'usd-import-team',
+                                   'lpusip', self.lp_user)
         self.local_repo.fetch_remote('lpusip', must_exist=True)
         if self.lp_user != LP_USER_NONE:
             self.local_repo.add_remote(
