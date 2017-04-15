@@ -971,6 +971,11 @@ class USDImport:
         self.patches_applied = args.patches_applied
         self.fixup_devel = args.fixup_devel
 
+        if owner == 'usd-import-team':
+            self.namespace = 'lpusip'
+        else:
+            self.namespace = owner
+
         logging.info('Ubuntu Server Team importer v%s' % VERSION)
 
         self.local_repo = USDGitRepository(directory,
@@ -981,14 +986,9 @@ class USDImport:
         atexit.register(self.cleanup, no_clean, self.local_repo.local_dir)
 
 
-        if owner == 'usd-import-team':
-            self.local_repo.add_lpusip(pkgname, user)
-            if not args.no_fetch:
-                self.local_repo.fetch_remote('lpusip', must_exist=False)
-        else:
-            self.local_repo.add_remote(pkgname, owner, owner, user)
-            if not args.no_fetch:
-                self.local_repo.fetch_remote(owner, must_exist=False)
+        self.local_repo.add_remote(pkgname, self.namespace, owner, user)
+        if not args.no_fetch:
+            self.local_repo.fetch_remote(self.namespace, must_exist=False)
 
         debian_source_information = USDSourceInformation(
             'debian',
