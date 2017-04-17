@@ -207,7 +207,7 @@ class USDGitRepository:
             # Does not seem to be working with https
             # self.local_repo.remotes[remote_name].fetch()
             logging.debug('Fetching remote %s' % remote_name)
-            self.git_run(['fetch', remote_name])
+            self.git_run(['fetch', remote_name], quiet=not must_exist)
         except CalledProcessError:
             logging.debug('No objects found in remote %s', remote_name)
             if must_exist:
