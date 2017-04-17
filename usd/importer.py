@@ -996,7 +996,7 @@ class USDImport:
         atexit.register(self.cleanup, no_clean, self.local_repo.local_dir)
 
 
-        self.local_repo.add_remote(pkgname, self.namespace, owner, user)
+        self.local_repo.add_remote(pkgname, owner, self.namespace, user)
         if not args.no_fetch:
             self.local_repo.fetch_remote(self.namespace, must_exist=False)
 
