@@ -36,6 +36,7 @@ class USDDsc(Dsc):
     def orig_tarball_path(self):
         if self._orig:
             return self._orig
+        orig = None
         for entry in self['Files']:
             if orig_re.match(entry['name']):
                 orig = os.path.join(self.dsc_dir,

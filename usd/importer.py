@@ -368,14 +368,14 @@ class USDImport:
                      ]
                     )
 
-        if not os.path.exists(dsc.orig_tarball_path):
-            logging.exception('Unable to find tarball: %s',
-                              dsc.orig_tarball_path)
-            sys.exit(1)
-
         # gbp fails if the tag already exist
         if (orig_tarball and
             not self.orig_imported(orig_tarball)):
+            if not os.path.exists(dsc.orig_tarball_path):
+                logging.exception('Unable to find tarball: %s',
+                                  dsc.orig_tarball_path)
+                sys.exit(1)
+
             # going to be deleted
             self.local_repo.git_run(['checkout', 'do-not-push'])
 
