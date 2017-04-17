@@ -368,9 +368,12 @@ class USDImport:
                      ]
                     )
 
-        # gbp fails if the tag already exist
-        if (orig_tarball and
-            not self.orig_imported(orig_tarball)):
+        try:
+            oldcwd = os.getcwd()
+            # gbp fails if the tag already exist
+            if (not orig_tarball or
+                self.orig_imported(orig_tarball)):
+                return
             if not os.path.exists(dsc.orig_tarball_path):
                 logging.exception('Unable to find tarball: %s',
                                   dsc.orig_tarball_path)
@@ -382,34 +385,32 @@ class USDImport:
             # gbp does not support running from arbitrary git trees or
             # working directories
             # https://github.com/agx/git-buildpackage/pull/16
-            oldcwd = os.getcwd()
             os.chdir(self.local_repo.local_dir)
 
-            try:
-                # make this non-fatal if upstream already exist as tagged?
-                run(['gbp', 'import-orig',
-                     '--no-merge',
-                     '--upstream-branch', 'do-not-push',
-                     '--pristine-tar',
-                     '--no-interactive',
-                     '--no-symlink-orig',
-                     '--upstream-tag=%s/upstream/%s/%%(version)s' %
-                         (self.namespace, dist),
-                     dsc.orig_tarball_path
-                    ],
-                    env=self.local_repo.env
-                   )
-            finally:
-                os.chdir(oldcwd)
+            # make this non-fatal if upstream already exist as tagged?
+            run(['gbp', 'import-orig',
+                 '--no-merge',
+                 '--upstream-branch', 'do-not-push',
+                 '--pristine-tar',
+                 '--no-interactive',
+                 '--no-symlink-orig',
+                 '--upstream-tag=%s/upstream/%s/%%(version)s' %
+                     (self.namespace, dist),
+                 dsc.orig_tarball_path
+                ],
+                env=self.local_repo.env
+               )
+        finally:
+            os.chdir(oldcwd)
 
-                self.local_repo.clean_repository_state()
+            self.local_repo.clean_repository_state()
 
-        # update the branch name so that the importer is happy
-        self.local_repo.git_run(['branch', '-M',
-                      'pristine-tar',
-                      '%s/importer/%s/pristine-tar' % (self.namespace, dist),
-                     ]
-                    )
+            # update the branch name so that the importer is happy
+            self.local_repo.git_run(['branch', '-M',
+                         'pristine-tar',
+                         '%s/importer/%s/pristine-tar' % (self.namespace, dist),
+                        ]
+                       )
 
     def import_patches_unapplied_tree(self, dsc_pathname):
         """Imports the patches-unapplied source package and writes the
