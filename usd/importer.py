@@ -136,9 +136,6 @@ class USDImport:
                                  'Will create the local repository if needed.',
                             default=argparse.SUPPRESS
                            )
-        parser.add_argument('--patches-applied', action='store_true',
-                            help='Also import patches-applied history '
-                                 'the specified source package')
         parser.add_argument('--fixup-devel', action='store_true',
                             help=argparse.SUPPRESS)
         if not subparsers:
@@ -721,7 +718,7 @@ class USDImport:
                 self.local_repo.merge_commit_to_head("lpusip/ubuntu/devel", devel_hash)
 
     # imports a package based upon source package information
-    def import_spi(self, spi):
+    def import_unapplied_spi(self, spi):
         """Imports a source package from Launchpad into the git
         repository
 
@@ -730,9 +727,9 @@ class USDImport:
         """
         pretty_head_name = spi.pretty_head_name
 
-        logging.info('Importing %s to %s' % (spi.version, pretty_head_name))
+        logging.info('Importing patches-unapplied %s to %s' %
+                     (spi.version, pretty_head_name))
         unapplied_tip_head = self.local_repo.get_head_by_name(spi.lpusip_head_name)
-        applied_tip_head = self.local_repo.get_head_by_name(spi.lpusip_applied_head_name)
 
         spi.pull()
 
@@ -790,8 +787,6 @@ class USDImport:
         unapplied_publish_parent_commit = None
         unapplied_changelog_parent_commit = None
         upload_parent_commit = None
-        applied_publish_parent_commit = None
-        applied_changelog_parent_commit = None
         unapplied_parent_commit = None
 
         if spi.version in self.parent_overrides:
@@ -801,8 +796,7 @@ class USDImport:
 
             (unapplied_publish_parent_commit,
              unapplied_changelog_parent_commit,
-             applied_publish_parent_commit,
-             applied_changelog_parent_commit) = self.override_parents(spi)
+             _, _) = self.override_parents(spi)
         else:
             # Get parent from publishing history (which is the last
             # published version in the corresponding series)
@@ -823,15 +817,6 @@ class USDImport:
                 except AttributeError:
                     pass
 
-            try:
-                applied_publish_parent_commit = str(applied_tip_head.peel().id)
-            except AttributeError:
-                try:
-                    applied_publish_parent_head = self.local_repo.get_head_by_name(spi.lpusip_applied_parent_head_name)
-                    applied_publish_parent_head_commit = str(applied_publish_parent_head.peel().id)
-                except AttributeError:
-                    pass
-
             if self.local_repo.version_compare(str(spi.version), unapplied_tip_version) <= 0:
                 logging.warn('Version to import (%s) is not after %s tip (%s)',
                              spi.version, pretty_head_name, unapplied_tip_version
@@ -840,7 +825,6 @@ class USDImport:
             # Walk changelog backwards until we find an imported version
             for version in import_tree_versions:
                 unapplied_changelog_parent_tag = self.local_repo.get_import_tag(version)
-                applied_changelog_parent_tag = self.local_repo.get_applied_tag(version)
                 if unapplied_changelog_parent_tag is not None:
                     # sanity check that version from d/changelog of the
                     # tagged parent matches ours
@@ -864,8 +848,6 @@ class USDImport:
                                      )
                     else:
                         unapplied_changelog_parent_commit = str(unapplied_changelog_parent_tag.peel().id)
-                        if applied_changelog_parent_tag:
-                            applied_changelog_parent_commit = str(applied_changelog_parent_tag.peel().id)
                         logging.debug('Changelog parent (tag) is %s',
                             self.local_repo.tag_to_pretty_name(unapplied_changelog_parent_tag)
                                     )
@@ -876,8 +858,6 @@ class USDImport:
         # syncs.
         if self.local_repo.treeishs_identical(unapplied_publish_parent_commit, unapplied_changelog_parent_commit):
             unapplied_changelog_parent_commit = None
-        if self.local_repo.treeishs_identical(applied_publish_parent_commit, applied_changelog_parent_commit):
-            applied_changelog_parent_commit = None
 
         # check if the version to import has already been uploaded to
         # this head -- we leverage the above code to perform a 'dry-run'
@@ -930,14 +910,119 @@ class USDImport:
 
         self.update_devel_branches(spi)
 
-        # only import patches-applied publishes if explicitly specified
-        if not self.patches_applied:
-            return
+    def import_applied_spi(self, spi):
+        """Imports a source package from Launchpad into the git
+        repository
 
-        # Could also obtain this from the above
-        unapplied_parent_commit = str(self.local_repo.get_import_tag(spi.version).peel().id)
+        Arguments:
+        spi - a SourcePackageInformation instance
+        """
+        pretty_head_name = spi.pretty_head_name
+
+        logging.info('Importing patches-applied %s to %s' % (spi.version, pretty_head_name))
+        applied_tip_head = self.local_repo.get_head_by_name(spi.lpusip_applied_head_name)
+
+        spi.pull()
+
+        self.local_repo.clean_repository_state()
+
+        # XXX
+        unapplied_parent_tag = self.local_repo.get_import_tag(spi.version)
+        unapplied_parent_commit = str(unapplied_parent_tag.peel().id)
+        unapplied_import_tree_hash = str(unapplied_parent_tag.peel(pygit2.Tree).id)
+        logging.debug('Found patches-unapplied version %s as commit %s',
+                      str(spi.version), unapplied_parent_commit)
+
+        import_tree_versions = self.local_repo.get_all_changelog_versions_from_treeish(
+                                   unapplied_import_tree_hash
+                                                                           )
+        changelog_version = import_tree_versions[0]
+
+        applied_tip_version = None
+        # check if the version to import has already been imported to
+        # this head
+        if applied_tip_head is not None:
+            if self.local_repo.treeishs_identical(
+                    unapplied_import_tree_hash, str(applied_tip_head.peel().id)
+                ):
+                logging.warn('%s is identical to %s',
+                             pretty_head_name, spi.version
+                            )
+                return
+            applied_tip_version, _ = self.local_repo.get_changelog_versions_from_treeish(
+                                 str(applied_tip_head.peel().id),
+                                                                     )
+
+        logging.debug('Tip version is %s', applied_tip_version)
+
+        applied_publish_parent_commit = None
+        applied_changelog_parent_commit = None
+
+        if spi.version in self.parent_overrides:
+            logging.debug('%s is specified in the parent override file.' %
+                         spi.version
+                        )
+
+            (_, _,
+             applied_publish_parent_commit,
+             applied_changelog_parent_commit) = self.override_parents(spi)
+        else:
+            # Get parent from publishing history (which is the last
+            # published version in the corresponding series)
+            try:
+                applied_publish_parent_commit = str(applied_tip_head.peel().id)
+            except AttributeError:
+                try:
+                    applied_publish_parent_head = self.local_repo.get_head_by_name(spi.lpusip_applied_parent_head_name)
+                    applied_publish_parent_head_commit = str(applied_publish_parent_head.peel().id)
+                except AttributeError:
+                    pass
+
+            if self.local_repo.version_compare(str(spi.version), applied_tip_version) <= 0:
+                logging.warn('Version to import (%s) is not after %s tip (%s)',
+                             spi.version, pretty_head_name, applied_tip_version
+                            )
+
+            # Walk changelog backwards until we find an imported version
+            for version in import_tree_versions:
+                applied_changelog_parent_tag = self.local_repo.get_applied_tag(version)
+                if applied_changelog_parent_tag is not None:
+                    # sanity check that version from d/changelog of the
+                    # tagged parent matches ours
+                    parent_changelog_version, _ = \
+                        self.local_repo.get_changelog_versions_from_treeish(
+                            str(applied_changelog_parent_tag.peel(pygit2.Tree).id),
+                                                                )
+                    # if the parent was imported via a parent override
+                    # itself, assume it is valid without checking its
+                    # tree's debian/changelog, as it wasn't used
+                    if (version not in self.parent_overrides and
+                        parent_changelog_version != version
+                       ):
+                        logging.error('Found a tag corresponding to '
+                                      'parent version %s, but d/changelog '
+                                      'version (%s) differs. Will '
+                                      'orphan commit.' % (
+                                      version,
+                                      parent_changelog_version
+                                      )
+                                     )
+                    else:
+                        applied_changelog_parent_commit = str(applied_changelog_parent_tag.peel().id)
+                        logging.debug('Changelog parent (tag) is %s',
+                            self.local_repo.tag_to_pretty_name(applied_changelog_parent_tag)
+                                    )
+                    break
+
+        # If the two parents are tree-identical, then favor publication
+        # history. This deals with copy-forwards between series and with
+        # syncs.
+        if self.local_repo.treeishs_identical(applied_publish_parent_commit, applied_changelog_parent_commit):
+            applied_changelog_parent_commit = None
+
         # Assume no patches to apply
         applied_import_tree_hash = unapplied_import_tree_hash
+        # get tree id from above commit
         for (applied_import_tree_hash, patch_name, patch_desc) in self.import_patches_applied_tree(spi.dsc_pathname):
             # special case for .pc removal
             if patch_name is None:
@@ -979,7 +1064,6 @@ class USDImport:
             dl_cache = args.dl_cache
         except AttributeError:
             dl_cache = None
-        self.patches_applied = args.patches_applied
         self.fixup_devel = args.fixup_devel
 
         if owner == 'usd-import-team':
@@ -1032,6 +1116,22 @@ class USDImport:
                 ubuntu_head_versions[head_name]['version']
                 )
 
+        applied_debian_head_versions = self.local_repo.get_imported_heads_and_versions('applied/debian')
+        for head_name in sorted(applied_debian_head_versions):
+            _, _, pretty_head_name = head_name.partition('lpusip/')
+            logging.debug('Last imported %s version is %s',
+                pretty_head_name,
+                applied_debian_head_versions[head_name]['version']
+                )
+
+        applied_ubuntu_head_versions = self.local_repo.get_imported_heads_and_versions('applied/ubuntu')
+        for head_name in sorted(applied_ubuntu_head_versions):
+            _, _, pretty_head_name = head_name.partition('lpusip/')
+            logging.debug('Last imported %s version is %s',
+                pretty_head_name,
+                applied_ubuntu_head_versions[head_name]['version']
+                )
+
         oldcwd = os.getcwd()
         os.chdir(self.local_repo.local_dir)
 
@@ -1053,7 +1153,7 @@ class USDImport:
                 for srcpkg_information in \
                         dist_sinfo.launchpad_versions_published_after(versions,
                                                                       workdir=workdir):
-                    self.import_spi(srcpkg_information)
+                    self.import_unapplied_spi(srcpkg_information)
                 # Do not push upstream
                 if self.fixup_devel and distname == "ubuntu":
                     self.update_devel_branches(spi=None,
@@ -1064,6 +1164,29 @@ class USDImport:
                                 pkgname, distname)
                 if distname == 'ubuntu':
                     only_debian = True
+
+        srcpkg_information = None
+        for distname, versions, dist_sinfo in (
+                ("debian", applied_debian_head_versions, debian_source_information),
+                ("ubuntu", applied_ubuntu_head_versions, ubuntu_source_information)):
+            try:
+                for srcpkg_information in \
+                        dist_sinfo.launchpad_versions_published_after(versions,
+                                                                      workdir=workdir):
+                    self.import_applied_spi(srcpkg_information)
+                # Do not push upstream
+                if self.fixup_devel and distname == "ubuntu":
+                    self.update_devel_branches(spi=None,
+                                               ubuntu_source_information=ubuntu_source_information)
+            except NoPublicationHistoryException:
+                logging.warning("No publication history found for %s in %s. ",
+                                pkgname, distname)
+            except:
+                logging.error("Unable to import patches-applied to %s", distname)
+                if srcpkg_information is not None:
+                    logging.error("patches-applied failed at version %s",
+                                  str(srcpkg_information.version))
+                break
 
         if len(history_found) == 0:
             logging.error("No publication history for '%s' in debian or ubuntu."
