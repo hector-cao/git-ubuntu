@@ -1165,6 +1165,11 @@ class USDImport:
                 if distname == 'ubuntu':
                     only_debian = True
 
+        if len(history_found) == 0:
+            logging.error("No publication history for '%s' in debian or ubuntu."
+                          "  Wrong source package name?", pkgname)
+            sys.exit(1)
+
         srcpkg_information = None
         for distname, versions, dist_sinfo in (
                 ("debian", applied_debian_head_versions, debian_source_information),
@@ -1187,11 +1192,6 @@ class USDImport:
                     logging.error("patches-applied failed at version %s",
                                   str(srcpkg_information.version))
                 break
-
-        if len(history_found) == 0:
-            logging.error("No publication history for '%s' in debian or ubuntu."
-                          "  Wrong source package name?", pkgname)
-            sys.exit(1)
 
         os.chdir(oldcwd)
 
