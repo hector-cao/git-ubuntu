@@ -424,9 +424,11 @@ class USDSourceInformation(object):
         to download that are shadowed in Launchpad.
 
         Keyword Arguments:
-        pullfile -- Path to patch overrides file
+        pullfile -- Path to patch overrides file, or None if not required
         """
         pull_overrides = dict()
+        if not pullfile:
+            return pull_overrides
         try:
             with open(pullfile) as f:
                 for line in f:
