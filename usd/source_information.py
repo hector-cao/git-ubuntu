@@ -261,7 +261,7 @@ class USDSourceInformation(object):
             self.dist = self.launchpad.distributions[dist_name]
             self.archive = self.dist.main_archive
         self.pkgname = pkgname
-        self.parse_pullfile(pull_overrides_filename)
+        self.pull_overrides = self.parse_pullfile(pull_overrides_filename)
         self.retries = retries
         self.retry_backoffs = retry_backoffs
 
@@ -452,4 +452,4 @@ class USDSourceInformation(object):
                         }
         except FileNotFoundError:
             pass
-        self.pull_overrides = pull_overrides
+        return pull_overrides
