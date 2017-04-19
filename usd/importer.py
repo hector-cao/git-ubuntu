@@ -35,6 +35,7 @@ import shutil
 from subprocess import CalledProcessError
 import sys
 import tempfile
+import time
 from usd.cache import CACHE_PATH
 from usd.dsc import USDDsc
 from usd.git_repository import USDGitRepository, orphan_tag, applied_tag, import_tag, upstream_tag
