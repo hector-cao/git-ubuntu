@@ -1,3 +1,4 @@
+import functools
 import logging
 import os
 import re
@@ -82,18 +83,23 @@ class UbuntuPPASourcePackage(UbuntuSourcePackage):
 
 
 class USDSourcePackageInformation:
-    def __init__(self, spphr, retries=0, retry_backoffs=[],
+    def __init__(self, spphr, dist_name, retries=0, retry_backoffs=[],
                  workdir=None, dsc=None, files=list()):
         self._spphr = spphr
+        self._dist_name = dist_name
         self._pkgname = self.spphr.source_package_name
         self._version = self.spphr.source_package_version
         self.retries = retries
         self.retry_backoffs = retry_backoffs
 
-        if self.distribution.name.lower() == 'ubuntu':
-            func = UbuntuSourcePackage
+        if self._dist_name.startswith('ppa:'):
+            func = functools.partial(UbuntuPPASourcePackage,
+                                     self._dist_name)
         else:
-            func = DebianSourcePackage
+            if self.distribution.name.lower() == 'ubuntu':
+                func = UbuntuSourcePackage
+            else:
+                func = DebianSourcePackage
 
         self._archive_srcpkg = func(package=self._pkgname,
                                     version=self._version,
@@ -241,7 +247,17 @@ class USDSourceInformation(object):
                 ):
         self.launchpad = launchpad_login()
         self.dist_name = dist_name
-        self.archive = self.launchpad.distributions[dist_name].main_archive
+        if self.dist_name.startswith('ppa:'):
+            _, ppa = dist_name.split(':')
+            ppa_owner, ppa_name = ppa.split('/', 1)
+            possible_people = self.launchpad.people.findPerson(text=ppa_owner)
+            for person in possible_people:
+                if person.name == ppa_owner:
+                    ppa_owner = person
+                    break
+            self.archive = person.getPPAByName(name=ppa_name)
+        else:
+            self.archive = self.launchpad.distributions[dist_name].main_archive
         self.pkgname = pkgname
         self.parse_pullfile(pull_overrides_filename)
         self.retries = retries
@@ -261,6 +277,8 @@ class USDSourceInformation(object):
 
     @property
     def active_series_list(self):
+        if self.dist_name.startswith('ppa:'):
+            return []
         # return a list of series names sorted with newest first.
         if self._series_list is None:
             _series = sorted([r for r in self.dist.series if r.active],
@@ -270,6 +288,8 @@ class USDSourceInformation(object):
 
     @property
     def stable_series_list(self):
+        if self.dist_name.startswith('ppa:'):
+            return []
         # return a list of released series names sorted with newest first.
         if self._series_list is None:
             _series = sorted([r for r in self.dist.series if r.active and
@@ -287,6 +307,7 @@ class USDSourceInformation(object):
            dsc = None
            files = list()
        return USDSourcePackageInformation(srcpkg,
+                                          self.dist_name,
                                           self.retries,
                                           self.retry_backoffs,
                                           workdir=workdir,
@@ -340,7 +361,9 @@ class USDSourceInformation(object):
         if len(head_versions) > 0:
             _spph = list()
             for spphr in spph:
-                spi = USDSourcePackageInformation(spphr, workdir=workdir)
+                spi = USDSourcePackageInformation(spphr,
+                                                  self.dist_name,
+                                                  workdir=workdir)
                 if self._head_version_is_equal(head_versions, namespace, spi):
                     break
                 _spph.append(spphr)
