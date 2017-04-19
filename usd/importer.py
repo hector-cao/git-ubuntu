@@ -1221,5 +1221,5 @@ class USDImport:
                     break
                 except (lazr.restfulclient.errors.NotFound,
                         lazr.restfulclient.errors.PreconditionFailed) as e:
-                    time.sleep(self.retry_backoffs[i])
+                    time.sleep(args.retry_backoffs[i])
                     lp_git_repo.lp_refresh()
