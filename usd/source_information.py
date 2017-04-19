@@ -9,7 +9,7 @@ _lp_api_version = 'devel'
 
 try:
     pkg = 'python3-launchpadlib'
-    from launchpadlib.launchpad import Launchpad
+    from launchpadlib.launchpad import Launchpad as LP
     pkg = 'python3-ubuntutools'
     from ubuntutools.archive import UbuntuSourcePackage, DebianSourcePackage
 except ImportError:
@@ -27,8 +27,8 @@ def launchpad_login():
     if _LP_LOGIN:
         return _LP_LOGIN
 
-    _LP_LOGIN = Launchpad.login_anonymously('usd-importer', _lp_service,
-                                            version=_lp_api_version)
+    _LP_LOGIN = LP.login_anonymously('usd-importer', _lp_service,
+                                     version=_lp_api_version)
     return _LP_LOGIN
 
 
@@ -38,8 +38,8 @@ def launchpad_login_auth():
     if _LP_LOGIN_AUTH:
         return _LP_LOGIN_AUTH
 
-    _LP_LOGIN_AUTH = Launchpad.login_with('usd-importer', _lp_service,
-                                          version=_lp_api_version)
+    _LP_LOGIN_AUTH = LP.login_with('usd-importer', _lp_service,
+                                   version=_lp_api_version)
     return _LP_LOGIN_AUTH
 
 
