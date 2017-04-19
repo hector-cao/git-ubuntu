@@ -215,16 +215,17 @@ class USDSourcePackageInformation:
 
     def pull(self):
         pulled = False
-        for i in range(self.retries):
+        for i in range(self.retries+1):
             try:
                 self._archive_srcpkg.pull()
                 pulled = True
             except Exception as e:
                 logging.error('Failed to pull down source '
                               '(attempt %d/%d)' %
-                              (i+1, self.retries))
+                              (i+1, self.retries+1))
                 logging.debug("Source package download error: %r" % e)
-                time.sleep(self.retry_backoffs[i])
+                if i < self.retries:
+                    time.sleep(self.retry_backoffs[i])
         if not pulled:
             raise DownloadError('Failed to pull down source')
 
