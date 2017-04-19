@@ -677,7 +677,7 @@ class USDImport:
                     return
                 logging.debug("Updating %s to %s" % (devel_head,
                                                      spi.head_name(self.namespace)))
-                self.local_repo.merge_commit_to_head(
+                self.local_repo.merge_commit_to_devel_head(
                     devel_head,
                     str(self.local_repo.get_head_by_name(spi.head_name(self.namespace)).peel().id),
                     environment_spi=spi)
@@ -706,7 +706,7 @@ class USDImport:
                         devel_name = series_devel_name
                     logging.debug("Updating %s/ubuntu/%s-devel branch to '%s' (%s)",
                                   self.namespace, rel, series_devel_name, series_devel_hash)
-                    self.local_repo.merge_commit_to_head("%s/ubuntu/%s-devel" % (self.namespace, rel),
+                    self.local_repo.merge_commit_to_devel_head("%s/ubuntu/%s-devel" % (self.namespace, rel),
                                                          series_devel_hash)
             if devel_hash is None:
                 logging.warn("Package '%s' does not appear to have been published "
@@ -715,7 +715,7 @@ class USDImport:
             else:
                 logging.debug("Setting %s/ubuntu/devel branch to '%s' (%s)",
                               self.namespace, devel_name, devel_hash)
-                self.local_repo.merge_commit_to_head("%s/ubuntu/devel" % self.namespace, devel_hash)
+                self.local_repo.merge_commit_to_devel_head("%s/ubuntu/devel" % self.namespace, devel_hash)
 
     # imports a package based upon source package information
     def import_unapplied_spi(self, spi):

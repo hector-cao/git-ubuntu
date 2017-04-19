@@ -682,8 +682,8 @@ class USDGitRepository:
     # given a branch name and a commit hash will create a merge of the
     # branch's HEAD and the commit hash and then move the branch HEAD to
     # that merge commit (used for the -devel branches)
-    def merge_commit_to_head(self, head_name, commit_hash,
-                             environment_spi=None):
+    def merge_commit_to_devel_head(self, head_name, commit_hash,
+                                   environment_spi=None):
         try:
             commit_obj = self._local_repo.get(commit_hash)
         except:
@@ -697,12 +697,20 @@ class USDGitRepository:
             parents.append(old_head_hash)
             parents.append(commit_hash)
 
+            old_devel_version, _ = self.get_changelog_versions_from_treeish(old_head_hash)
+            new_devel_version, _ = self.get_changelog_versions_from_treeish(commit_hash)
+
+            msg = b'Update %b from %b to %b\n\n' % (head_name.encode(),
+                                                old_devel_version.encode(),
+                                                new_devel_version.encode())
+            msg += b'Prior %b commit: %b\n' % (head_name.encode(),
+                                               old_head_hash.encode())
+            msg += b'New %b commit: %b\n' % (head_name.encode(),
+                                             commit_hash.encode())
+
             new_commit_hash = self.commit_tree_hash(str(commit_obj.tree_id),
                                                     parents,
-                                                    b'Updating %b from %b to %b' % (
-                                                        head_name.encode(),
-                                                        old_head_hash.encode(),
-                                                        commit_hash.encode()),
+                                                    msg,
                                                     environment_spi)
             self._local_repo.lookup_branch(head_name).set_target(new_commit_hash)
         except AttributeError:
