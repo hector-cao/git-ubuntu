@@ -118,7 +118,7 @@ class USDSourcePackageInformation:
             )
         return head_name
 
-    def _head_name(self, prefix):
+    def head_name(self, prefix):
         if self._spphr.pocket.lower() == 'release':
             head_name = '%s/%s/%s' % (
             prefix,
@@ -134,15 +134,10 @@ class USDSourcePackageInformation:
             )
         return head_name
 
-    @property
-    def lpusip_head_name(self):
-        return self._head_name('lpusip')
+    def applied_head_name(self, prefix):
+       return self.head_name('%s/applied' % prefix)
 
-    @property
-    def lpusip_applied_head_name(self):
-        return self._head_name('lpusip/applied')
-
-    def _parent_head_name(self, prefix):
+    def parent_head_name(self, prefix):
         if self.parent_series == None:
             return None
         if self.pocket.lower() == 'release':
@@ -161,13 +156,8 @@ class USDSourcePackageInformation:
             )
         return head_name
 
-    @property
-    def lpusip_parent_head_name(self):
-        return self._parent_head_name('lpusip')
-
-    @property
-    def lpusip_applied_parent_head_name(self):
-        return self._parent_head_name('lpusip/applied')
+    def parent_applied_head_name(self, prefix):
+        return self.parent_head_name('%s/applied' % prefix)
 
     @property
     def dsc(self):
@@ -219,11 +209,11 @@ class USDSourceInformation(object):
         self.retry_backoffs = retry_backoffs
 
     @staticmethod
-    def _head_version_is_equal(head_versions, spi):
+    def _head_version_is_equal(head_versions, namespace, spi):
         try:
-            if (head_versions[spi.lpusip_head_name]['version'] == spi.version and
+            if (head_versions[spi.head_name(namespace)]['version'] == spi.version and
                 (spi.date_published is None or
-                 int(spi.date_published.timestamp()) == head_versions[spi.lpusip_head_name]['head'].peel().commit_time)
+                 int(spi.date_published.timestamp()) == head_versions[spi.head_name(namespace)]['head'].peel().commit_time)
                 ):
                  return True
             return False
@@ -280,7 +270,7 @@ class USDSourceInformation(object):
         for srcpkg in spph:
             yield self.get_corrected_spi(srcpkg, workdir)
 
-    def launchpad_versions_published_after(self, head_versions, workdir=None):
+    def launchpad_versions_published_after(self, head_versions, namespace, workdir=None):
         args = {
                 'exact_match':True,
                 'source_name':self.pkgname,
@@ -312,7 +302,7 @@ class USDSourceInformation(object):
             _spph = list()
             for spphr in spph:
                 spi = USDSourcePackageInformation(spphr, workdir=workdir)
-                if self._head_version_is_equal(head_versions, spi):
+                if self._head_version_is_equal(head_versions, namespace, spi):
                     break
                 _spph.append(spphr)
             spph = _spph

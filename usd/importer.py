@@ -37,7 +37,7 @@ import sys
 import tempfile
 from usd.cache import CACHE_PATH
 from usd.dsc import USDDsc
-from usd.git_repository import USDGitRepository, lpusip_orphan_tag, lpusip_applied_tag, lpusip_import_tag, lpusip_upstream_tag
+from usd.git_repository import USDGitRepository, orphan_tag, applied_tag, import_tag, upstream_tag
 from usd.run import decode_binary, run, runq
 from usd.source_information import USDSourceInformation, NoPublicationHistoryException, SourceExtractionException, launchpad_login_auth
 from usd.version import VERSION
@@ -208,19 +208,19 @@ class USDImport:
 
         if unapplied_parent_commit:
             import_type = 'patches-applied'
-            target_head_name = spi.lpusip_applied_head_name
-            if self.local_repo.get_applied_tag(spi.version) is None:
+            target_head_name = spi.applied_head_name(self.namespace)
+            if self.local_repo.get_applied_tag(spi.version, self.namespace) is None:
                 # Not imported before
-                tag = lpusip_applied_tag(spi.version)
+                tag = applied_tag(spi.version, self.namespace)
         else:
             import_type = 'patches-unapplied'
-            target_head_name = spi.lpusip_head_name
-            if self.local_repo.get_import_tag(spi.version) is None:
+            target_head_name = spi.head_name(self.namespace)
+            if self.local_repo.get_import_tag(spi.version, self.namespace) is None:
                 # Not imported before
-                tag = lpusip_import_tag(spi.version)
+                tag = import_tag(spi.version, self.namespace)
 
         # Do not show importer/ namespace to user
-        _, _, pretty_head_name = target_head_name.partition('lpusip/')
+        _, _, pretty_head_name = target_head_name.partition('%s/' % self.namespace)
 
         changelog_entry = self.get_changelog_for_commit(
                               tree_hash,
@@ -239,7 +239,7 @@ class USDImport:
             unapplied_parent_commit is None and \
             target_head_name in self.local_repo.listall_branches():
             # No parents and not creating a new branch
-            tag = lpusip_orphan_tag(spi.version)
+            tag = orphan_tag(spi.version, self.namespace)
         else:
             msg += b'\n'
 
@@ -566,11 +566,11 @@ class USDImport:
         applied_changelog_parent_commit = None
 
         unapplied_publish_parent_tag = self.local_repo.get_import_tag(
-             self.parent_overrides[spi.version]['publish_parent']
-                                                          )
+             self.parent_overrides[spi.version]['publish_parent'],
+             self.namespace)
         applied_publish_parent_tag = self.local_repo.get_applied_tag(
-            self.parent_overrides[spi.version]['publish_parent']
-                                                        )
+            self.parent_overrides[spi.version]['publish_parent'],
+            self.namespace)
         if unapplied_publish_parent_tag is not None:
             # sanity check that version from d/changelog of the
             # tagged commit matches ours
@@ -611,11 +611,11 @@ class USDImport:
                 sys.exit(1)
 
         unapplied_changelog_parent_tag = self.local_repo.get_import_tag(
-            self.parent_overrides[spi.version]['changelog_parent']
-                                                            )
+            self.parent_overrides[spi.version]['changelog_parent'],
+            self.namespace)
         applied_changelog_parent_tag = self.local_repo.get_applied_tag(
-            self.parent_overrides[spi.version]['changelog_parent']
-                                                          )
+            self.parent_overrides[spi.version]['changelog_parent'],
+            self.namespace)
         if unapplied_changelog_parent_tag is not None:
             # sanity check that version from d/changelog of the
             # tagged commit matches ours
@@ -665,8 +665,8 @@ class USDImport:
             if str(spi.distribution.name.lower()) != "ubuntu":
                 return
             for devel_head in (
-                'lpusip/ubuntu/%s-devel' % spi.series.name.lower(),
-                'lpusip/ubuntu/devel'
+                '%s/ubuntu/%s-devel' % (self.namespace, spi.series.name.lower()),
+                '%s/ubuntu/devel' % self.namespace
                               ):
                 try:
                     devel_head_hash = str(self.local_repo.get_head_by_name(devel_head).peel().id)
@@ -676,13 +676,13 @@ class USDImport:
                 if self.local_repo.version_compare(spi.version, devel_head_version) <= 0:
                     return
                 logging.debug("Updating %s to %s" % (devel_head,
-                                                     spi.lpusip_head_name))
+                                                     spi.head_name(self.namespace)))
                 self.local_repo.merge_commit_to_head(
                     devel_head,
-                    str(self.local_repo.get_head_by_name(spi.lpusip_head_name).peel().id),
+                    str(self.local_repo.get_head_by_name(spi.head_name(self.namespace)).peel().id),
                     environment_spi=spi)
         else:
-            ubuntu_head_versions = self.local_repo.get_imported_heads_and_versions('ubuntu')
+            ubuntu_head_versions = self.local_repo.get_imported_heads_and_versions('ubuntu', self.namespace)
             devel_hash = None
             devel_name = None
             for rel in ubuntu_source_information.active_series_list:
@@ -691,7 +691,7 @@ class USDImport:
                 series_devel_version = None
                 # Find highest version publish in these pockets
                 for suff in ("-proposed", "-updates", "-security", ""):
-                    name = "lpusip/ubuntu/%s%s" % (rel, suff)
+                    name = "%s/ubuntu/%s%s" % (self.namespace, rel, suff)
                     if name in ubuntu_head_versions and \
                         self.local_repo.version_compare(
                             ubuntu_head_versions[name]['version'],
@@ -704,18 +704,18 @@ class USDImport:
                     if not devel_hash:
                         devel_hash = series_devel_hash
                         devel_name = series_devel_name
-                    logging.debug("Updating lpusip/ubuntu/%s-devel branch to '%s' (%s)",
-                                  rel, series_devel_name, series_devel_hash)
-                    self.local_repo.merge_commit_to_head("lpusip/ubuntu/%s-devel" % rel,
+                    logging.debug("Updating %s/ubuntu/%s-devel branch to '%s' (%s)",
+                                  self.namespace, rel, series_devel_name, series_devel_hash)
+                    self.local_repo.merge_commit_to_head("%s/ubuntu/%s-devel" % (self.namespace, rel),
                                                          series_devel_hash)
             if devel_hash is None:
                 logging.warn("Package '%s' does not appear to have been published "
-                             "in Ubuntu.  No lpusip/ubuntu/devel branch created.",
-                             pkgname)
+                             "in Ubuntu.  No %s/ubuntu/devel branch created.",
+                             pkgname, self.namespace)
             else:
-                logging.debug("Setting lpusip/ubuntu/devel branch to '%s' (%s)",
-                              devel_name, devel_hash)
-                self.local_repo.merge_commit_to_head("lpusip/ubuntu/devel", devel_hash)
+                logging.debug("Setting %s/ubuntu/devel branch to '%s' (%s)",
+                              self.namespace, devel_name, devel_hash)
+                self.local_repo.merge_commit_to_head("%s/ubuntu/devel" % self.namespace, devel_hash)
 
     # imports a package based upon source package information
     def import_unapplied_spi(self, spi):
@@ -729,7 +729,7 @@ class USDImport:
 
         logging.info('Importing patches-unapplied %s to %s' %
                      (spi.version, pretty_head_name))
-        unapplied_tip_head = self.local_repo.get_head_by_name(spi.lpusip_head_name)
+        unapplied_tip_head = self.local_repo.get_head_by_name(spi.head_name(self.namespace))
 
         spi.pull()
 
@@ -804,13 +804,13 @@ class USDImport:
                 unapplied_publish_parent_commit = str(unapplied_tip_head.peel().id)
             except AttributeError:
                 try:
-                    unapplied_publish_parent_head = self.local_repo.get_head_by_name(spi.lpusip_parent_head_name)
+                    unapplied_publish_parent_head = self.local_repo.get_head_by_name(spi.parent_head_name(self.namespace))
                     unapplied_publish_parent_commit = str(unapplied_publish_parent_head.peel().id)
                 except AttributeError:
                     pass
             finally:
                 try:
-                    unapplied_publish_parent_tag = self.local_repo.nearest_import_tag(unapplied_publish_parent_commit)
+                    unapplied_publish_parent_tag = self.local_repo.nearest_import_tag(unapplied_publish_parent_commit, self.namespace)
                     logging.debug('Publishing parent (tag) is %s',
                         self.local_repo.tag_to_pretty_name(unapplied_publish_parent_tag)
                                 )
@@ -824,7 +824,7 @@ class USDImport:
 
             # Walk changelog backwards until we find an imported version
             for version in import_tree_versions:
-                unapplied_changelog_parent_tag = self.local_repo.get_import_tag(version)
+                unapplied_changelog_parent_tag = self.local_repo.get_import_tag(version, self.namespace)
                 if unapplied_changelog_parent_tag is not None:
                     # sanity check that version from d/changelog of the
                     # tagged parent matches ours
@@ -862,8 +862,8 @@ class USDImport:
         # check if the version to import has already been uploaded to
         # this head -- we leverage the above code to perform a 'dry-run'
         # of the import tree, to obtain the (up to) two parents
-        upload_tag = self.local_repo.get_upload_tag(spi.version)
-        import_tag = self.local_repo.get_import_tag(spi.version)
+        upload_tag = self.local_repo.get_upload_tag(spi.version, self.namespace)
+        import_tag = self.local_repo.get_import_tag(spi.version, self.namespace)
         if upload_tag and not import_tag:
             if str(upload_tag.peel().tree.id) != unapplied_import_tree_hash:
                 logging.warn('Found upload tag %s, '
@@ -920,7 +920,7 @@ class USDImport:
         pretty_head_name = spi.pretty_head_name
 
         logging.info('Importing patches-applied %s to %s' % (spi.version, pretty_head_name))
-        applied_tip_head = self.local_repo.get_head_by_name(spi.lpusip_applied_head_name)
+        applied_tip_head = self.local_repo.get_head_by_name(spi.applied_head_name(self.namespace))
 
         spi.pull()
 
@@ -973,7 +973,7 @@ class USDImport:
                 applied_publish_parent_commit = str(applied_tip_head.peel().id)
             except AttributeError:
                 try:
-                    applied_publish_parent_head = self.local_repo.get_head_by_name(spi.lpusip_applied_parent_head_name)
+                    applied_publish_parent_head = self.local_repo.get_head_by_name(spi.applied_parent_head_name(self.namespace))
                     applied_publish_parent_head_commit = str(applied_publish_parent_head.peel().id)
                 except AttributeError:
                     pass
@@ -985,7 +985,7 @@ class USDImport:
 
             # Walk changelog backwards until we find an imported version
             for version in import_tree_versions:
-                applied_changelog_parent_tag = self.local_repo.get_applied_tag(version)
+                applied_changelog_parent_tag = self.local_repo.get_applied_tag(version, self.namespace)
                 if applied_changelog_parent_tag is not None:
                     # sanity check that version from d/changelog of the
                     # tagged parent matches ours
@@ -1100,34 +1100,34 @@ class USDImport:
             args.retry_backoffs
                                                         )
 
-        debian_head_versions = self.local_repo.get_imported_heads_and_versions('debian')
+        debian_head_versions = self.local_repo.get_imported_heads_and_versions('debian', self.namespace)
         for head_name in sorted(debian_head_versions):
-            _, _, pretty_head_name = head_name.partition('lpusip/')
+            _, _, pretty_head_name = head_name.partition('%s/' % self.namespace)
             logging.debug('Last imported %s version is %s',
                 pretty_head_name,
                 debian_head_versions[head_name]['version']
                 )
 
-        ubuntu_head_versions = self.local_repo.get_imported_heads_and_versions('ubuntu')
+        ubuntu_head_versions = self.local_repo.get_imported_heads_and_versions('ubuntu', self.namespace)
         for head_name in sorted(ubuntu_head_versions):
-            _, _, pretty_head_name = head_name.partition('lpusip/')
+            _, _, pretty_head_name = head_name.partition('%s/' % self.namespace)
             logging.debug('Last imported %s version is %s',
                 pretty_head_name,
                 ubuntu_head_versions[head_name]['version']
                 )
 
-        applied_debian_head_versions = self.local_repo.get_imported_heads_and_versions('applied/debian')
+        applied_debian_head_versions = self.local_repo.get_imported_heads_and_versions('applied/debian', self.namespace)
         for head_name in sorted(applied_debian_head_versions):
-            _, _, pretty_head_name = head_name.partition('lpusip/')
-            logging.debug('Last imported %s version is %s',
+            _, _, pretty_head_name = head_name.partition('%s/' % self.namespace)
+            logging.debug('Last applied %s version is %s',
                 pretty_head_name,
                 applied_debian_head_versions[head_name]['version']
                 )
 
-        applied_ubuntu_head_versions = self.local_repo.get_imported_heads_and_versions('applied/ubuntu')
+        applied_ubuntu_head_versions = self.local_repo.get_imported_heads_and_versions('applied/ubuntu', self.namespace)
         for head_name in sorted(applied_ubuntu_head_versions):
-            _, _, pretty_head_name = head_name.partition('lpusip/')
-            logging.debug('Last imported %s version is %s',
+            _, _, pretty_head_name = head_name.partition('%s/' % self.namespace)
+            logging.debug('Last applied %s version is %s',
                 pretty_head_name,
                 applied_ubuntu_head_versions[head_name]['version']
                 )
@@ -1152,6 +1152,7 @@ class USDImport:
             try:
                 for srcpkg_information in \
                         dist_sinfo.launchpad_versions_published_after(versions,
+                                                                      self.namespace,
                                                                       workdir=workdir):
                     self.import_unapplied_spi(srcpkg_information)
                 # Do not push upstream
@@ -1177,6 +1178,7 @@ class USDImport:
             try:
                 for srcpkg_information in \
                         dist_sinfo.launchpad_versions_published_after(versions,
+                                                                      '%s/applied' % self.namespace,
                                                                       workdir=workdir):
                     self.import_applied_spi(srcpkg_information)
                 # Do not push upstream

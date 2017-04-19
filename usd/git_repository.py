@@ -66,23 +66,20 @@ def git_dep14_tag(version):
         version = pre + '.#lock'
     return version
 
-def lpusip_import_tag(version):
-    return 'lpusip/import/%s' % git_dep14_tag(version)
+def import_tag(version, namespace):
+    return '%s/import/%s' % (namespace, git_dep14_tag(version))
 
-def lpusip_applied_tag(version):
-    return 'lpusip/applied/%s' % git_dep14_tag(version)
+def applied_tag(version, namespace):
+    return '%s/applied/%s' % (namespace, git_dep14_tag(version))
 
-def lpusip_upload_tag(version):
-    return 'lpusip/upload/%s' % git_dep14_tag(version)
+def upload_tag(version, namespace):
+    return '%s/upload/%s' % (namespace, git_dep14_tag(version))
 
-def lpusip_upstream_tag(version):
-    return 'lpusip/upstream/%s' % git_dep14_tag(version)
+def upstream_tag(version, namespace):
+    return '%s/upstream/%s' % (namespace, git_dep14_tag(version))
 
-def lpusip_reconstruct_tag(version):
-    return 'lpusip/reconstruct/%s' % git_dep14_tag(version)
-
-def lpusip_orphan_tag(version):
-    return 'lpusip/orphan/%s' % git_dep14_tag(version)
+def orphan_tag(version, namespace):
+    return '%s/orphan/%s' % (namespace, git_dep14_tag(version))
 
 class USDGitRepository:
     """A class for interacting with an importer git repository
@@ -498,14 +495,14 @@ class USDGitRepository:
 
         return srcpkg
 
-    def get_imported_heads_and_versions(self, head_prefix):
+    def get_imported_heads_and_versions(self, head_prefix, namespace):
         """Extract the last version in debian/changelog of all
-        'lpusip/debian/*' and 'lpusip/ubuntu/*' branches.
+        '<namespace>/debian/*' and '<namespace>/ubuntu/*' branches.
         """
         versions = dict()
         errors = False
         for head in self._local_repo.listall_branches():
-            prefix = 'lpusip/%s' % head_prefix
+            prefix = '%s/%s' % (namespace, head_prefix)
             if not head.startswith(prefix):
                 continue
             if 'ubuntu/devel' in head:
@@ -538,44 +535,45 @@ class USDGitRepository:
     def get_tag_reference(self, tag):
         """Return the tag object if it exists in the repository"""
         try:
-            return self._local_repo.lookup_reference('refs/tags/%s' % tag)
+            return self._local_repo.lookup_reference('refs/tags/%s' %
+                                                     tag)
         except (KeyError, ValueError):
             return None
 
-    def get_import_tag(self, version):
-        return self.get_tag_reference(lpusip_import_tag(version))
+    def get_import_tag(self, version, namespace):
+        return self.get_tag_reference(import_tag(version, namespace))
 
-    def get_applied_tag(self, version):
-        return self.get_tag_reference(lpusip_applied_tag(version))
+    def get_applied_tag(self, version, namespace):
+        return self.get_tag_reference(applied_tag(version, namespace))
 
-    def get_upload_tag(self, version):
-        return self.get_tag_reference(lpusip_upload_tag(version))
+    def get_upload_tag(self, version, namespace):
+        return self.get_tag_reference(upload_tag(version, namespace))
 
-    def get_upstream_tag(self, version):
-        return self.get_tag_reference(lpusip_upstream_tag(version))
+    def get_upstream_tag(self, version, namespace):
+        return self.get_tag_reference(upstream_tag(version, namespace))
 
-    def nearest_applied_tag(self, commit_hash):
+    def nearest_applied_tag(self, commit_hash, namespace):
         try:
             return self.get_tag_reference(
                        self._local_repo.describe(
                            committish=self._local_repo.get(commit_hash),
                            describe_strategy=pygit2.GIT_DESCRIBE_TAGS,
-                           pattern='lpusip/applied/*',
+                           pattern='%s/applied/*' % namespace,
                            abbreviated_size=0
-                                                )
+                                                ),
                                          )
         except:
             return None
 
-    def nearest_import_tag(self, commit_hash):
+    def nearest_import_tag(self, commit_hash, namespace):
         try:
             return self.get_tag_reference(
                        self._local_repo.describe(
                            committish=self._local_repo.get(commit_hash),
                            describe_strategy=pygit2.GIT_DESCRIBE_TAGS,
-                           pattern='lpusip/import/*',
+                           pattern='%s/import/*' % namespace,
                            abbreviated_size=0
-                                                )
+                                                ),
                                          )
         except:
             return None
