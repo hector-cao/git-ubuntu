@@ -45,6 +45,8 @@ from usd.version import VERSION
 try:
     pkg = 'python3-pygit2'
     import pygit2
+    pkg = 'python3-lazr.restfulclient'
+    from lazr.restfulclient.errors import NotFound, PreconditionFailed
 except ImportError:
     logging.error('Is %s installed?', pkg)
     sys.exit(1)
@@ -1219,7 +1221,6 @@ class USDImport:
                         lp_git_repo.default_branch = 'refs/heads/ubuntu/devel'
                     lp_git_repo.lp_save()
                     break
-                except (lazr.restfulclient.errors.NotFound,
-                        lazr.restfulclient.errors.PreconditionFailed) as e:
+                except (NotFound, PreconditionFailed) as e:
                     time.sleep(args.retry_backoffs[i])
                     lp_git_repo.lp_refresh()

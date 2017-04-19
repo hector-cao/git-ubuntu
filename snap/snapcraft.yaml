@@ -22,6 +22,7 @@ parts:
          - python3-launchpadlib
          - python3-ubuntutools
          - python3-pkg-resources
+         - python3-lazr.restfulclient
          - dpkg-dev
          - libdpkg-perl
          - git
