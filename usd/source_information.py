@@ -1,4 +1,5 @@
 import logging
+import os
 import re
 import sys
 import time
@@ -12,6 +13,7 @@ try:
     from launchpadlib.launchpad import Launchpad as LP
     pkg = 'python3-ubuntutools'
     from ubuntutools.archive import UbuntuSourcePackage, DebianSourcePackage, DownloadError
+    from ubuntutools.lp.lpapicache import Launchpad, SourcePackagePublishingHistory
 except ImportError:
     logging.error('Is %s installed?', pkg)
     sys.exit(1)
@@ -29,6 +31,8 @@ def launchpad_login():
 
     _LP_LOGIN = LP.login_anonymously('usd-importer', _lp_service,
                                      version=_lp_api_version)
+    Launchpad.login_existing(_LP_LOGIN)
+
     return _LP_LOGIN
 
 
@@ -41,6 +45,40 @@ def launchpad_login_auth():
     _LP_LOGIN_AUTH = LP.login_with('usd-importer', _lp_service,
                                    version=_lp_api_version)
     return _LP_LOGIN_AUTH
+
+
+class UbuntuPPASourcePackage(UbuntuSourcePackage):
+    "Download / unpack an PPA source package"
+    def __init__(self, ppa_spec, *args, **kwargs):
+        super(UbuntuPPASourcePackage, self).__init__(*args, **kwargs)
+        _, ppa = ppa_spec.split(':')
+        self._ppa_owner, self._ppa_name = ppa.split('/', 1)
+
+    def _lp_url(self, filename):
+        "Build a source package URL on Launchpad"
+        ret = os.path.join('https://launchpad.net', "~%s" % self._ppa_owner,
+                            '+archive', 'ubuntu', self._ppa_name,
+                            '+files', filename)
+        return ret
+
+    @property
+    def lp_spph(self):
+        "Return the LP Source Package Publishing History entry"
+        if not self._spph:
+            launchpad = launchpad_login()
+            possible_people = launchpad.people.findPerson(text=self._ppa_owner)
+            for person in possible_people:
+                if person.name == self._ppa_owner:
+                    ppa_owner = person
+                    break
+            spph = (ppa_owner.getPPAByName(name=self._ppa_name)
+                          .getPublishedSources(
+                              source_name=self.source,
+                              version=self.version.full_version,
+                              exact_match=True,
+                          ))
+            self._spph = SourcePackagePublishingHistory(spph[0])
+        return self._spph
 
 
 class USDSourcePackageInformation:
