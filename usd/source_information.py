@@ -11,7 +11,7 @@ try:
     pkg = 'python3-launchpadlib'
     from launchpadlib.launchpad import Launchpad as LP
     pkg = 'python3-ubuntutools'
-    from ubuntutools.archive import UbuntuSourcePackage, DebianSourcePackage
+    from ubuntutools.archive import UbuntuSourcePackage, DebianSourcePackage, DownloadError
 except ImportError:
     logging.error('Is %s installed?', pkg)
     sys.exit(1)
@@ -176,14 +176,13 @@ class USDSourcePackageInformation:
                 self._archive_srcpkg.pull()
                 pulled = True
             except Exception as e:
-                logging.exception('Failed to pull down source '
-                                  '(attempt %d/%d)' %
-                                  (i+1, self.retries)
-                                 )
+                logging.error('Failed to pull down source '
+                              '(attempt %d/%d)' %
+                              (i+1, self.retries))
                 logging.debug("Source package download error: %r" % e)
                 time.sleep(self.retry_backoffs[i])
         if not pulled:
-            raise Exception('Failed to pull down source')
+            raise DownloadError('Failed to pull down source')
 
     @property
     def workdir(self):
