@@ -134,14 +134,14 @@ class USDQueue:
 
         return commit_hash
 
-    def sync(self, repo, lp, srcpkg_name):
+    def sync(self, repo, lp, srcpkg_name, retries, retry_backoffs):
         ubuntu_source_information = USDSourceInformation(
-            'ubuntu',
-            srcpkg_name,
-            os.path.abspath(args.pullfile),
-            args.retries,
-            args.retry_backoffs
-                                                        )
+            dist_name='ubuntu',
+            pkgname=srcpkg_name,
+            pull_overrides_filename=None,
+            retries=retries,
+            retry_backoffs=retry_backoffs,
+        )
         for series in ubuntu_source_information.stable_series_list:
             devel_head_ref = repo.get_head_by_name('lpusip/ubuntu/%s-devel' % series)
             devel_head = devel_head_ref.target if devel_head_ref else None
@@ -196,6 +196,6 @@ class USDQueue:
         srcpkg_name = repo.get_changelog_srcpkg_from_treeish('HEAD')
 
         if args.subsubcommand == 'sync':
-            self.sync(repo, lp, srcpkg_name)
+            self.sync(repo, lp, srcpkg_name, args.retries, args.retry_backoffs)
         # elif args.subsubcommand == 'approve':
         # elif args.subsubcommand == 'reject':
