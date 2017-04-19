@@ -4,6 +4,8 @@ import sys
 import time
 _LP_LOGIN = None
 _LP_LOGIN_AUTH = None
+_lp_service = 'production'
+_lp_api_version = 'devel'
 
 try:
     pkg = 'python3-launchpadlib'
@@ -25,8 +27,8 @@ def launchpad_login():
     if _LP_LOGIN:
         return _LP_LOGIN
 
-    _LP_LOGIN = Launchpad.login_anonymously('usd-importer', 'production',
-                                            version='devel')
+    _LP_LOGIN = Launchpad.login_anonymously('usd-importer', _lp_service,
+                                            version=_lp_api_version)
     return _LP_LOGIN
 
 
@@ -36,8 +38,8 @@ def launchpad_login_auth():
     if _LP_LOGIN_AUTH:
         return _LP_LOGIN_AUTH
 
-    _LP_LOGIN_AUTH = Launchpad.login_with('usd-importer', 'production',
-                                            version='devel')
+    _LP_LOGIN_AUTH = Launchpad.login_with('usd-importer', _lp_service,
+                                          version=_lp_api_version)
     return _LP_LOGIN_AUTH
 
 
