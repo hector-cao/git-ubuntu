@@ -1184,10 +1184,6 @@ class USDImport:
                                                                       '%s/applied' % self.namespace,
                                                                       workdir=workdir):
                     self.import_applied_spi(srcpkg_information)
-                # Do not push upstream
-                if self.fixup_devel and distname == "ubuntu":
-                    self.update_devel_branches(spi=None,
-                                               ubuntu_source_information=ubuntu_source_information)
             except NoPublicationHistoryException:
                 logging.warning("No publication history found for %s in %s. ",
                                 pkgname, distname)
