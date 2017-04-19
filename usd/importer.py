@@ -663,8 +663,8 @@ class USDImport:
                 applied_changelog_parent_commit)
 
     def update_devel_branches(self, spi=None, ubuntu_source_information=None):
-        # we do not maintain -devel pointers for debian
         if spi:
+            # we do not maintain -devel pointers for debian
             if str(spi.distribution.name.lower()) != "ubuntu":
                 return
             for devel_head in (
