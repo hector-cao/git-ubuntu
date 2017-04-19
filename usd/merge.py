@@ -212,7 +212,6 @@ class USDMerge:
                         fp.write('  * Merge with Debian unstable')
                         if self.bug:
                             fp.write(' (LP: #%s)' % self.bug)
-                            print('writing  (LP: #%s)' % self.bug)
                         fp.write('. Remaining changes:\n')
                         # merge-changelogs is HEAD
                         cp = self.local_repo.git_run(['rev-list', '--reverse',
