@@ -241,7 +241,7 @@ class USDSourceInformation(object):
                 ):
         self.launchpad = launchpad_login()
         self.dist_name = dist_name
-        self.dist = self.launchpad.distributions[dist_name]
+        self.archive = self.launchpad.distributions[dist_name].main_archive
         self.pkgname = pkgname
         self.parse_pullfile(pull_overrides_filename)
         self.retries = retries
@@ -301,7 +301,7 @@ class USDSourceInformation(object):
                 'order_by_date':True,
                }
 
-        spph = self.dist.main_archive.getPublishedSources(**args)
+        spph = self.archive.getPublishedSources(**args)
         if len(spph) == 0:
             raise NoPublicationHistoryException("Is %s published in %s?" %
                                                 (self.pkgname, self.dist_name))
@@ -331,7 +331,7 @@ class USDSourceInformation(object):
         # versions, as there are cases (clamav 0.91.2-3ubuntu2.2~feisty1
         # in feisty-backports of a 'next' version being prior in the
         # ordering)
-        spph = self.dist.main_archive.getPublishedSources(**args)
+        spph = self.archive.getPublishedSources(**args)
         # Sanity check that the passed in srcpkg name has a publication
         # history
         if len(spph) == 0:
