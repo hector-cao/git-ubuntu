@@ -102,10 +102,24 @@ class USDQueue:
             with open(os.path.join(destdir, basename), 'wb') as f:
                 f.write(response.read())
 
+    @staticmethod
+    def _get_upload_source_urls(upload):
+        if upload.contains_source:
+            return upload.sourceFileUrls()
+        elif upload.contains_copy:
+            return next(iter(upload.copy_source_archive.getPublishedSources(
+                source_name=upload.package_name,
+                version=upload.package_version,
+                exact_match=True,
+                order_by_date=True,
+            ))).sourceFileUrls()
+        else:
+            raise RuntimeError("Cannot find source for %r" % upload)
+
     @classmethod
     def _commit_upload(self, repo, upload, parent_commit):
         with tempfile.TemporaryDirectory() as tmpdir:
-            for url in upload.sourceFileUrls():
+            for url in self._get_upload_source_urls(upload):
                 self._download_url(url, tmpdir)
 
             download_key = {}
