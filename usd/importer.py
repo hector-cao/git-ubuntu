@@ -932,8 +932,7 @@ class USDImport:
 
         self.local_repo.clean_repository_state()
 
-        # XXX
-        unapplied_parent_tag = self.local_repo.get_import_tag(spi.version)
+        unapplied_parent_tag = self.local_repo.get_import_tag(spi.version, self.namespace)
         unapplied_parent_commit = str(unapplied_parent_tag.peel().id)
         unapplied_import_tree_hash = str(unapplied_parent_tag.peel(pygit2.Tree).id)
         logging.debug('Found patches-unapplied version %s as commit %s',
