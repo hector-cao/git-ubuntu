@@ -8,6 +8,8 @@ grade: devel
 apps:
    usd:
       command: bin/snap-run.sh
+   usd-cron:
+      command: bin/snap-usd-cron
 
 parts:
    main:
@@ -27,5 +29,6 @@ parts:
          - libdpkg-perl
          - git
          - git-buildpackage
+         - sendmail
       prime:
          - -usr/share/doc
