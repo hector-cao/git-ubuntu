@@ -258,7 +258,8 @@ class USDSourceInformation(object):
                     break
             self.archive = person.getPPAByName(name=ppa_name)
         else:
-            self.archive = self.launchpad.distributions[dist_name].main_archive
+            self.dist = self.launchpad.distributions[dist_name]
+            self.archive = self.dist.main_archive
         self.pkgname = pkgname
         self.parse_pullfile(pull_overrides_filename)
         self.retries = retries
