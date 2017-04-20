@@ -105,7 +105,6 @@ class USDQueue:
     @classmethod
     def _commit_upload(self, repo, upload, parent_commit):
         with tempfile.TemporaryDirectory() as tmpdir:
-            self._download_url(upload.changes_file_url, tmpdir)
             for url in upload.sourceFileUrls():
                 self._download_url(url, tmpdir)
 
@@ -115,8 +114,8 @@ class USDQueue:
                     if regexp.search(filename):
                         download_key[file_type] = filename
 
-            # We should have both a changes file and a dsc file
-            assert set(download_key.keys()) == {'changes', 'dsc'}
+            # We should have the dsc file at a minimum
+            assert set(download_key.keys()) == {'dsc'}
 
             # Import the source package into a git tree object
             tree_hash = usd.importer.dsc_to_tree_hash(
