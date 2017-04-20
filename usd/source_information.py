@@ -332,7 +332,7 @@ class USDSourceInformation(object):
         for srcpkg in spph:
             yield self.get_corrected_spi(srcpkg, workdir)
 
-    def launchpad_versions_published_after(self, head_versions, namespace, workdir=None):
+    def launchpad_versions_published_after(self, head_versions, namespace, workdir=None, active_series_only=False):
         args = {
                 'exact_match':True,
                 'source_name':self.pkgname,
@@ -383,6 +383,9 @@ class USDSourceInformation(object):
                ) \
                  in seen_versions:
                 continue
+            spi = self.get_corrected_spi(srcpkg, workdir)
+            if active_series_only and spi.series.name.lower() not in self.active_series_list:
+                continue
             seen_versions.append(
                 (
                 srcpkg.source_package_version,
@@ -391,7 +394,7 @@ class USDSourceInformation(object):
                 srcpkg.date_published
                 )
                )
-            yield self.get_corrected_spi(srcpkg, workdir)
+            yield spi
         raise StopIteration()
 
     def parse_pullfile(self, pullfile):

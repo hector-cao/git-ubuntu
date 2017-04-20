@@ -141,6 +141,9 @@ class USDImport:
                            )
         parser.add_argument('--fixup-devel', action='store_true',
                             help=argparse.SUPPRESS)
+        parser.add_argument('--active-series-only', action='store_true',
+                            help='Do an import of only active Ubuntu series '
+                                 'history, implies --no-push.')
         if not subparsers:
             return parser.parse_args()
         return 'import - %s' % kwargs['description']
@@ -1062,12 +1065,13 @@ class USDImport:
             no_clean = True
         except AttributeError:
             directory = None
-        no_push = args.no_push or args.no_fetch  # --no-fetch implies --no-push
+        no_push = args.no_push or args.no_fetch or args.active_series_only  # --active-series-only/--no-fetch implies --no-push
         try:
             dl_cache = args.dl_cache
         except AttributeError:
             dl_cache = None
         self.fixup_devel = args.fixup_devel
+        self.active_series_only = args.active_series_only
 
         if owner == 'usd-import-team':
             self.namespace = 'lpusip'
@@ -1152,11 +1156,14 @@ class USDImport:
         for distname, versions, dist_sinfo in (
                 ("debian", debian_head_versions, debian_source_information),
                 ("ubuntu", ubuntu_head_versions, ubuntu_source_information)):
+            if self.active_series_only and distname == "debian":
+                continue
             try:
                 for srcpkg_information in \
                         dist_sinfo.launchpad_versions_published_after(versions,
                                                                       self.namespace,
-                                                                      workdir=workdir):
+                                                                      workdir=workdir,
+                                                                      active_series_only=self.active_series_only):
                     self.import_unapplied_spi(srcpkg_information)
                 # Do not push upstream
                 if self.fixup_devel and distname == "ubuntu":
@@ -1178,11 +1185,14 @@ class USDImport:
         for distname, versions, dist_sinfo in (
                 ("debian", applied_debian_head_versions, debian_source_information),
                 ("ubuntu", applied_ubuntu_head_versions, ubuntu_source_information)):
+            if self.active_series_only and distname == "debian":
+                continue
             try:
                 for srcpkg_information in \
                         dist_sinfo.launchpad_versions_published_after(versions,
                                                                       '%s/applied' % self.namespace,
-                                                                      workdir=workdir):
+                                                                      workdir=workdir,
+                                                                      active_series_only=self.active_series_only):
                     self.import_applied_spi(srcpkg_information)
             except NoPublicationHistoryException:
                 logging.warning("No publication history found for %s in %s. ",
