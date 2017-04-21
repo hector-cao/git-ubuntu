@@ -8,8 +8,10 @@ grade: devel
 apps:
    usd:
       command: bin/snap-run.sh
+      plugs: [network]
    usd-cron:
       command: bin/snap-usd-cron
+      plugs: [network]
 
 parts:
    main:
