@@ -665,14 +665,14 @@ class USDImport:
                 applied_publish_parent_commit,
                 applied_changelog_parent_commit)
 
-    def update_devel_branches(self, spi=None, ubuntu_source_information=None):
+    def _update_devel_branches(self, namespace, spi=None, ubuntu_source_information=None):
         if spi:
             # we do not maintain -devel pointers for debian
             if str(spi.distribution.name.lower()) != "ubuntu":
                 return
             for devel_head in (
-                '%s/ubuntu/%s-devel' % (self.namespace, spi.series.name.lower()),
-                '%s/ubuntu/devel' % self.namespace
+                '%s/ubuntu/%s-devel' % (namespace, spi.series.name.lower()),
+                '%s/ubuntu/devel' % namespace
                               ):
                 try:
                     devel_head_hash = str(self.local_repo.get_head_by_name(devel_head).peel().id)
@@ -682,13 +682,13 @@ class USDImport:
                 if self.local_repo.version_compare(spi.version, devel_head_version) <= 0:
                     return
                 logging.debug("Updating %s to %s" % (devel_head,
-                                                     spi.head_name(self.namespace)))
+                                                     spi.head_name(namespace)))
                 self.local_repo.merge_commit_to_devel_head(
                     devel_head,
-                    str(self.local_repo.get_head_by_name(spi.head_name(self.namespace)).peel().id),
+                    str(self.local_repo.get_head_by_name(spi.head_name(namespace)).peel().id),
                     environment_spi=spi)
         else:
-            ubuntu_head_versions = self.local_repo.get_imported_heads_and_versions('ubuntu', self.namespace)
+            ubuntu_head_versions = self.local_repo.get_imported_heads_and_versions('ubuntu', namespace)
             devel_hash = None
             devel_name = None
             for rel in ubuntu_source_information.active_series_list:
@@ -697,7 +697,7 @@ class USDImport:
                 series_devel_version = None
                 # Find highest version publish in these pockets
                 for suff in ("-proposed", "-updates", "-security", ""):
-                    name = "%s/ubuntu/%s%s" % (self.namespace, rel, suff)
+                    name = "%s/ubuntu/%s%s" % (namespace, rel, suff)
                     if name in ubuntu_head_versions and \
                         self.local_repo.version_compare(
                             ubuntu_head_versions[name]['version'],
@@ -711,17 +711,25 @@ class USDImport:
                         devel_hash = series_devel_hash
                         devel_name = series_devel_name
                     logging.debug("Updating %s/ubuntu/%s-devel branch to '%s' (%s)",
-                                  self.namespace, rel, series_devel_name, series_devel_hash)
-                    self.local_repo.merge_commit_to_devel_head("%s/ubuntu/%s-devel" % (self.namespace, rel),
+                                  namespace, rel, series_devel_name, series_devel_hash)
+                    self.local_repo.merge_commit_to_devel_head("%s/ubuntu/%s-devel" % (namespace, rel),
                                                          series_devel_hash)
             if devel_hash is None:
                 logging.warn("Package '%s' does not appear to have been published "
                              "in Ubuntu.  No %s/ubuntu/devel branch created.",
-                             pkgname, self.namespace)
+                             pkgname, namespace)
             else:
                 logging.debug("Setting %s/ubuntu/devel branch to '%s' (%s)",
-                              self.namespace, devel_name, devel_hash)
-                self.local_repo.merge_commit_to_devel_head("%s/ubuntu/devel" % self.namespace, devel_hash)
+                              namespace, devel_name, devel_hash)
+                self.local_repo.merge_commit_to_devel_head("%s/ubuntu/devel" % namespace, devel_hash)
+
+    def update_devel_branches(self, spi=None, ubuntu_source_information=None):
+        self._update_devel_branches(self.namespace,
+                                    spi, ubuntu_source_information)
+
+    def update_applied_devel_branches(self, spi=None, ubuntu_source_information=None):
+        self._update_devel_branches('%s/applied' % self.namespace,
+                                    spi, ubuntu_source_information)
 
     # imports a package based upon source package information
     def import_unapplied_spi(self, spi):
@@ -1054,6 +1062,8 @@ class USDImport:
             unapplied_parent_commit
                                           )
 
+        self.update_applied_devel_branches(spi)
+
     def main(self, args):
         pkgname = args.package
         owner = args.lp_owner
@@ -1193,6 +1203,9 @@ class USDImport:
                                                                       workdir=workdir,
                                                                       active_series_only=self.active_series_only):
                     self.import_applied_spi(srcpkg_information)
+                if self.fixup_devel and distname == "ubuntu":
+                    self.update_applied_devel_branches(spi=None,
+                                                       ubuntu_source_information=ubuntu_source_information)
             except NoPublicationHistoryException:
                 logging.warning("No publication history found for %s in %s. ",
                                 pkgname, distname)
