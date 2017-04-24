@@ -30,5 +30,6 @@ parts:
          - git
          - git-buildpackage
          - sendmail
+         - quilt
       prime:
          - -usr/share/doc
