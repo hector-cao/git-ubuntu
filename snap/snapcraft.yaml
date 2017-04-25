@@ -29,7 +29,7 @@ parts:
          - libdpkg-perl
          - git
          - git-buildpackage
-         - sendmail
+         - sendmail-bin
          - quilt
       prime:
          - -usr/share/doc
