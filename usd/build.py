@@ -130,7 +130,8 @@ class USDBuild:
             logging.debug('Found a DSC file at %s' % cached_dsc_path)
             # used later for symlinking as well
             cache_is_valid = True
-            if USDDsc(cached_dsc_path).verify() is None:
+            dsc = USDDsc(cached_dsc_path)
+            if dsc.verify() is None:
                 cache_is_valid = False
                 logging.warn('Cache dir found, but verification '
                              'of orig tarball %s failed.' % orig)
