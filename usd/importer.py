@@ -390,6 +390,8 @@ class USDImport:
             # https://github.com/agx/git-buildpackage/pull/16
             os.chdir(self.local_repo.local_dir)
 
+            ext = os.path.splitext(dsc.orig_tarball_path)[1]
+
             # make this non-fatal if upstream already exist as tagged?
             run(['gbp', 'import-orig',
                  '--no-merge',
@@ -397,8 +399,8 @@ class USDImport:
                  '--pristine-tar',
                  '--no-interactive',
                  '--no-symlink-orig',
-                 '--upstream-tag=%s/upstream/%s/%%(version)s' %
-                     (self.namespace, dist),
+                 '--upstream-tag=%s/upstream/%s/%%(version)s%s' %
+                     (self.namespace, dist, ext),
                  dsc.orig_tarball_path
                 ],
                 env=self.local_repo.env
