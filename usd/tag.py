@@ -39,6 +39,10 @@ class USDTag:
         group.add_argument('--format', type=str,
                            help='Use FORMAT when tagging commit'
                           )
+        parser.add_argument('--bug',
+                            help='Launchpad bug for the tags (primarily '
+                                 'used in the merge workflow)',
+                            type=str)
         parser.add_argument('-d', '--directory', type=str,
                             help='Use git repository at specified location.',
                             default=os.path.abspath(os.getcwd())
@@ -59,24 +63,29 @@ class USDTag:
         self.changelog_commitish = args.commitish
         self.force = args.force
         self.msg_format = None
+        self.bug = args.bug
+
+        self.tag_prefix = ''
+        if self.bug:
+            self.tag_prefix = 'lp%s/' % self.bug
 
         if args.logical:
-            self.format = 'logical/%(version)s'
+            self.format = '%slogical/%%(version)s' % self.tag_prefix
             self.changelog_commitish = 'old/ubuntu'
             self.msg_format = 'Logical delta of %(version)s'
         elif args.reconstruct:
-            self.format = 'reconstruct/%(version)s'
+            self.format = '%sreconstruct/%%(version)s' % self.tag_prefix
             self.msg_format = 'Reconstruct delta of %(version)s'
         elif args.deconstruct:
-            self.format = 'deconstruct/%(version)s'
+            self.format = '%sdeconstruct/%%(version)s' % self.tag_prefix
             self.msg_format = 'Deconstruct delta of %(version)s'
         elif args.upload:
-            self.format = 'upload/%(version)s'
+            self.format = '%supload/%%(version)s' % self.tag_prefix
             self.msg_format = 'Upload of %(version)s to %(dist)s'
         elif args.format:
-            self.format = args.format
+            self.format = '%s%s' % (self.tag_prefix, args.format)
         else:
-            self.format = 'upload/%(version)s'
+            self.format = '%supload/%%(version)s' % self.tag_prefix
             self.msg_format = 'Upload of %(version)s to %(dist)s'
 
         try:

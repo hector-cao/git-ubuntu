@@ -102,21 +102,19 @@ class USDMerge:
     def do_tag(self):
         errors = False
         prefix = ''
-        if self.bug:
-            prefix = 'lp%s/' % self.bug
         try:
-            self.local_repo.tag('%sold/ubuntu' % prefix, self.commitish,
-                                self.force)
+            self.local_repo.tag('%sold/ubuntu' % self.tag_prefix,
+                                self.commitish, self.force)
         except:
             errors = True
         try:
-            self.local_repo.tag('%sold/debian' % prefix, self.merge_base_id,
-                                self.force)
+            self.local_repo.tag('%sold/debian' % self.tag_prefix,
+                                self.merge_base_id, self.force)
         except:
             errors = True
         try:
-            self.local_repo.tag('%snew/debian' % prefix, self.onto,
-                                self.force)
+            self.local_repo.tag('%snew/debian' % self.tag_prefix,
+                                self.onto, self.force)
         except:
             errors = True
         if errors:
@@ -158,7 +156,8 @@ class USDMerge:
         old_head_version, _ = self.local_repo.get_changelog_versions_from_treeish(
                                   self.commitish
                                                                       )
-        self.local_repo.tag('reconstruct/%s' % git_dep14_tag(old_head_version),
+        self.local_repo.tag('%sreconstruct/%s' %
+                             (self.tag_prefix, git_dep14_tag(old_head_version)),
                             str(self.local_repo.get_commitish('HEAD').id),
                             self.force
                            )
@@ -259,26 +258,29 @@ class USDMerge:
         # can't find the bug-specific tag
         try:
             self.local_repo.git_run(['merge-base', '--is-ancestor',
-                                     'lp%s/new/debian' % self.bug, 'HEAD'])
+                                     '%snew/debian' % self.tag_prefix,
+                                     'HEAD'])
             ancestor_check = True
         except subprocess.CalledProcessError as e:
             try:
                 self.local_repo.git_run(['merge-base', '--is-ancestor',
-                                         'new/debian' % self.bug, 'HEAD'])
+                                         '%snew/debian' % self.tag_prefix,
+                                         'HEAD'])
                 ancestor_check = True
             except subprocess.CalledProcessError as e:
                 pass
 
         if not ancestor_check:
             if self.force:
-                logging.error('Neither lp%s/new/debian nor new/debian '
-                              'are ancestors of the HEAD commit, but '
-                              '--force passed.' % self.bug)
+                logging.error('%snew/debian is not an ancestor '
+                              'of the HEAD commit, but '
+                              '--force passed.' % self.tag_prefix)
             else:
-                logging.error('Neither lp%s/new/debian nor new/debian'
-                              'are ancestors of the HEAD commit. Did '
+                logging.error('%snew/debian is not an ancestor '
+                              'of the HEAD commit. Did '
                               'you run `usd merge start` first? '
-                              '(Pass -f to force the merge).')
+                              '(Pass -f to force the merge).' %
+                              self.tag_prefix)
                 sys.exit(1)
 
         # 1) git merge-changelogs old/ubuntu old/debian new/debian
@@ -300,6 +302,10 @@ class USDMerge:
         self.pullfile = args.pullfile
         self.bug = args.bug
         self.release = args.release
+
+        self.tag_prefix = ''
+        if self.bug:
+            self.tag_prefix = 'lp%s/' % self.bug
 
         commitish_version, _ = self.local_repo.get_changelog_versions_from_treeish(self.commitish)
         onto_version, _ = self.local_repo.get_changelog_versions_from_treeish(self.onto)
