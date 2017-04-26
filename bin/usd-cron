@@ -4,6 +4,7 @@ from copy import copy
 import os
 import subprocess
 import sys
+import tempfile
 import time
 # we know that our relative path doesn't include the module
 sys.path.insert(0,
@@ -30,7 +31,7 @@ import_scan_links = dict()
 import_scan_links['debian'] = None
 import_scan_links['ubuntu'] = None
 
-usd_cron_log = pkg_resources.resource_filename('usd', 'usd-cron-log')
+usd_cron_log = os.path.join(tempfile.gettempdir(), 'usd-cron-log')
 usd_cron_packages = pkg_resources.resource_filename('usd', 'usd-cron-packages.txt')
 
 def write_timestamps():
