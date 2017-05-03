@@ -247,8 +247,13 @@ class USDMerge:
 
     def do_update_maintainer(self):
         run(['update-maintainer'])
-        self.local_repo.git_run(['commit', '-m', 'update-maintainer',
-                                 'debian/control', 'debian/control.in'])
+        paths = []
+        for path in ['debian/control', 'debian/control.in']:
+            if os.path.exists(path):
+                paths.append(path)
+        cmd = ['commit', '-m', 'update-maintainer']
+        cmd.extend(paths)
+        self.local_repo.git_run(cmd)
 
     def do_finish(self):
         # 0) check is either new/debian or lp#/new/debian is an ancestor
