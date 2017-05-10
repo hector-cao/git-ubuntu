@@ -64,8 +64,7 @@ def dsc_to_tree_hash(repo, dsc_path):
         # dpkg-source -x <dsc> <output_dir> requires output_dir to not
         # exist. So we use temp_dir to contain the real output_dir, which
         # we call "x". We store the whole path, including the "x", in
-        # extracted_dir. We can use temp_dir to store the index later on then
-        # also.
+        # extracted_dir.
 
         extracted_dir = os.path.join(temp_dir, 'x')
         run(['dpkg-source',
@@ -83,22 +82,7 @@ def dsc_to_tree_hash(repo, dsc_path):
                 "dpkg-source -x"
             )
 
-        index_env = {'GIT_INDEX_FILE': os.path.join(temp_dir, 'index')}
-        cp = run(['find', extracted_dir, '-type', 'd', '-empty'])
-        if len(cp.stdout) > 0:
-            raise SourceExtractionException(
-                "Empty directory/ies found in source package, which "
-                "are not representable in git. Please report a bug at "
-                "https://bugs.launchpad.net/usd-importer.")
-        repo.git_run(
-            ['--work-tree', extracted_dir, 'add', '-f', '-A'],
-            env=index_env,
-        )
-        cp = repo.git_run(
-            ['--work-tree', extracted_dir, 'write-tree'],
-            env=index_env,
-        )
-        return decode_binary(cp.stdout).strip()
+        return repo.dir_to_tree(extracted_dir)
 
 
 class GitUbuntuImport:

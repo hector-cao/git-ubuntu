@@ -12,6 +12,7 @@ import sys
 import tempfile
 import time
 from gitubuntu.run import run, runq, decode_binary
+from gitubuntu.source_information import SourceExtractionException
 try:
     pkg = 'python3-debian'
     import debian
@@ -818,4 +819,27 @@ class GitUbuntuRepository:
                                    "temp commit message as %s", t)
                  sys.exit(1)
 
+        return decode_binary(cp.stdout).strip()
+
+    def dir_to_tree(self, path):
+        # git expects the index file to not exist (in order to create a fresh
+        # one), so create a temporary directory to put it in so we have a name
+        # we can use safely.
+        with tempfile.TemporaryDirectory() as index_dir:
+            index_path = os.path.join(index_dir, 'index')
+            index_env = {'GIT_INDEX_FILE': index_path}
+            cp = run(['find', path, '-type', 'd', '-empty'])
+            if len(cp.stdout) > 0:
+                raise SourceExtractionException(
+                    "Empty directory/ies found in source package, which "
+                    "are not representable in git. Please report a bug at "
+                    "https://bugs.launchpad.net/usd-importer.")
+            self.git_run(
+                ['--work-tree', path, 'add', '-f', '-A'],
+                env=index_env,
+            )
+            cp = self.git_run(
+                ['--work-tree', path, 'write-tree'],
+                env=index_env,
+            )
         return decode_binary(cp.stdout).strip()
