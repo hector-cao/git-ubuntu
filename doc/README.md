@@ -29,7 +29,7 @@ Untested, but in theory there is a snap.
 
 1. install the snap
 
-        $ snap install git-ubuntu
+        $ snap install --classic git-ubuntu
 
 ## Running ##
 
