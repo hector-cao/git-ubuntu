@@ -10,13 +10,13 @@ except ImportError:
 
 orig_re = re.compile(r'.*\.orig(-[^.]+)?\.tar\.[^.]+$')
 
-class USDDsc(Dsc):
+class GitUbuntuDsc(Dsc):
     def __init__(self, dsc_path):
         self._dsc_path = dsc_path
         self._dsc_dir = os.path.dirname(os.path.abspath(dsc_path))
         self._orig = None
         with open(self._dsc_path) as dscf:
-            super(USDDsc, self).__init__(dscf)
+            super(GitUbuntuDsc, self).__init__(dscf)
 
     # adapted from ubuntutools.archive.SourcePackage.verify
     def verify(self):

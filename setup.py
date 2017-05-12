@@ -1,12 +1,12 @@
 from setuptools import setup
-from usd.version import VERSION
+from gitubuntu.version import VERSION
 
-setup(name='usd',
+setup(name='gitubuntu',
       version=VERSION,
-      packages=['usd'],
+      packages=['gitubuntu'],
       entry_points={
           'console_scripts': [
-              'usd = usd.__main__:main'
+              'gitubuntu = gitubuntu.__main__:main'
                              ]
                    }
      )

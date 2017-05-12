@@ -8,12 +8,12 @@ import urllib
 
 import pygit2
 
-from usd.git_repository import USDGitRepository
-from usd.source_information import USDSourceInformation
-import usd.importer
-import usd.source_information
+from gitubuntu.git_repository import GitUbuntuRepository
+from gitubuntu.source_information import GitUbuntuSourceInformation
+import gitubuntu.importer
+import gitubuntu.source_information
 
-class USDQueue:
+class GitUbuntuQueue:
     MATCH_TAG_URI = re.compile(r'^Launchpad-URI:\s*(.*)$', flags=re.MULTILINE)
     DOWNLOAD_MATCHES = {
         'changes': re.compile(r'_source\.changes$'),
@@ -132,7 +132,7 @@ class USDQueue:
             assert set(download_key.keys()) == {'dsc'}
 
             # Import the source package into a git tree object
-            tree_hash = usd.importer.dsc_to_tree_hash(
+            tree_hash = gitubuntu.importer.dsc_to_tree_hash(
                 repo,
                 os.path.join(tmpdir, download_key['dsc']),
             )
@@ -148,7 +148,7 @@ class USDQueue:
         return commit_hash
 
     def sync(self, repo, lp, srcpkg_name, retries, retry_backoffs):
-        ubuntu_source_information = USDSourceInformation(
+        ubuntu_source_information = GitUbuntuSourceInformation(
             dist_name='ubuntu',
             pkgname=srcpkg_name,
             pull_overrides_filename=None,
@@ -204,8 +204,8 @@ class USDQueue:
                 )
 
     def main(self, args):
-        repo = USDGitRepository(args.directory)
-        lp = usd.source_information.launchpad_login()
+        repo = GitUbuntuRepository(args.directory)
+        lp = gitubuntu.source_information.launchpad_login()
         srcpkg_name = repo.get_changelog_srcpkg_from_treeish('HEAD')
 
         if args.subsubcommand == 'sync':

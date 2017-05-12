@@ -1,4 +1,4 @@
-# usd build usage
+# git ubuntu build usage
 # Equivalent of running dpkg-buildpackage from the current directory
 
 # uses a cache in .git/
@@ -23,10 +23,10 @@ import re
 import shutil
 from subprocess import CalledProcessError
 import sys
-from usd.run import run, runq
-from usd.source_information import USDSourceInformation, NoPublicationHistoryException
-from usd.cache import CACHE_PATH
-from usd.dsc import USDDsc, orig_re
+from gitubuntu.run import run, runq
+from gitubuntu.source_information import GitUbuntuSourceInformation, NoPublicationHistoryException
+from gitubuntu.cache import CACHE_PATH
+from gitubuntu.dsc import GitUbuntuDsc, orig_re
 try:
     pkg = 'python3-debian'
     from debian.changelog import Changelog
@@ -38,13 +38,13 @@ except ImportError:
 class NoUpstreamFoundException(Exception):
     pass
 
-class USDBuild:
+class GitUbuntuBuild:
     def __init__(self):
         self.CACHE_DIR = os.path.join(os.getcwd(), '.git', CACHE_PATH)
 
     def parse_args(self, subparsers=None, base_subparsers=None):
         kwargs = dict(
-            description='Build a usd-cloned tree with dpkg-buildpackage',
+            description='Build a git-ubuntu-cloned tree with dpkg-buildpackage',
             formatter_class=argparse.ArgumentDefaultsHelpFormatter,
             usage='%(prog)s [options] -- ...',
             epilog='Any arguments after -- are passed to dpkg-buildpackage.'
@@ -85,7 +85,7 @@ class USDBuild:
 
         if not os.path.isfile('debian/changelog'):
             logging.error('No debian/changelog found, is this a source '
-                          'package repository? See `usd clone`.'
+                          'package repository? See `git ubuntu clone`.'
                          )
             sys.exit(1)
 
@@ -130,7 +130,7 @@ class USDBuild:
             logging.debug('Found a DSC file at %s' % cached_dsc_path)
             # used later for symlinking as well
             cache_is_valid = True
-            dsc = USDDsc(cached_dsc_path)
+            dsc = UbuntuDsc(cached_dsc_path)
             if dsc.verify() is None:
                 cache_is_valid = False
                 logging.warn('Cache dir found, but verification '
@@ -138,20 +138,12 @@ class USDBuild:
             upstream_version_found = cache_is_valid
 
         if not cache_is_valid:
-            debian_source_information = USDSourceInformation(
-                'debian',
-                srcpkg_name,
-                os.path.abspath(args.pullfile),
-                args.retries,
-                args.retry_backoffs
-                                                            )
-            ubuntu_source_information = USDSourceInformation(
-                'ubuntu',
-                srcpkg_name,
-                os.path.abspath(args.pullfile),
-                args.retries,
-                args.retry_backoffs
-                                                            )
+            debian_source_information = GitUbuntuSourceInformation('debian',
+                srcpkg_name, os.path.abspath(args.pullfile),
+                args.retries, args.retry_backoffs)
+            ubuntu_source_information = GitUbuntuSourceInformation('ubuntu',
+                srcpkg_name, os.path.abspath(args.pullfile),
+                args.retries, args.retry_backoffs)
 
             if args.for_merge:
                 dist_sinfos = (

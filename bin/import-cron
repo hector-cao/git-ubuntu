@@ -13,8 +13,8 @@ sys.path.insert(0,
                                             )
                                )
                )
-from usd.source_information import launchpad_login
-from usd.run import run
+from gitubuntu.source_information import launchpad_login
+from gitubuntu.run import run
 try:
     pkg = 'python3-pkg-resources'
     import pkg_resources
@@ -31,14 +31,15 @@ import_scan_links = dict()
 import_scan_links['debian'] = None
 import_scan_links['ubuntu'] = None
 
-usd_cron_log = os.path.join(tempfile.gettempdir(), 'usd-cron-log')
-usd_cron_packages = pkg_resources.resource_filename('usd', 'usd-cron-packages.txt')
+import_cron_log = os.path.join(tempfile.gettempdir(), 'import-cron-log')
+import_cron_packages = pkg_resources.resource_filename('gitubuntu',
+                                                       'import-cron-packages.txt')
 
 def write_timestamps():
     global import_scan_timestamps
     global import_scan_links
 
-    with open(usd_cron_log, 'w+') as f:
+    with open(import_cron_log, 'w+') as f:
         for dist_name in ['debian', 'ubuntu']:
             f.write('%s timestamp: %f\n' % (dist_name, import_scan_timestamps[dist_name]))
             f.write('%s link: %s\n' % (dist_name, import_scan_links[dist_name]))
@@ -49,7 +50,7 @@ def read_timestamps():
 
     # This could be more defensive
     try:
-        with open(usd_cron_log, 'r') as f:
+        with open(import_cron_log, 'r') as f:
             for line in f:
                 dist_name, log_type, value = line.split()
                 if 'timestamp' in log_type:
@@ -121,9 +122,9 @@ def import_new_published_sources(launchpad, packages, imported_srcpkgs, failed_s
                 if spphr.source_package_name in imported_srcpkgs:
                     success = True
                     break
-                print('usd import -l usd-importer-bot %s' % spphr.source_package_name)
+                print('git ubuntu import -l usd-importer-bot %s' % spphr.source_package_name)
                 try:
-                    run(['usd', 'import', '-l', 'usd-importer-bot', spphr.source_package_name], check=True)
+                    run(['git', 'ubuntu', 'import', '-l', 'usd-importer-bot', spphr.source_package_name], check=True)
                     imported_srcpkgs.append(spphr.source_package_name)
                 except subprocess.CalledProcessError:
                     print('failed to import %s (attempt %d/3)' % (spphr.source_package_name, i+1))
@@ -144,7 +145,7 @@ def main():
     try:
         run(['git', 'config', '--global', 'user.name'], check=True)
     except subprocess.CalledProcessError:
-        run(['git', 'config', '--global', 'user.name', 'USD Importer'])
+        run(['git', 'config', '--global', 'user.name', 'Ubuntu Git Importer'])
     try:
         run(['git', 'config', '--global', 'user.email'], check=True)
     except subprocess.CalledProcessError:
@@ -172,7 +173,7 @@ def main():
                 i += b'Successfully imported the following source packages\n' + b'\n'.join(map(lambda x : x.encode('utf-8'), imported_srcpkgs))
             if len(failed_srcpkgs) != 0:
                 i += b'\nFailed to import the following source packages\n' + b'\n'.join(map(lambda x : x.encode('utf-8'), failed_srcpkgs))
-            run(['sendmail', '-F', 'USD Importer', '-f', 'usd-importer-do-not-mail@canonical.com', 'usd-import-announce@lists.canonical.com'], input=i)
+            run(['sendmail', '-F', 'Ubuntu Git Importer', '-f', 'usd-importer-do-not-mail@canonical.com', 'usd-import-announce@lists.canonical.com'], input=i)
             last_mail_timestamp = time.time()
         orig_imported_srcpkgs = copy(imported_srcpkgs)
         imported_srcpkgs, failed_srcpkgs = import_new_published_sources(launchpad, packages, imported_srcpkgs, failed_srcpkgs)

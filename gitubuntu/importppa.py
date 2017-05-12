@@ -5,11 +5,11 @@ import logging
 import os
 import re
 import sys
-from usd.cache import CACHE_PATH
-from usd.git_repository import USDGitRepository
-from usd.importer import USDImport
-from usd.source_information import USDSourceInformation, NoPublicationHistoryException, SourceExtractionException, launchpad_login_auth
-from usd.version import VERSION
+from gitubuntu.cache import CACHE_PATH
+from gitubuntu.git_repository import GitUbuntuRepository
+from gitubuntu.importer import GitUbuntuImport
+from gitubuntu.source_information import GitUbuntuSourceInformation, NoPublicationHistoryException, SourceExtractionException, launchpad_login_auth
+from gitubuntu.version import VERSION
 try:
     pkg = 'python3-pygit2'
     import pygit2
@@ -20,7 +20,7 @@ except ImportError:
     sys.exit(1)
 
 
-class USDImportPPA(USDImport):
+class GitUbuntuImportPPA(GitUbuntuImport):
     def __init__(self):
         self.parent_overrides = None
 
@@ -100,9 +100,7 @@ class USDImportPPA(USDImport):
 
         logging.info('Ubuntu Server Team importer v%s' % VERSION)
 
-        self.local_repo = USDGitRepository(directory,
-                                           args.proto
-                                          )
+        self.local_repo = GitUbuntuRepository(directory, args.proto)
         self.local_repo.ensure_importer_branches_exist(self.namespace)
 
         atexit.register(self.cleanup, no_clean, self.local_repo.local_dir)
@@ -111,13 +109,9 @@ class USDImportPPA(USDImport):
         if not args.no_fetch:
             self.local_repo.fetch_remote(self.namespace, must_exist=False)
 
-        source_information = USDSourceInformation(
-            ppa,
-            pkgname,
+        source_information = UbuntuSourceInformation(ppa, pkgname,
             os.path.abspath(args.pullfile),
-            args.retries,
-            args.retry_backoffs
-                                                        )
+            args.retries, args.retry_backoffs)
 
         ubuntu_head_versions = self.local_repo.get_imported_heads_and_versions('ubuntu', self.namespace)
         for head_name in sorted(ubuntu_head_versions):

@@ -1,4 +1,4 @@
-# Requirements from Barcelon sprint with Ubuntu Server Team:
+# Requirements from Barcelona sprint with Ubuntu Server Team:
 # Run with "importer-command <package>"
 # Needs access to:
 # 	Launchpad git push to ~usd-import-team, unless --no-push is
@@ -36,12 +36,12 @@ from subprocess import CalledProcessError
 import sys
 import tempfile
 import time
-from usd.cache import CACHE_PATH
-from usd.dsc import USDDsc
-from usd.git_repository import USDGitRepository, orphan_tag, applied_tag, import_tag, upstream_tag
-from usd.run import decode_binary, run, runq
-from usd.source_information import USDSourceInformation, NoPublicationHistoryException, SourceExtractionException, launchpad_login_auth
-from usd.version import VERSION
+from gitubuntu.cache import CACHE_PATH
+from gitubuntu.dsc import GitUbuntuDsc
+from gitubuntu.git_repository import GitUbuntuRepository, orphan_tag, applied_tag, import_tag, upstream_tag
+from gitubuntu.run import decode_binary, run, runq
+from gitubuntu.source_information import GitUbuntuSourceInformation, NoPublicationHistoryException, SourceExtractionException, launchpad_login_auth
+from gitubuntu.version import VERSION
 try:
     pkg = 'python3-pygit2'
     import pygit2
@@ -55,7 +55,7 @@ except ImportError:
 def dsc_to_tree_hash(repo, dsc_path):
     '''Convert a dsc file into a git tree in the given repo
 
-    repo: USDGitRepository object
+    repo: GitUbuntuRepository object
     dsc_path: string path to dsc file
 
     Returns: tree hash as a hex string
@@ -101,7 +101,7 @@ def dsc_to_tree_hash(repo, dsc_path):
         return decode_binary(cp.stdout).strip()
 
 
-class USDImport:
+class GitUbuntuImport:
     def __init__(self):
         self.parent_overrides = None
 
@@ -239,7 +239,7 @@ class USDImport:
                               publish_parent_commit,
                               changelog_parent_commit
                                                        )
-        msg = (b'Import %s version %b to %b\n\nImported using usd-importer.' %
+        msg = (b'Import %s version %b to %b\n\nImported using git-ubuntu-import.' %
                (import_type.encode(), spi.version.encode(), pretty_head_name.encode())
               )
 
@@ -286,7 +286,7 @@ class USDImport:
         if tag is not None:
             # should be annotated to use create_tag API
             logging.debug('Creating tag %s pointing to %s', tag, commit_hash)
-            self.local_repo.git_run(['tag', '-a', '-m', 'usd import v%s' % VERSION,
+            self.local_repo.git_run(['tag', '-a', '-m', 'git-ubuntu import v%s' % VERSION,
                           tag, commit_hash
                          ]
                         )
@@ -318,7 +318,7 @@ class USDImport:
         """Imports the dsc file to importer/{debian,ubuntu}/dsc
 
         Arguments:
-        spi - A USDSourcePackageInformation instance
+        spi - A GitUbuntuSourcePackageInformation instance
         """
 
         # Add DSC file to the appropriate branch
@@ -352,7 +352,7 @@ class USDImport:
         """Imports the orig-tarball using gbp import-org --pristine-tar
 
         Arguments:
-        spi - A USDSourcePackageInformation instance
+        spi - A GitUbuntuSourcePackageInformation instance
         """
 
         # adapted from ubuntutools.SourcePackage.verify_orig
@@ -757,11 +757,11 @@ class USDImport:
 
         self.local_repo.clean_repository_state()
 
-        self.import_dsc(USDDsc(spi.dsc_pathname),
+        self.import_dsc(GitUbuntuDsc(spi.dsc_pathname),
                         str(spi.version),
                         spi.distribution.name.lower())
         try:
-            self.import_orig(USDDsc(spi.dsc_pathname),
+            self.import_orig(GitUbuntuDsc(spi.dsc_pathname),
                              str(spi.version),
                              spi.distribution.name.lower())
         except:
@@ -1097,9 +1097,7 @@ class USDImport:
 
         logging.info('Ubuntu Server Team importer v%s' % VERSION)
 
-        self.local_repo = USDGitRepository(directory,
-                                           args.proto
-                                          )
+        self.local_repo = GitUbuntuRepository(directory, args.proto)
         self.local_repo.ensure_importer_branches_exist(self.namespace)
 
         atexit.register(self.cleanup, no_clean, self.local_repo.local_dir)
@@ -1109,20 +1107,13 @@ class USDImport:
         if not args.no_fetch:
             self.local_repo.fetch_remote(self.namespace, must_exist=False)
 
-        debian_source_information = USDSourceInformation(
-            'debian',
-            pkgname,
-            os.path.abspath(args.pullfile),
-            args.retries,
-            args.retry_backoffs
-                                                        )
-        ubuntu_source_information = USDSourceInformation(
-            'ubuntu',
-            pkgname,
-            os.path.abspath(args.pullfile),
-            args.retries,
-            args.retry_backoffs
-                                                        )
+        debian_source_information = GitUbuntuSourceInformation('debian',
+            pkgname, os.path.abspath(args.pullfile),
+            args.retries, args.retry_backoffs)
+
+        ubuntu_source_information = GitUbuntuSourceInformation('ubuntu',
+            pkgname, os.path.abspath(args.pullfile),
+            args.retries, args.retry_backoffs)
 
         debian_head_versions = self.local_repo.get_imported_heads_and_versions('debian', self.namespace)
         for head_name in sorted(debian_head_versions):

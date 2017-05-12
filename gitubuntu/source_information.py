@@ -30,7 +30,7 @@ def launchpad_login():
     if _LP_LOGIN:
         return _LP_LOGIN
 
-    _LP_LOGIN = LP.login_anonymously('usd-importer', _lp_service,
+    _LP_LOGIN = LP.login_anonymously('git-ubuntu-importer', _lp_service,
                                      version=_lp_api_version)
     Launchpad.login_existing(_LP_LOGIN)
 
@@ -43,15 +43,15 @@ def launchpad_login_auth():
     if _LP_LOGIN_AUTH:
         return _LP_LOGIN_AUTH
 
-    _LP_LOGIN_AUTH = LP.login_with('usd-importer', _lp_service,
+    _LP_LOGIN_AUTH = LP.login_with('git-ubuntu-importer', _lp_service,
                                    version=_lp_api_version)
     return _LP_LOGIN_AUTH
 
 
-class UbuntuPPASourcePackage(UbuntuSourcePackage):
+class GitUbuntuPPASourcePackage(UbuntuSourcePackage):
     "Download / unpack an PPA source package"
     def __init__(self, ppa_spec, *args, **kwargs):
-        super(UbuntuPPASourcePackage, self).__init__(*args, **kwargs)
+        super(GitUbuntuPPASourcePackage, self).__init__(*args, **kwargs)
         _, ppa = ppa_spec.split(':')
         self._ppa_owner, self._ppa_name = ppa.split('/', 1)
 
@@ -82,7 +82,7 @@ class UbuntuPPASourcePackage(UbuntuSourcePackage):
         return self._spph
 
 
-class USDSourcePackageInformation:
+class GitUbuntuSourcePackageInformation:
     def __init__(self, spphr, dist_name, retries=0, retry_backoffs=[],
                  workdir=None, dsc=None, files=list()):
         self._spphr = spphr
@@ -93,7 +93,7 @@ class USDSourcePackageInformation:
         self.retry_backoffs = retry_backoffs
 
         if self._dist_name.startswith('ppa:'):
-            func = functools.partial(UbuntuPPASourcePackage,
+            func = functools.partial(GitUbuntuPPASourcePackage,
                                      self._dist_name)
         else:
             if self.distribution.name.lower() == 'ubuntu':
@@ -238,7 +238,7 @@ class NoPublicationHistoryException(Exception):
 
 
 # An abstraction of an information source about source packages
-class USDSourceInformation(object):
+class GitUbuntuSourceInformation(object):
     _series_list = None
 
     def __init__(self, dist_name, pkgname,
@@ -308,14 +308,9 @@ class USDSourceInformation(object):
        except KeyError:
            dsc = None
            files = list()
-       return USDSourcePackageInformation(srcpkg,
-                                          self.dist_name,
-                                          self.retries,
-                                          self.retry_backoffs,
-                                          workdir=workdir,
-                                          dsc=dsc,
-                                          files=files
-                                         )
+       return GitUbuntuSourcePackageInformation(srcpkg, self.dist_name,
+           self.retries, self.retry_backoffs, workdir=workdir,
+           dsc=dsc, files=files)
 
     def launchpad_versions_published(self, workdir=None):
         args = {
@@ -363,9 +358,8 @@ class USDSourceInformation(object):
         if len(head_versions) > 0:
             _spph = list()
             for spphr in spph:
-                spi = USDSourcePackageInformation(spphr,
-                                                  self.dist_name,
-                                                  workdir=workdir)
+                spi = GitUbuntuSourcePackageInformation(spphr, self.dist_name,
+                                                        workdir=workdir)
                 if self._head_version_is_equal(head_versions, namespace, spi):
                     break
                 _spph.append(spphr)

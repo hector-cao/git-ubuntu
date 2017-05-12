@@ -2,14 +2,14 @@ import argparse
 import logging
 import os
 import sys
-from usd.git_repository import USDGitRepository, git_dep14_tag
+from gitubuntu.git_repository import GitUbuntuRepository, git_dep14_tag
 
-class USDTag:
+class GitUbuntuTag:
     def __init__(self):
         pass
 
     def parse_args(self, subparsers=None, base_subparsers=None):
-        kwargs = dict(description='Given a usd-import\'d tree, tag a commit respecting DEP14',
+        kwargs = dict(description='Given a %(prog)s import\'d tree, tag a commit respecting DEP14',
                       formatter_class=argparse.RawTextHelpFormatter,
                       epilog='By default, an upload tag is created. Working tree must be clean.'
                      )
@@ -57,7 +57,7 @@ class USDTag:
         return 'tag - %s' % kwargs['description']
 
     def main(self, args):
-        self.local_repo = USDGitRepository(args.directory)
+        self.local_repo = GitUbuntuRepository(args.directory)
 
         self.commitish = args.commitish
         self.changelog_commitish = args.commitish

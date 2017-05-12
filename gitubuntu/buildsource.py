@@ -1,13 +1,13 @@
-# usd build-source usage
-# Equivalent of running usd build -- -S -nc -d -sa -i -I from the current directory
+# git ubuntu build-source usage
+# Equivalent of running git ubuntu build -- -S -nc -d -sa -i -I from the current directory
 
 import argparse
 import logging
 import sys
-from usd.build import USDBuild
-from usd.cache import CACHE_PATH
+from gitubuntu.build import GitUbuntuBuild
+from gitubuntu.cache import CACHE_PATH
 
-class USDBuildSource(USDBuild):
+class GitUbuntuBuildSource(GitUbuntuBuild):
     def __init__(self):
         super().__init__()
 
@@ -48,7 +48,7 @@ class USDBuildSource(USDBuild):
         if len(args.rem_args) != 0:
             logging.warning('Passing specified flags (%s) on to '
                             'dpkg-buildpackage. Did you mean to '
-                            'call `usd build` instead?' %
+                            'call `git ubuntu build` instead?' %
                             ' '.join(args.rem_args)
                            )
         else:

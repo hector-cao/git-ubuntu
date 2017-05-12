@@ -5,18 +5,15 @@ import pygit2
 import re
 from subprocess import CalledProcessError
 import sys
-from usd.git_repository import USDGitRepository
-from usd.run import decode_binary, run
+from gitubuntu.git_repository import GitUbuntuRepository
+from gitubuntu.run import decode_binary, run
 
 LP_USER_NONE = 'NONE'
 
-class USDClone:
-    def __init__(self):
-        self.lpusi = 'usd-import-team'
-
+class GitUbuntuClone:
     def parse_args(self, subparsers=None, base_subparsers=None):
         kwargs = dict(
-            description='Clone package to a directory',
+            description='Clone a source package git repository to a directory',
             formatter_class=argparse.RawTextHelpFormatter,
             epilog='''
 Example:
@@ -106,26 +103,6 @@ Example:
             logging.error('Assuming "%s" meant no.', add)
         return user
 
-    def render_url(self, proto, user):
-        base = 'git.launchpad.net/~%s/ubuntu/+source/%s' % (user,
-                                                            self.package
-                                                           )
-        if self.package.endswith('/'):
-            self.package = self.package[:-1]
-        if user is None:
-            logging.error('empty user')
-            return None
-        if self.package is None:
-            logging.error('empty package')
-            return None
-        if proto == 'ssh':
-            if self.lp_user is None or self.lp_user == LP_USER_NONE:
-                logging.error("ssh requires lpuser")
-                return None
-            return '%s://%s@%s' % (proto, self.lp_user, base)
-        else:
-            return '%s://%s' % (proto, base)
-
     def main(self, args):
         self.package = args.package
         if args.no_launchpad_user:
@@ -142,15 +119,11 @@ Example:
             logging.error('directory %s exists' % self.directory)
             sys.exit(1)
 
-        self.local_repo = USDGitRepository(self.directory, args.proto)
+        self.local_repo = GitUbuntuRepository(self.directory, args.proto)
 
         self.lp_user = self.find_lp_user(self.lp_user)
         if self.lp_user is None:
             self.lp_user = self.prompt_for_lpuser()
-
-        usd_proto = 'ssh'
-        if self.lp_user == LP_USER_NONE:
-            usd_proto = self.proto
 
         self.local_repo.add_remote(self.package, 'usd-import-team',
                                    'lpusip', self.lp_user)

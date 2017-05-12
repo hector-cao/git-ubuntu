@@ -7,9 +7,9 @@ import subprocess
 import sys
 import tempfile
 import textwrap
-from usd.git_repository import USDGitRepository, git_dep14_tag
-from usd.run import decode_binary, run
-from usd.source_information import USDSourceInformation
+from gitubuntu.git_repository import GitUbuntuRepository, git_dep14_tag
+from gitubuntu.run import decode_binary, run
+from gitubuntu.source_information import GitUbuntuSourceInformation
 
 class TagException(Exception):
     pass
@@ -17,12 +17,12 @@ class TagException(Exception):
 class ReconstructException(Exception):
     pass
 
-class USDMerge:
+class GitUbuntuMerge:
     def __init__(self):
         pass
 
     def parse_args(self, subparsers=None, base_subparsers=None):
-        kwargs = dict(description='Given a usd-import\'d tree, assist with an Ubuntu merge',
+        kwargs = dict(description='Given a %(prog)s import\'d tree, assist with an Ubuntu merge',
                       formatter_class=argparse.RawTextHelpFormatter,
                       epilog='Creates old/ubuntu, old/debian and new/debian '
                              'tags for the specified Ubuntu merge.\n'
@@ -42,7 +42,7 @@ class USDMerge:
         parser.add_argument('subsubcommand',
                             help='start - Breakup Ubuntu delta into individual commits\n'
                                  'finish - Construct d/changelog suitable for uploading. '
-                                 '`usd merge start` must have been run first.',
+                                 '`%(prog)s merge start` must have been run first.',
                             metavar='start|finish',
                             choices=['start', 'finish'])
 
@@ -194,13 +194,8 @@ class USDMerge:
         if not distribution:
 	    # Don't need most arguments here as we're only grabbing some
 	    # data from launchpad about the active series
-            ubuntu_source_information = USDSourceInformation(
-                'ubuntu',
-                None,
-                os.path.abspath(self.pullfile),
-                None,
-                None,
-                                                            )
+            ubuntu_source_information = GitUbuntuSourceInformation('ubuntu',
+                None, os.path.abspath(self.pullfile), None, None)
             distribution = ubuntu_source_information.active_series_list[0]
         run(['dch', '--force-distribution', '--distribution',
              distribution, 'PLACEHOLDER'])
@@ -283,7 +278,7 @@ class USDMerge:
             else:
                 logging.error('%snew/debian is not an ancestor '
                               'of the HEAD commit. Did '
-                              'you run `usd merge start` first? '
+                              'you run `git-ubuntu merge start` first? '
                               '(Pass -f to force the merge).' %
                               self.tag_prefix)
                 sys.exit(1)
@@ -298,7 +293,7 @@ class USDMerge:
         self.do_update_maintainer()
 
     def main(self, args):
-        self.local_repo = USDGitRepository(args.directory)
+        self.local_repo = GitUbuntuRepository(args.directory)
 
         self.commitish = args.commitish
         self.onto = args.onto

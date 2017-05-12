@@ -1,9 +1,9 @@
 ## Running the ubuntu usd importer ##
-This just covers how to run [`usd import`](https://code.launchpad.net/~usd-import-team/usd-importer/+git/usd-importer) (Ubuntu Server Dev importer).
+This just covers how to run [`git ubuntu import`](https://code.launchpad.net/~usd-import-team/usd-importer/+git/usd-importer) (Ubuntu Git importer).
 
 ## Getting via git ##
 
-1. Get `usd` from git
+1. Get `git-ubuntu` from git
 
         $ git clone git://git.launchpad.net/usd-importer usd-importer
 or
@@ -29,22 +29,22 @@ Untested, but in theory there is a snap.
 
 1. install the snap
 
-        $ snap install usd-importer
+        $ snap install git-ubuntu
 
 ## Running ##
 
  * For local usage
 
-   `usd import` will push to launchpad git by default.  If you just want to get a git repo locally of a given package, then:
+   `git ubuntu import` will push to launchpad git by default.  If you just want to get a git repo locally of a given package, then:
    
         $ PKG=uvtool
-        $ usd import -v --no-push --directory=./$PKG $PKG
+        $ git ubuntu import -v --no-push --directory=./$PKG $PKG
 
  * As member of [usd-import-team](https://launchpad.net/~usd-import-team) for official publishing.
 
         $ PKG=uvtool
         $ LP_USER=smoser  # your launchpad user name if different from $USER
-        $ usd import -v --directory=$PKG --lp-user=$LP_USER $PKG
+        $ git ubuntu import -v --directory=$PKG --lp-user=$LP_USER $PKG
 
 
 ## View Output ##
@@ -72,7 +72,7 @@ or
     $ git clone lp:~usd-import-team/ubuntu/+source/$PKG
 or
 
-    $ usd clone $PKG
+    $ git ubuntu clone $PKG
 
 
 ## Links ##

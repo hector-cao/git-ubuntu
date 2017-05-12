@@ -6,11 +6,11 @@ import re
 from subprocess import CalledProcessError
 import sys
 import tempfile
-from usd.dsc import USDDsc
-from usd.git_repository import USDGitRepository, git_dep14_tag
-from usd.run import decode_binary, run, runq
-from usd.version import VERSION
-from usd.importer import USDImport
+from gitubuntu.dsc import GitUbuntuDsc
+from gitubuntu.git_repository import GitUbuntuRepository, git_dep14_tag
+from gitubuntu.run import decode_binary, run, runq
+from gitubuntu.version import VERSION
+from gitubuntu.importer import GitUbuntuImport
 try:
     pkg = 'python3-pygit2'
     import pygit2
@@ -19,7 +19,7 @@ except ImportError:
     sys.exit(1)
 
 
-class USDImportLocal(USDImport):
+class GitUbuntuImportLocal(GitUbuntuImport):
     def __init__(self):
         self.parent_overrides = None
 
@@ -68,7 +68,7 @@ class USDImportLocal(USDImport):
         self.namespace = args.namespace
         self.dsc_path = args.dsc
 
-        self.local_repo = USDGitRepository(directory)
+        self.local_repo = GitUbuntuRepository(directory)
         self.local_repo.ensure_importer_branches_exist(self.namespace)
         if len(self.local_repo.status()) != 0:
             logging.error('Working tree must be clean to continue.')
@@ -95,7 +95,7 @@ class USDImportLocal(USDImport):
             self.dsc_path = os.path.join(dsc_dir, dscs[0])
             os.chdir(oldcwd)
         logging.debug('Importing DSC at local path %s' % self.dsc_path)
-        self.dsc = USDDsc(self.dsc_path)
+        self.dsc = GitUbuntuDsc(self.dsc_path)
         if not self.dsc.verify():
             logging.error('Unable to verify orig tarball specified by DSC %s',
                           self.dsc_path)
@@ -193,7 +193,7 @@ class USDImportLocal(USDImport):
                           changelog_version)
             raise
 
-        msg = (b'Import unapplied version %b\n\nImported using usd-importer.' %
+        msg = (b'Import unapplied version %b\n\nImported using git-ubuntu-import.' %
                (changelog_version.encode())
               )
 
@@ -226,7 +226,7 @@ class USDImportLocal(USDImport):
         else:
             logging.debug('Creating tag %s pointing to %s', tag,
                           unapplied_parent_commit)
-            self.local_repo.git_run(['tag', '-a', '-m', 'usd import v%s' % VERSION,
+            self.local_repo.git_run(['tag', '-a', '-m', 'git-ubuntu import v%s' % VERSION,
                           tag, unapplied_parent_commit
                          ]
                         )
@@ -265,7 +265,7 @@ class USDImportLocal(USDImport):
              else:
                  logging.debug('Creating tag %s pointing to %s', tag,
                                unapplied_parent_commit)
-                 self.local_repo.git_run(['tag', '-a', '-m', 'usd import v%s' % VERSION,
+                 self.local_repo.git_run(['tag', '-a', '-m', 'git-ubuntu import v%s' % VERSION,
                                          tag, unapplied_parent_commit
                           ]
                          )

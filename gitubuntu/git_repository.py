@@ -11,7 +11,7 @@ from subprocess import CalledProcessError
 import sys
 import tempfile
 import time
-from usd.run import run, runq, decode_binary
+from gitubuntu.run import run, runq, decode_binary
 try:
     pkg = 'python3-debian'
     import debian
@@ -81,7 +81,7 @@ def upstream_tag(version, namespace):
 def orphan_tag(version, namespace):
     return '%s/orphan/%s' % (namespace, git_dep14_tag(version))
 
-class USDGitRepository:
+class GitUbuntuRepository:
     """A class for interacting with an importer git repository
 
     This class attempts to put all objects it manipulates in an

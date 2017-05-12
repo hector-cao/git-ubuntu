@@ -1,15 +1,15 @@
-name: usd-nacc
+name: git-ubuntu
 version: 0
-summary: Ubuntu Server Dev tooling
-description: Imports, clones, etc. a USD git tree
+summary: Ubuntu development git tooling
+description: Imports, clones, etc. a source package in a git tree
 confinement: classic
 grade: stable
 
 apps:
-   usd:
-      command: bin/snap-run.sh
-   usd-cron:
-      command: bin/snap-usd-cron
+   git-ubuntu:
+      command: bin/snap-git-ubuntu
+   import-cron:
+      command: bin/snap-import-cron
 
 parts:
    main:

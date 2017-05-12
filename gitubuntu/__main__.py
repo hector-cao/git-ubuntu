@@ -7,15 +7,15 @@ def main():
         import shutil
         import sys
         import textwrap
-        from usd.importer import USDImport
-        from usd.build import USDBuild
-        from usd.buildsource import USDBuildSource
-        from usd.merge import USDMerge
-        from usd.clone import USDClone
-        from usd.tag import USDTag
-        from usd.queue import USDQueue
-        from usd.importlocal import USDImportLocal
-        from usd.importppa import USDImportPPA
+        from gitubuntu.importer import GitUbuntuImport
+        from gitubuntu.build import GitUbuntuBuild
+        from gitubuntu.buildsource import GitUbuntuBuildSource
+        from gitubuntu.merge import GitUbuntuMerge
+        from gitubuntu.clone import GitUbuntuClone
+        from gitubuntu.tag import GitUbuntuTag
+        from gitubuntu.queue import GitUbuntuQueue
+        from gitubuntu.importlocal import GitUbuntuImportLocal
+        from gitubuntu.importppa import GitUbuntuImportPPA
 
         try:
             pkg = 'python3-pkg-resources'
@@ -26,15 +26,15 @@ def main():
             logging.error('Is %s installed?', pkg)
             sys.exit(1)
 
-        known_subcommands = {'import':USDImport,
-                             'build':USDBuild,
-                             'build-source':USDBuildSource,
-                             'merge':USDMerge,
-                             'clone':USDClone,
-                             'tag':USDTag,
-                             'queue':USDQueue,
-                             'import-local':USDImportLocal,
-                             'import-ppa':USDImportPPA,
+        known_subcommands = {'import':GitUbuntuImport,
+                             'build':GitUbuntuBuild,
+                             'build-source':GitUbuntuBuildSource,
+                             'merge':GitUbuntuMerge,
+                             'clone':GitUbuntuClone,
+                             'tag':GitUbuntuTag,
+                             'queue':GitUbuntuQueue,
+                             'import-local':GitUbuntuImportLocal,
+                             'import-ppa':GitUbuntuImportPPA,
                             }
 
         known_network_subcommands = {'import', 'import-local',
@@ -42,7 +42,7 @@ def main():
                                      'build-source', 'queue'}
 
         parser = argparse.ArgumentParser(
-            description='Ubuntu Server Dev git tool',
+            description='Ubuntu git development tool',
             formatter_class=argparse.RawTextHelpFormatter,
             epilog='More information is available at https://wiki.ubuntu.com/UbuntuDevelopment/Merging/GitWorkflow.'
                                         )
@@ -112,7 +112,7 @@ def main():
         parser.add_argument('-P', '--parentfile', type=str,
                             help=help_text,
                             default=pkg_resources.resource_filename(
-                                'usd',
+                                'gitubuntu',
                                 'parent_overrides.txt'
                                                                    )
                            )
@@ -135,7 +135,7 @@ def main():
         parser.add_argument('-L', '--pullfile', type=str,
                             help=help_text,
                             default=pkg_resources.resource_filename(
-                                'usd',
+                                'gitubuntu',
                                 'pull_overrides.txt'
                                                                    )
                            )
