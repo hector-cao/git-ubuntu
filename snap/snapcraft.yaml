@@ -16,7 +16,7 @@ parts:
       plugin: dump
       source: https://git.launchpad.net/usd-importer
       source-type: git
-      source-branch: master
+      source-branch: deprecated-snap
       stage-packages:
          - python3-argcomplete
          - python3-debian
