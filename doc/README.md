@@ -46,6 +46,29 @@ Untested, but in theory there is a snap.
         $ LP_USER=smoser  # your launchpad user name if different from $USER
         $ git ubuntu import -v --directory=$PKG --lp-user=$LP_USER $PKG
 
+## Shell completion (bash) ##
+
+ * `git-ubuntu` will autocomplete by default if global argcomplete has
+   been enabled
+   (https://github.com/kislyuk/argcomplete#activating-global-completion)
+   or specify
+
+   eval "$(register-python-argcomplete git-ubuntu)"
+
+   The snap version does this by default.
+
+ * `git ubuntu` autocompletion is a little more challenging. To enable
+   it, add the following to your .bashrc or similar:
+
+   if [ -f /path/to/usd-importer/doc/gitubuntu-completion.sh ]; then
+      . /path/to/usd-importer/doc/gitubuntu-completion.sh
+   fi
+
+   For the snap version, this would look like:
+
+   if [ -f /snap/git-ubuntu/current/doc/gitubuntu-completion.sh ]; then
+      . /snap/git-ubuntu/current/doc/gitubuntu-completion.sh
+   fi
 
 ## View Output ##
 If you did a local checkout with `--directory=./$PKG` then you'll have a git repository in `./$PKG/git`.
