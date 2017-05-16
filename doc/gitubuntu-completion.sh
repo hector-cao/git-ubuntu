@@ -4,18 +4,21 @@ _git_ubuntu ()
 		import build build-source merge clone tag queue
 		import-local import-ppa
 		"
-	local subcommand="$(__git_find_on_cmdline "$subcommands")"
-	if [ -z "$subcommand" ]; then
-		__gitcomp "$subcommands"
-		return
-	fi
-
 	local all_opts="
 		--verbose --parentfile= --pullfile= --help
 		"
 	local net_opts="
 		--retries --retry-backoffs --proto
 		"
+	local subcommand="$(__git_find_on_cmdline "$subcommands")"
+	if [ -z "$subcommand" ]; then
+		__gitcomp "
+			$subcommands
+			$all_opts
+			"
+		return
+	fi
+
 	case "$subcommand,$cur" in
 		import,--*)
 			__gitcomp "
