@@ -3,6 +3,7 @@ import logging
 import os
 import pygit2
 import re
+import shutil
 from subprocess import CalledProcessError
 import sys
 from gitubuntu.git_repository import GitUbuntuRepository
@@ -103,6 +104,19 @@ Example:
             logging.error('Assuming "%s" meant no.', add)
         return user
 
+    @staticmethod
+    def copy_hooks(src, dst):
+        try:
+            os.mkdir(dst)
+        except FileExistsError:
+            pass
+
+        for hook in os.listdir(src):
+            shutil.copy2(
+                os.path.join(src, hook),
+                dst,
+            )
+
     def main(self, args):
         self.package = args.package
         if args.no_launchpad_user:
@@ -120,6 +134,11 @@ Example:
             sys.exit(1)
 
         self.local_repo = GitUbuntuRepository(self.directory, args.proto)
+
+        self.copy_hooks(
+            os.path.join(os.path.dirname(__file__), os.path.pardir, 'hooks'),
+            os.path.join(self.directory, '.git', 'hooks')
+        )
 
         self.lp_user = self.find_lp_user(self.lp_user)
         if self.lp_user is None:
