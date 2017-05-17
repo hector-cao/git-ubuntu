@@ -12,7 +12,6 @@ import sys
 import tempfile
 import time
 from gitubuntu.run import run, runq, decode_binary
-from gitubuntu.source_information import SourceExtractionException
 try:
     pkg = 'python3-debian'
     import debian
@@ -821,6 +820,105 @@ class GitUbuntuRepository:
 
         return decode_binary(cp.stdout).strip()
 
+    @classmethod
+    def _create_replacement_tree_builder(cls, repo, treeish, sub_path):
+        '''Create a replacement TreeBuilder
+
+        Create a TreeBuilder based on an existing repository, top-level
+        tree-ish and path inside that tree.
+
+        A sub_path of '' is taken to mean a request for a replacement
+        TreeBuilder for the top level tree.
+
+        Returns a TreeBuilder object pre-populated with the previous contents.
+        If the path did not previously exist in the tree-ish, then return an
+        empty TreeBuilder instead.
+        '''
+
+        tree = treeish.peel(pygit2.GIT_OBJ_TREE)
+
+        # Short path: sub_path == '' means want root
+        if not sub_path:
+            return repo.TreeBuilder(tree)
+
+        try:
+            tree_entry = tree[sub_path]
+        except KeyError:
+            # sub_path does not exist in tree, so return an empty TreeBuilder
+            tree_builder = repo.TreeBuilder()
+        else:
+            # The tree entry must itself be a tree
+            assert tree_entry.filemode == pygit2.GIT_FILEMODE_TREE
+            sub_tree = repo.get(tree_entry.id).peel(pygit2.GIT_OBJ_TREE)
+            tree_builder = repo.TreeBuilder(sub_tree)
+
+        return tree_builder
+
+    @classmethod
+    def _add_missing_tree_dirs(cls, repo, top_path, top_tree, _sub_path=''):
+        """
+        Recursively add empty directories to a tree object
+
+        Find empty directories under top_path and make sure that empty tree
+        objects exist for them. If this means that the tree object must change,
+        then a replacement tree object is created accordingly.
+
+        repo: pygit2.Repository object
+        top_path: path to the extracted contents of the tree
+        top_tree: tree object
+        _sub_path (internal): relative path for where we are for recursive call
+
+        Returns None if oid unchanged, or oid if it changed.
+        """
+
+        # full path to our _sub_path, including top_path
+        full_path = os.path.join(top_path, _sub_path)
+
+        dir_list = os.listdir(full_path)
+        if not dir_list:
+            # directory is empty, so this is always the empty tree object
+            return repo.TreeBuilder().write()
+
+        # tree_builder is None if we don't need one yet, or is the replacement
+        # for the tree object for this recursive call
+        tree_builder = None
+        for entry in dir_list:
+            entry_path = os.path.join(full_path, entry)
+            if os.path.isdir(entry_path):
+                # this is a directory, so recurse down
+                entry_oid = cls._add_missing_tree_dirs(
+                    repo=repo,
+                    top_path=top_path,
+                    top_tree=top_tree,
+                    _sub_path=os.path.join(_sub_path, entry),
+                )
+                if entry_oid:
+                    # The recursive call reported a change to the tree, so we
+                    # must adopt it in what we return to propogate the change
+                    # upwards.
+                    if tree_builder is None:
+                        # There is no replacement in progress for this
+                        # recursive call's tree object, so start one.
+                        tree_builder = cls._create_replacement_tree_builder(
+                            repo=repo,
+                            treeish=top_tree,
+                            sub_path=_sub_path,
+                        )
+                    # If the entry previous existed, remove it.
+                    if tree_builder.get(entry):
+                        tree_builder.remove(entry)
+                    # Add the replacement tree entry
+                    tree_builder.insert(           # (takes no kwargs)
+                        entry,                     # name
+                        entry_oid,                 # oid
+                        pygit2.GIT_FILEMODE_TREE,  # attr
+                    )
+
+        if tree_builder is None:
+            return None  # no changes
+        else:
+            return tree_builder.write()  # create replacement tree object
+
     def dir_to_tree(self, path):
         # git expects the index file to not exist (in order to create a fresh
         # one), so create a temporary directory to put it in so we have a name
@@ -828,12 +926,6 @@ class GitUbuntuRepository:
         with tempfile.TemporaryDirectory() as index_dir:
             index_path = os.path.join(index_dir, 'index')
             index_env = {'GIT_INDEX_FILE': index_path}
-            cp = run(['find', path, '-type', 'd', '-empty'])
-            if len(cp.stdout) > 0:
-                raise SourceExtractionException(
-                    "Empty directory/ies found in source package, which "
-                    "are not representable in git. Please report a bug at "
-                    "https://bugs.launchpad.net/usd-importer.")
             self.git_run(
                 ['--work-tree', path, 'add', '-f', '-A'],
                 env=index_env,
@@ -842,4 +934,19 @@ class GitUbuntuRepository:
                 ['--work-tree', path, 'write-tree'],
                 env=index_env,
             )
-        return decode_binary(cp.stdout).strip()
+        tree_hash_str = decode_binary(cp.stdout).strip()
+        tree = self._local_repo.get(tree_hash_str)
+
+        # Add any empty directories that git did not import. Workaround for LP:
+        # #1687057.
+        replacement_oid = self._add_missing_tree_dirs(
+            repo=self._local_repo,
+            top_path=path,
+            top_tree=tree,
+        )
+        if replacement_oid:
+            # Empty directories had to be added
+            return str(replacement_oid)  # return the replacement instead
+        else:
+            # No empty directories were added
+            return tree_hash_str         # no replacement was needed
