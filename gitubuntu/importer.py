@@ -233,7 +233,7 @@ class GitUbuntuImport:
             changelog_parent_commit is None and \
             upload_parent_commit is None and \
             unapplied_parent_commit is None and \
-            target_head_name in self.local_repo.listall_branches():
+            target_head_name in self.local_repo.local_branch_names:
             # No parents and not creating a new branch
             tag = orphan_tag(spi.version, self.namespace)
         else:

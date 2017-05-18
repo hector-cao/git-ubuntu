@@ -291,6 +291,52 @@ class GitUbuntuRepository:
     def remotes(self):
         return self._local_repo.remotes
 
+    def _references(self, prefix=''):
+        return [self._local_repo.lookup_reference(r) for r in
+                self._local_repo.listall_references() if
+                r.startswith(prefix)]
+
+    @property
+    def references(self):
+        return self._references()
+
+    @property
+    def tags(self):
+        return self._references('refs/tags')
+
+    def _branches(self,
+                  branch_type=pygit2.GIT_BRANCH_LOCAL | pygit2.GIT_BRANCH_REMOTE):
+        return [self._local_repo.lookup_branch(b) for b in
+                self._local_repo.listall_branches(branch_type)]
+
+    @property
+    def branches(self):
+        return self._branches()
+
+    @property
+    def branch_names(self):
+        return [b.branch_name for b in self.branches]
+
+    @property
+    def local_branches(self):
+        return self._branches(pygit2.GIT_BRANCH_LOCAL)
+
+    @property
+    def local_branch_names(self):
+        return [b.branch_name for b in self.local_branches]
+
+    @property
+    def remote_branches(self):
+        return self._branches(pygit2.GIT_BRANCH_REMOTE)
+
+    @property
+    def remote_branch_names(self):
+        return [b.branch_name for b in self.remote_branches]
+
+    @property
+    def lp_user(self):
+        return self._lp_user
+
     def status(self):
         return self._local_repo.status()
 
@@ -500,17 +546,18 @@ class GitUbuntuRepository:
         """
         versions = dict()
         errors = False
-        for head in self._local_repo.listall_branches():
+        for head in self.local_branches:
             prefix = '%s/%s' % (namespace, head_prefix)
-            if not head.startswith(prefix):
+            if not head.branch_name.startswith(prefix):
                 continue
-            if 'ubuntu/devel' in head:
+            if 'ubuntu/devel' in head.branch_name:
                 continue
-            versions[head] = dict()
-            versions[head]['head'] = self._local_repo.lookup_branch(head)
-            versions[head]['version'], _ = self.get_changelog_versions_from_treeish(
-                                               str(versions[head]['head'].peel().id)
-                                                                                   )
+            versions[head.branch_name] = dict()
+            versions[head.branch_name]['head'] = head
+            versions[head.branch_name]['version'], _ = (
+                self.get_changelog_versions_from_treeish(str(head.peel().id))
+            )
+
         return versions
 
     def treeishs_identical(self, treeish1, treeish2):
@@ -756,12 +803,6 @@ class GitUbuntuRepository:
             if len(version) > 0:
                 versions.append(version)
         return versions
-
-    def listall_branches(self):
-        return self._local_repo.listall_branches()
-
-    def listall_references_matching_regexp(self, regexp):
-        return filter(lambda r: regexp.match(r), self._local_repo.listall_references())
 
     def annotated_tag(self, tag_name, commitish, force, msg=None):
         try:
