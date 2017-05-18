@@ -223,7 +223,7 @@ class GitUbuntuImport:
                               publish_parent_commit,
                               changelog_parent_commit
                                                        )
-        msg = (b'Import %s version %b to %b\n\nImported using git-ubuntu-import.' %
+        msg = (b'Import %s version %b to %b\n\nImported using git-ubuntu import.' %
                (import_type.encode(), spi.version.encode(), pretty_head_name.encode())
               )
 
