@@ -1,6 +1,7 @@
 import logging
 import os
 import re
+import sys
 try:
     pkg = 'python3-ubuntutools'
     from ubuntutools.archive import Dsc
