@@ -199,6 +199,10 @@ class GitUbuntuRepository:
                                      )
                     sys.exit(1)
 
+    def remote_exists(self, remote_name):
+        # https://github.com/libgit2/pygit2/issues/671
+        return any(remote.name == remote_name for remote in self.remotes)
+
     def fetch_remote(self, remote_name, must_exist=False):
         try:
             # Does not seem to be working with https
@@ -226,12 +230,7 @@ class GitUbuntuRepository:
         # fetch will mirror origin to remote_namespace, grabbing tags as needed
         # This should be a function in pygit2?
         # https://github.com/libgit2/pygit2/issues/671
-        remote_exists = False
-        for remote in self.local_repo.remotes:
-            if remote.name == remote_name:
-                remote_exists = True
-                break
-        if not remote_exists:
+        if not self.remote_exists(remote_name):
             self.local_repo.remotes.create(remote_name,
                                            fetch_url,
                                            '+refs/heads/*:refs/heads/%s/*' % remote_name
