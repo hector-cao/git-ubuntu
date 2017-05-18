@@ -89,7 +89,7 @@ class GitUbuntuImportPPA(GitUbuntuImport):
             no_clean = True
         except AttributeError:
             directory = None
-        no_push = args.no_push or args.no_fetch  # --no-fetch implies --no-push
+        no_push = True
         try:
             dl_cache = args.dl_cache
         except AttributeError:
