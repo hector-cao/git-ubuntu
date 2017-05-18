@@ -120,7 +120,7 @@ class GitUbuntuRepository:
 
         self.set_git_attributes()
 
-        self.fetch_proto = fetch_proto
+        self._fetch_proto = fetch_proto
 
     def create_orphan_branch(self, branch_name, msg):
         if self.get_head_by_name(branch_name) is None:
@@ -211,12 +211,12 @@ class GitUbuntuRepository:
                 raise
 
     def add_remote(self, pkgname, repo_owner, remote_name, lp_user):
-        if not self.fetch_proto:
+        if not self._fetch_proto:
             raise Exception('Cannot fetch using an object without a protocol')
         remote_url = ('git.launchpad.net/~%s/ubuntu/+source/%s' %
                       (repo_owner, pkgname)
                      )
-        fetch_url = '%s://%s' % (self.fetch_proto, remote_url)
+        fetch_url = '%s://%s' % (self._fetch_proto, remote_url)
         push_url = 'ssh://%s@%s' % (lp_user, remote_url)
         logging.debug('Adding %s as remote %s', fetch_url, remote_name)
 
