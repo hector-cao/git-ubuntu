@@ -132,6 +132,8 @@ class GitUbuntuImport:
         parser.add_argument('--active-series-only', action='store_true',
                             help='Do an import of only active Ubuntu series '
                                  'history, implies --no-push.')
+        parser.add_argument('--skip-applied', action='store_true',
+                            help=argparse.SUPPRESS)
         if not subparsers:
             return parser.parse_args()
         return 'import - %s' % kwargs['description']
@@ -1174,32 +1176,33 @@ class GitUbuntuImport:
                 ubuntu_head_versions[head_name]['version']
                 )
 
-        applied_debian_head_versions = (
-            self.local_repo.get_heads_and_versions(
-                'applied/debian', self.namespace
+        if not args.skip_applied:
+            applied_debian_head_versions = (
+                self.local_repo.get_heads_and_versions(
+                    'applied/debian', self.namespace
                 )
-        )
-        for head_name in sorted(applied_debian_head_versions):
-            _, _, pretty_head_name = head_name.partition(
-                '%s/' % self.namespace
             )
-            logging.debug('Last applied %s version is %s',
-                pretty_head_name,
-                applied_debian_head_versions[head_name]['version']
-            )
+            for head_name in sorted(applied_debian_head_versions):
+                _, _, pretty_head_name = head_name.partition(
+                    '%s/' % self.namespace
+                )
+                logging.debug('Last applied %s version is %s',
+                    pretty_head_name,
+                    applied_debian_head_versions[head_name]['version']
+                )
 
-        applied_ubuntu_head_versions = (
-            self.local_repo.get_heads_and_versions(
-                'applied/ubuntu', self.namespace
+            applied_ubuntu_head_versions = (
+                self.local_repo.get_heads_and_versions(
+                    'applied/ubuntu', self.namespace
+                )
             )
-        )
-        for head_name in sorted(applied_ubuntu_head_versions):
-            _, _, pretty_head_name = head_name.partition(
-                '%s/' % self.namespace
-            )
-            logging.debug('Last applied %s version is %s',
-                pretty_head_name,
-                applied_ubuntu_head_versions[head_name]['version']
+            for head_name in sorted(applied_ubuntu_head_versions):
+                _, _, pretty_head_name = head_name.partition(
+                    '%s/' % self.namespace
+                )
+                logging.debug('Last applied %s version is %s',
+                    pretty_head_name,
+                    applied_ubuntu_head_versions[head_name]['version']
                 )
 
         oldcwd = os.getcwd()
@@ -1224,9 +1227,10 @@ class GitUbuntuImport:
                           "  Wrong source package name?", pkgname)
             sys.exit(1)
 
-        self.import_publishes(patches_applied=True,
-            debian_head_versions=applied_debian_head_versions,
-            ubuntu_head_versions=applied_ubuntu_head_versions)
+        if not args.skip_applied:
+            self.import_publishes(patches_applied=True,
+                debian_head_versions=applied_debian_head_versions,
+                ubuntu_head_versions=applied_ubuntu_head_versions)
 
         os.chdir(oldcwd)
 
