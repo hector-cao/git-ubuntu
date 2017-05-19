@@ -656,7 +656,7 @@ class GitUbuntuImport:
                 applied_publish_parent_commit,
                 applied_changelog_parent_commit)
 
-    def _update_devel_branches(self, namespace, spi=None, ubuntu_source_information=None):
+    def _update_devel_branches(self, namespace, spi=None):
         if spi:
             # we do not maintain -devel pointers for debian
             if str(spi.distribution.name.lower()) != "ubuntu":
@@ -682,7 +682,7 @@ class GitUbuntuImport:
             ubuntu_head_versions = self.local_repo.get_imported_heads_and_versions('ubuntu', namespace)
             devel_hash = None
             devel_name = None
-            for rel in ubuntu_source_information.active_series_list:
+            for rel in self.ubuntu_sinfo.active_series_list:
                 series_devel_hash = None
                 series_devel_name = None
                 series_devel_version = None
@@ -714,13 +714,11 @@ class GitUbuntuImport:
                               namespace, devel_name, devel_hash)
                 self.local_repo.merge_commit_to_devel_head("%s/ubuntu/devel" % namespace, devel_hash)
 
-    def update_devel_branches(self, spi=None, ubuntu_source_information=None):
-        self._update_devel_branches(self.namespace,
-                                    spi, ubuntu_source_information)
+    def update_devel_branches(self, spi=None):
+        self._update_devel_branches(self.namespace, spi)
 
-    def update_applied_devel_branches(self, spi=None, ubuntu_source_information=None):
-        self._update_devel_branches('%s/applied' % self.namespace,
-                                    spi, ubuntu_source_information)
+    def update_applied_devel_branches(self, spi=None):
+        self._update_devel_branches('%s/applied' % self.namespace, spi)
 
     # imports a package based upon source package information
     def import_unapplied_spi(self, spi):
@@ -1103,11 +1101,11 @@ class GitUbuntuImport:
 
         self.local_repo.ensure_importer_branches_exist(self.namespace)
 
-        debian_source_information = GitUbuntuSourceInformation('debian',
+        self.debian_sinfo = GitUbuntuSourceInformation('debian',
             pkgname, os.path.abspath(args.pullfile),
             args.retries, args.retry_backoffs)
 
-        ubuntu_source_information = GitUbuntuSourceInformation('ubuntu',
+        self.ubuntu_sinfo = GitUbuntuSourceInformation('ubuntu',
             pkgname, os.path.abspath(args.pullfile),
             args.retries, args.retry_backoffs)
 
@@ -1158,8 +1156,8 @@ class GitUbuntuImport:
         history_found = []
         only_debian = False
         for distname, versions, dist_sinfo in (
-                ("debian", debian_head_versions, debian_source_information),
-                ("ubuntu", ubuntu_head_versions, ubuntu_source_information)):
+                ("debian", debian_head_versions, self.debian_sinfo),
+                ("ubuntu", ubuntu_head_versions, self.ubuntu_sinfo)):
             if self.active_series_only and distname == "debian":
                 continue
             try:
@@ -1171,8 +1169,7 @@ class GitUbuntuImport:
                     self.import_unapplied_spi(srcpkg_information)
                 # Do not push upstream
                 if self.fixup_devel and distname == "ubuntu":
-                    self.update_devel_branches(spi=None,
-                                               ubuntu_source_information=ubuntu_source_information)
+                    self.update_devel_branches(spi=None)
                 history_found.append(distname)
             except NoPublicationHistoryException:
                 logging.warning("No publication history found for %s in %s. ",
@@ -1187,8 +1184,8 @@ class GitUbuntuImport:
 
         srcpkg_information = None
         for distname, versions, dist_sinfo in (
-                ("debian", applied_debian_head_versions, debian_source_information),
-                ("ubuntu", applied_ubuntu_head_versions, ubuntu_source_information)):
+                ("debian", applied_debian_head_versions, self.debian_sinfo),
+                ("ubuntu", applied_ubuntu_head_versions, self.ubuntu_sinfo)):
             if self.active_series_only and distname == "debian":
                 continue
             try:
@@ -1199,8 +1196,7 @@ class GitUbuntuImport:
                                                                       active_series_only=self.active_series_only):
                     self.import_applied_spi(srcpkg_information)
                 if self.fixup_devel and distname == "ubuntu":
-                    self.update_applied_devel_branches(spi=None,
-                                                       ubuntu_source_information=ubuntu_source_information)
+                    self.update_applied_devel_branches(spi=None)
             except NoPublicationHistoryException:
                 logging.warning("No publication history found for %s in %s. ",
                                 pkgname, distname)
