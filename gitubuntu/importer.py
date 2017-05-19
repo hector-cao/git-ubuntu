@@ -1053,6 +1053,50 @@ class GitUbuntuImport:
 
         self.update_applied_devel_branches(spi)
 
+    def import_publishes(self, patches_applied,
+                         debian_head_versions, ubuntu_head_versions):
+        history_found = False
+        only_debian = False
+        srcpkg_information = None
+        if patches_applied:
+            namespace = 'applied/%s' % self.namespace
+            import_type = 'patches-applied'
+            import_func =  self.import_applied_spi
+        else:
+            namespace = self.namespace
+            import_type = 'patches-unapplied'
+            import_func =  self.import_unapplied_spi
+        for distname, versions, dist_sinfo in (
+                ("debian", debian_head_versions, self.debian_sinfo),
+                ("ubuntu", ubuntu_head_versions, self.ubuntu_sinfo)):
+            if self.active_series_only and distname == "debian":
+                continue
+            try:
+                for srcpkg_information in \
+                        dist_sinfo.launchpad_versions_published_after(versions,
+                                                                      namespace,
+                                                                      workdir=self.workdir,
+                                                                      active_series_only=self.active_series_only):
+                    import_func(srcpkg_information)
+                # Do not push upstream
+                if self.fixup_devel and distname == "ubuntu":
+                    self.update_devel_branches(spi=None)
+                history_found = True
+            except NoPublicationHistoryException:
+                logging.warning("No publication history found for %s in %s. ",
+                                pkgname, distname)
+                if distname == 'ubuntu':
+                    only_debian = True
+            except:
+                logging.error("Unable to import %s to %s", import_type,
+                              distname)
+                if srcpkg_information is not None:
+                    logging.error("%s failed at version %s", import_type,
+                                  str(srcpkg_information.version))
+                break
+
+        return (only_debian, history_found)
+
     def main(self, args):
         pkgname = args.package
         owner = args.lp_owner
@@ -1145,67 +1189,27 @@ class GitUbuntuImport:
         os.chdir(self.local_repo.local_dir)
 
         if dl_cache is None:
-            workdir = os.path.join(self.local_repo.git_dir, CACHE_PATH)
+            self.workdir = os.path.join(self.local_repo.git_dir, CACHE_PATH)
         else:
-            workdir = dl_cache
+            self.workdir = dl_cache
 
-        os.makedirs(workdir, exist_ok=True)
+        os.makedirs(self.workdir, exist_ok=True)
 
         self.parse_parentfile(pkgname, args.parentfile)
 
-        history_found = []
-        only_debian = False
-        for distname, versions, dist_sinfo in (
-                ("debian", debian_head_versions, self.debian_sinfo),
-                ("ubuntu", ubuntu_head_versions, self.ubuntu_sinfo)):
-            if self.active_series_only and distname == "debian":
-                continue
-            try:
-                for srcpkg_information in \
-                        dist_sinfo.launchpad_versions_published_after(versions,
-                                                                      self.namespace,
-                                                                      workdir=workdir,
-                                                                      active_series_only=self.active_series_only):
-                    self.import_unapplied_spi(srcpkg_information)
-                # Do not push upstream
-                if self.fixup_devel and distname == "ubuntu":
-                    self.update_devel_branches(spi=None)
-                history_found.append(distname)
-            except NoPublicationHistoryException:
-                logging.warning("No publication history found for %s in %s. ",
-                                pkgname, distname)
-                if distname == 'ubuntu':
-                    only_debian = True
+        only_debian, history_found = self.import_publishes(
+            patches_applied=False,
+            debian_head_versions=debian_head_versions,
+            ubuntu_head_versions=ubuntu_head_versions)
 
-        if len(history_found) == 0:
+        if not history_found:
             logging.error("No publication history for '%s' in debian or ubuntu."
                           "  Wrong source package name?", pkgname)
             sys.exit(1)
 
-        srcpkg_information = None
-        for distname, versions, dist_sinfo in (
-                ("debian", applied_debian_head_versions, self.debian_sinfo),
-                ("ubuntu", applied_ubuntu_head_versions, self.ubuntu_sinfo)):
-            if self.active_series_only and distname == "debian":
-                continue
-            try:
-                for srcpkg_information in \
-                        dist_sinfo.launchpad_versions_published_after(versions,
-                                                                      '%s/applied' % self.namespace,
-                                                                      workdir=workdir,
-                                                                      active_series_only=self.active_series_only):
-                    self.import_applied_spi(srcpkg_information)
-                if self.fixup_devel and distname == "ubuntu":
-                    self.update_applied_devel_branches(spi=None)
-            except NoPublicationHistoryException:
-                logging.warning("No publication history found for %s in %s. ",
-                                pkgname, distname)
-            except:
-                logging.error("Unable to import patches-applied to %s", distname)
-                if srcpkg_information is not None:
-                    logging.error("patches-applied failed at version %s",
-                                  str(srcpkg_information.version))
-                break
+        self.import_publishes(patches_applied=True,
+            debian_head_versions=applied_debian_head_versions,
+            ubuntu_head_versions=applied_ubuntu_head_versions)
 
         os.chdir(oldcwd)
 
