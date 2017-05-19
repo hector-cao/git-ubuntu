@@ -227,62 +227,35 @@ class GitUbuntuRepository:
         # https://github.com/libgit2/pygit2/issues/671
         return any(remote.name == remote_name for remote in self.remotes)
 
-    def fetch_remote(self, remote_name, must_exist=False):
-        try:
-            # Does not seem to be working with https
-            # self.local_repo.remotes[remote_name].fetch()
-            logging.debug('Fetching remote %s' % remote_name)
-            self.git_run(['fetch', remote_name], quiet=not must_exist)
-        except CalledProcessError:
-            logging.debug('No objects found in remote %s', remote_name)
-            if must_exist:
-                raise
-
-    def add_remote(self, pkgname, repo_owner, remote_name, lp_user):
+    def _add_remote(self, remote_name, remote_url):
         if not self._fetch_proto:
             raise Exception('Cannot fetch using an object without a protocol')
-        remote_url = ('git.launchpad.net/~%s/ubuntu/+source/%s' %
-                      (repo_owner, pkgname)
-                     )
         fetch_url = '%s://%s' % (self._fetch_proto, remote_url)
-        push_url = 'ssh://%s@%s' % (lp_user, remote_url)
+
         logging.debug('Adding %s as remote %s', fetch_url, remote_name)
 
-        # Namespace change:
-        # '' (remote)
-        # remote_namespace/ (local)
-        # fetch will mirror origin to remote_namespace, grabbing tags as needed
-        # This should be a function in pygit2?
-        # https://github.com/libgit2/pygit2/issues/671
         if not self.remote_exists(remote_name):
-            self.local_repo.remotes.create(remote_name,
-                                           fetch_url,
-                                           '+refs/heads/*:refs/heads/%s/*' % remote_name
-                                          )
+            self.local_repo.remotes.create(remote_name, fetch_url,
+                'refs/heads/*:refs/remotes/%s/*' % remote_name)
             # grab unreachable tags (orphans)
             self.local_repo.remotes.add_fetch(remote_name,
-               '+refs/tags/*:refs/tags/%s/*' % remote_name
-                                             )
+                'refs/tags/*:refs/tags/%s/*' % remote_name)
+            self.local_repo.remotes.set_push_url(remote_name,
+                'ssh://%s@%s' % (self.lp_user, remote_url))
             self.git_run(['config',
                           'remote.%s.tagOpt' % remote_name,
                           '--no-tags'
                          ]
                         )
 
-        self.local_repo.remotes.set_push_url(remote_name,
-                                             push_url
-                                            )
-        # Namespace changes back:
-        # remote_name/ (local)
-        # '' (Launchpad)
-        self.local_repo.remotes.add_push(remote_name,
-            'refs/heads/%s/*:refs/heads/*' % remote_name
-        )
-        self.local_repo.remotes.add_push(remote_name,
-            'refs/tags/%s/*:refs/tags/*' % remote_name
-        )
+    def add_remote(self, repo_owner, remote_name):
+        if not self._fetch_proto:
+            raise Exception('Cannot fetch using an object without a protocol')
+        remote_url = ('git.launchpad.net/~%s/ubuntu/+source/%s' %
+                      (repo_owner, self._srcpkg))
 
-        self.remote_name = remote_name
+        self._add_remote(remote_name, remote_url)
+
 
     def add_lpuser_remote(self):
         if not self._fetch_proto:
@@ -293,6 +266,38 @@ class GitUbuntuRepository:
         self._add_remote(remote_name=self.lp_user, remote_url=remote_url)
         # XXX: want a remote alias of 'lpme' -> self.lp_user
         # self.git_run(['config', 'url.%s.insteadof' % self.lp_user, 'lpme'])
+
+    def _fetch_remote(self, remote_name, must_exist):
+        try:
+            # Does not seem to be working with https
+            # self.local_repo.remotes[remote_name].fetch()
+            logging.debug('Fetching remote %s' % remote_name)
+            self.git_run(['fetch', remote_name], quiet=not must_exist)
+        except CalledProcessError:
+            logging.debug('No objects found in remote %s', remote_name)
+            if must_exist:
+                raise
+
+    def fetch_remote(self, remote_name, must_exist):
+        self._fetch_remote(remote_name=remote_name,
+                           must_exist=must_exist)
+
+    def fetch_base_remotes(self, must_exist):
+        self.fetch_remote(remote_name='pkg', must_exist=must_exist)
+
+    def fetch_remote_refspecs(self, remote_name, refspecs, must_exist):
+        try:
+            # Does not seem to be working with https
+            # self.local_repo.remotes[remote_name].fetch()
+            for refspec in refspecs:
+                logging.debug('Fetching refspec %s from remote %s' %
+                             (refspec, remote_name))
+                self.git_run(['fetch', remote_name, refspec],
+                             quiet=not must_exist)
+        except CalledProcessError:
+            logging.debug('No objects found in remote %s', remote_name)
+            if must_exist:
+                raise
 
     def fetch_lpuser_remote(self, must_exist=False):
         if not self._fetch_proto:
