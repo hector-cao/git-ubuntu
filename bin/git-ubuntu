@@ -5,12 +5,13 @@
 import os
 import sys
 # we know that our relative path doesn't include the module
+try:
+    realpath = os.readlink(__file__)
+except OSError:
+    realpath = __file__
 sys.path.insert(0,
-                os.path.abspath(os.path.join(os.path.dirname(__file__),
-                                             '..'
-                                            )
-                               )
-               )
+    os.path.abspath(os.path.join(os.path.dirname(realpath), '..')))
+
 from gitubuntu.__main__ import main
 
 if __name__ == '__main__':
