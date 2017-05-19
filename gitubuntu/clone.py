@@ -83,9 +83,9 @@ Example:
             os.path.join(directory, '.git', 'hooks')
         )
 
-        local_repo.add_remote(args.package, 'usd-import-team',
-                              'lpusip', lp_user)
-        local_repo.fetch_remote('lpusip', must_exist=True)
+        local_repo.add_base_remotes()
+        local_repo.fetch_base_remotes(must_exist=True)
+
         try:
             local_repo.add_lpuser_remote()
             local_repo.fetch_lpuser_remote(must_exist=False)
@@ -96,12 +96,14 @@ Example:
             pass
 
         try:
-            local_repo.create_tracking_branch('ubuntu/devel',
-                                              'lpusip/ubuntu/devel')
+            local_repo.create_tracking_branch(
+                'ubuntu/devel',
+                'pkg/ubuntu/devel'
+            )
             local_repo.checkout_commitish('ubuntu/devel')
         except:
             logging.error('Unable to checkout ubuntu/devel, does '
-                          'lpusip/ubuntu/devel exist?')
+                          'pkg/ubuntu/devel branch exist?')
 
         if os.path.isfile(os.path.join(directory, '.gitignore')):
             logging.warning('A .gitignore file exists in the source '

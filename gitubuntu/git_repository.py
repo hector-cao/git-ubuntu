@@ -1,6 +1,7 @@
 ### XXX: can we reduce number of calls to dpkg-parsechangelog
 ### XXX: is any of this data in lp already?
 
+from copy import copy
 from enum import Enum, unique
 import functools
 import logging
@@ -84,7 +85,7 @@ class GitUbuntuRepository:
     """A class for interacting with an importer git repository
 
     This class attempts to put all objects it manipulates in an
-    'lpusip/' namespace. It also uses tags in one of three namespaces:
+    'importer/' namespace. It also uses tags in one of three namespaces:
     'import/' for successfully imported published versions (these are
     created by the importer); 'upload/' for uploaded version by Ubuntu
     developers (these are understood by the importer and are aliased by
@@ -143,6 +144,8 @@ class GitUbuntuRepository:
             except CalledProcessError:
                 logging.error("Unable to determine source package")
                 sys.exit(1)
+
+        self.git_run(['config', 'push.default', 'nothing'])
 
         self._fetch_proto = fetch_proto
 
@@ -256,6 +259,8 @@ class GitUbuntuRepository:
 
         self._add_remote(remote_name, remote_url)
 
+    def add_base_remotes(self, repo_owner='usd-import-team'):
+        self.add_remote(repo_owner, 'pkg')
 
     def add_lpuser_remote(self):
         if not self._fetch_proto:
@@ -304,6 +309,28 @@ class GitUbuntuRepository:
             raise Exception('Cannot fetch using an object without a protocol')
         self._fetch_remote(remote_name=self.lp_user,
                            must_exist=must_exist)
+
+
+    def copy_base_references(self):
+        for ref in self.references:
+            for (target_refs, source_refs) in [
+                ('refs/heads/importer/', 'refs/remotes/pkg/'),]:
+                if ref.name.startswith(source_refs):
+                    self._local_repo.create_reference(
+                        '%s/%s' % (target_refs, ref.name[len(source_refs):]),
+                        ref.peel().id)
+
+    def delete_branches_in_namespace(self, namespace):
+        _local_branches = copy(self.local_branches)
+        for head in self.local_branches:
+            if head.branch_name.startswith(namespace):
+                head.delete()
+
+    def delete_tags_in_namespace(self, namespace):
+        _tags = copy(self.tags)
+        for ref in self.tags:
+            if ref.name.startswith('refs/tags/%s' % namespace):
+                ref.delete()
 
     @property
     def env(self):
@@ -418,20 +445,6 @@ class GitUbuntuRepository:
 
     def garbage_collect(self):
         self.git_run(['gc'])
-
-    def push(self, remote_name):
-        logging.debug('Pushing branches and tags')
-        # libgit2 currently does not support pushing by wildcard
-        # https://github.com/libgit2/libgit2/issues/1125
-        #self._local_repo.remotes[remote_namespace].push(
-        #    self._local_repo.remotes[remote_namespace].push_refspecs,
-        #    pygit2.RemoteCallbacks(credentials=pygit2.credentials.KeypairFromAgent(user)
-        #                          )
-        #                                               )
-        self.git_run(['push', remote_name])
-
-    def push_lpusip(self):
-        self.push('lpusip')
 
     def extract_file_from_treeish(self, treeish, filename, outfile=None):
         """extract a file from @treeish to a local file
@@ -733,22 +746,14 @@ class GitUbuntuRepository:
                 'GIT_COMMITTER_DATE':committer_date}
 
     def create_tracking_branch(self, branch_name, upstream_name, force=False):
-        try:
-            return self._local_repo.create_branch(
-                       branch_name,
-                       self._local_repo.lookup_branch(upstream_name,
-                                                      pygit2.GIT_BRANCH_LOCAL
-                                                     ).peel(pygit2.Commit),
-                       force
-                                                 )
-        except AttributeError:
-            return self._local_repo.create_branch(
-                       branch_name,
-                       self._local_repo.lookup_branch(upstream_name,
-                                                      pygit2.GIT_BRANCH_REMOTE
-                                                     ).peel(pygit2.Commit),
-                       force
-                                                 )
+        return self._local_repo.create_branch(
+            branch_name,
+            self._local_repo.lookup_branch(
+                upstream_name,
+                pygit2.GIT_BRANCH_REMOTE
+            ).peel(pygit2.Commit),
+            force
+        )
 
     def checkout_commitish(self, commitish):
         # pygit2 checkout does not accept hashes
@@ -759,7 +764,7 @@ class GitUbuntuRepository:
     # given a branch name and a commit hash will create a merge of the
     # branch's HEAD and the commit hash and then move the branch HEAD to
     # that merge commit (used for the -devel branches)
-    def merge_commit_to_devel_head(self, head_name, commit_hash,
+    def merge_commit_to_devel_head(self, namespace, head_name, commit_hash,
                                    environment_spi=None):
         try:
             commit_obj = self._local_repo.get(commit_hash)
@@ -777,13 +782,16 @@ class GitUbuntuRepository:
             old_devel_version, _ = self.get_changelog_versions_from_treeish(old_head_hash)
             new_devel_version, _ = self.get_changelog_versions_from_treeish(commit_hash)
 
-            msg = b'Update %b from %b to %b\n\n' % (head_name.encode(),
-                                                old_devel_version.encode(),
-                                                new_devel_version.encode())
-            msg += b'Prior %b commit: %b\n' % (head_name.encode(),
-                                               old_head_hash.encode())
-            msg += b'New %b commit: %b\n' % (head_name.encode(),
-                                             commit_hash.encode())
+            # We want the commit hashes to be reproducible, regardless
+            # of the namespace we are in for the importer run
+            pretty_head_name = head_name[len(namespace)+1:]
+            msg = b'Update %b from %b to %b\n\n' % (
+                pretty_head_name.encode(), old_devel_version.encode(),
+                new_devel_version.encode())
+            msg += b'Prior %b commit: %b\n' % (
+                pretty_head_name.encode(), old_head_hash.encode())
+            msg += b'New %b commit: %b\n' % (
+                pretty_head_name.encode(), commit_hash.encode())
 
             new_commit_hash = self.commit_tree_hash(str(commit_obj.tree_id),
                                                     parents,

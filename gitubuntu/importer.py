@@ -675,7 +675,7 @@ class GitUbuntuImport:
                 logging.debug("Updating %s to %s" % (devel_head,
                                                      spi.head_name(namespace)))
                 self.local_repo.merge_commit_to_devel_head(
-                    devel_head,
+                    namespace, devel_head,
                     str(self.local_repo.get_head_by_name(spi.head_name(namespace)).peel().id),
                     environment_spi=spi)
         else:
@@ -703,8 +703,8 @@ class GitUbuntuImport:
                         devel_name = series_devel_name
                     logging.debug("Updating %s/ubuntu/%s-devel branch to '%s' (%s)",
                                   namespace, rel, series_devel_name, series_devel_hash)
-                    self.local_repo.merge_commit_to_devel_head("%s/ubuntu/%s-devel" % (namespace, rel),
-                                                         series_devel_hash)
+                    self.local_repo.merge_commit_to_devel_head(namespace,
+                        "%s/ubuntu/%s-devel" % (namespace, rel), series_devel_hash)
             if devel_hash is None:
                 logging.warn("Package '%s' does not appear to have been published "
                              "in Ubuntu.  No %s/ubuntu/devel branch created.",
@@ -1077,7 +1077,7 @@ class GitUbuntuImport:
         self.active_series_only = args.active_series_only
 
         if owner == 'usd-import-team':
-            self.namespace = 'lpusip'
+            self.namespace = 'importer'
         else:
             self.namespace = owner
 
@@ -1085,14 +1085,23 @@ class GitUbuntuImport:
 
         self.local_repo = GitUbuntuRepository(directory, pkgname, user,
                                               args.proto)
-        self.local_repo.ensure_importer_branches_exist(self.namespace)
 
         atexit.register(self.cleanup, no_clean, self.local_repo.local_dir)
 
-
-        self.local_repo.add_remote(pkgname, owner, self.namespace, user)
+        self.local_repo.add_base_remotes(repo_owner=owner)
         if not args.no_fetch:
-            self.local_repo.fetch_remote(self.namespace, must_exist=False)
+            self.local_repo.fetch_base_remotes(must_exist=False)
+
+        self.local_repo.delete_branches_in_namespace(self.namespace)
+        self.local_repo.delete_tags_in_namespace(self.namespace)
+
+        self.local_repo.copy_base_references()
+        if not args.no_fetch:
+            self.local_repo.fetch_remote_refspecs('pkg',
+                refspecs=['refs/tags/*:refs/tags/importer/*'],
+                must_exist=False)
+
+        self.local_repo.ensure_importer_branches_exist(self.namespace)
 
         debian_source_information = GitUbuntuSourceInformation('debian',
             pkgname, os.path.abspath(args.pullfile),
@@ -1209,10 +1218,10 @@ class GitUbuntuImport:
         if no_push:
             logging.info('Not pushing to remote as specified')
         else:
-            if owner != 'usd-import-team':
-                self.local_repo.push(owner)
-            else:
-                self.local_repo.push_lpusip()
+            self.local_repo.git_run(['push', 'pkg',
+                                     'refs/heads/importer/*:refs/heads/*'])
+            self.local_repo.git_run(['push', 'pkg',
+                                     'refs/tags/importer/*:refs/tags/*'])
             lp = launchpad_login_auth()
             lp_git_repo = lp.git_repositories.getByPath(
                               path='~%s/ubuntu/+source/%s/+git/%s' %

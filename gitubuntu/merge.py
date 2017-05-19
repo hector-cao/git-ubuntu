@@ -64,7 +64,7 @@ class GitUbuntuMerge:
             'specified, debian/sid is used. ' +
             'If <onto> does not already exist as a ' +
             'local branch, it will be created and track ' +
-            'lpusip/<onto>.',
+            'pkg/<onto>.',
             subhelp_width
                                               )
                                 )
@@ -328,16 +328,14 @@ class GitUbuntuMerge:
                          self.onto
                         )
             logging.info('Creating a local branch named %s '
-                         'tracking lpusip/%s.' %
+                         'tracking pkg/%s.' %
                          (self.onto, self.onto)
                         )
             try:
                 branch = self.local_repo.create_tracking_branch(
                             self.onto,
-                            'lpusip/%s' % self.onto,
-                            force=self.force
-                                                               )
-                branch.upstream = self.local_repo.lookup_branch('lpusip/%s' % self.onto)
+                            'pkg/%s' % self.onto,
+                            force=self.force)
             except:
                 logging.error('Failed to create local branch (%s). '
                               'Does it already exist (pass -f)?' %

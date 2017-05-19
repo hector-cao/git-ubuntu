@@ -188,7 +188,5 @@ class GitUbuntuImportPPA(GitUbuntuImport):
         if no_push:
             logging.info('Not pushing to remote as specified')
         else:
-            if owner != 'usd-import-team':
-                self.local_repo.push(owner)
-            else:
-                self.local_repo.push_lpusip()
+            # what are appropriate refspects to push and where?
+            pass
