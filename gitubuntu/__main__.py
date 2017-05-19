@@ -17,6 +17,7 @@ def main():
         from gitubuntu.queue import GitUbuntuQueue
         from gitubuntu.importlocal import GitUbuntuImportLocal
         from gitubuntu.importppa import GitUbuntuImportPPA
+        from gitubuntu.remote import GitUbuntuRemote
         from gitubuntu.run import run
 
         try:
@@ -37,11 +38,13 @@ def main():
                              'queue':GitUbuntuQueue,
                              'import-local':GitUbuntuImportLocal,
                              'import-ppa':GitUbuntuImportPPA,
+                             'remote':GitUbuntuRemote,
                             }
 
         known_network_subcommands = {'import', 'import-local',
                                      'import-ppa', 'clone', 'build',
-                                     'build-source', 'queue'}
+                                     'build-source', 'queue',
+                                     'remote'}
 
         parser = argparse.ArgumentParser(
             description='Ubuntu git development tool',

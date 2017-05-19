@@ -2,7 +2,7 @@ _git_ubuntu ()
 {
 	local subcommands="
 		import build build-source merge clone tag queue
-		import-local import-ppa
+		import-local import-ppa remote
 		"
 	local all_opts="
 		--verbose --parentfile= --pullfile= --help
@@ -77,6 +77,12 @@ _git_ubuntu ()
 				--directory --lp-owner --no-fetch
 				--dl-cache --lp-user --no-push
 				--no-clean
+				$all_opts $net_opts
+				"
+			;;
+		remote,--*)
+			__gitcomp "
+				add --no-fetch --lp-user
 				$all_opts $net_opts
 				"
 			;;
