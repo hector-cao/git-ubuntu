@@ -104,11 +104,10 @@ class GitUbuntuImport:
         parser.add_argument('package', type=str,
                             help='Which package to update in the git tree')
         parser.add_argument('-o', '--lp-owner', type=str,
-                            help='Which launchpad user\'s tree to update',
+                            help=argparse.SUPPRESS,
                             default='usd-import-team')
         parser.add_argument('-l', '--lp-user', type=str,
-                            help='Specify the Launchpad user to use',
-                            default=getpass.getuser())
+                            help=argparse.SUPPRESS)
         parser.add_argument('--dl-cache', type=str,
                             help=('Cache directory for downloads. Default is to '
                                   'put downloads in <directory>/.git/%s' %
@@ -1059,13 +1058,16 @@ class GitUbuntuImport:
     def main(self, args):
         pkgname = args.package
         owner = args.lp_owner
-        user = args.lp_user
         no_clean = args.no_clean
         try:
             directory = args.directory
             no_clean = True
         except AttributeError:
             directory = None
+        try:
+            user = args.lp_user
+        except AttributeError:
+            user = None
         no_push = args.no_push or args.no_fetch or args.active_series_only  # --active-series-only/--no-fetch implies --no-push
         try:
             dl_cache = args.dl_cache
@@ -1081,7 +1083,7 @@ class GitUbuntuImport:
 
         logging.info('Ubuntu Server Team importer v%s' % VERSION)
 
-        self.local_repo = GitUbuntuRepository(directory, args.proto)
+        self.local_repo = GitUbuntuRepository(directory, user, args.proto)
         self.local_repo.ensure_importer_branches_exist(self.namespace)
 
         atexit.register(self.cleanup, no_clean, self.local_repo.local_dir)

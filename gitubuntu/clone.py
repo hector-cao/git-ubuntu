@@ -9,8 +9,6 @@ import sys
 from gitubuntu.git_repository import GitUbuntuRepository
 from gitubuntu.run import decode_binary, run
 
-LP_USER_NONE = 'NONE'
-
 class GitUbuntuClone:
     def parse_args(self, subparsers=None, base_subparsers=None):
         kwargs = dict(
@@ -43,66 +41,11 @@ Example:
                             default=None,
                             nargs='?'
                            )
-        parser.add_argument('--no-launchpad-user', action='store_true',
-                            help='Do not prompt for launchpad user'
-                           )
-        parser.add_argument('-l', '--launchpad-user', type=str,
-                            help='Specify launchpad user'
-                           )
+        parser.add_argument('-l', '--lp-user', type=str,
+                            help=argparse.SUPPRESS)
         if not subparsers:
             return parser.parse_args()
         return 'clone - %s' % kwargs['description']
-
-    @staticmethod
-    def find_lp_user(user_in=None):
-        # find a launchpad user.
-        # return 1 on error, 2 on "just didn't find anything"
-        if user_in is not None:
-            return user_in
-        rmatch = re.compile(
-            r'^(url.*(git\+|)ssh://(.*)@git.launchpad.*).insteadof.*')
-        gitcmd = ['git', 'config', '--get-regexp', 'url.*ssh://.*.insteadof']
-        try:
-            # ideally could use self.local_repo.config.get_multivar
-            # but it does not support getting by regex
-            cp = run(gitcmd)
-            for line in decode_binary(cp.stdout).splitlines():
-                m = rmatch.match(line)
-                if m is not None:
-                    logging.debug("found user '%s' in '%s'",
-                                  m.group(3), m.group(1))
-                    return m.group(3)
-        except CalledProcessError:
-            # if no insteadof found
-            logging.debug("Unable to find a launchpad user in git config.")
-            return None
-
-    @staticmethod
-    def prompt_for_lpuser(default=LP_USER_NONE):
-        if not sys.stdin.isatty() or not sys.stdout.isatty():
-            logging.error('Input not a terminal, assuming user=%s', default)
-            return default
-        user = input('What is your launchpad username? [Enter to skip] ')
-        if len(user) == 0:
-            logging.error("pass --no-launchpad-user to avoid this prompt.")
-            return default
-        url = 'ssh://%s@git.launchpad.net/' % user
-        args = ['git', 'config', '--global', 'url.%s.insteadof' % url, 'lp:']
-        logging.error('I can store this answer for next time by adding '
-                      'a git config alias of "lp:" to "%s"\n'
-                      'Command to do that is:\n  %s',
-                      url, ' '.join(args))
-        add = input('Shall I do that now? [Y/n] ').lower()
-        if add in ("", "y", "yes"):
-            try:
-                run(args)
-            except CalledProcessError:
-                logging.error('failed to configure git with %s',
-                              ' '.join(args))
-                sys.exit(1)
-        elif add not in ("n", "no"):
-            logging.error('Assuming "%s" meant no.', add)
-        return user
 
     @staticmethod
     def copy_hooks(src, dst):
@@ -118,62 +61,48 @@ Example:
             )
 
     def main(self, args):
-        self.package = args.package
-        if args.no_launchpad_user:
-            self.lp_user = LP_USER_NONE
-        else:
-            self.lp_user = args.launchpad_user
-        self.directory = (
-            os.path.abspath(args.directory) if args.directory else
-            os.path.join(os.path.abspath(os.getcwd()),
-                                         self.package
-                        )
-                         )
-        if os.path.isdir(self.directory):
-            logging.error('directory %s exists' % self.directory)
+        try:
+            lp_user = args.lp_user
+        except AttributeError:
+            lp_user = None
+        directory = (
+            os.path.abspath(args.directory)
+            if args.directory
+            else os.path.join(os.path.abspath(os.getcwd()), args.package)
+        )
+
+        if os.path.isdir(directory):
+            logging.error('directory %s exists' % directory)
             sys.exit(1)
 
-        self.local_repo = GitUbuntuRepository(self.directory, args.proto)
+        local_repo = GitUbuntuRepository(directory, lp_user, args.proto)
 
         self.copy_hooks(
             os.path.join(os.path.dirname(__file__), os.path.pardir, 'hooks'),
-            os.path.join(self.directory, '.git', 'hooks')
+            os.path.join(directory, '.git', 'hooks')
         )
 
-        self.lp_user = self.find_lp_user(self.lp_user)
-        if self.lp_user is None:
-            self.lp_user = self.prompt_for_lpuser()
+        local_repo.add_remote(args.package, 'usd-import-team',
+                              'lpusip', lp_user)
+        local_repo.fetch_remote('lpusip', must_exist=True)
+        try:
+            local_repo.add_lpuser_remote(pkgname=args.package)
+            local_repo.fetch_lpuser_remote(must_exist=False)
 
-        self.local_repo.add_remote(self.package, 'usd-import-team',
-                                   'lpusip', self.lp_user)
-        self.local_repo.fetch_remote('lpusip', must_exist=True)
-        if self.lp_user != LP_USER_NONE:
-            self.local_repo.add_remote(
-                self.package,
-                self.lp_user,
-                'lpmep',
-                self.lp_user
-            )
-            self.local_repo.fetch_remote('lpmep', must_exist=False)
-
-            logging.debug("added remote 'lpmep' -> %s",
-                          self.local_repo.remotes['lpmep'].url
-                         )
+            logging.debug("added remote '%s' -> %s", local_repo.lp_user,
+                local_repo.remotes[local_repo.lp_user].url)
+        except:
+            pass
 
         try:
-            self.local_repo.create_tracking_branch('ubuntu/devel',
-                                                   'lpusip/ubuntu/devel'
-                                                  )
-            self.local_repo.checkout_commitish('ubuntu/devel')
+            local_repo.create_tracking_branch('ubuntu/devel',
+                                              'lpusip/ubuntu/devel')
+            local_repo.checkout_commitish('ubuntu/devel')
         except:
             logging.error('Unable to checkout ubuntu/devel, does '
-                          'lpusip/ubuntu/devel exist?'
-                         )
+                          'lpusip/ubuntu/devel exist?')
 
-        if os.path.isfile(os.path.join(self.directory,
-                                       '.gitignore'
-                                      )
-                         ):
+        if os.path.isfile(os.path.join(directory, '.gitignore')):
             logging.warning('A .gitignore file exists in the source '
                             'package. This will affect the behavior of '
                             'git. Consider backing up the gitignore '

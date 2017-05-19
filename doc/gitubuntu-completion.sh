@@ -49,7 +49,7 @@ _git_ubuntu ()
 			;;
 		clone,--*)
 			__gitcomp "
-				--launchpad-user --no-launchpad-user
+				--lp-user
 				$all_opts $net_opts
 				"
 			;;

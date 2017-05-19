@@ -5,6 +5,7 @@ def main():
         import argparse
         import logging
         import shutil
+        from subprocess import CalledProcessError
         import sys
         import textwrap
         from gitubuntu.importer import GitUbuntuImport
@@ -16,6 +17,7 @@ def main():
         from gitubuntu.queue import GitUbuntuQueue
         from gitubuntu.importlocal import GitUbuntuImportLocal
         from gitubuntu.importppa import GitUbuntuImportPPA
+        from gitubuntu.run import run
 
         try:
             pkg = 'python3-pkg-resources'
@@ -168,6 +170,31 @@ def main():
                     sys.exit(1)
             except AttributeError:
                 args.retry_backoffs = [2 ** i for i in range(args.retries)]
+
+        try:
+            run(['git', 'config', 'gitubuntu.lpuser'], quiet=True)
+        except CalledProcessError:
+            if os.isatty(sys.stdin):
+                user = input('gitubuntu.lpuser is not set. What is your '
+                             'Launchpad username? We will set this in '
+                             'your personally global git configuration '
+                             'for you. To abort, press Enter. ')
+                if len(user) == 0:
+                    logging.error('git-ubuntu requires a launchpad user')
+                    sys.exit(1)
+                else:
+                    logging.warning('Setting the Launchpad user for '
+                                    'git-ubuntu to %s with '
+                                    '`git config --global gitubuntu.lpuser %s`.',
+                                    user, user)
+                    run(['git', 'config', '--global', 'gitubuntu.lpuser', user])
+            else:
+                logging.error('Not connected to a TTY and no '
+                              'git-ubuntu lpuser defined. Please run '
+                              '`git config --global gitubuntu.lpuser '
+                              '<Launchpad username>` and re-run this '
+                              'command.')
+                sys.exit(1)
 
         args.func(args)
     except KeyboardInterrupt:

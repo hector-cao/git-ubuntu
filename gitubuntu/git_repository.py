@@ -94,7 +94,7 @@ class GitUbuntuRepository:
     by the importer).
     """
 
-    def __init__(self, local_dir, fetch_proto=None):
+    def __init__(self, local_dir, lp_user=None, fetch_proto=None):
         if local_dir is None:
             self._local_dir = tempfile.mkdtemp()
         else:
@@ -119,6 +119,17 @@ class GitUbuntuRepository:
         self._env['GIT_WORK_TREE'] = self._local_dir
 
         self.set_git_attributes()
+
+        if lp_user:
+            self._lp_user = lp_user
+        else:
+            try:
+                cp = self.git_run(['config', 'gitubuntu.lpuser'],
+                                  quiet=True)
+                self._lp_user = decode_binary(cp.stdout).strip()
+            except CalledProcessError:
+                logging.error("Unable to determine Launchpad user")
+                sys.exit(1)
 
         self._fetch_proto = fetch_proto
 
@@ -259,6 +270,22 @@ class GitUbuntuRepository:
         )
 
         self.remote_name = remote_name
+
+    def add_lpuser_remote(self, pkgname):
+        if not self._fetch_proto:
+            raise Exception('Cannot add a fetch using an object without a protocol')
+        remote_url = ('git.launchpad.net/~%s/ubuntu/+source/%s' %
+                      (self.lp_user, pkgname))
+
+        self._add_remote(remote_name=self.lp_user, remote_url=remote_url)
+        # XXX: want a remote alias of 'lpme' -> self.lp_user
+        # self.git_run(['config', 'url.%s.insteadof' % self.lp_user, 'lpme'])
+
+    def fetch_lpuser_remote(self, must_exist=False):
+        if not self._fetch_proto:
+            raise Exception('Cannot fetch using an object without a protocol')
+        self._fetch_remote(remote_name=self.lp_user,
+                           must_exist=must_exist)
 
     @property
     def env(self):
