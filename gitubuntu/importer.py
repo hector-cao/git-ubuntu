@@ -666,7 +666,7 @@ class GitUbuntuImport:
                 '%s/ubuntu/devel' % namespace
                               ):
                 try:
-                    devel_head_hash = str(self.local_repo.get_head_by_name(devel_head).peel().id)
+                    devel_head_hash = self.local_repo.head_to_commit(devel_head)
                     devel_head_version, _ = self.local_repo.get_changelog_versions_from_treeish(devel_head_hash)
                 except AttributeError:
                     devel_head_version = None
@@ -676,7 +676,7 @@ class GitUbuntuImport:
                                                      spi.head_name(namespace)))
                 self.local_repo.merge_commit_to_devel_head(
                     namespace, devel_head,
-                    str(self.local_repo.get_head_by_name(spi.head_name(namespace)).peel().id),
+                    self.local_repo.head_to_commit(spi.head_name(namespace)),
                     environment_spi=spi)
         else:
             ubuntu_head_versions = self.local_repo.get_imported_heads_and_versions('ubuntu', namespace)

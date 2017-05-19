@@ -428,6 +428,9 @@ class GitUbuntuRepository:
     def get_commitish(self, commitish):
         return self._local_repo.revparse_single(commitish)
 
+    def head_to_commit(self, head_name):
+        return str(self.get_head_by_name(head_name).peel().id)
+
     def get_short_hash(self, hash):
         """Return an unambiguous but abbreviated form of a commit hash
 
