@@ -75,7 +75,8 @@ Example:
             logging.error('directory %s exists' % directory)
             sys.exit(1)
 
-        local_repo = GitUbuntuRepository(directory, lp_user, args.proto)
+        local_repo = GitUbuntuRepository(directory, args.package,
+                                         lp_user, args.proto)
 
         self.copy_hooks(
             os.path.join(os.path.dirname(__file__), os.path.pardir, 'hooks'),
@@ -86,7 +87,7 @@ Example:
                               'lpusip', lp_user)
         local_repo.fetch_remote('lpusip', must_exist=True)
         try:
-            local_repo.add_lpuser_remote(pkgname=args.package)
+            local_repo.add_lpuser_remote()
             local_repo.fetch_lpuser_remote(must_exist=False)
 
             logging.debug("added remote '%s' -> %s", local_repo.lp_user,

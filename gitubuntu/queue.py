@@ -206,7 +206,7 @@ class GitUbuntuQueue:
     def main(self, args):
         repo = GitUbuntuRepository(args.directory)
         lp = gitubuntu.source_information.launchpad_login()
-        srcpkg_name = repo.get_changelog_srcpkg_from_treeish('HEAD')
+        srcpkg_name = repo.srcpkg
 
         if args.subsubcommand == 'sync':
             self.sync(repo, lp, srcpkg_name, args.retries, args.retry_backoffs)

@@ -1083,7 +1083,8 @@ class GitUbuntuImport:
 
         logging.info('Ubuntu Server Team importer v%s' % VERSION)
 
-        self.local_repo = GitUbuntuRepository(directory, user, args.proto)
+        self.local_repo = GitUbuntuRepository(directory, pkgname, user,
+                                              args.proto)
         self.local_repo.ensure_importer_branches_exist(self.namespace)
 
         atexit.register(self.cleanup, no_clean, self.local_repo.local_dir)
