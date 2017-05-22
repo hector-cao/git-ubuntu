@@ -314,11 +314,14 @@ class GitUbuntuMerge:
             if self.local_repo.version_compare(commitish_version, onto_version) >= 0:
                 if self.force:
                     logging.info('%s version (%s) is after %s version (%s), '
-                                 'but --force passed.')
+                                 'but --force passed.', self.commitish,
+                                 commitish_version, self.onto, onto_version)
                 else:
                     logging.error('%s version (%s) is after %s version (%s). '
                                   'Are you sure you want to merge? '
-                                  '(Pass -f to force the merge).')
+                                  '(Pass -f to force the merge).',
+                                  self.commitish, commitish_version,
+                                  self.onto, onto_version)
                     sys.exit(1)
 
             self.onto_obj = self.local_repo.get_commitish(self.onto)
