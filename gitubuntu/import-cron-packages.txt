@@ -571,6 +571,7 @@ pep8
 perl
 php5
 php7.0
+php7.1
 php-defaults
 php-json
 php-pear
