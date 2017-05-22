@@ -115,7 +115,7 @@ def main():
                               )
         help_text += '\ndefault=%(default)s'
         parser.add_argument('-P', '--parentfile', type=str,
-                            help=help_text,
+                            help=argparse.SUPPRESS,
                             default=pkg_resources.resource_filename(
                                 'gitubuntu',
                                 'parent_overrides.txt'
@@ -138,7 +138,7 @@ def main():
                               )
         help_text += '\ndefault=%(default)s'
         parser.add_argument('-L', '--pullfile', type=str,
-                            help=help_text,
+                            help=argparse.SUPPRESS,
                             default=pkg_resources.resource_filename(
                                 'gitubuntu',
                                 'pull_overrides.txt'
