@@ -362,6 +362,13 @@ class GitUbuntuMerge:
             logging.error('Unable to find a common ancestor for '
                           '%s and %s.', self.onto, self.commitish)
             sys.exit(1)
+
+        if merge_base_id == self.onto_obj.id:
+            logging.error('The common ancestor of %s and %s is '
+                          'identical to %s. No merge is necessary.',
+                          self.onto, self.commitish, self.onto)
+            sys.exit(1)
+
         self.merge_base_id = str(merge_base_id)
         merge_base_version, _ = self.local_repo.get_changelog_versions_from_treeish(self.merge_base_id)
 
