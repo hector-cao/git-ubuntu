@@ -327,13 +327,9 @@ class GitUbuntuMerge:
             self.onto_obj = self.local_repo.get_commitish(self.onto)
         except:
             logging.info('%s is not a defined object in this '
-                         'git repository.' %
-                         self.onto
-                        )
+                         'git repository.', self.onto)
             logging.info('Creating a local branch named %s '
-                         'tracking pkg/%s.' %
-                         (self.onto, self.onto)
-                        )
+                         'tracking pkg/%s.', self.onto, self.onto)
             try:
                 branch = self.local_repo.create_tracking_branch(
                             self.onto,
@@ -361,12 +357,10 @@ class GitUbuntuMerge:
             sys.exit(1)
  
         merge_base_id = self.local_repo.merge_base(self.onto_obj.id,
-                                                   self.commitish_obj.id
-                                                  )
+                                                   self.commitish_obj.id)
         if merge_base_id is None:
             logging.error('Unable to find a common ancestor for '
-                          '%s and %s.' % (self.onto, self.commitish)
-                         )
+                          '%s and %s.', self.onto, self.commitish)
             sys.exit(1)
         self.merge_base_id = str(merge_base_id)
         merge_base_version, _ = self.local_repo.get_changelog_versions_from_treeish(self.merge_base_id)
