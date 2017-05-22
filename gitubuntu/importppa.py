@@ -114,21 +114,25 @@ class GitUbuntuImportPPA(GitUbuntuImport):
             os.path.abspath(args.pullfile),
             args.retries, args.retry_backoffs)
 
-        ubuntu_head_versions = self.local_repo.get_imported_heads_and_versions('ubuntu', self.namespace)
+        ubuntu_head_versions = self.local_repo.get_heads_and_versions(
+            'ubuntu', self.namespace
+        )
         for head_name in sorted(ubuntu_head_versions):
             _, _, pretty_head_name = head_name.partition('%s/', self.namespace)
             logging.debug('Last imported %s version is %s',
                 pretty_head_name,
                 ubuntu_head_versions[head_name]['version']
-                )
+            )
 
-        applied_ubuntu_head_versions = self.local_repo.get_imported_heads_and_versions('applied/ubuntu', self.namespace)
+        applied_ubuntu_head_versions = self.local_repo.get_heads_and_versions(
+            'applied/ubuntu', self.namespace
+        )
         for head_name in sorted(applied_ubuntu_head_versions):
             _, _, pretty_head_name = head_name.partition('%s/', self.namespace)
             logging.debug('Last applied %s version is %s',
                 pretty_head_name,
                 applied_ubuntu_head_versions[head_name]['version']
-                )
+            )
 
         oldcwd = os.getcwd()
         os.chdir(self.local_repo.local_dir)

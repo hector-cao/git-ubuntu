@@ -587,7 +587,7 @@ class GitUbuntuRepository:
 
         return distribution
 
-    def get_imported_heads_and_versions(self, head_prefix, namespace):
+    def get_heads_and_versions(self, head_prefix, namespace):
         """Extract the last version in debian/changelog of all
         '<namespace>/<head_prefix>/debian/*' and
         '<namespace>/<head_prefix>/ubuntu/*' branches.

@@ -678,7 +678,9 @@ class GitUbuntuImport:
                     self.local_repo.head_to_commit(spi.head_name(namespace)),
                     environment_spi=spi)
         else:
-            ubuntu_head_versions = self.local_repo.get_imported_heads_and_versions('ubuntu', namespace)
+            ubuntu_head_versions = self.local_repo.get_heads_and_versions(
+                'ubuntu', namespace
+            )
             devel_hash = None
             devel_name = None
             for rel in self.ubuntu_sinfo.active_series_list:
@@ -1152,15 +1154,19 @@ class GitUbuntuImport:
             pkgname, os.path.abspath(args.pullfile),
             args.retries, args.retry_backoffs)
 
-        debian_head_versions = self.local_repo.get_imported_heads_and_versions('debian', self.namespace)
+        debian_head_versions = (
+            self.local_repo.get_heads_and_versions('debian', self.namespace)
+        )
         for head_name in sorted(debian_head_versions):
             _, _, pretty_head_name = head_name.partition('%s/' % self.namespace)
             logging.debug('Last imported %s version is %s',
                 pretty_head_name,
                 debian_head_versions[head_name]['version']
-                )
+            )
 
-        ubuntu_head_versions = self.local_repo.get_imported_heads_and_versions('ubuntu', self.namespace)
+        ubuntu_head_versions = (
+            self.local_repo.get_heads_and_versions('ubuntu', self.namespace)
+        )
         for head_name in sorted(ubuntu_head_versions):
             _, _, pretty_head_name = head_name.partition('%s/' % self.namespace)
             logging.debug('Last imported %s version is %s',
@@ -1168,17 +1174,29 @@ class GitUbuntuImport:
                 ubuntu_head_versions[head_name]['version']
                 )
 
-        applied_debian_head_versions = self.local_repo.get_imported_heads_and_versions('applied/debian', self.namespace)
+        applied_debian_head_versions = (
+            self.local_repo.get_heads_and_versions(
+                'applied/debian', self.namespace
+                )
+        )
         for head_name in sorted(applied_debian_head_versions):
-            _, _, pretty_head_name = head_name.partition('%s/' % self.namespace)
+            _, _, pretty_head_name = head_name.partition(
+                '%s/' % self.namespace
+            )
             logging.debug('Last applied %s version is %s',
                 pretty_head_name,
                 applied_debian_head_versions[head_name]['version']
-                )
+            )
 
-        applied_ubuntu_head_versions = self.local_repo.get_imported_heads_and_versions('applied/ubuntu', self.namespace)
+        applied_ubuntu_head_versions = (
+            self.local_repo.get_heads_and_versions(
+                'applied/ubuntu', self.namespace
+            )
+        )
         for head_name in sorted(applied_ubuntu_head_versions):
-            _, _, pretty_head_name = head_name.partition('%s/' % self.namespace)
+            _, _, pretty_head_name = head_name.partition(
+                '%s/' % self.namespace
+            )
             logging.debug('Last applied %s version is %s',
                 pretty_head_name,
                 applied_ubuntu_head_versions[head_name]['version']
