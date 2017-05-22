@@ -75,8 +75,12 @@ Example:
             logging.error('directory %s exists' % directory)
             sys.exit(1)
 
-        local_repo = GitUbuntuRepository(directory, args.package,
-                                         lp_user, args.proto)
+        local_repo = GitUbuntuRepository(
+            local_dir=directory,
+            package=args.package,
+            lp_user=lp_user,
+            fetch_proto=args.proto,
+        )
 
         self.copy_hooks(
             os.path.join(os.path.dirname(__file__), os.path.pardir, 'hooks'),
