@@ -32,17 +32,16 @@ Example:
         else:
             parser = argparse.ArgumentParser(**kwargs)
         parser.add_argument('package', type=str,
-                            help='Name of source package to clone'
-                           )
+            help='Name of source package to clone'
+        )
         parser.add_argument('directory', type=str,
-                            help='Local directory to clone to. If not '
-                                 'specified, a directory with the same '
-                                 'name as PACKAGE will be used',
-                            default=None,
-                            nargs='?'
-                           )
-        parser.add_argument('-l', '--lp-user', type=str,
-                            help=argparse.SUPPRESS)
+            help='Local directory to clone to. If not specified, a '
+                 ' directory with the same name as PACKAGE will be '
+                 'used',
+            default=None,
+            nargs='?'
+        )
+        parser.add_argument('-l', '--lp-user', type=str, help=argparse.SUPPRESS)
         if not subparsers:
             return parser.parse_args()
         return 'clone - %s' % kwargs['description']
@@ -107,16 +106,15 @@ Example:
             local_repo.checkout_commitish('ubuntu/devel')
         except:
             logging.error('Unable to checkout ubuntu/devel, does '
-                          'pkg/ubuntu/devel branch exist?')
+                'pkg/ubuntu/devel branch exist?'
+            )
 
         if os.path.isfile(os.path.join(directory, '.gitignore')):
             logging.warning('A .gitignore file exists in the source '
-                            'package. This will affect the behavior of '
-                            'git. Consider backing up the gitignore '
-                            'while working on this package to ensure '
-                            'all changes are tracked or passing '
-                            'appropriate flags to git commands (e.g., '
-                            'git status --ignored).'
-                           )
+                'package. This will affect the behavior of git. Consider '
+                'backing up the gitignore while working on this package '
+                'to ensure all changes are tracked or passing appropriate '
+                'flags to git commands (e.g., git status --ignored).'
+            )
 
 # vi: ts=4 expandtab
