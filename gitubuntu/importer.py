@@ -26,7 +26,6 @@
 
 import argparse
 import atexit
-import copy
 import getpass
 import logging
 import os
