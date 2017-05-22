@@ -539,12 +539,12 @@ class GitUbuntuRepository:
             cp = run(
                 '%s | dpkg-parsechangelog -l- %s' %
                 (cat_changelog_cmd, parse_params),
-                shell=True, env=self._env)
+                shell=True, env=self._env, quiet=True)
         except CalledProcessError:
             try:
                 cp = run(
                     '%s | %s' % (cat_changelog_cmd, shell_cmd),
-                    shell=True, env=self._env)
+                    shell=True, env=self._env, quiet=True)
             except CalledProcessError:
                 raise Exception('Unable to parse changelog')
 
