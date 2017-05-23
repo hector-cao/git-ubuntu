@@ -178,7 +178,7 @@ def main():
         try:
             run(['git', 'config', 'gitubuntu.lpuser'], quiet=True)
         except CalledProcessError:
-            if isatty(sys.stdin):
+            if isatty(sys.stdin.fileno()):
                 user = input('gitubuntu.lpuser is not set. What is your '
                              'Launchpad username? We will set this in '
                              'your personally global git configuration '
