@@ -10,6 +10,8 @@ apps:
       command: bin/snap-git-ubuntu
    import-cron:
       command: bin/snap-import-cron
+   man:
+      command: bin/snap-git-ubuntu-man
 
 parts:
    main:
