@@ -1072,16 +1072,17 @@ class GitUbuntuImport:
             if self.active_series_only and distname == "debian":
                 continue
             try:
-                for srcpkg_information in \
-                        dist_sinfo.launchpad_versions_published_after(versions,
-                                                                      namespace,
-                                                                      workdir=self.workdir,
-                                                                      active_series_only=self.active_series_only):
+                for srcpkg_information in dist_sinfo.launchpad_versions_published_after(
+                    versions,
+                    namespace,
+                    workdir=self.workdir,
+                    active_series_only=self.active_series_only
+                ):
+                    history_found = True
                     import_func(srcpkg_information)
                 # Do not push upstream
                 if self.fixup_devel and distname == "ubuntu":
                     self.update_devel_branches(spi=None)
-                history_found = True
             except NoPublicationHistoryException:
                 logging.warning("No publication history found for %s in %s. ",
                                 self.pkgname, distname)
