@@ -134,11 +134,11 @@ class GitUbuntuRepository:
 
         if package:
             self._srcpkg = package
-            cp = self.git_run(['config', 'gitubuntu.srcpkg',
+            cp = self.git_run(['config', 'gitubuntu.default_srcpkg',
                               self._srcpkg])
         else:
             try:
-                cp = self.git_run(['config', 'gitubuntu.srcpkg'],
+                cp = self.git_run(['config', 'gitubuntu.default_srcpkg'],
                                   quiet=True)
                 self._srcpkg = decode_binary(cp.stdout).strip()
             except CalledProcessError:
