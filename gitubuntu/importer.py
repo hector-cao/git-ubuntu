@@ -508,7 +508,7 @@ class GitUbuntuImport:
             shutil.rmtree(extract_dir)
             self.local_repo.clean_repository_state()
 
-    def parse_parentfile(self, pkgname, parentfile):
+    def parse_parentfile(self, parentfile):
         """Extract parent overrides from a file
 
         The parent overrides file specifies parent-child relationship(s),
@@ -516,9 +516,6 @@ class GitUbuntuImport:
         The format of the file is:
         <pkgname> <child version> <publish parent version> <changelog parent version>
         with one override per line.
-
-        <pkgname> is the name of the source package to which this override
-        applies.
 
         <child version> is the published version to which this override
         applies.
@@ -547,7 +544,7 @@ class GitUbuntuImport:
                         )
                     if m is None:
                         continue
-                    if m.group('pkgname') != pkgname:
+                    if m.group('pkgname') != self.pkgname:
                         continue
                     parent_overrides[m.group('childversion')] = {
                         'publish_parent':m.group('parent1version'),
@@ -711,7 +708,7 @@ class GitUbuntuImport:
             if devel_hash is None:
                 logging.warn("Package '%s' does not appear to have been published "
                              "in Ubuntu.  No %s/ubuntu/devel branch created.",
-                             pkgname, namespace)
+                             self.pkgname, namespace)
             else:
                 logging.debug("Setting %s/ubuntu/devel branch to '%s' (%s)",
                               namespace, devel_name, devel_hash)
@@ -1087,7 +1084,7 @@ class GitUbuntuImport:
                 history_found = True
             except NoPublicationHistoryException:
                 logging.warning("No publication history found for %s in %s. ",
-                                pkgname, distname)
+                                self.pkgname, distname)
                 if distname == 'ubuntu':
                     only_debian = True
             except:
@@ -1101,7 +1098,7 @@ class GitUbuntuImport:
         return (only_debian, history_found)
 
     def main(self, args):
-        pkgname = args.package
+        self.pkgname = args.package
         owner = args.lp_owner
         no_clean = args.no_clean
         try:
@@ -1128,8 +1125,8 @@ class GitUbuntuImport:
 
         logging.info('Ubuntu Server Team importer v%s' % VERSION)
 
-        self.local_repo = GitUbuntuRepository(directory, pkgname, user,
-                                              args.proto)
+        self.local_repo = GitUbuntuRepository(directory, self.pkgname,
+            user, args.proto)
 
         atexit.register(self.cleanup, no_clean, self.local_repo.local_dir)
 
@@ -1149,11 +1146,11 @@ class GitUbuntuImport:
         self.local_repo.ensure_importer_branches_exist(self.namespace)
 
         self.debian_sinfo = GitUbuntuSourceInformation('debian',
-            pkgname, os.path.abspath(args.pullfile),
+            self.pkgname, os.path.abspath(args.pullfile),
             args.retries, args.retry_backoffs)
 
         self.ubuntu_sinfo = GitUbuntuSourceInformation('ubuntu',
-            pkgname, os.path.abspath(args.pullfile),
+            self.pkgname, os.path.abspath(args.pullfile),
             args.retries, args.retry_backoffs)
 
         debian_head_versions = (
@@ -1215,7 +1212,7 @@ class GitUbuntuImport:
 
         os.makedirs(self.workdir, exist_ok=True)
 
-        self.parse_parentfile(pkgname, args.parentfile)
+        self.parse_parentfile(args.parentfile)
 
         only_debian, history_found = self.import_publishes(
             patches_applied=False,
@@ -1224,7 +1221,7 @@ class GitUbuntuImport:
 
         if not history_found:
             logging.error("No publication history for '%s' in debian or ubuntu."
-                          "  Wrong source package name?", pkgname)
+                          "  Wrong source package name?", self.pkgname)
             sys.exit(1)
 
         if not args.skip_applied:
@@ -1246,7 +1243,7 @@ class GitUbuntuImport:
             lp = launchpad_login_auth()
             lp_git_repo = lp.git_repositories.getByPath(
                               path='~%s/ubuntu/+source/%s/+git/%s' %
-                                   (owner, pkgname, pkgname))
+                                   (owner, self.pkgname, self.pkgname))
             for i in range(args.retries):
                 try:
                     if only_debian:
