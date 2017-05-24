@@ -1012,6 +1012,11 @@ class GitUbuntuRepository:
         with tempfile.TemporaryDirectory() as index_dir:
             index_path = os.path.join(index_dir, 'index')
             index_env = {'GIT_INDEX_FILE': index_path}
+            git_dir = os.path.join(path, '.git')
+            if os.path.exists(git_dir):
+                logging.warning('.git directory found in source '
+                    'package. Will remove it.')
+                shutil.rmtree(git_dir)
             self.git_run(
                 ['--work-tree', path, 'add', '-f', '-A'],
                 env=index_env,
