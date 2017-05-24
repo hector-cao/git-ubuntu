@@ -79,7 +79,7 @@ class GitUbuntuQueue:
     @staticmethod
     def _fetch_queue_tag_names(repo, series):
         return [r.name for r in
-                repo.references('refs/tags/queue/%s/' % series)]
+                repo.references_with_prefix('refs/tags/queue/%s/' % series)]
 
     @classmethod
     def _get_queue_tag_uri(self, tag):

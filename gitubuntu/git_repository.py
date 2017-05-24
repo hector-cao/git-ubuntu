@@ -368,6 +368,9 @@ class GitUbuntuRepository:
                 self._local_repo.listall_references() if
                 r.startswith(prefix)]
 
+    def references_with_prefix(self, prefix):
+        return self._references(prefix)
+
     @property
     def references(self):
         return self._references()
