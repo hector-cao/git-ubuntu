@@ -1094,6 +1094,8 @@ class GitUbuntuImport:
                 if srcpkg_information is not None:
                     logging.error("%s failed at version %s", import_type,
                                   str(srcpkg_information.version))
+                if not patches_applied:
+                    sys.exit(1)
                 break
 
         return (only_debian, history_found)
