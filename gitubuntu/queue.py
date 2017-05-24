@@ -156,7 +156,7 @@ class GitUbuntuQueue:
             retry_backoffs=retry_backoffs,
         )
         for series in ubuntu_source_information.stable_series_list:
-            devel_head_ref = repo.get_head_by_name('pkg/ubuntu/%s-devel' % series)
+            devel_head_ref = repo.lookup_reference('refs/remotes/pkg/ubuntu/%s-devel' % series)
             devel_head = devel_head_ref.target if devel_head_ref else None
             lp_queue_items = self._fetch_lp_queue_items(lp, series, srcpkg_name)
             all_tag_names = self._fetch_queue_tag_names(repo, series)
