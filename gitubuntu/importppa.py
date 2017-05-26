@@ -100,13 +100,12 @@ class GitUbuntuImportPPA(GitUbuntuImport):
 
         logging.info('Ubuntu Server Team importer v%s' % VERSION)
 
-        self.local_repo = GitUbuntuRepository(directory, pkgname, user,
-                                              args.proto)
+        self.local_repo = GitUbuntuRepository(directory, user, args.proto)
         self.local_repo.ensure_importer_branches_exist(self.namespace)
 
         atexit.register(self.cleanup, no_clean, self.local_repo.local_dir)
 
-        self.local_repo.add_remote(owner, self.namespace)
+        self.local_repo.add_remote(pkgname, owner, self.namespace, user)
         if not args.no_fetch:
             self.local_repo.fetch_remote(self.namespace, must_exist=False)
 

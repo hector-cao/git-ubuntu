@@ -45,6 +45,10 @@ class GitUbuntuRemote:
                                  'after the user argument.')
         parser.add_argument('--no-fetch', action='store_true',
                             help='Do not fetch the remote after adding')
+        parser.add_argument('--package', type=str,
+                            help='Specify the source package rather than '
+                                 'automatically determining it from '
+                                 'debian/changelog')
         if not subparsers:
             return parser.parse_args()
         return 'remote - %s' % kwargs['description']
@@ -56,7 +60,8 @@ class GitUbuntuRemote:
             )
         else:
             self.local_repo.add_remote(
-                repo_owner=self.user, remote_name=self.remote_name
+                self.package, repo_owner=self.user,
+                remote_name=self.remote_name
             )
 
         if not args.no_fetch:
@@ -83,10 +88,28 @@ class GitUbuntuRemote:
 
         self.local_repo = GitUbuntuRepository(
             local_dir=directory,
-            package=None,
             lp_user=lp_user,
             fetch_proto=args.proto
         )
+
+        try:
+            repo_pkg = self.local_repo.get_changelog_srcpkg_from_treeish('HEAD')
+        except:
+            repo_pkg = None
+
+        try:
+            self.package = args.package
+            if repo_pkg is not None and repo_pkg != self.package:
+                logging.warning('Specified sourcepackage (%s) does not '
+                                'match debian/changelog (%s).',
+                                self.package, repo_pkg)
+        except AttributeError:
+            if repo_pkg:
+                self.package = repo_pkg
+            else:
+                logging.error('Unable to determine source package name. '
+                              'Does debian/changelog exist in the '
+                              'current branch?')
 
         if args.subsubcommand == 'add':
             self.do_add()

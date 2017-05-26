@@ -68,6 +68,13 @@ class GitUbuntuImportLocal(GitUbuntuImport):
         self.namespace = args.namespace
         self.dsc_path = args.dsc
 
+        self.local_repo = GitUbuntuRepository(directory)
+        self.local_repo.ensure_importer_branches_exist(self.namespace)
+        if len(self.local_repo.status()) != 0:
+            logging.error('Working tree must be clean to continue.')
+            run(['git', 'status'], stdout=None)
+            sys.exit(1)
+
         if os.path.exists(self.dsc_path):
             self.dsc_path = os.path.abspath(self.dsc_path)
         else:
@@ -95,14 +102,6 @@ class GitUbuntuImportLocal(GitUbuntuImport):
             sys.exit(1)
 
         self.pkgname = self.dsc['Source']
-
-        self.local_repo = GitUbuntuRepository(directory, self.pkgname)
-        self.local_repo.ensure_importer_branches_exist(self.namespace)
-        if len(self.local_repo.status()) != 0:
-            logging.error('Working tree must be clean to continue.')
-            run(['git', 'status'], stdout=None)
-            sys.exit(1)
-
 
         oldcwd = os.getcwd()
         os.chdir(self.local_repo.local_dir)

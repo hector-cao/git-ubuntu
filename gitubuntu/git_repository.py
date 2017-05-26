@@ -50,6 +50,7 @@ class ChangelogField(Enum):
     date = 4
     all_versions = 5
     distribution = 6
+    srcpkg = 7
 
 def git_dep14_tag(version):
     """Munge a version string according to taken from
@@ -94,8 +95,7 @@ class GitUbuntuRepository:
     by the importer).
     """
 
-    def __init__(self, local_dir, package=None, lp_user=None,
-                 fetch_proto=None):
+    def __init__(self, local_dir, lp_user=None, fetch_proto=None):
         if local_dir is None:
             self._local_dir = tempfile.mkdtemp()
         else:
@@ -131,21 +131,6 @@ class GitUbuntuRepository:
             except CalledProcessError:
                 logging.error("Unable to determine Launchpad user")
                 sys.exit(1)
-
-        if package:
-            self._srcpkg = package
-            cp = self.git_run(['config', 'gitubuntu.default_srcpkg',
-                              self._srcpkg])
-        else:
-            try:
-                cp = self.git_run(['config', 'gitubuntu.default_srcpkg'],
-                                  quiet=True)
-                self._srcpkg = decode_binary(cp.stdout).strip()
-            except CalledProcessError:
-                logging.error("Unable to determine source package")
-                sys.exit(1)
-
-        self.git_run(['config', 'push.default', 'nothing'])
 
         self._fetch_proto = fetch_proto
 
@@ -251,22 +236,22 @@ class GitUbuntuRepository:
                          ]
                         )
 
-    def add_remote(self, repo_owner, remote_name):
+    def add_remote(self, pkgname, repo_owner, remote_name):
         if not self._fetch_proto:
             raise Exception('Cannot fetch using an object without a protocol')
         remote_url = ('git.launchpad.net/~%s/ubuntu/+source/%s' %
-                      (repo_owner, self._srcpkg))
+                      (repo_owner, pkgname))
 
         self._add_remote(remote_name, remote_url)
 
-    def add_base_remotes(self, repo_owner='usd-import-team'):
-        self.add_remote(repo_owner, 'pkg')
+    def add_base_remotes(self, pkgname, repo_owner='usd-import-team'):
+        self.add_remote(pkgname, repo_owner, 'pkg')
 
-    def add_lpuser_remote(self):
+    def add_lpuser_remote(self, pkgname):
         if not self._fetch_proto:
             raise Exception('Cannot add a fetch using an object without a protocol')
         remote_url = ('git.launchpad.net/~%s/ubuntu/+source/%s' %
-                      (self.lp_user, self._srcpkg))
+                      (self.lp_user, pkgname))
 
         self._add_remote(remote_name=self.lp_user, remote_url=remote_url)
         # XXX: want a remote alias of 'lpme' -> self.lp_user
@@ -412,10 +397,6 @@ class GitUbuntuRepository:
     def lp_user(self):
         return self._lp_user
 
-    @property
-    def srcpkg(self):
-        return self._srcpkg
-
     def status(self):
         return self._local_repo.status()
 
@@ -523,6 +504,9 @@ class GitUbuntuRepository:
         elif field is ChangelogField.distribution:
             parse_params = '-SDistribution'
             shell_cmd = 'grep -m1 \'^\S\' | sed \'s/.*\ .*\ \(.*\);.*/\\1/\''
+        elif field is ChangelogField.srcpkg:
+            parse_params = '-SSource'
+            shell_cmd = 'grep -m1 \'^\S\' | sed \'s/\(.*\)\ .*\ .*;.*/\\1/\''
         else:
             raise Exception('Unknown changelog field %s' % field)
 
@@ -589,6 +573,21 @@ class GitUbuntuRepository:
                 sys.exit(1)
 
         return distribution
+
+    def get_changelog_srcpkg_from_treeish(self, treeish):
+        """Extract srcpkg from debian/changelog in a given treeish
+        """
+        srcpkg = None
+        if treeish is not None:
+            try:
+                srcpkg = self.parse_changelog_field_in_treeish(
+                         treeish, ChangelogField.srcpkg
+                                                                    )
+            except:
+                logging.exception('Cannot get changelog source package name')
+                sys.exit(1)
+
+        return srcpkg
 
     def get_heads_and_versions(self, head_prefix, namespace):
         """Extract the last version in debian/changelog of all

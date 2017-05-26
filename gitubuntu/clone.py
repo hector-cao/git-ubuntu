@@ -76,7 +76,6 @@ Example:
 
         local_repo = GitUbuntuRepository(
             local_dir=directory,
-            package=args.package,
             lp_user=lp_user,
             fetch_proto=args.proto,
         )
@@ -86,11 +85,11 @@ Example:
             os.path.join(directory, '.git', 'hooks')
         )
 
-        local_repo.add_base_remotes()
+        local_repo.add_base_remotes(args.package)
         local_repo.fetch_base_remotes(must_exist=True)
 
         try:
-            local_repo.add_lpuser_remote()
+            local_repo.add_lpuser_remote(pkgname=args.package)
             local_repo.fetch_lpuser_remote(must_exist=False)
 
             logging.debug("added remote '%s' -> %s", local_repo.lp_user,

@@ -1128,12 +1128,11 @@ class GitUbuntuImport:
 
         logging.info('Ubuntu Server Team importer v%s' % VERSION)
 
-        self.local_repo = GitUbuntuRepository(directory, self.pkgname,
-            user, args.proto)
+        self.local_repo = GitUbuntuRepository(directory, user, args.proto)
 
         atexit.register(self.cleanup, no_clean, self.local_repo.local_dir)
 
-        self.local_repo.add_base_remotes(repo_owner=owner)
+        self.local_repo.add_base_remotes(self.pkgname, repo_owner=owner)
         if not args.no_fetch:
             self.local_repo.fetch_base_remotes(must_exist=False)
 
