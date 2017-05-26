@@ -205,6 +205,9 @@ class GitUbuntuQueue:
 
     def main(self, args):
         repo = GitUbuntuRepository(args.directory)
+
+        repo.fetch_base_remotes()
+
         lp = gitubuntu.source_information.launchpad_login()
         srcpkg_name = repo.get_changelog_srcpkg_from_treeish('HEAD')
 
