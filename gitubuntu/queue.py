@@ -147,17 +147,29 @@ class GitUbuntuQueue:
 
         return commit_hash
 
-    def sync(self, repo, lp, srcpkg_name, retries, retry_backoffs):
-        ubuntu_source_information = GitUbuntuSourceInformation(
-            dist_name='ubuntu',
-            pkgname=srcpkg_name,
-            pull_overrides_filename=None,
-            retries=retries,
-            retry_backoffs=retry_backoffs,
-        )
+    def sync(self, repo, lp, retries, retry_backoffs):
+        srcpkg_name = None
         for series in ubuntu_source_information.stable_series_list:
             devel_head_ref = repo.lookup_reference('refs/remotes/pkg/ubuntu/%s-devel' % series)
             devel_head = devel_head_ref.target if devel_head_ref else None
+            devel_srcpkg_name = repo.get_changelog_srcpkg_from_treeish(
+                'pkg/ubuntu/%s-devel' % series
+            )
+            if srcpkg_name is None:
+                srcpkg_name = devel_srcpkg_name
+                ubuntu_source_information = GitUbuntuSourceInformation(
+                    dist_name='ubuntu',
+                    pkgname=srcpkg_name,
+                    pull_overrides_filename=None,
+                    retries=retries,
+                    retry_backoffs=retry_backoffs,
+                )
+            if srcpkg_name != devel_srcpkg_name:
+                logging.error('ubuntu/%s-devel debian/changelog source '
+                              'package (%s) does not match repository '
+                              'source package (%s).', devel_srcpkg_name,
+                              srcpkg_name)
+                sys.exit(1)
             lp_queue_items = self._fetch_lp_queue_items(lp, series, srcpkg_name)
             all_tag_names = self._fetch_queue_tag_names(repo, series)
             found_uris_in_repo = set()
@@ -209,9 +221,8 @@ class GitUbuntuQueue:
         repo.fetch_base_remotes()
 
         lp = gitubuntu.source_information.launchpad_login()
-        srcpkg_name = repo.get_changelog_srcpkg_from_treeish('HEAD')
 
         if args.subsubcommand == 'sync':
-            self.sync(repo, lp, srcpkg_name, args.retries, args.retry_backoffs)
+            self.sync(repo, lp, args.retries, args.retry_backoffs)
         # elif args.subsubcommand == 'approve':
         # elif args.subsubcommand == 'reject':
