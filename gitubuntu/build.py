@@ -130,7 +130,7 @@ class GitUbuntuBuild:
             logging.debug('Found a DSC file at %s' % cached_dsc_path)
             # used later for symlinking as well
             cache_is_valid = True
-            dsc = UbuntuDsc(cached_dsc_path)
+            dsc = GitUbuntuDsc(cached_dsc_path)
             if dsc.verify() is None:
                 cache_is_valid = False
                 logging.warn('Cache dir found, but verification '
