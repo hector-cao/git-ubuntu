@@ -86,7 +86,7 @@ class GitUbuntuRemote:
 
         self.local_repo = GitUbuntuRepository(
             local_dir=directory,
-            lp_user=lp_user,
+            lp_user=self.lp_user,
             fetch_proto=args.proto
         )
 
