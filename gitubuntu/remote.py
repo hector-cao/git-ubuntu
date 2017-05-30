@@ -64,7 +64,7 @@ class GitUbuntuRemote:
                 remote_name=self.remote_name
             )
 
-        if not args.no_fetch:
+        if not self.no_fetch:
             self.local_repo.fetch_remote(self.remote_name, must_exist=False)
 
         logging.debug("added remote '%s' -> %s", self.remote_name,
@@ -82,6 +82,7 @@ class GitUbuntuRemote:
             self.remote_name = args.remote_name
         else:
             self.remote_name = self.user
+        self.no_fetch = args.no_fetch
 
         self.local_repo = GitUbuntuRepository(
             local_dir=directory,
