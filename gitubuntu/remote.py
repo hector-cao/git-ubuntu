@@ -73,18 +73,15 @@ class GitUbuntuRemote:
     def main(self, args):
         self.user = args.user
         self.url = args.url
-        try:
-            self.lp_user = args.lp_user
-        except AttributeError:
-            self.lp_user = None
-        try:
+        self.lp_user = args.lp_user
+        if args.directory is not None:
             directory = os.path.abspath(args.directory)
-        except AttributeError:
+        else:
             directory = os.getcwd()
-        try:
+        if args.remote_name is not None:
             self.remote_name = args.remote_name
-        except AttributeError:
-            self.remote_name = user
+        else:
+            self.remote_name = self.user
 
         self.local_repo = GitUbuntuRepository(
             local_dir=directory,
@@ -97,13 +94,13 @@ class GitUbuntuRemote:
         except:
             repo_pkg = None
 
-        try:
+        if args.package is not None:
             self.package = args.package
             if repo_pkg is not None and repo_pkg != self.package:
                 logging.warning('Specified sourcepackage (%s) does not '
                                 'match debian/changelog (%s).',
                                 self.package, repo_pkg)
-        except AttributeError:
+        else:
             if repo_pkg:
                 self.package = repo_pkg
             else:
