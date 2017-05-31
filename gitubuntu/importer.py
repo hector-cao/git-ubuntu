@@ -362,6 +362,10 @@ class GitUbuntuImport:
                                      )
                     sys.exit(1)
 
+        if orig_tarball is None:
+            raise GitUbuntuImportOrigException('No orig tarball in '
+                'DSC for version %s.' % version)
+
         # update the branch name so that gbp is happy
         self.local_repo.git_run(['branch', '-M',
                       '%s/importer/%s/pristine-tar' % (self.namespace, dist),
