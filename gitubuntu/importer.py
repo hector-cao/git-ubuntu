@@ -1070,7 +1070,7 @@ class GitUbuntuImport:
         only_debian = False
         srcpkg_information = None
         if patches_applied:
-            namespace = 'applied/%s' % self.namespace
+            namespace = '%s/applied' % self.namespace
             import_type = 'patches-applied'
             import_func =  self.import_applied_spi
         else:
