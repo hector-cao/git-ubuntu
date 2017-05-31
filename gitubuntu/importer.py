@@ -355,12 +355,10 @@ class GitUbuntuImport:
                 if not orig_tarball:
                     orig_tarball = entry['name']
                 else:
-                    logging.exception('Multiple orig tarballs in DSC '
-                                      'for version %s, currently '
-                                      'unsupported',
-                                      version
-                                     )
-                    sys.exit(1)
+                    raise GitUbuntuImportOrigException(
+                        'Multiple orig tarballs in DSC '
+                        'for version %s, currently '
+                        'unsupported' % version)
 
         if orig_tarball is None:
             raise GitUbuntuImportOrigException('No orig tarball in '
