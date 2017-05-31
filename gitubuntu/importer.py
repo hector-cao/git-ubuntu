@@ -351,16 +351,19 @@ class GitUbuntuImport:
 
         # adapted from ubuntutools.SourcePackage.verify_orig
         orig_tarball = None
-        orig_re = re.compile(r'.*\.orig(-[^.]+)?\.tar\.[^.]+$')
+        components = []
+        orig_re = re.compile(r'.*\.orig(-(?P<component>[^.]+))?\.tar\.[^.]+$')
         for entry in dsc['Files']:
-            if orig_re.match(entry['name']):
-                if not orig_tarball:
-                    orig_tarball = entry['name']
+            m = orig_re.match(entry['name'])
+            if m is not None:
+                if m.group('component') is not None:
+                    components.append(m.group('component'))
                 else:
-                    raise GitUbuntuImportOrigException(
-                        'Multiple orig tarballs in DSC '
-                        'for version %s, currently '
-                        'unsupported' % version)
+                    if orig_tarball is None:
+                        orig_tarball = entry['name']
+                    else:
+                        raise GitUbuntuImportOrigException('Multiple base '
+                            'orig tarballs in DSC for version %s.' % version)
 
         if orig_tarball is None:
             # native packages only have a .tar.*
@@ -399,18 +402,16 @@ class GitUbuntuImport:
             ext = os.path.splitext(dsc.orig_tarball_path)[1]
 
             # make this non-fatal if upstream already exist as tagged?
-            run(['gbp', 'import-orig',
-                 '--no-merge',
+            cmd = ['gbp', 'import-orig', '--no-merge',
                  '--upstream-branch', 'do-not-push',
-                 '--pristine-tar',
-                 '--no-interactive',
+                 '--pristine-tar', '--no-interactive',
                  '--no-symlink-orig',
                  '--upstream-tag=%s/upstream/%s/%%(version)s%s' %
-                     (self.namespace, dist, ext),
-                 dsc.orig_tarball_path
-                ],
-                env=self.local_repo.env
-               )
+                     (self.namespace, dist, ext)]
+            if len(components) > 0:
+                cmd.extend(map(lambda x: '--component=%s' % x, components))
+            cmd.extend([dsc.orig_tarball_path,])
+            run(cmd, env=self.local_repo.env)
         except CalledProcessError:
             raise GitUbuntuImportOrigException('Unable to import tarball: '
                 '%s' % dsc.orig_tarball_path)

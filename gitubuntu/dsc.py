@@ -9,7 +9,7 @@ except ImportError:
     logging.error('Is %s installed?', pkg)
     sys.exit(1)
 
-orig_re = re.compile(r'.*\.orig(-[^.]+)?\.tar\.[^.]+$')
+orig_re = re.compile(r'.*\.orig\.tar\.[^.]+$')
 
 class GitUbuntuDsc(Dsc):
     def __init__(self, dsc_path):
