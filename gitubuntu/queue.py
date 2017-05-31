@@ -9,7 +9,6 @@ import urllib
 import pygit2
 
 from gitubuntu.git_repository import GitUbuntuRepository
-from gitubuntu.source_information import GitUbuntuSourceInformation
 import gitubuntu.importer
 import gitubuntu.source_information
 
@@ -149,7 +148,13 @@ class GitUbuntuQueue:
 
     def sync(self, repo, lp, retries, retry_backoffs):
         srcpkg_name = None
-        for series in ubuntu_source_information.stable_series_list:
+        series_list = [
+            series.name
+            for series
+            in lp.distributions('ubuntu').series
+            if series.active
+        ]
+        for series in series_list:
             devel_head_ref = repo.lookup_reference('refs/remotes/pkg/ubuntu/%s-devel' % series)
             devel_head = devel_head_ref.target if devel_head_ref else None
             devel_srcpkg_name = repo.get_changelog_srcpkg_from_treeish(
@@ -157,13 +162,6 @@ class GitUbuntuQueue:
             )
             if srcpkg_name is None:
                 srcpkg_name = devel_srcpkg_name
-                ubuntu_source_information = GitUbuntuSourceInformation(
-                    dist_name='ubuntu',
-                    pkgname=srcpkg_name,
-                    pull_overrides_filename=None,
-                    retries=retries,
-                    retry_backoffs=retry_backoffs,
-                )
             if srcpkg_name != devel_srcpkg_name:
                 logging.error('ubuntu/%s-devel debian/changelog source '
                               'package (%s) does not match repository '
