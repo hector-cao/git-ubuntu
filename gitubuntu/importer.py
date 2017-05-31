@@ -1100,14 +1100,15 @@ class GitUbuntuImport:
                 if distname == 'ubuntu':
                     only_debian = True
             except:
-                logging.error("Unable to import %s to %s", import_type,
-                              distname)
-                if srcpkg_information is not None:
-                    logging.error("%s failed at version %s", import_type,
-                                  str(srcpkg_information.version))
+                if srcpkg_information is None:
+                    msg = 'Unable to import %s to %s' % (import_type, distname)
+                else:
+                    msg = 'Unable to import %s %s to %s' % (import_type,
+                         str(srcpkg_information.version), distname)
                 if not patches_applied:
-                    sys.exit(1)
-                break
+                    raise GitUbuntuImportException(msg)
+                else:
+                    logging.error(msg)
 
         return (only_debian, history_found)
 
