@@ -1109,6 +1109,8 @@ class GitUbuntuImport:
                     raise GitUbuntuImportException(msg)
                 else:
                     logging.error(msg)
+            else:
+                history_found = True
 
         return (only_debian, history_found)
 
