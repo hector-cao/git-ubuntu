@@ -380,9 +380,8 @@ class GitUbuntuImport:
                 self.orig_imported(orig_tarball)):
                 return
             if not os.path.exists(dsc.orig_tarball_path):
-                logging.exception('Unable to find tarball: %s',
-                                  dsc.orig_tarball_path)
-                sys.exit(1)
+                raise GitUbuntuImportOrigException('Unable to find tarball: '
+                    '%s' % dsc.orig_tarball_path)
 
             # going to be deleted
             self.local_repo.git_run(['checkout', 'do-not-push'])
@@ -757,7 +756,7 @@ class GitUbuntuImport:
             self.import_orig(GitUbuntuDsc(spi.dsc_pathname),
                              str(spi.version),
                              spi.distribution.name.lower())
-        except:
+        except GitUbuntuImportOrigException:
             logging.error('Unable to import orig tarball for %s' %
                           spi.version
                          )
