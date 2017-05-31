@@ -405,9 +405,6 @@ class GitUbuntuRepository:
     def merge_base(self, *args):
         return self._local_repo.merge_base(*args)
 
-    def diff(self, *args):
-        return self._local_repo.diff(*args)
-
     def lookup_branch(self, *args):
         return self._local_repo.lookup_branch(*args)
 
@@ -615,11 +612,9 @@ class GitUbuntuRepository:
     def treeishs_identical(self, treeish1, treeish2):
         if treeish1 is None or treeish2 is None:
             return False
-        return len(self._local_repo.diff(
-                       self._local_repo.get(treeish1),
-                       self._local_repo.get(treeish2)
-                                        )
-                  ) == 0
+        _treeish1 = self._local_repo.get(treeish1).peel(pygit2.Tree).id
+        _treeish2 = self._local_repo.get(treeish2).peel(pygit2.Tree).id
+        return _treeish1 == _treeish2
 
     def get_head_by_name(self, name):
         try:
