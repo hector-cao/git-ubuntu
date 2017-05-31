@@ -218,7 +218,7 @@ class GitUbuntuQueue:
     def main(self, args):
         repo = GitUbuntuRepository(args.directory)
 
-        repo.fetch_base_remotes()
+        repo.fetch_base_remotes(must_exist=True)
 
         lp = gitubuntu.source_information.launchpad_login()
 
