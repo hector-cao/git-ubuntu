@@ -1156,7 +1156,7 @@ class GitUbuntuImport:
         self.local_repo.copy_base_references()
         if not args.no_fetch:
             self.local_repo.fetch_remote_refspecs('pkg',
-                refspecs=['refs/tags/*:refs/tags/importer/*'],
+                refspecs=['refs/tags/*:refs/tags/%s/*' % self.namespace],
                 must_exist=False)
 
         self.local_repo.ensure_importer_branches_exist(self.namespace)
@@ -1253,9 +1253,9 @@ class GitUbuntuImport:
             logging.info('Not pushing to remote as specified')
         else:
             self.local_repo.git_run(['push', 'pkg',
-                                     'refs/heads/importer/*:refs/heads/*'])
+                                     'refs/heads/%s/*:refs/heads/*' % self.namespace])
             self.local_repo.git_run(['push', 'pkg',
-                                     'refs/tags/importer/*:refs/tags/*'])
+                                     'refs/tags/%s/*:refs/tags/*' % self.namespace])
             lp = launchpad_login_auth()
             lp_git_repo = lp.git_repositories.getByPath(
                               path='~%s/ubuntu/+source/%s/+git/%s' %
