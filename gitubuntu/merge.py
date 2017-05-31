@@ -351,9 +351,10 @@ class GitUbuntuMerge:
                          )
             sys.exit(1)
 
-        if len(self.local_repo.status()) != 0:
-            logging.error('Working tree must be clean to continue.')
-            run(['git', 'status'], stdout=None)
+        cp = run(['git', 'status', '--porcelain'])
+        if len(cp.stdout) > 0:
+            logging.error('Working tree must be clean to continue:')
+            logging.error(decode_binary(cp.stdout))
             sys.exit(1)
  
         merge_base_id = self.local_repo.merge_base(self.onto_obj.id,
