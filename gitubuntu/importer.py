@@ -51,6 +51,14 @@ except ImportError:
     sys.exit(1)
 
 
+class GitUbuntuImportException(Exception):
+    pass
+
+
+class GitUbuntuImportOrigException(GitUbuntuImportException):
+    pass
+
+
 def dsc_to_tree_hash(repo, dsc_path):
     '''Convert a dsc file into a git tree in the given repo
 
