@@ -155,19 +155,23 @@ class GitUbuntuQueue:
             if series.active
         ]
         for series in series_list:
-            devel_head_ref = repo.lookup_reference('refs/remotes/pkg/ubuntu/%s-devel' % series)
-            devel_head = devel_head_ref.target if devel_head_ref else None
-            devel_srcpkg_name = repo.get_changelog_srcpkg_from_treeish(
-                'pkg/ubuntu/%s-devel' % series
-            )
-            if srcpkg_name is None:
-                srcpkg_name = devel_srcpkg_name
-            if srcpkg_name != devel_srcpkg_name:
-                logging.error('ubuntu/%s-devel debian/changelog source '
-                              'package (%s) does not match repository '
-                              'source package (%s).', devel_srcpkg_name,
-                              srcpkg_name)
-                sys.exit(1)
+            try:
+                devel_head_ref = repo.lookup_reference('refs/remotes/pkg/ubuntu/%s-devel' % series)
+            except KeyError:
+                devel_head = None
+            else:
+                devel_head = devel_head_ref.target
+                devel_srcpkg_name = repo.get_changelog_srcpkg_from_treeish(
+                    'pkg/ubuntu/%s-devel' % series
+                )
+                if srcpkg_name is None:
+                    srcpkg_name = devel_srcpkg_name
+                if srcpkg_name != devel_srcpkg_name:
+                    logging.error('ubuntu/%s-devel debian/changelog source '
+                                  'package (%s) does not match repository '
+                                  'source package (%s).', devel_srcpkg_name,
+                                  srcpkg_name)
+                    sys.exit(1)
             lp_queue_items = self._fetch_lp_queue_items(lp, series, srcpkg_name)
             all_tag_names = self._fetch_queue_tag_names(repo, series)
             found_uris_in_repo = set()

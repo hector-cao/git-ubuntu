@@ -623,6 +623,10 @@ class GitUbuntuRepository:
             return None
 
     def lookup_reference(self, reference):
+        """Return a pygit2.Reference object
+
+        Raises KeyError if the reference cannot be found.
+        """
         return self._local_repo.lookup_reference(reference)
 
     def get_tag_reference(self, tag):
