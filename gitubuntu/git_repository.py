@@ -264,9 +264,11 @@ class GitUbuntuRepository:
             logging.debug('Fetching remote %s' % remote_name)
             self.git_run(['fetch', remote_name], quiet=not must_exist)
         except CalledProcessError:
-            logging.debug('No objects found in remote %s', remote_name)
             if must_exist:
-                raise
+                logging.error('No objects found in remote %s', remote_name)
+                sys.exit(1)
+            else:
+                logging.debug('No objects found in remote %s', remote_name)
 
     def fetch_remote(self, remote_name, must_exist):
         self._fetch_remote(remote_name=remote_name,
