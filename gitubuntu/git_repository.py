@@ -298,10 +298,10 @@ class GitUbuntuRepository:
                            must_exist=must_exist)
 
 
-    def copy_base_references(self):
+    def copy_base_references(self, namespace):
         for ref in self.references:
             for (target_refs, source_refs) in [
-                ('refs/heads/importer/', 'refs/remotes/pkg/'),]:
+                ('refs/heads/%s/' % namespace, 'refs/remotes/pkg/'),]:
                 if ref.name.startswith(source_refs):
                     self._local_repo.create_reference(
                         '%s/%s' % (target_refs, ref.name[len(source_refs):]),

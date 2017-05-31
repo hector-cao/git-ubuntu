@@ -1151,7 +1151,7 @@ class GitUbuntuImport:
         self.local_repo.delete_branches_in_namespace(self.namespace)
         self.local_repo.delete_tags_in_namespace(self.namespace)
 
-        self.local_repo.copy_base_references()
+        self.local_repo.copy_base_references(self.namespace)
         if not args.no_fetch:
             self.local_repo.fetch_remote_refspecs('pkg',
                 refspecs=['refs/tags/*:refs/tags/%s/*' % self.namespace],
