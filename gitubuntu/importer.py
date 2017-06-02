@@ -361,6 +361,11 @@ class GitUbuntuImport:
                         'unsupported' % version)
 
         if orig_tarball is None:
+            # native packages only have a .tar.*
+            native_re = re.compile(r'.*\.tar\.[^.]+$')
+            for entry in dsc['Files']:
+                if native_re.match(entry['name']):
+                    return
             raise GitUbuntuImportOrigException('No orig tarball in '
                 'DSC for version %s.' % version)
 
