@@ -191,7 +191,7 @@ class GitUbuntuImportLocal(GitUbuntuImport):
         except:
             logging.error('Unable to import orig tarball for %s',
                           changelog_version)
-            raise
+            sys.exit(1)
 
         msg = (b'Import unapplied version %b\n\nImported using git-ubuntu-import.' %
                (changelog_version.encode())

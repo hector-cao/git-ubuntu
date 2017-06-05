@@ -409,6 +409,9 @@ class GitUbuntuImport:
                 ],
                 env=self.local_repo.env
                )
+        except CalledProcessError:
+            raise GitUbuntuImportOrigException('Unable to import tarball: '
+                '%s' % dsc.orig_tarball_path)
         finally:
             os.chdir(oldcwd)
 
@@ -763,6 +766,8 @@ class GitUbuntuImport:
             logging.error('Unable to import orig tarball for %s' %
                           spi.version
                          )
+            sys.exit(1)
+
         unapplied_import_tree_hash = self.import_patches_unapplied_tree(spi.dsc_pathname)
         logging.debug('Imported patches-unapplied version %s as tree %s',
                      spi.version, unapplied_import_tree_hash
