@@ -49,11 +49,10 @@ class GitUbuntuImportLocal(GitUbuntuImport):
                                  'Will create the local repository if needed.',
                             default=argparse.SUPPRESS
                            )
-        parser.add_argument('--patches-applied', action='store_true',
-                            help='Also import patches-applied history '
-                                 'the specified source package')
         parser.add_argument('dsc', type=str,
                             help='Path to or URL of DSC file')
+        parser.add_argument('--skip-applied', action='store_true',
+                            help=argparse.SUPPRESS)
         parser.add_argument('--skip-orig', action='store_true',
                             help=argparse.SUPPRESS)
         if not subparsers:
@@ -66,9 +65,9 @@ class GitUbuntuImportLocal(GitUbuntuImport):
             no_clean = True
         except AttributeError:
             directory = None
-        self.patches_applied = args.patches_applied
         self.namespace = args.namespace
         self.dsc_path = args.dsc
+        self.skip_applied = args.skip_applied
         self.skip_orig = args.skip_orig
 
         self.local_repo = GitUbuntuRepository(directory)
@@ -235,8 +234,7 @@ class GitUbuntuImportLocal(GitUbuntuImport):
                          ]
                         )
 
-        # only import patches-applied publishes if explicitly specified
-        if self.patches_applied:
+        if not args.skip_applied:
              # Assume no patches to apply
              applied_import_tree_hash = unapplied_import_tree_hash
              for (applied_import_tree_hash, patch_name, patch_desc) in self.import_patches_applied_tree(self.dsc_path):
