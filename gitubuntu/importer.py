@@ -142,6 +142,8 @@ class GitUbuntuImport:
                                  'history, implies --no-push.')
         parser.add_argument('--skip-applied', action='store_true',
                             help=argparse.SUPPRESS)
+        parser.add_argument('--skip-orig', action='store_true',
+                            help=argparse.SUPPRESS)
         if not subparsers:
             return parser.parse_args()
         return 'import - %s' % kwargs['description']
@@ -759,9 +761,10 @@ class GitUbuntuImport:
                         str(spi.version),
                         spi.distribution.name.lower())
         try:
-            self.import_orig(GitUbuntuDsc(spi.dsc_pathname),
-                             str(spi.version),
-                             spi.distribution.name.lower())
+            if not self.skip_orig:
+                self.import_orig(GitUbuntuDsc(spi.dsc_pathname),
+                                 str(spi.version),
+                                 spi.distribution.name.lower())
         except GitUbuntuImportOrigException:
             logging.error('Unable to import orig tarball for %s' %
                           spi.version
@@ -1135,13 +1138,16 @@ class GitUbuntuImport:
             user = args.lp_user
         except AttributeError:
             user = None
-        no_push = args.no_push or args.no_fetch or args.active_series_only  # --active-series-only/--no-fetch implies --no-push
+        # --active-series-only/--no-fetch/--skip-orig implies --no-push
+        no_push = (args.no_push or args.no_fetch or
+                   args.active_series_only or args.skip_orig)
         try:
             dl_cache = args.dl_cache
         except AttributeError:
             dl_cache = None
         self.fixup_devel = args.fixup_devel
         self.active_series_only = args.active_series_only
+        self.skip_orig = args.skip_orig
 
         if owner == 'usd-import-team':
             self.namespace = 'importer'

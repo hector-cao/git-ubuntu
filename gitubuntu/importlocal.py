@@ -54,6 +54,8 @@ class GitUbuntuImportLocal(GitUbuntuImport):
                                  'the specified source package')
         parser.add_argument('dsc', type=str,
                             help='Path to or URL of DSC file')
+        parser.add_argument('--skip-orig', action='store_true',
+                            help=argparse.SUPPRESS)
         if not subparsers:
             return parser.parse_args()
         return 'import-local - %s' % kwargs['description']
@@ -67,6 +69,7 @@ class GitUbuntuImportLocal(GitUbuntuImport):
         self.patches_applied = args.patches_applied
         self.namespace = args.namespace
         self.dsc_path = args.dsc
+        self.skip_orig = args.skip_orig
 
         self.local_repo = GitUbuntuRepository(directory)
         self.local_repo.ensure_importer_branches_exist(self.namespace)
@@ -187,7 +190,8 @@ class GitUbuntuImportLocal(GitUbuntuImport):
             dist = 'debian'
         self.import_dsc(self.dsc, changelog_version, dist)
         try:
-            self.import_orig(self.dsc, changelog_version, dist)
+            if not self.skip_orig:
+                self.import_orig(self.dsc, changelog_version, dist)
         except:
             logging.error('Unable to import orig tarball for %s',
                           changelog_version)
