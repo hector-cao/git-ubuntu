@@ -111,7 +111,7 @@ class GitUbuntuImportLocal(GitUbuntuImport):
 
         self.local_repo.clean_repository_state()
 
-        self.parse_parentfile(self.pkgname, args.parentfile)
+        self.parse_parentfile(args.parentfile)
 
         unapplied_import_tree_hash = self.import_patches_unapplied_tree(self.dsc_path)
 
