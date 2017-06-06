@@ -191,9 +191,9 @@ class GitUbuntuImportLocal(GitUbuntuImport):
         try:
             if not self.skip_orig:
                 self.import_orig(self.dsc, changelog_version, dist)
-        except:
-            logging.error('Unable to import orig tarball for %s',
-                          changelog_version)
+        except Exception as e:
+            logging.error('Unable to import orig tarball for %s: %s',
+                          changelog_version, e)
             sys.exit(1)
 
         msg = (b'Import unapplied version %b\n\nImported using git-ubuntu-import.' %
