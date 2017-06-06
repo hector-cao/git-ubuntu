@@ -115,6 +115,10 @@ def import_new_published_sources(launchpad, packages, imported_srcpkgs, failed_s
                     caught_up = True
                 continue
 
+            if spphr.source_package_name in failed_srcpkgs:
+                update_timestamp(dist_name, spphr)
+                continue
+
             # try up to 3 times before declaring failure, in case of
             # racing with the publisher/transient download failure
             success = False
