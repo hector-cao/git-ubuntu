@@ -12,6 +12,10 @@ apps:
       command: bin/snap-import-cron
    man:
       command: bin/snap-git-ubuntu-man
+   reconstruct-changelog:
+      command: bin/snap-git-reconstruct-changelog
+   merge-changelogs:
+      command: bin/snap-git-merge-changelogs
 
 parts:
    main:
