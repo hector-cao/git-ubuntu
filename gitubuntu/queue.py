@@ -43,11 +43,57 @@ class GitUbuntuQueue:
                             help='',
                             metavar='%s' % '|'.join(sorted(known_subcommands.keys())),
                            )
-        # as we add more known_subcommands, we should make this more
-        # flexible
-        for s in sorted(known_subcommands.keys()):
-            subsubparsers.add_parser(s,
-                                     help=known_subcommands[s])
+        subsubparsers.add_parser('clean', help=known_subcommands['clean'])
+        sync_parser = subsubparsers.add_parser('sync', help=known_subcommands['sync'])
+        sync_parser.add_argument(
+            '--source',
+            help="Override source package name on which to act",
+        )
+        sync_parser.add_argument(
+            '--series',
+            help="Override series' on which to act",
+            action='append',
+        )
+        sync_parser.add_argument(
+            '--parent',
+            help="Override commit parent for new imports",
+            default=True,
+        )
+        sync_parser.add_argument(
+            '--orphan',
+            help="Force orphan commit parent for new imports",
+            dest='parent',
+            action='store_const',
+            const=None,
+        )
+        sync_parser.add_argument(
+            '--no-trim',
+            help="Do not remove old tags",
+            dest='trim',
+            action='store_false',
+            default=True,
+        )
+        sync_parser.add_argument(
+            '--new',
+            help="Only consider the New queue",
+            dest='statuses',
+            action='store_const',
+            const='New',
+        )
+        sync_parser.add_argument(
+            '--unapproved',
+            help="Only consider the Unapproved queue",
+            dest='statuses',
+            action='store_const',
+            const='Unapproved',
+        )
+        sync_parser.add_argument(
+            '--no-fetch',
+            help="Do not fetch from the remote first",
+            dest='fetch',
+            action='store_false',
+            default=True,
+        )
         subsubparsers.required = True
         parser.add_argument('-d', '--directory', type=str,
                             help='Use git repository at specified location.',
@@ -59,12 +105,13 @@ class GitUbuntuQueue:
         return 'queue - %s' % kwargs['description']
 
     @staticmethod
-    def _fetch_lp_queue_items(lp, series, package):
+    def _fetch_lp_queue_items(lp, series, package, statuses):
         '''Fetch unapproved and new entries from Launchpad
 
         Returns a dictionary of Launchpad upload objects keyed by persistent
         unique ID.
         '''
+        statuses = statuses if statuses else ['Unapproved', 'New']
         s = lp.distributions['ubuntu'].getSeries(name_or_version=series)
         us = itertools.chain(*(
             s.getPackageUploads(
@@ -72,7 +119,7 @@ class GitUbuntuQueue:
                 status=status,
                 exact_match=True,
                 name=package,
-            ) for status in ['Unapproved', 'New']
+            ) for status in statuses
         ))
         lp_queue_items = {x.self_link: x for x in us}
         return lp_queue_items
@@ -152,61 +199,78 @@ class GitUbuntuQueue:
 
         return commit_hash
 
-    def sync(self, repo, lp, retries, retry_backoffs):
-        srcpkg_name = None
-        series_list = [
-            series.name
-            for series
-            in lp.distributions('ubuntu').series
-            if series.active
-        ]
+    def sync(self, repo, lp, retries, retry_backoffs, source, trim, series_list, parent, statuses):
+        if not series_list:
+            series_list = [
+                series.name
+                for series
+                in lp.distributions('ubuntu').series
+                if series.active
+            ]
+        else:
+            series_list = [s for l in [s.split(',') for s in series_list] for s in l]
         for series in series_list:
+            logging.debug('Considering %s', series)
             try:
                 devel_head_ref = repo.lookup_reference('refs/remotes/pkg/ubuntu/%s-devel' % series)
             except KeyError:
-                devel_head = None
+                if source:
+                    devel_srcpkg_name = source
+                else:
+                    logging.warn(
+                        'Series %s has no devel head pointer and no source name specified; skipping', series
+                    )
+                    continue
+                if parent is True:
+                    logging.warn(
+                        "Series %s has no devel head pointer and no parent specified; skipping", series
+                    )
+                    continue
             else:
-                devel_head = devel_head_ref.target
-                devel_srcpkg_name = repo.get_changelog_srcpkg_from_treeish(
-                    'pkg/ubuntu/%s-devel' % series
-                )
-                if srcpkg_name is None:
-                    srcpkg_name = devel_srcpkg_name
-                if srcpkg_name != devel_srcpkg_name:
-                    logging.error('ubuntu/%s-devel debian/changelog source '
-                                  'package (%s) does not match repository '
-                                  'source package (%s).', devel_srcpkg_name,
-                                  srcpkg_name)
-                    sys.exit(1)
-            lp_queue_items = self._fetch_lp_queue_items(lp, series, srcpkg_name)
+                if parent is True:
+                    parent = devel_head_ref.target
+                if source:
+                    devel_srcpkg_name = source
+                else:
+                    devel_srcpkg_name = repo.get_changelog_srcpkg_from_treeish(
+                        'pkg/ubuntu/%s-devel' % series
+                    )
+            assert parent is not True
+            lp_queue_items = self._fetch_lp_queue_items(
+                lp, series, devel_srcpkg_name, statuses
+            )
             all_tag_names = self._fetch_queue_tag_names(repo, series)
             found_uris_in_repo = set()
             for tag_name in all_tag_names:
                 logging.debug('Considering %s', tag_name)
+                if not trim:
+                    continue
                 tag_ref = repo.lookup_reference(tag_name)
                 try:
                     tag = tag_ref.peel(pygit2.Tag)
                 except ValueError:
-                    logging.info('%s is invalid; deleting' % tag_name)
-                    tag_ref.delete()
+                    if trim:
+                        logging.info('%s is invalid; deleting' % tag_name)
+                        tag_ref.delete()
+                    else:
+                        logging.info('%s is invalid; not deleting as requested' % tag_name)
                     continue
                 tag_uri = self._get_queue_tag_uri(tag)
+                found_uris_in_repo.add(tag_uri)
                 if tag_uri not in lp_queue_items:
                     logging.info('%s is no longer in the queue; deleting' % tag_name)
                     tag_ref.delete()
+                    found_uris_in_repo.remove(tag_url)
                     continue
-                if lp_queue_items[tag_uri].status == 'Unapproved' and tag.peel(pygit2.Commit).parent_ids != [devel_head]:
+                if lp_queue_items[tag_uri].status == 'Unapproved' and tag.peel(pygit2.Commit).parent_ids != [parent]:
                     logging.info('%s is no longer based correctly; deleting' % tag_name)
                     tag_ref.delete()
+                    found_uris_in_repo.remove(tag_url)
                     continue
-                found_uris_in_repo.add(tag_uri)
             for uri, upload in lp_queue_items.items():
                 if upload.status == 'Unapproved':
-                    assert devel_head
-                    parent_commit = devel_head
                     tag_type = 'unapproved'
                 elif upload.status == 'New':
-                    parent_commit = None
                     tag_type = 'new'
                 else:
                     raise RuntimeError('Unknown status for %s: %s' % (uri, upload.status))
@@ -214,7 +278,7 @@ class GitUbuntuQueue:
                     logging.debug('Skipping %s: already imported', uri)
                     continue  # already imported
                 logging.debug('Importing %s', uri)
-                commit_hash = self._commit_upload(repo, upload, parent_commit)
+                commit_hash = self._commit_upload(repo, upload, parent)
                 unique_id = repo.get_short_hash(commit_hash)
                 repo.annotated_tag(
                     'queue/%s/%s/%s' % (series, tag_type, unique_id),
@@ -234,8 +298,19 @@ class GitUbuntuQueue:
         lp = gitubuntu.source_information.launchpad_login()
 
         if args.subsubcommand == 'sync':
-            repo.fetch_base_remotes(must_exist=True)
-            self.sync(repo, lp, args.retries, args.retry_backoffs)
+            if args.fetch:
+                repo.fetch_base_remotes(must_exist=True)
+            self.sync(
+                repo,
+                lp,
+                args.retries,
+                args.retry_backoffs,
+                args.source,
+                args.trim,
+                args.series,
+                args.parent,
+                args.statuses,
+            )
         # elif args.subsubcommand == 'approve':
         # elif args.subsubcommand == 'reject':
         elif args.subsubcommand == 'clean':
