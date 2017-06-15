@@ -24,10 +24,12 @@ class GitUbuntuQueue:
                       formatter_class=argparse.RawTextHelpFormatter,
                      )
         # The help for now will look weird with only one subcommand
-        known_subcommands = {'sync': 'Import unapproved and new uploads',
-                             #'approve': 'Approve entries in the queue',
-                             #'reject': 'Reject entries in the queue'
-                            }
+        known_subcommands = {
+            'sync': 'Import unapproved and new uploads',
+            'clean': 'Delete all local queue tags',
+             #'approve': 'Approve entries in the queue',
+             #'reject': 'Reject entries in the queue',
+        }
 
         if base_subparsers:
             kwargs['parents'] = base_subparsers
@@ -76,9 +78,13 @@ class GitUbuntuQueue:
         return lp_queue_items
 
     @staticmethod
-    def _fetch_queue_tag_names(repo, series):
-        return [r.name for r in
-                repo.references_with_prefix('refs/tags/queue/%s/' % series)]
+    def _fetch_queue_tag_names(repo, series=None):
+        if series:
+            return [r.name for r in
+                    repo.references_with_prefix('refs/tags/queue/%s/' % series)]
+        else:
+            return [r.name for r in
+                    repo.references_with_prefix('refs/tags/queue/')]
 
     @classmethod
     def _get_queue_tag_uri(self, tag):
@@ -217,14 +223,20 @@ class GitUbuntuQueue:
                     msg=('Launchpad-URI: %s' % uri),
                 )
 
+    def clean(self, repo):
+        for tag_name in self._fetch_queue_tag_names(repo):
+            tag_ref = repo.lookup_reference(tag_name)
+            tag_ref.delete()
+
     def main(self, args):
         repo = GitUbuntuRepository(args.directory)
-
-        repo.fetch_base_remotes(must_exist=True)
 
         lp = gitubuntu.source_information.launchpad_login()
 
         if args.subsubcommand == 'sync':
+            repo.fetch_base_remotes(must_exist=True)
             self.sync(repo, lp, args.retries, args.retry_backoffs)
         # elif args.subsubcommand == 'approve':
         # elif args.subsubcommand == 'reject':
+        elif args.subsubcommand == 'clean':
+            self.clean(repo)
