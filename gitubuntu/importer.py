@@ -732,7 +732,9 @@ class GitUbuntuImport:
             else:
                 logging.debug("Setting %s/ubuntu/devel branch to '%s' (%s)",
                               namespace, devel_name, devel_hash)
-                self.local_repo.merge_commit_to_devel_head("%s/ubuntu/devel" % namespace, devel_hash)
+                self.local_repo.merge_commit_to_devel_head(
+                    namespace, "%s/ubuntu/devel" % namespace, devel_hash
+                )
 
     def update_devel_branches(self, spi=None):
         self._update_devel_branches(self.namespace, spi)
