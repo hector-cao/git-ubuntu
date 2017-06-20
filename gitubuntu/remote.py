@@ -5,7 +5,7 @@ import pygit2
 import re
 from subprocess import CalledProcessError
 import sys
-from gitubuntu.git_repository import GitUbuntuRepository
+from gitubuntu.git_repository import GitUbuntuRepository, GitUbuntuChangelogError
 from gitubuntu.run import decode_binary, run
 
 
@@ -92,7 +92,7 @@ class GitUbuntuRemote:
 
         try:
             repo_pkg = self.local_repo.get_changelog_srcpkg_from_treeish('HEAD')
-        except:
+        except GitUbuntuChangelogError:
             repo_pkg = None
 
         if args.package is not None:

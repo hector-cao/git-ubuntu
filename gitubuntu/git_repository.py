@@ -39,6 +39,10 @@ def memoize(obj):
     return memoizer
 
 
+class GitUbuntuChangelogError(Exception):
+    pass
+
+
 @unique
 class ChangelogField(Enum):
     """Trivial enum for specifying fields to extract from
@@ -457,7 +461,7 @@ class GitUbuntuRepository:
             cp = run(cat_changelog_cmd, shell=True, env=self._env,
                      stdout=outfile)
         except CalledProcessError:
-            raise Exception('Unable to extract file')
+            raise GitUbuntuChangelogError('Unable to extract file')
 
         outfile.flush()
         return outfile
@@ -507,7 +511,7 @@ class GitUbuntuRepository:
             parse_params = '-SSource'
             shell_cmd = 'grep -m1 \'^\S\' | sed \'s/\(.*\)\ .*\ .*;.*/\\1/\''
         else:
-            raise Exception('Unknown changelog field %s' % field)
+            raise GitUbuntuChangelogError('Unknown changelog field %s' % field)
 
         # We cannot use "git show" since it does not follow symlinks (LP:
         # #1661092). Instead, use "git cat-file --batch --follow-symlinks" and
@@ -532,7 +536,7 @@ class GitUbuntuRepository:
                     '%s | %s' % (cat_changelog_cmd, shell_cmd),
                     shell=True, env=self._env, quiet=True)
             except CalledProcessError:
-                raise Exception('Unable to parse changelog')
+                raise GitUbuntuChangelogError('Unable to parse changelog')
 
         return decode_binary(cp.stdout).strip()
 
@@ -552,8 +556,7 @@ class GitUbuntuRepository:
                                                                     )
 
             except:
-                logging.exception('Cannot get changelog versions')
-                sys.exit(1)
+                raise GitUbuntuChangelogError('Cannot get changelog versions')
 
         return (current_version, last_version)
 
@@ -568,8 +571,9 @@ class GitUbuntuRepository:
                          treeish, ChangelogField.distribution
                                                                     )
             except:
-                logging.exception('Cannot get changelog distribution')
-                sys.exit(1)
+                raise GitUbuntuChangelogError(
+                    'Cannot get changelog distribution'
+                )
 
         return distribution
 
@@ -583,8 +587,9 @@ class GitUbuntuRepository:
                          treeish, ChangelogField.srcpkg
                                                                     )
             except:
-                logging.exception('Cannot get changelog source package name')
-                sys.exit(1)
+                raise GitUbuntuChangelogError(
+                    'Cannot get changelog source package name'
+                )
 
         return srcpkg
 
