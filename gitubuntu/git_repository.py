@@ -450,11 +450,13 @@ class GitUbuntuRepository:
         else:
             outfile = open(outfile, mode='w+')
 
+        changelog_file = '%s:debian/changelog' % treeish
+
         cat_changelog_cmd = (
-            "echo %s:debian/changelog | "
+            "echo %s | "
             "git cat-file --batch --follow-symlinks | "
             "sed -n '1{/^[^ ]* blob/!{p;q1}};2,$p'"
-            % treeish
+            % changelog_file
         )
 
         try:
@@ -462,6 +464,10 @@ class GitUbuntuRepository:
                      stdout=outfile)
         except CalledProcessError:
             raise GitUbuntuChangelogError('Unable to extract file')
+
+        if '%s missing' % changelog_file in open(outfile).read():
+            raise GitUbuntuChangelogError('debian/changelog not found in '
+                                          '%s' % treeish)
 
         outfile.flush()
         return outfile
@@ -518,11 +524,12 @@ class GitUbuntuRepository:
         # parse the batch output (first line) to ensure that we get a blob
         # rather than a symlink following failure. If we don't get a blob, then
         # print what we got and exit 1.
+        changelog_file = '%s:debian/changelog' % treeish
         cat_changelog_cmd = (
-            "echo %s:debian/changelog | "
+            "echo %s | "
             "git cat-file --batch --follow-symlinks | "
             "sed -n '1{/^[^ ]* blob/!{p;q1}};2,$p'"
-            % treeish
+            % changelog_file
         )
 
         try:
@@ -538,7 +545,13 @@ class GitUbuntuRepository:
             except CalledProcessError:
                 raise GitUbuntuChangelogError('Unable to parse changelog')
 
-        return decode_binary(cp.stdout).strip()
+        out = decode_binary(cp.stdout).strip()
+
+        if '%s missing' % changelog_file in out:
+            raise GitUbuntuChangelogError('debian/changelog not found in '
+                                          '%s' % treeish)
+
+        return out
 
     def get_changelog_versions_from_treeish(self, treeish):
         """Extract current and prior versions from debian/changelog in a
