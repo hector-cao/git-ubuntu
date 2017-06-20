@@ -165,6 +165,14 @@ class GitUbuntuBuild:
                                       'publish %s matches %s' %
                                       (spi.version, last_upstream_version)
                                      )
+                        if spi.upstream_version < last_upstream_version:
+                            logging.info('New upstream version detected '
+                                '(%s) which is after the last published '
+                                'upstream version (%s). Falling through '
+                                'to just calling dpkg-buildpackage.',
+                                last_upstream_version, spi.upstream_version)
+                            upstream_version_found = True
+                            break
                         if spi.upstream_version == last_upstream_version:
                             logging.debug('Upstream version of publish %s '
                                           'matches' % spi.version
@@ -201,18 +209,18 @@ class GitUbuntuBuild:
                                            "version to %s" % changelog.full_version)
 
         # symlink orig tarballs
-        for entry in dsc['Files']:
-            if orig_re.match(entry['name']):
-                logging.debug('Symlinking %s' % entry['name'])
-                try:
-                    os.unlink(os.path.join('..', entry['name']))
-                except FileNotFoundError:
-                    pass
-                os.symlink(os.path.join(srcpkg_cache_dir,
-                                        entry['name']
-                                       ),
-                           os.path.join('..', entry['name'])
-                          )
+        try:
+            for entry in dsc['Files']:
+                if orig_re.match(entry['name']):
+                    logging.debug('Symlinking %s' % entry['name'])
+                    try:
+                        os.unlink(os.path.join('..', entry['name']))
+                    except FileNotFoundError:
+                        pass
+                    os.symlink(os.path.join(srcpkg_cache_dir, entry['name']),
+                        os.path.join('..', entry['name']))
+        except UnboundLocalError:
+            pass
 
         try:
             run(['dpkg-buildpackage'] + rem_args)
