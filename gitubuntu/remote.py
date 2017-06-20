@@ -108,6 +108,7 @@ class GitUbuntuRemote:
                 logging.error('Unable to determine source package name. '
                               'Does debian/changelog exist in the '
                               'current branch?')
+                sys.exit(1)
 
         if args.subsubcommand == 'add':
             self.do_add()
