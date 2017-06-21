@@ -8,6 +8,7 @@ import logging
 import os
 import re
 import shutil
+import stat
 from subprocess import CalledProcessError
 import sys
 import tempfile
@@ -988,7 +989,9 @@ class GitUbuntuRepository:
         tree_builder = None
         for entry in dir_list:
             entry_path = os.path.join(full_path, entry)
-            if os.path.isdir(entry_path):
+            # We cannot use os.path.isdir() here as we don't want to recurse
+            # down symlinks to directories.
+            if stat.S_ISDIR(os.lstat(entry_path).st_mode):
                 # this is a directory, so recurse down
                 entry_oid = cls._add_missing_tree_dirs(
                     repo=repo,
