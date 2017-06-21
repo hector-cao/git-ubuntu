@@ -159,8 +159,9 @@ class GitUbuntuBuild:
                 if upstream_version_found:
                     break
                 try:
-                    for spi in \
-                            dist_sinfo.launchpad_versions_published(workdir=dl_cache):
+                    for spi in dist_sinfo.launchpad_versions_published(
+                        workdir=dl_cache, sorted_by_version=True
+                    ):
                         logging.debug('Checking if upstream version of '
                                       'publish %s matches %s' %
                                       (spi.version, last_upstream_version)
