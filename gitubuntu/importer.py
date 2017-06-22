@@ -412,9 +412,9 @@ class GitUbuntuImport:
                 cmd.extend(map(lambda x: '--component=%s' % x, components))
             cmd.extend([dsc.orig_tarball_path,])
             run(cmd, env=self.local_repo.env)
-        except CalledProcessError:
+        except CalledProcessError as e:
             raise GitUbuntuImportOrigException('Unable to import tarball: '
-                '%s' % dsc.orig_tarball_path)
+                '%s' % dsc.orig_tarball_path) from e
         finally:
             os.chdir(oldcwd)
 
@@ -1111,14 +1111,14 @@ class GitUbuntuImport:
                                 self.pkgname, distname)
                 if distname == 'ubuntu':
                     only_debian = True
-            except:
+            except Exception as e:
                 if srcpkg_information is None:
                     msg = 'Unable to import %s to %s' % (import_type, distname)
                 else:
                     msg = 'Unable to import %s %s to %s' % (import_type,
                          str(srcpkg_information.version), distname)
                 if not patches_applied:
-                    raise GitUbuntuImportException(msg)
+                    raise GitUbuntuImportException(msg) from e
                 else:
                     logging.error(msg)
             else:
