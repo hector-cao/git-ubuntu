@@ -760,18 +760,17 @@ class GitUbuntuImport:
 
         self.local_repo.clean_repository_state()
 
-        self.import_dsc(GitUbuntuDsc(spi.dsc_pathname),
-                        str(spi.version),
-                        spi.distribution.name.lower())
-        try:
-            if not self.skip_orig:
-                self.import_orig(GitUbuntuDsc(spi.dsc_pathname),
-                                 str(spi.version),
-                                 spi.distribution.name.lower())
-        except GitUbuntuImportOrigException as e:
-            logging.error('Unable to import orig tarball for %s: %s' %
-                          spi.version, e)
-            sys.exit(1)
+        self.import_dsc(
+            GitUbuntuDsc(spi.dsc_pathname),
+            str(spi.version),
+            spi.distribution.name.lower()
+        )
+        if not self.skip_orig:
+            self.import_orig(
+                GitUbuntuDsc(spi.dsc_pathname),
+                str(spi.version),
+                spi.distribution.name.lower()
+            )
 
         unapplied_import_tree_hash = self.import_patches_unapplied_tree(spi.dsc_pathname)
         logging.debug('Imported patches-unapplied version %s as tree %s',
