@@ -447,7 +447,7 @@ class GitUbuntuRepository:
                   If None, will be a NamedTemporaryFile.
         """
         if outfile is None:
-            outfile = tempfile.NamedTemporaryFile()
+            outfile = tempfile.NamedTemporaryFile(mode='w+')
         else:
             outfile = open(outfile, mode='w+')
 
