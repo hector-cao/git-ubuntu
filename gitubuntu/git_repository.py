@@ -466,7 +466,8 @@ class GitUbuntuRepository:
         except CalledProcessError:
             raise GitUbuntuChangelogError('Unable to extract file')
 
-        if '%s missing' % changelog_file in open(outfile).read():
+        outfile.seek(0)
+        if '%s missing' % changelog_file in outfile.read():
             raise GitUbuntuChangelogError('debian/changelog not found in '
                                           '%s' % treeish)
 
