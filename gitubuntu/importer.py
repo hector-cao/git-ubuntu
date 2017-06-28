@@ -59,11 +59,11 @@ except ImportError:
     sys.exit(1)
 
 
-class GitUbuntuImportException(Exception):
+class GitUbuntuImportError(Exception):
     pass
 
 
-class GitUbuntuImportOrigException(GitUbuntuImportException):
+class GitUbuntuImportOrigError(GitUbuntuImportError):
     pass
 
 
@@ -370,8 +370,8 @@ class GitUbuntuImport:
                     if orig_tarball is None:
                         orig_tarball = entry['name']
                     else:
-                        raise GitUbuntuImportOrigException('Multiple base '
-                            'orig tarballs in DSC for version %s.' % version)
+                        raise GitUbuntuImportOrigError('Multiple base orig '
+                            'tarballs in DSC for version %s' % version)
 
         if orig_tarball is None:
             # native packages only have a .tar.*
@@ -379,7 +379,7 @@ class GitUbuntuImport:
             for entry in dsc['Files']:
                 if native_re.match(entry['name']):
                     return
-            raise GitUbuntuImportOrigException('No orig tarball in '
+            raise GitUbuntuImportOrigError('No orig tarball in '
                 'DSC for version %s.' % version)
 
         # update the branch name so that gbp is happy
@@ -396,7 +396,7 @@ class GitUbuntuImport:
                 self.orig_imported(orig_tarball)):
                 return
             if not os.path.exists(dsc.orig_tarball_path):
-                raise GitUbuntuImportOrigException('Unable to find tarball: '
+                raise GitUbuntuImportOrigError('Unable to find tarball: '
                     '%s' % dsc.orig_tarball_path)
 
             # gbp does not support running from arbitrary git trees or
@@ -418,8 +418,8 @@ class GitUbuntuImport:
             cmd.extend([dsc.orig_tarball_path,])
             run(cmd, env=self.local_repo.env)
         except CalledProcessError as e:
-            raise GitUbuntuImportOrigException('Unable to import tarball: '
-                '%s' % dsc.orig_tarball_path) from e
+            raise GitUbuntuImportOrigError('Unable to import tarballs: '
+                '%s' % orig_paths) from e
         finally:
             os.chdir(oldcwd)
 
@@ -1132,7 +1132,7 @@ class GitUbuntuImport:
                     msg = 'Unable to import %s %s to %s' % (import_type,
                          str(srcpkg_information.version), distname)
                 if not patches_applied:
-                    raise GitUbuntuImportException(msg) from e
+                    raise GitUbuntuImportError(msg) from e
                 else:
                     logging.error(msg)
             else:
