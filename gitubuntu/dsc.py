@@ -10,6 +10,8 @@ except ImportError:
     sys.exit(1)
 
 orig_re = re.compile(r'.*\.orig\.tar\.[^.]+$')
+component_re = re.compile(r'.*\.orig-(?P<component>[^.]+)\.tar\.[^.]+$')
+
 class GitUbuntuDscError(Exception):
     pass
 
@@ -18,6 +20,7 @@ class GitUbuntuDsc(Dsc):
         self._dsc_path = dsc_path
         self._dsc_dir = os.path.dirname(os.path.abspath(dsc_path))
         self._orig = None
+        self._components = None
         with open(self._dsc_path, 'rb') as dscf:
             super(GitUbuntuDsc, self).__init__(dscf)
 
@@ -52,3 +55,21 @@ class GitUbuntuDsc(Dsc):
                         'tarball %s' % orig)
         self._orig = orig
         return self._orig
+
+    @property
+    def component_tarball_paths(self):
+        if self._components is not None:
+            return self._components
+        components = {}
+        for entry in self['Files']:
+            m = component_re.match(entry['name'])
+            if m is not None:
+                component_name = m.group('component')
+                component = os.path.join(self.dsc_dir, entry['name'])
+                logging.debug('Verifying component tarball %s', component)
+                if not self.verify_file(component):
+                    raise GitUbuntuDscError('Unable to verify component '
+                        'tarball %s' % component)
+                components[component_name] = component
+        self._components = components
+        return self._components
