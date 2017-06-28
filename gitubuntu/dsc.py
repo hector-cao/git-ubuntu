@@ -10,6 +10,8 @@ except ImportError:
     sys.exit(1)
 
 orig_re = re.compile(r'.*\.orig\.tar\.[^.]+$')
+class GitUbuntuDscError(Exception):
+    pass
 
 class GitUbuntuDsc(Dsc):
     def __init__(self, dsc_path):
@@ -40,11 +42,13 @@ class GitUbuntuDsc(Dsc):
         orig = None
         for entry in self['Files']:
             if orig_re.match(entry['name']):
-                orig = os.path.join(self.dsc_dir,
-                                    entry['name'])
-                logging.debug('Verifying orig tarball %s' % orig)
+                if orig is not None:
+                    raise GitUbuntuDscError('Multiple base '
+                        'orig tarballs in DSC')
+                orig = os.path.join(self.dsc_dir, entry['name'])
+                logging.debug('Verifying orig tarball %s', orig)
                 if not self.verify_file(orig):
-                    return None
-                break
+                    raise GitUbuntuDscError('Unable to verify orig '
+                        'tarball %s' % orig)
         self._orig = orig
         return self._orig
