@@ -1127,9 +1127,10 @@ class GitUbuntuRepository:
             commit_tree.extend(['-p', parent])
 
         commit_env = dict(self.env)  # take a copy for modification
-        commit_env.update(
-            self.get_commit_environment(tree_hash, environment_spi)
-        )
+        if environment_spi:
+            commit_env.update(
+                self.get_commit_environment(tree_hash, environment_spi)
+            )
         with tempfile.NamedTemporaryFile() as fp:
             fp.write(log_message)
             fp.flush()
