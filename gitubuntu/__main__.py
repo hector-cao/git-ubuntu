@@ -30,6 +30,8 @@ def main():
             logging.error('Is %s installed?', pkg)
             sys.exit(1)
 
+        logging.getLogger('keyring').setLevel(logging.WARNING)
+
         known_subcommands = {'import':GitUbuntuImport,
                              'build':GitUbuntuBuild,
                              'build-source':GitUbuntuBuildSource,
