@@ -184,7 +184,7 @@ def main():
                 user = input('gitubuntu.lpuser is not set. What is your '
                              'Launchpad username? We will set this in '
                              'your personally global git configuration '
-                             'for you. To abort, press Enter. ')
+                             'for you. To abort, press Enter.\n')
                 if len(user) == 0:
                     logging.error('git-ubuntu requires a launchpad user')
                     sys.exit(1)
