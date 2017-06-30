@@ -350,12 +350,16 @@ class GitUbuntuImport:
         tarballs = decode_binary(cp.stdout).strip()
         return orig_tarball in tarballs
 
-    def import_orig(self, dsc, version, dist):
+    def import_orig(self, spi):
         """Imports the orig-tarball using gbp import-org --pristine-tar
 
         Arguments:
         spi - A GitUbuntuSourcePackageInformation instance
         """
+        dsc = GitUbuntuDsc(spi.dsc_pathname)
+        upstream_version = str(spi.upstream_version)
+        version = str(spi.version)
+        dist = spi.distribution.name.lower()
 
         # adapted from ubuntutools.SourcePackage.verify_orig
         orig_tarball = None
@@ -780,11 +784,7 @@ class GitUbuntuImport:
             spi.distribution.name.lower()
         )
         if not self.skip_orig:
-            self.import_orig(
-                GitUbuntuDsc(spi.dsc_pathname),
-                str(spi.version),
-                spi.distribution.name.lower()
-            )
+            self.import_orig(spi)
 
         unapplied_import_tree_hash = self.import_patches_unapplied_tree(spi.dsc_pathname)
         logging.debug('Imported patches-unapplied version %s as tree %s',
