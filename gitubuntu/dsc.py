@@ -16,7 +16,7 @@ class GitUbuntuDsc(Dsc):
         self._dsc_path = dsc_path
         self._dsc_dir = os.path.dirname(os.path.abspath(dsc_path))
         self._orig = None
-        with open(self._dsc_path) as dscf:
+        with open(self._dsc_path, 'rb') as dscf:
             super(GitUbuntuDsc, self).__init__(dscf)
 
     # adapted from ubuntutools.archive.SourcePackage.verify
