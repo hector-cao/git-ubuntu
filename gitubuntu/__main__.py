@@ -19,6 +19,7 @@ def main():
         from gitubuntu.importlocal import GitUbuntuImportLocal
         from gitubuntu.importppa import GitUbuntuImportPPA
         from gitubuntu.remote import GitUbuntuRemote
+        from gitubuntu.submit import GitUbuntuSubmit
         from gitubuntu.run import run
 
         try:
@@ -42,12 +43,13 @@ def main():
                              'import-local':GitUbuntuImportLocal,
                              'import-ppa':GitUbuntuImportPPA,
                              'remote':GitUbuntuRemote,
+                             'submit':GitUbuntuSubmit,
                             }
 
         known_network_subcommands = {'import', 'import-local',
                                      'import-ppa', 'clone', 'build',
                                      'build-source', 'queue',
-                                     'remote'}
+                                     'remote', 'submit'}
 
         parser = argparse.ArgumentParser(
             description='Ubuntu git development tool',
