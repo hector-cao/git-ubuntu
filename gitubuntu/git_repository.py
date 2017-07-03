@@ -344,6 +344,10 @@ class GitUbuntuRepository:
         return self._local_repo
 
     @property
+    def head_is_detached(self):
+        return self._local_repo.head_is_detached
+
+    @property
     def head_is_unborn(self):
         return self._local_repo.head_is_unborn
 
