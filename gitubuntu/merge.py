@@ -77,7 +77,7 @@ class GitUbuntuMerge:
         parser.add_argument('--bug',
                             help='Launchpad bug to close with this merge.',
                             type=str)
-        parser.add_argument('--release',
+        parser.add_argument('--release', type=str,
                             help='Ubuntu release to target with merge. If not '
                             'specified, the current development release from '
                             'Launchpad is used.')
