@@ -311,7 +311,14 @@ class GitUbuntuMerge:
         if self.bug:
             self.tag_prefix = 'lp%s/' % self.bug
 
-        commitish_version, _ = self.local_repo.get_changelog_versions_from_treeish(self.commitish)
+        try:
+            self.commitish_obj = self.local_repo.get_commitish(self.commitish)
+            commitish_version, _ = self.local_repo.get_changelog_versions_from_treeish(self.commitish)
+        except:
+            logging.error('%s is not a defined object in this git '
+                          'repository.' % self.commitish
+                         )
+            sys.exit(1)
 
         try:
             onto_version, _ = self.local_repo.get_changelog_versions_from_treeish(self.onto)
@@ -347,14 +354,6 @@ class GitUbuntuMerge:
                 sys.exit(1)
             self.onto_obj = self.local_repo.get_commitish(self.onto)
  
-        try:
-            self.commitish_obj = self.local_repo.get_commitish(self.commitish)
-        except:
-            logging.error('%s is not a defined object in this git '
-                          'repository.' % self.commitish
-                         )
-            sys.exit(1)
-
         cp = run(['git', 'status', '--porcelain'])
         if len(cp.stdout) > 0:
             logging.error('Working tree must be clean to continue:')
