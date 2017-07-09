@@ -323,6 +323,15 @@ class GitUbuntuSourceInformation(object):
            self.retries, self.retry_backoffs, workdir=workdir,
            dsc=dsc, files=files)
 
+    def launchpad_version_is_published(self, version, workdir=None):
+        spph = self.archive.getPublishedSources(
+            exact_match=True,
+            source_name=self.pkgname,
+            version=version,
+            order_by_date=True,
+        )
+        return len(spph) != 0
+
     def launchpad_versions_published(self, workdir=None,
         sorted_by_version=False, series=None
     ):
