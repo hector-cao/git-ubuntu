@@ -11,6 +11,13 @@ from gitubuntu.git_repository import GitUbuntuRepository, git_dep14_tag
 from gitubuntu.run import decode_binary, run
 from gitubuntu.source_information import GitUbuntuSourceInformation, launchpad_login_auth
 
+try:
+    pkg = 'python3-lazr.restfulclient'
+    from lazr.restfulclient.errors import BadRequest
+except ImportError:
+    logging.error('Is %s installed?', pkg)
+    sys.exit(1)
+
 
 class GitUbuntuSubmit:
     def __init__(self):
@@ -39,6 +46,12 @@ class GitUbuntuSubmit:
             help='Specify the merge proposal is for an Ubuntu merge. This '
                  'will default to using debian/sid as the target. If another '
                  'Debian release should be used, specify it with --release.'
+        )
+        parser.add_argument('--reviewer', action='append',
+            help='Specify reviewers for the proposed merge. This '
+		 'will default to the canonical-server team. This option can be '
+                 'specified multiple times.',
+            default=['canonical-server']
         )
         parser.add_argument('-d', '--directory', type=str,
             help='Use git repository at specified location.',
@@ -148,6 +161,22 @@ class GitUbuntuSubmit:
         logging.debug("Source git ref: %s", source_git_ref)
 
         # create MP
-        mp = source_git_ref.createMergeProposal(merge_target=target_git_ref)
+        try:
+            mp = source_git_ref.createMergeProposal(merge_target=target_git_ref)
+        except BadRequest as e:
+            logging.error("Unable to create merge proposal: %s", e)
+            sys.exit(1)
+        # only take unique reviewers
+        for potential_reviewer in set(args.reviewer):
+            try:
+                mp.nominateReviewer(reviewer=lp.people[potential_reviewer])
+            except KeyError:
+                logging.error('Unable to nominate reviewer %s: not found',
+                    potential_reviewer
+                )
+            except:
+                logging.error('Unable to nominate reviewer %s: unknown error',
+                    potential_reviewer
+                )
         print('Your merge proposal is now available at: %s' % mp.web_link)
         print('If it looks ok, please move it "Needs Review" state.')
