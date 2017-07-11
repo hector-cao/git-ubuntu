@@ -377,8 +377,14 @@ class GitUbuntuRepository:
 
     def _branches(self,
                   branch_type=pygit2.GIT_BRANCH_LOCAL | pygit2.GIT_BRANCH_REMOTE):
-        return [self._local_repo.lookup_branch(b) for b in
-                self._local_repo.listall_branches(branch_type)]
+        branches = []
+        if branch_type & pygit2.GIT_BRANCH_LOCAL:
+            branches.extend([self._local_repo.lookup_branch(b) for b in
+                self._local_repo.listall_branches(pygit2.GIT_BRANCH_LOCAL)])
+        if branch_type & pygit2.GIT_BRANCH_REMOTE:
+            branches.extend([self._local_repo.lookup_branch(b, pygit2.GIT_BRANCH_REMOTE) for b in
+                self._local_repo.listall_branches(pygit2.GIT_BRANCH_REMOTE)])
+        return branches
 
     @property
     def branches(self):
