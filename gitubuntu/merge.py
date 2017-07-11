@@ -254,33 +254,37 @@ class GitUbuntuMerge:
         # 0) check is either new/debian or lp#/new/debian is an ancestor
         # of HEAD
         ancestor_check = False
+        ancestors_checked = set()
         # if --bug was not passed, merge-base will fail because it
         # can't find the bug-specific tag
         try:
+            ancestors_checked.add('%snew/debian' % self.tag_prefix)
             self.local_repo.git_run(['merge-base', '--is-ancestor',
                                      '%snew/debian' % self.tag_prefix,
-                                     'HEAD'])
+                                     'HEAD'], quiet=True)
             ancestor_check = True
         except subprocess.CalledProcessError as e:
             try:
+                ancestors_checked.add('new/debian')
                 self.local_repo.git_run(['merge-base', '--is-ancestor',
-                                         '%snew/debian' % self.tag_prefix,
-                                         'HEAD'])
+                                         'new/debian', 'HEAD'], quiet=True)
                 ancestor_check = True
             except subprocess.CalledProcessError as e:
                 pass
 
         if not ancestor_check:
-            if self.force:
-                logging.error('%snew/debian is not an ancestor '
-                              'of the HEAD commit, but '
-                              '--force passed.' % self.tag_prefix)
+            if len(ancestors_checked) > 1:
+                msg = ' and '.join(ancestors_checked) + ' are not ancestors'
             else:
-                logging.error('%snew/debian is not an ancestor '
-                              'of the HEAD commit. Did '
+                msg = '%s is not an ancestor' % ancestors_checked.pop()
+            if self.force:
+                logging.error('%s of the HEAD commit, but '
+                              '--force passed.' % (msg, self.tag_prefix))
+            else:
+                logging.error('%s of the HEAD commit. Did '
                               'you run `git-ubuntu merge start` first? '
                               '(Pass -f to force the merge).' %
-                              self.tag_prefix)
+                              (msg, self.tag_prefix))
                 sys.exit(1)
 
         # 1) git merge-changelogs old/ubuntu old/debian new/debian
