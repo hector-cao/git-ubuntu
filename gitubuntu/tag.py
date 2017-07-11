@@ -57,6 +57,9 @@ class GitUbuntuTag:
         return 'tag - %s' % kwargs['description']
 
     def main(self, args):
+        # Suppress INFO logging in case --print-name-only has been used
+        logging.getLogger().setLevel(logging.WARNING)
+
         self.local_repo = GitUbuntuRepository(args.directory)
 
         self.commitish = args.commitish
