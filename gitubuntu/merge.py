@@ -217,8 +217,8 @@ class GitUbuntuMerge:
                             look_for_marker = False
                             if '--CL--' in out:
                                 look_for_marker = True
-                            # Don't close old bugs
-                            out = out.replace('LP:', 'LP')
+                            # None implies changelog entry not yet seen
+                            top_level_changelog = None
                             message = ''
                             for s in out.splitlines():
                                 # Skip blanklines
@@ -230,6 +230,13 @@ class GitUbuntuMerge:
                                 else:
                                     if '--CL--' in s:
                                         break
+                                    if top_level_changelog is None:
+                                        top_level_changelog = False
+                                        if s.strip().startswith('*'):
+                                            top_level_changelog = True
+                                    # Don't close old bugs, but close new bugs
+                                    if top_level_changelog is False:
+                                        s = s.replace('LP:', 'LP')
                                     message += s + '\n'
                             fp.write(message)
                     else:
