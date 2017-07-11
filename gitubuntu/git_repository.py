@@ -1,9 +1,11 @@
 ### XXX: can we reduce number of calls to dpkg-parsechangelog
 ### XXX: is any of this data in lp already?
 
+import collections
 from copy import copy
 from enum import Enum, unique
 import functools
+import itertools
 import logging
 import os
 import re
@@ -678,6 +680,47 @@ class GitUbuntuRepository:
 
     def get_upstream_tag(self, version, namespace):
         return self.get_tag_reference(upstream_tag(version, namespace))
+
+    def nearest_remote_branches(self, commit_hash, prefix, max_commits=100):
+        '''Return the set of remote branches nearest to @commit_hash
+
+        This is the set of remote branch names that are currently on a found
+        commit where the found commit is the closest ancestor to the given
+        commit that has a remote branch pointing it.
+
+        If not such commit is found, an empty set is returned
+
+        Only consider remote branches that start with @prefix
+
+        Stop searching beyond the @max_commits'-th ancestor. Usually this method
+        is only used as a heuristic that generally will never need to go too far
+        back in history, and this avoids searching all the way back to the root
+        commit, which may be a long way.
+        '''
+
+        # 1) cache all prefixed branch names by commit
+        remote_heads_by_commit = collections.defaultdict(set)
+        for b in self.remote_branches:
+            if b.branch_name.startswith(prefix):
+                remote_heads_by_commit[b.peel().id].add(b.branch_name)
+
+        # 2) walk from commit_hash backwards until a cached commit is found
+        commits = self._local_repo.walk(
+            self.get_commitish(commit_hash).id,
+            pygit2.GIT_SORT_TOPOLOGICAL,
+        )
+        for commit in itertools.islice(commits, max_commits):
+            if commit.id not in remote_heads_by_commit:
+                continue  # avoid creating a bunch of empty sets
+
+            if remote_heads_by_commit[commit.id]:
+                return remote_heads_by_commit[commit.id]
+
+            # in the currently impossible (but permitted in this state) case
+            # that the dictionary returned an empty set, we loop around again
+            # which is what we want.
+
+        return set()
 
     def nearest_applied_tag(self, commit_hash, namespace):
         try:
