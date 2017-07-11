@@ -3,7 +3,7 @@ import logging
 import os
 from pygit2 import Commit
 import shutil
-import subprocess
+from subprocess import CalledProcessError
 import sys
 import tempfile
 import textwrap
