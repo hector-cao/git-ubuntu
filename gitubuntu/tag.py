@@ -52,6 +52,11 @@ class GitUbuntuTag:
                                  'applicable.',
                             action='store_true'
                            )
+        parser.add_argument(
+            '--print-name-only',
+            help="No-op: only print the name of the tag that would be created",
+            action='store_true',
+        )
         if not subparsers:
             return parser.parse_args()
         return 'tag - %s' % kwargs['description']
@@ -111,7 +116,15 @@ class GitUbuntuTag:
         if self.msg_format:
              msg = self.msg_format % {'version': version, 'dist': dist}
 
-        try:
-            self.local_repo.annotated_tag(tag, self.commitish, self.force, msg)
-        except:
-            sys.exit(1)
+        if args.print_name_only:
+            print(tag)
+        else:
+            try:
+                self.local_repo.annotated_tag(
+                    tag,
+                    self.commitish,
+                    self.force,
+                    msg
+                )
+            except:
+                sys.exit(1)
