@@ -35,17 +35,10 @@ class GitUbuntuSubmit:
         else:
             parser = argparse.ArgumentParser(**kwargs)
 
-        parser.add_argument('--release', type=str,
-            help='Release to target with merge proposal. If not '
-                 'specified, the release from debian/changelog is used. '
-                 'To propose an Ubuntu merge to Debian experimental, for '
-                 'example, this would be "experimental". To propose an Ubuntu '
-                 'bugfix to Xenial, this would be "xenial".'
-        )
-        parser.add_argument('--for-merge', action='store_true',
-            help='Specify the merge proposal is for an Ubuntu merge. This '
-                 'will default to using debian/sid as the target. If another '
-                 'Debian release should be used, specify it with --release.'
+        parser.add_argument('--target-branch', type=str,
+            help='Branch to target with merge proposal. If not specified, '
+                 'the nearest remote branch to the current branch, '
+                 'if unique, is used.'
         )
         parser.add_argument('--reviewer', action='append',
             help='Specify reviewers for the proposed merge. This '
@@ -81,13 +74,11 @@ class GitUbuntuSubmit:
         self.directory = args.directory
         self.force = args.force
         self.pullfile = args.pullfile
-        self.release = args.release
         self.target_user = args.target_user
         try:
             self.user = args.lp_user
         except AttributeError:
             self.user = None
-        self.for_merge = args.for_merge
 
         self.local_repo = GitUbuntuRepository(self.directory, self.user, args.proto)
 
@@ -109,6 +100,33 @@ class GitUbuntuSubmit:
 
         logging.debug("source package: %s", self.pkgname)
 
+        if args.target_branch and args.target_user:
+            target_head = args.target_branch
+        else:
+            if args.target_user == 'usd-import-team':
+                namespace = 'pkg'
+            else:
+                namespace = args.target_user
+            target_heads = self.local_repo.nearest_remote_branches(
+                'HEAD', prefix=namespace
+            )
+            if len(target_heads) == 0:
+                logging.error('Unable to automatically determine target '
+                    'branch: No candidate branches found. Please pass '
+                    '--target-branch.'
+                )
+                sys.exit(1)
+            if len(target_heads) > 1:
+                logging.error('Unable to automatically determine target '
+                    'branch: Multiple candidate branches found: %s. Please '
+                    'pass  --target-branch.', target_heads
+                )
+                sys.exit(1)
+            target_head = target_heads.pop()
+            target_head = target_head[len(namespace)+1:]
+
+        logging.debug("target branch: %s", target_head)
+
         if not args.no_push:
             try:
                 # the refspec is specific because we may not be on the source
@@ -122,15 +140,6 @@ class GitUbuntuSubmit:
                     self.source_branch, self.local_repo.lp_user
                 )
                 sys.exit(1)
-
-        if self.for_merge:
-            release = self.release if self.release else 'sid'
-            target_head = 'debian/%s' % release
-        else:
-            release = self.release if self.release else self.local_repo.get_changelog_distribution_from_treeish('HEAD')
-            target_head = 'ubuntu/%s-devel' % release
-
-        logging.debug("target release: %s", target_head)
 
         lp = launchpad_login_auth()
 
