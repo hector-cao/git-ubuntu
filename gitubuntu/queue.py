@@ -211,6 +211,7 @@ class GitUbuntuQueue:
             series_list = [s for l in [s.split(',') for s in series_list] for s in l]
         for series in series_list:
             logging.debug('Considering %s', series)
+            series_parent = parent
             try:
                 devel_head_ref = repo.lookup_reference('refs/remotes/pkg/ubuntu/%s-devel' % series)
             except KeyError:
@@ -221,21 +222,21 @@ class GitUbuntuQueue:
                         'Series %s has no devel head pointer and no source name specified; skipping', series
                     )
                     continue
-                if parent is True:
+                if series_parent is True:
                     logging.warn(
                         "Series %s has no devel head pointer and no parent specified; skipping", series
                     )
                     continue
             else:
-                if parent is True:
-                    parent = devel_head_ref.target
+                if series_parent is True:
+                    series_parent = devel_head_ref.target
                 if source:
                     devel_srcpkg_name = source
                 else:
                     devel_srcpkg_name = repo.get_changelog_srcpkg_from_treeish(
                         'pkg/ubuntu/%s-devel' % series
                     )
-            assert parent is not True
+            assert series_parent is not True
             lp_queue_items = self._fetch_lp_queue_items(
                 lp, series, devel_srcpkg_name, statuses
             )
@@ -262,7 +263,7 @@ class GitUbuntuQueue:
                     tag_ref.delete()
                     found_uris_in_repo.remove(tag_uri)
                     continue
-                if lp_queue_items[tag_uri].status == 'Unapproved' and tag.peel(pygit2.Commit).parent_ids != [parent]:
+                if lp_queue_items[tag_uri].status == 'Unapproved' and tag.peel(pygit2.Commit).parent_ids != [series_parent]:
                     logging.info('%s is no longer based correctly; deleting' % tag_name)
                     tag_ref.delete()
                     found_uris_in_repo.remove(tag_uri)
@@ -278,7 +279,7 @@ class GitUbuntuQueue:
                     logging.debug('Skipping %s: already imported', uri)
                     continue  # already imported
                 logging.debug('Importing %s', uri)
-                commit_hash = self._commit_upload(repo, upload, parent)
+                commit_hash = self._commit_upload(repo, upload, series_parent)
                 unique_id = repo.get_short_hash(commit_hash)
                 repo.annotated_tag(
                     'queue/%s/%s/%s' % (series, tag_type, unique_id),
