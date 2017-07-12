@@ -260,12 +260,12 @@ class GitUbuntuQueue:
                 if tag_uri not in lp_queue_items:
                     logging.info('%s is no longer in the queue; deleting' % tag_name)
                     tag_ref.delete()
-                    found_uris_in_repo.remove(tag_url)
+                    found_uris_in_repo.remove(tag_uri)
                     continue
                 if lp_queue_items[tag_uri].status == 'Unapproved' and tag.peel(pygit2.Commit).parent_ids != [parent]:
                     logging.info('%s is no longer based correctly; deleting' % tag_name)
                     tag_ref.delete()
-                    found_uris_in_repo.remove(tag_url)
+                    found_uris_in_repo.remove(tag_uri)
                     continue
             for uri, upload in lp_queue_items.items():
                 if upload.status == 'Unapproved':
