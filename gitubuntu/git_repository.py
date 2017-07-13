@@ -100,6 +100,9 @@ class GitUbuntuRepository:
     import/ tags when succesfully imported); and 'orphan/' for published
     versions for which no parents can be found (these are also created
     by the importer).
+
+    To access the underlying pygit2.Repository object, use the raw_repo
+    property.
     """
 
     def __init__(self, local_dir, lp_user=None, fetch_proto=None):
@@ -120,10 +123,10 @@ class GitUbuntuRepository:
 
         logging.info('Using git repository at %s' % self._local_dir)
 
-        self._local_repo = pygit2.init_repository(self._local_dir)
+        self.raw_repo = pygit2.init_repository(self._local_dir)
 
         self._env = os.environ.copy()
-        self._env['GIT_DIR'] = self._local_repo.path
+        self._env['GIT_DIR'] = self.raw_repo.path
         self._env['GIT_WORK_TREE'] = self._local_dir
 
         self.set_git_attributes()
@@ -159,7 +162,7 @@ class GitUbuntuRepository:
                                  )
 
     def set_git_attributes(self):
-        git_attr_path = os.path.join(self.local_repo.path,
+        git_attr_path = os.path.join(self.raw_repo.path,
                                      'info',
                                      'attributes'
                                     )
@@ -230,12 +233,12 @@ class GitUbuntuRepository:
         logging.debug('Adding %s as remote %s', fetch_url, remote_name)
 
         if not self.remote_exists(remote_name):
-            self.local_repo.remotes.create(remote_name, fetch_url,
+            self.raw_repo.remotes.create(remote_name, fetch_url,
                 'refs/heads/*:refs/remotes/%s/*' % remote_name)
             # grab unreachable tags (orphans)
-            self.local_repo.remotes.add_fetch(remote_name,
+            self.raw_repo.remotes.add_fetch(remote_name,
                 'refs/tags/*:refs/tags/%s/*' % remote_name)
-            self.local_repo.remotes.set_push_url(remote_name,
+            self.raw_repo.remotes.set_push_url(remote_name,
                 'ssh://%s@%s' % (self.lp_user, remote_url))
             self.git_run(['config',
                           'remote.%s.tagOpt' % remote_name,
@@ -267,7 +270,7 @@ class GitUbuntuRepository:
     def _fetch_remote(self, remote_name, must_exist):
         try:
             # Does not seem to be working with https
-            # self.local_repo.remotes[remote_name].fetch()
+            # self.raw_repo.remotes[remote_name].fetch()
             logging.debug('Fetching remote %s' % remote_name)
             self.git_run(['fetch', remote_name], quiet=not must_exist)
         except CalledProcessError:
@@ -287,7 +290,7 @@ class GitUbuntuRepository:
     def fetch_remote_refspecs(self, remote_name, refspecs, must_exist):
         try:
             # Does not seem to be working with https
-            # self.local_repo.remotes[remote_name].fetch()
+            # self.raw_repo.remotes[remote_name].fetch()
             for refspec in refspecs:
                 logging.debug('Fetching refspec %s from remote %s' %
                              (refspec, remote_name))
@@ -310,7 +313,7 @@ class GitUbuntuRepository:
             for (target_refs, source_refs) in [
                 ('refs/heads/%s/' % namespace, 'refs/remotes/pkg/'),]:
                 if ref.name.startswith(source_refs):
-                    self._local_repo.create_reference(
+                    self.raw_repo.create_reference(
                         '%s/%s' % (target_refs, ref.name[len(source_refs):]),
                         ref.peel().id)
 
@@ -338,32 +341,27 @@ class GitUbuntuRepository:
     @property
     def git_dir(self):
         """Same as cached object in the environment"""
-        return self._local_repo.path
-
-    @property
-    def local_repo(self):
-        """Reference to pygit2 Repository object"""
-        return self._local_repo
+        return self.raw_repo.path
 
     @property
     def head_is_detached(self):
-        return self._local_repo.head_is_detached
+        return self.raw_repo.head_is_detached
 
     @property
     def head_is_unborn(self):
-        return self._local_repo.head_is_unborn
+        return self.raw_repo.head_is_unborn
 
     @property
     def head(self):
-        return self._local_repo.head
+        return self.raw_repo.head
 
     @property
     def remotes(self):
-        return self._local_repo.remotes
+        return self.raw_repo.remotes
 
     def _references(self, prefix=''):
-        return [self._local_repo.lookup_reference(r) for r in
-                self._local_repo.listall_references() if
+        return [self.raw_repo.lookup_reference(r) for r in
+                self.raw_repo.listall_references() if
                 r.startswith(prefix)]
 
     def references_with_prefix(self, prefix):
@@ -381,11 +379,11 @@ class GitUbuntuRepository:
                   branch_type=pygit2.GIT_BRANCH_LOCAL | pygit2.GIT_BRANCH_REMOTE):
         branches = []
         if branch_type & pygit2.GIT_BRANCH_LOCAL:
-            branches.extend([self._local_repo.lookup_branch(b) for b in
-                self._local_repo.listall_branches(pygit2.GIT_BRANCH_LOCAL)])
+            branches.extend([self.raw_repo.lookup_branch(b) for b in
+                self.raw_repo.listall_branches(pygit2.GIT_BRANCH_LOCAL)])
         if branch_type & pygit2.GIT_BRANCH_REMOTE:
-            branches.extend([self._local_repo.lookup_branch(b, pygit2.GIT_BRANCH_REMOTE) for b in
-                self._local_repo.listall_branches(pygit2.GIT_BRANCH_REMOTE)])
+            branches.extend([self.raw_repo.lookup_branch(b, pygit2.GIT_BRANCH_REMOTE) for b in
+                self.raw_repo.listall_branches(pygit2.GIT_BRANCH_REMOTE)])
         return branches
 
     @property
@@ -426,7 +424,7 @@ class GitUbuntuRepository:
         return self._local_repo.lookup_branch(*args)
 
     def get_commitish(self, commitish):
-        return self._local_repo.revparse_single(commitish)
+        return self.raw_repo.revparse_single(commitish)
 
     def head_to_commit(self, head_name):
         return str(self.get_head_by_name(head_name).peel().id)
@@ -644,28 +642,20 @@ class GitUbuntuRepository:
     def treeishs_identical(self, treeish1, treeish2):
         if treeish1 is None or treeish2 is None:
             return False
-        _treeish1 = self._local_repo.get(treeish1).peel(pygit2.Tree).id
-        _treeish2 = self._local_repo.get(treeish2).peel(pygit2.Tree).id
+        _treeish1 = self.raw_repo.get(treeish1).peel(pygit2.Tree).id
+        _treeish2 = self.raw_repo.get(treeish2).peel(pygit2.Tree).id
         return _treeish1 == _treeish2
 
     def get_head_by_name(self, name):
         try:
-            return self._local_repo.lookup_branch(name)
+            return self.raw_repo.lookup_branch(name)
         except TypeError:
             return None
-
-    def lookup_reference(self, reference):
-        """Return a pygit2.Reference object
-
-        Raises KeyError if the reference cannot be found.
-        """
-        return self._local_repo.lookup_reference(reference)
 
     def get_tag_reference(self, tag):
         """Return the tag object if it exists in the repository"""
         try:
-            return self._local_repo.lookup_reference('refs/tags/%s' %
-                                                     tag)
+            return self.raw_repo.lookup_reference('refs/tags/%s' % tag)
         except (KeyError, ValueError):
             return None
 
@@ -705,7 +695,7 @@ class GitUbuntuRepository:
                 remote_heads_by_commit[b.peel().id].add(b.branch_name)
 
         # 2) walk from commit_hash backwards until a cached commit is found
-        commits = self._local_repo.walk(
+        commits = self.raw_repo.walk(
             self.get_commitish(commit_hash).id,
             pygit2.GIT_SORT_TOPOLOGICAL,
         )
@@ -725,8 +715,8 @@ class GitUbuntuRepository:
     def nearest_applied_tag(self, commit_hash, namespace):
         try:
             return self.get_tag_reference(
-                       self._local_repo.describe(
-                           committish=self._local_repo.get(commit_hash),
+                       self.raw_repo.describe(
+                           committish=self.raw_repo.get(commit_hash),
                            describe_strategy=pygit2.GIT_DESCRIBE_TAGS,
                            pattern='%s/applied/*' % namespace,
                            abbreviated_size=0
@@ -738,8 +728,8 @@ class GitUbuntuRepository:
     def nearest_import_tag(self, commit_hash, namespace):
         try:
             return self.get_tag_reference(
-                       self._local_repo.describe(
-                           committish=self._local_repo.get(commit_hash),
+                       self.raw_repo.describe(
+                           committish=self.raw_repo.get(commit_hash),
                            describe_strategy=pygit2.GIT_DESCRIBE_TAGS,
                            pattern='%s/import/*' % namespace,
                            abbreviated_size=0
@@ -826,9 +816,9 @@ class GitUbuntuRepository:
                 'GIT_COMMITTER_DATE':committer_date}
 
     def create_tracking_branch(self, branch_name, upstream_name, force=False):
-        return self._local_repo.create_branch(
+        return self.raw_repo.create_branch(
             branch_name,
-            self._local_repo.lookup_branch(
+            self.raw_repo.lookup_branch(
                 upstream_name,
                 pygit2.GIT_BRANCH_REMOTE
             ).peel(pygit2.Commit),
@@ -838,8 +828,14 @@ class GitUbuntuRepository:
     def checkout_commitish(self, commitish):
         # pygit2 checkout does not accept hashes
         # https://github.com/libgit2/pygit2/issues/412
-        # self._local_repo.checkout_tree(self.get_commitish(commitish))
+        # self.raw_repo.checkout_tree(self.get_commitish(commitish))
         self.git_run(['checkout', commitish])
+
+    def reset_commitish(self, commitish):
+        # pygit2 checkout does not accept hashes
+        # https://github.com/libgit2/pygit2/issues/412
+        # self.checkout_tree(self.get_commitish(commitish))
+        self.git_run(['reset', '--hard', commitish])
 
     # given a branch name and a commit hash will create a merge of the
     # branch's HEAD and the commit hash and then move the branch HEAD to
@@ -847,7 +843,7 @@ class GitUbuntuRepository:
     def merge_commit_to_devel_head(self, namespace, head_name, commit_hash,
                                    environment_spi=None):
         try:
-            commit_obj = self._local_repo.get(commit_hash)
+            commit_obj = self.raw_repo.get(commit_hash)
         except:
             logging.error('%s is not a defined object in this '
                           'git repository. Cannot merge to %s' %
@@ -855,7 +851,7 @@ class GitUbuntuRepository:
             sys.exit(1)
         try:
             parents = []
-            old_head_hash = str(self._local_repo.lookup_branch(head_name).peel().id)
+            old_head_hash = str(self.raw_repo.lookup_branch(head_name).peel().id)
             parents.append(old_head_hash)
             parents.append(commit_hash)
 
@@ -877,19 +873,19 @@ class GitUbuntuRepository:
                                                     parents,
                                                     msg,
                                                     environment_spi)
-            self._local_repo.lookup_branch(head_name).set_target(new_commit_hash)
+            self.raw_repo.lookup_branch(head_name).set_target(new_commit_hash)
         except AttributeError:
-            self._local_repo.create_branch(head_name,
-                                           self._local_repo.get(commit_hash)
-                                          )
+            self.raw_repo.create_branch(head_name,
+                self.raw_repo.get(commit_hash)
+            )
 
     def update_head_to_commit(self, head_name, commit_hash):
         try:
-            self._local_repo.lookup_branch(head_name).set_target(commit_hash)
+            self.raw_repo.lookup_branch(head_name).set_target(commit_hash)
         except AttributeError:
-            self._local_repo.create_branch(head_name,
-                                           self._local_repo.get(commit_hash)
-                                          )
+            self.raw_repo.create_branch(head_name,
+                self.raw_repo.get(commit_hash)
+            )
 
     def clean_repository_state(self):
         """Cleanup working tree"""
@@ -1101,12 +1097,12 @@ class GitUbuntuRepository:
                 env=index_env,
             )
         tree_hash_str = decode_binary(cp.stdout).strip()
-        tree = self._local_repo.get(tree_hash_str)
+        tree = self.raw_repo.get(tree_hash_str)
 
         # Add any empty directories that git did not import. Workaround for LP:
         # #1687057.
         replacement_oid = self._add_missing_tree_dirs(
-            repo=self._local_repo,
+            repo=self.raw_repo,
             top_path=path,
             top_tree=tree,
         )
