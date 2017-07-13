@@ -31,6 +31,7 @@ parts:
          - python3-ubuntutools
          - python3-pkg-resources
          - python3-lazr.restfulclient
+         - python3-pytest
          - dpkg-dev
          - libdpkg-perl
          - git
