@@ -367,8 +367,10 @@ class GitUbuntuMerge:
             logging.error(decode_binary(cp.stdout))
             sys.exit(1)
  
-        merge_base_id = self.local_repo.merge_base(self.onto_obj.id,
-                                                   self.commitish_obj.id)
+        merge_base_id = self.local_repo.raw_repo.merge_base(
+            self.onto_obj.id,
+            self.commitish_obj.id
+        )
         if merge_base_id is None:
             logging.error('Unable to find a common ancestor for '
                           '%s and %s.', self.onto, self.commitish)

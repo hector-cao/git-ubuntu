@@ -89,10 +89,10 @@ class GitUbuntuSubmit:
                     args.branch
                 )
         else:
-            if self.local_repo.head_is_detached:
+            if self.local_repo.raw_repo.head_is_detached:
                 logging.error("Please create a local branch before submitting.")
                 sys.exit(1)
-            self.source_branch = self.local_repo.head.name
+            self.source_branch = self.local_repo.raw_repo.head.name
 
         logging.debug("source branch: %s", self.source_branch)
 

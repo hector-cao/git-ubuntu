@@ -72,7 +72,7 @@ class GitUbuntuImportLocal(GitUbuntuImport):
 
         self.local_repo = GitUbuntuRepository(directory)
         self.local_repo.ensure_importer_branches_exist(self.namespace)
-        if len(self.local_repo.status()) != 0:
+        if len(self.local_repo.raw_repo.status()) != 0:
             logging.error('Working tree must be clean to continue.')
             run(['git', 'status'], stdout=None)
             sys.exit(1)
@@ -127,8 +127,8 @@ class GitUbuntuImportLocal(GitUbuntuImport):
 
         head = None
         head_version = None
-        if not self.local_repo.head_is_unborn:
-            head = self.local_repo.head
+        if not self.local_repo.raw_repo.head_is_unborn:
+            head = self.local_repo.raw_repo.head
         # check if the version to import has already been imported to
         # this head
         if head is not None:

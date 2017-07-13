@@ -223,7 +223,7 @@ class GitUbuntuRepository:
 
     def remote_exists(self, remote_name):
         # https://github.com/libgit2/pygit2/issues/671
-        return any(remote.name == remote_name for remote in self.remotes)
+        return any(remote.name == remote_name for remote in self.raw_repo.remotes)
 
     def _add_remote(self, remote_name, remote_url):
         if not self._fetch_proto:
@@ -344,21 +344,6 @@ class GitUbuntuRepository:
         return self.raw_repo.path
 
     @property
-    def head_is_detached(self):
-        return self.raw_repo.head_is_detached
-
-    @property
-    def head_is_unborn(self):
-        return self.raw_repo.head_is_unborn
-
-    @property
-    def head(self):
-        return self.raw_repo.head
-
-    @property
-    def remotes(self):
-        return self.raw_repo.remotes
-
     def _references(self, prefix=''):
         return [self.raw_repo.lookup_reference(r) for r in
                 self.raw_repo.listall_references() if
@@ -413,15 +398,6 @@ class GitUbuntuRepository:
     @property
     def lp_user(self):
         return self._lp_user
-
-    def status(self):
-        return self._local_repo.status()
-
-    def merge_base(self, *args):
-        return self._local_repo.merge_base(*args)
-
-    def lookup_branch(self, *args):
-        return self._local_repo.lookup_branch(*args)
 
     def get_commitish(self, commitish):
         return self.raw_repo.revparse_single(commitish)

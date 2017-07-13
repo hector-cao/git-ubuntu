@@ -99,7 +99,8 @@ Example:
             local_repo.fetch_lpuser_remote(must_exist=False)
 
             logging.debug("added remote '%s' -> %s", local_repo.lp_user,
-                local_repo.remotes[local_repo.lp_user].url)
+                local_repo.raw_repo.remotes[local_repo.lp_user].url
+            )
         except:
             pass
 

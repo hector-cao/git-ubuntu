@@ -68,7 +68,7 @@ class GitUbuntuRemote:
             self.local_repo.fetch_remote(self.remote_name, must_exist=False)
 
         logging.debug("added remote '%s' -> %s", self.remote_name,
-                      self.local_repo.remotes[self.remote_name].url)
+                      self.local_repo.raw_repo.remotes[self.remote_name].url)
 
     def main(self, args):
         self.user = args.user
