@@ -1,0 +1,593 @@
+import argparse
+import itertools
+import logging
+import os
+from subprocess import CalledProcessError
+import sys
+import tempfile
+from gitubuntu.git_repository import GitUbuntuRepository, git_dep14_tag
+from gitubuntu.logging import warning, error, fatal
+from gitubuntu.run import run, decode_binary
+from gitubuntu.source_information import GitUbuntuSourceInformation
+import gitubuntu.versioning
+
+try:
+    pkg = "python3-pygit2"
+    import pygit2
+    pkg = "python3-debian"
+    import debian
+except ImportError:
+    logging.error("Is %s installed?", pkg)
+    sys.exit(1)
+
+class GitUbuntuLint:
+    def __init__(self):
+        pass
+
+    def success(self, msg, *args):
+        if self.verbose:
+            print(msg % args)
+
+    def parse_args(self, subparsers=None, base_subparsers=None):
+        kwargs = dict(
+            description="Given a commitish, perform automated checks",
+            formatter_class=argparse.RawTextHelpFormatter,
+            epilog="An exit code of 0 indicates all checks passed",
+        )
+        if base_subparsers:
+            kwargs["parents"] = base_subparsers
+        if subparsers:
+            parser = subparsers.add_parser("lint", **kwargs)
+            parser.set_defaults(func=self.main)
+        else:
+            parser = argparse.ArgumentParser(**kwargs)
+
+        parser.add_argument("commitish", type=str, default="HEAD", nargs="?",
+            help="Commitish to lint"
+        )
+        parser.add_argument("--lint-namespace", action="store_true",
+            help="Namespace the branches and tags to lint live in. "
+                 "This will be derived if possible."
+        )
+        parser.add_argument("--target-branch", type=str,
+            help="Target branch (typically a remote-tracking branch in pkg/) "
+                 "the current branch is against. This will be derived if "
+                 "possible."
+        )
+        parser.add_argument("-d", "--directory", type=str,
+            help="Use git repository at specified location.",
+            default=os.path.abspath(os.getcwd())
+        )
+        if not subparsers:
+            return parser.parse_args()
+        return "lint - %s" % kwargs["description"]
+
+    def _check_commitish_exists(self, commitish):
+        try:
+            actual_commitish_obj = self.local_repo.get_commitish(
+                commitish
+            )
+            self.success("Verified %s exists", commitish)
+            return True
+        except KeyError:
+            warning("%s not found", commitish)
+            return False
+
+    def _check_commitish_exists_and_same(self, expected_commitish_pretty_name,
+        actual_commitish, expected_commitish, check_commit_id=False
+    ):
+        """Check @actual_commitish exists ad is the same tree as
+        @expected_commitish
+
+        Arguments:
+        expected_commitish_pretty_name - a pretty name to print to refer to the
+        expected value
+        actual_commitish - commitish to check for
+        expected_commitish - commitish to check against
+        check_commit_id - if True, check the commit hashes match as well
+        """
+        ret = True
+        if not self._check_commitish_exists(actual_commitish):
+            return False
+
+        expected_commitish_obj = self.local_repo.get_commitish(
+            expected_commitish
+        )
+        actual_commitish_obj = self.local_repo.get_commitish(
+            actual_commitish
+        )
+        if check_commit_id:
+            expected_commit_id = str(expected_commitish_obj.id)
+            actual_commit_id = str(actual_commitish_obj.id)
+            if expected_commit_id == actual_commit_id:
+                self.success("Verified %s is the same commit as %s",
+                    expected_commitish_pretty_name, actual_commitish
+                )
+            else:
+                warning("Expected %s (%s) is not the same commit as %s (%s)",
+                    expected_commitish_pretty_name, expected_commit_id,
+                    actual_commitish, actual_commit_id
+                )
+                ret = False
+        expected_commit_tree_id = str(
+            expected_commitish_obj.peel(pygit2.Tree).id
+        )
+        actual_commit_tree_id = str(
+            actual_commitish_obj.peel(pygit2.Tree).id
+        )
+        if expected_commit_tree_id == actual_commit_tree_id:
+            self.success("Verified %s is the same tree as %s",
+                expected_commitish_pretty_name, actual_commitish
+            )
+        else:
+            error("Expected %s (%s) is not the same tree as %s (%s)",
+                expected_commitish_pretty_name, expected_commit_tree_id,
+                actual_commitish, actual_commit_tree_id
+            )
+            ret = False
+
+        return ret
+
+    def print_hunk(self, hunk):
+        for line in hunk.lines:
+            print("%s%s" % (line.origin, line.content.rstrip()))
+
+    def print_patch(self, patch):
+        for hunk in patch.hunks:
+            self.print_hunk(hunk)
+
+    def _check_deconstruct_to_logical_patch(self, patch):
+        if "debian/changelog" in patch.delta.new_file.path:
+            self.success("Verified debian/changelog is in diff between "
+                "deconstruct and logical"
+            )
+            return True
+        if "debian/control" in patch.delta.new_file.path:
+            for hunk in patch.hunks:
+                ret = True
+                for line in hunk.lines:
+                    if line.origin == " ":
+                        continue
+                    if line.origin == "-":
+                        if line.content.startswith("Maintainer:"):
+                            continue
+                    if line.origin == "+":
+                        if line.content.rstrip() == "Maintainer: Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>":
+                            continue
+                        if line.content.startswith("XSBC-Original-Maintainer:"):
+                            continue
+                    ret = False
+                if not ret:
+                    error("unexpected differences between logical "
+                        "and deconstruct tags"
+                    )
+                    self.print_hunk(hunk)
+            self.success("Verified only update-maintainer changes are in diff "
+                "between deconstruct and logical to debian/control"
+            )
+            return True
+
+    def get_changelog_blob(self, commitish):
+        tree = self.local_repo.get_commitish(commitish).peel(pygit2.Tree)
+        debian_tree = self.local_repo.raw_repo[tree["debian"].id] # XXX: follow symlinks
+        return self.local_repo.raw_repo[debian_tree["changelog"].id]
+
+    def get_control_blob(self, commitish):
+        tree = self.local_repo.get_commitish(commitish).peel(pygit2.Tree)
+        debian_tree = self.local_repo.raw_repo[tree["debian"].id] # XXX: follow symlinks
+        return self.local_repo.raw_repo[debian_tree["control"].id]
+
+    def _check_changelog_addition(self, mc_treeish, commitish):
+        changelog_patch = self.local_repo.raw_repo.diff(
+            self.get_changelog_blob(mc_treeish),
+            self.get_changelog_blob(commitish)
+        )
+
+        if not len(changelog_patch.hunks):
+            error("No changelog entry added")
+            return False
+        elif len(changelog_patch.hunks) > 1:
+            error("More than one changelog diff hunk detected")
+            self.print_patch(changelog_patch)
+            return False
+
+        ret = True
+        # The single hunk should consist of one or more new lines ("+") followed
+        # by one or more context lines (" ") and nothing else
+        line_types = [dl.origin for dl in changelog_patch.hunks[0].lines]
+        if [k for k, g in itertools.groupby(line_types)] != ["+", " "]:
+            error("Unexpected modifications to changelog detected")
+            ret = False
+
+        if changelog_patch.hunks[0].new_lines < 2:
+            error("changelog must have added at least two lines")
+            ret = False
+
+        added_lines = [l.content for l in changelog_patch.hunks[0].lines if l.origin == "+"]
+        if added_lines[-1] != "\n":
+            error("last added line to changelog must be blank")
+            ret = False
+
+        changelog = debian.changelog.Changelog("".join(added_lines[:-1]),
+            strict=True
+        )
+        if len(changelog.versions) != 1:
+            error("must add exactly one changelog entry")
+            ret = False
+
+        if any(["\t" in l for l in added_lines]):
+            warning("Tab characters found in new changelog entry")
+            ret = False
+
+        if any([l.endswith(" \n") for l in added_lines]):
+            warning("Trailing whitespace found in new changelog entry")
+            ret = False
+
+        if ret:
+            self.success("Verified that only new modifications to changelog "
+                "are top-most additions"
+            )
+
+        return ret
+
+    def hunks_identical(self, a, b):
+        if a.old_start != b.old_start:
+            return False
+        if a.old_lines != b.old_lines:
+            return False
+        if a.new_start != b.new_start:
+            return False
+        if a.new_lines != b.new_lines:
+            return False
+        for (h_a, h_b) in zip(a.lines, b.lines):
+            if h_a.origin != h_b.origin:
+                return False
+            if h_a.content != h_b.content:
+                return False
+            if h_a.old_lineno != h_b.old_lineno:
+                return False
+            if h_a.new_lineno != h_b.new_lineno:
+                return False
+            if h_a.num_lines != h_b.num_lines:
+                return False
+        return True
+
+    def hunk_in_patch(self, hunk, patch):
+        for patch_hunk in patch.hunks:
+            if (self.hunks_identical(patch_hunk, hunk)):
+                return True
+        return False
+
+    def treeish_after_merge_changelogs(self, old, new):
+        commitish_id = str(self.local_repo.raw_repo.head.resolve().peel().id)
+        merge_base_id = str(self.local_repo.raw_repo.merge_base(
+            self.local_repo.get_commitish(old).id,
+            self.local_repo.get_commitish(new).id)
+        )
+        self.local_repo.checkout_commitish(new)
+        try:
+            run(["git-ubuntu.merge-changelogs", merge_base_id, old, new])
+        except (CalledProcessError, FileNotFoundError):
+            try:
+                run(["git-merge-changelogs", merge_base_id, old, new])
+            except (CalledProcessError, FileNotFoundError):
+                logging.error("Unable to find/execute merge-changelogs")
+                return None
+        finally:
+            self.local_repo.git_run(
+                ["--work-tree", ".", "add", "-f", "-A"],
+            )
+            cp = self.local_repo.git_run(
+                ["--work-tree", ".", "write-tree"],
+            )
+            treeish = decode_binary(cp.stdout).strip()
+            self.local_repo.git_run(["clean", "-f", "-d"])
+            self.local_repo.reset_commitish(new)
+            self.local_repo.checkout_commitish(commitish_id)
+
+        return treeish
+
+    def treeish_after_update_maintainer(self, new):
+        commitish_id = str(self.local_repo.raw_repo.head.resolve().peel().id)
+        self.local_repo.checkout_commitish(new)
+        try:
+            run(["update-maintainer"])
+        except (CalledProcessError, FileNotFoundError):
+            logging.error("Unable to find/execute update-maintainer")
+            return None
+        finally:
+            self.local_repo.git_run(
+                ["--work-tree", ".", "add", "-f", "-A"],
+            )
+            cp = self.local_repo.git_run(
+                ["--work-tree", ".", "write-tree"],
+            )
+            treeish = decode_binary(cp.stdout).strip()
+            self.local_repo.git_run(["clean", "-f", "-d"])
+            self.local_repo.reset_commitish(new)
+            self.local_repo.checkout_commitish(commitish_id)
+
+        return treeish
+
+    def _check_update_maintainer(self, new, um_treeish, commitish):
+        # is every hunk of diff new -> um_treeish in new -> commitish?
+        expected_patch = self.local_repo.raw_repo.diff(
+            self.get_control_blob(new),
+            self.get_control_blob(um_treeish)
+        )
+
+        actual_patch = self.local_repo.raw_repo.diff(
+            self.get_control_blob(new),
+            self.get_control_blob(um_treeish)
+        )
+
+        ret = True
+        for missing_hunk in filter(
+            lambda x : not self.hunk_in_patch(x, actual_patch),
+            expected_patch.hunks
+        ):
+            error("Unable to find expected update-maintainer hunk:")
+            self.print_hunk(missing_hunk)
+            ret = False
+
+        if ret:
+            self.success("Verified that update-maintainer has been run")
+
+        return ret
+
+    def _check_versioning(self, commitish, expected_version):
+        version, _ = self.local_repo.get_changelog_versions_from_treeish(
+            commitish
+        )
+        if version != expected_version:
+            error("Version (%s) does not match expected version (%s)",
+                version, expected_version
+            )
+            return False
+        self.success("Verified that debian/changelog version is as expected")
+        return True
+
+    def _next_development_version(self, commitish):
+        # given a commitish, return the version object for the next development
+        # version
+        version, _ = self.local_repo.get_changelog_versions_from_treeish(
+            commitish
+        )
+        return gitubuntu.versioning.next_development_version(
+            debian.debian_support.Version(version)
+        )
+
+    def _next_sru_version(self, commitish):
+        # given a commitish, return the version object for the next development
+        # version
+        dist = self.local_repo.get_changelog_distribution_from_treeish(
+            commitish
+        )
+        dist = dist.split("-")[0]
+        # Don"t need most arguments here as we"re only grabbing some
+        # data from launchpad about the active series
+        ubuntu_source_information = GitUbuntuSourceInformation("ubuntu")
+
+        series = next(s for s in ubuntu_source_information.active_series
+            if s.name == dist
+        )
+
+        return gitubuntu.versioning.next_sru_version(series, self.pkgname)
+
+    def do_merge_lint(self, old, new_base):
+        ret = True
+        namespace = self.user_remote_branch.split("/")[0]
+        # for now, assume pkg/ubuntu/devel and pkg/debian/sid are the merge
+        # points and that we can do this command. Ideally, we abstract the merge
+        # API into a better place
+        merge_base_id = str(self.local_repo.raw_repo.merge_base(
+            self.local_repo.get_commitish(old).id,
+            self.local_repo.get_commitish(new_base).id)
+        )
+        # 1) check if old/debian, old/ubuntu and new/debian point to what we
+        # expect - compare treeishs and commits
+        ret = self._check_commitish_exists_and_same("old/debian",
+            "%s/old/debian" % namespace, merge_base_id,
+            check_commit_id=True
+        )
+        ret = self._check_commitish_exists_and_same("old/ubuntu",
+            "%s/old/ubuntu" % namespace, old,
+            check_commit_id=True
+        )
+        ret = self._check_commitish_exists_and_same("new/debian",
+            "%s/new/debian" % namespace, new_base,
+            check_commit_id=True
+        )
+        old_ubuntu_version, _ = self.local_repo.get_changelog_versions_from_treeish(
+            old
+        )
+        old_ubuntu_tag_version = git_dep14_tag(old_ubuntu_version)
+        import_tag = "pkg/import/%s" % old_ubuntu_tag_version
+
+        # 2) does reconstruct tag exist?
+        # 2a) does import tag treeish match reconstruct tag treeish?
+        reconstruct_tag = "%s/reconstruct/%s" % (
+            namespace, old_ubuntu_tag_version
+        )
+        if self._check_commitish_exists_and_same(import_tag, reconstruct_tag,
+           import_tag
+        ):
+           # 2b) does deconstruct tag exist?
+           # 2b1) does import tag treeish match deconstruct tag treeish?
+           deconstruct_tag = "%s/deconstruct/%s" % (
+               namespace, old_ubuntu_tag_version
+           )
+           ret = self._check_commitish_exists_and_same(
+               import_tag, deconstruct_tag, import_tag
+           )
+        else:
+           ret = False
+
+        # 3) does logical tag exist?
+        logical_tag = "%s/logical/%s" % (
+            namespace, old_ubuntu_tag_version
+        )
+        if self._check_commitish_exists(logical_tag):
+            # 3a) only lint further if 3.0
+            try:
+                with open("debian/source/format") as f:
+                    if "3.0 (quilt)" not in f.read():
+                        raise NotImplementedError("Not 3.0 (quilt)")
+                # 3b) is the only diff between logical tag and
+                # deconstruct tag in debian/changelog and
+                # update-maintainer in debian/control
+                diff = self.local_repo.raw_repo.diff(
+                    logical_tag,
+                    deconstruct_tag
+                )
+                for patch in diff:
+                    if not self._check_deconstruct_to_logical_patch(patch):
+                        ret = False
+            except NotImplementedError:
+                warning("cannot lint logical tag since source "
+                    "format is not 3.0 (quilt)."
+                )
+        else:
+            ret = False
+        # result of running merge-changelogs on the new_base
+        new_merge_changelogs_treeish = self.treeish_after_merge_changelogs(
+            old, new_base
+        )
+        # 4) has merge-changelogs been run?
+        # 5) does changelog in new branch only have add hunks, and only at the
+        # top relative to new/debian, relative to merge-changelogs result
+        ret = self._check_changelog_addition(
+            new_merge_changelogs_treeish, self.commitish
+        )
+        # 6) has update-maintainer been run?
+        new_update_maintainer_treeish = self.treeish_after_update_maintainer(
+            new_base
+        )
+        ret = self._check_update_maintainer(
+            new_base, new_update_maintainer_treeish, self.commitish
+        )
+        # 7) does versioning make sense?
+        ret = self._check_versioning(
+            self.commitish, self._next_development_version(new_base)
+        )
+        # 8) TODO: list old logical delta for convenience
+        # 9) TODO: list new logical delta for convenience
+        # 10) TODO: compare side-by-side for delta we can determine has been
+        # carried
+        # forward
+        # 11) TODO: compare side-by-side for delta we cannot find any longer
+        # 12) TODO: compare side-by-side for delta that is new
+
+    def do_change_lint(self):
+        ret = True
+        dist = self.local_repo.get_changelog_distribution_from_treeish(self.commitish)
+        # Don"t need most arguments here as we"re only grabbing some
+        # data from launchpad about the active series
+        ubuntu_source_information = GitUbuntuSourceInformation("ubuntu")
+        # 1) does changelog in new branch only have additions at the top
+        # relative to target
+        ret = self._check_changelog_addition(
+            self.pkg_remote_branch, self.commitish
+        )
+        # 2) does versioning make sense?
+        if dist in ["devel", ubuntu_source_information.active_series_name_list[0]]:
+            ret = self._check_versioning(self.commitish,
+                self._next_development_version("pkg/ubuntu/devel")
+            )
+        elif dist in ubuntu_source_information.stable_series_name_list:
+            ret = self._check_versioning(self.commitish,
+                self._next_sru_version(self.pkg_remote_branch)
+            )
+        else:
+            error("Targetted distribution (%s) is not active", dist)
+            ret = False
+        # 3) has update-maintainer been run?
+        new_update_maintainer_treeish = self.treeish_after_update_maintainer(
+            self.pkg_remote_branch
+        )
+        ret = self._check_update_maintainer(
+            self.pkg_remote_branch, new_update_maintainer_treeish, self.commitish
+        )
+        return ret
+
+    def main(self, args):
+        # git ubuntu clone <pkgname>
+        # cd <pkgname>
+        # git ubuntu remote add <coworker>
+        # git checkout <coworker>/<branch>
+        # git ubuntu lint
+        # assume repository already exists
+        logging.basicConfig(level=logging.DEBUG,
+                            format="%(asctime)s - %(levelname)s:%(message)s",
+                            datefmt="%m/%d/%Y %H:%M:%S",
+                           )
+        self.directory = args.directory
+        self.local_repo = GitUbuntuRepository(self.directory)
+        self.pullfile = args.pullfile
+        self.verbose = args.verbose
+
+        if args.commitish:
+            try:
+                commitish_obj = self.local_repo.get_commitish(args.commitish)
+                self.commitish = args.commitish
+            except Exception as e:
+                logging.error("%s is not a defined object in this git "
+                              "repository: %s", args.commitish, e
+                             )
+                sys.exit(1)
+        else:
+            commitish_obj = self.local_repo.raw_repo.head
+            self.commitish = "HEAD"
+        self.commitish_id = str(commitish_obj.id)
+
+        user_remote_branches = self.local_repo.nearest_remote_branches(
+            self.commitish
+        )
+        if len(user_remote_branches) == 0:
+            logging.error("Unable to automatically determine target "
+                "branch: No candidate branches found. Please pass "
+                "--lint-namespace."
+            )
+            sys.exit(1)
+        if len(user_remote_branches) > 1:
+            logging.error("Unable to automatically determine target "
+                "branch: Multiple candidate branches found: %s. Please "
+                "pass  --target-branch.", ", ".join(user_remote_branches)
+            )
+            sys.exit(1)
+        self.user_remote_branch = user_remote_branches.pop()
+
+        self.pkgname = self.local_repo.get_changelog_srcpkg_from_treeish(
+            self.commitish
+        )
+
+        if args.target_branch:
+            self.pkg_remote_branch = args.target_branch
+        else:
+            pkg_remote_branches = self.local_repo.nearest_remote_branches(
+                    self.commitish, "pkg"
+            )
+            if len(pkg_remote_branches) == 0:
+                logging.error("Unable to automatically determine importer "
+                    "branch: No candidate branches found."
+                )
+                sys.exit(1)
+            if len(pkg_remote_branches) > 1:
+                logging.error("Unable to automatically determine importer "
+                    "branch: Multiple candidate branches found: %s. Please "
+                    "pass  --target-branch.", ", ".join(pkg_remote_branches)
+                )
+                sys.exit(1)
+            self.pkg_remote_branch = pkg_remote_branches.pop()
+
+        if "debian" in self.pkg_remote_branch:
+            lint_pass = self.do_merge_lint("pkg/ubuntu/devel", "pkg/debian/sid")
+        else:
+            lint_pass = self.do_change_lint()
+
+        if lint_pass:
+            print("All lint checks passed")
+            sys.exit(0)
+        else:
+            print("Some lint checks failed. Please investigate.")
+            sys.exit(1)

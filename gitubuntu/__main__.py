@@ -20,6 +20,7 @@ def main():
         from gitubuntu.importppa import GitUbuntuImportPPA
         from gitubuntu.remote import GitUbuntuRemote
         from gitubuntu.submit import GitUbuntuSubmit
+        from gitubuntu.lint import GitUbuntuLint
         from gitubuntu.run import run
 
         try:
@@ -44,6 +45,7 @@ def main():
                              'import-ppa':GitUbuntuImportPPA,
                              'remote':GitUbuntuRemote,
                              'submit':GitUbuntuSubmit,
+                             'lint':GitUbuntuLint,
                             }
 
         known_network_subcommands = {'import', 'import-local',
