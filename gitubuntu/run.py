@@ -62,6 +62,7 @@ def run(
             cp = subprocess.run(
                 args, env=env, check=check, shell=shell,
                 stdout=stdout, stderr=stderr, stdin=stdin)
+        logging.debug('subprocess result: %r', cp)
         ret = cp
     except subprocess.CalledProcessError as e:
         not_captured = "[Not captured]\n"
