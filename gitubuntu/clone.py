@@ -1,13 +1,19 @@
 import argparse
 import logging
 import os
-import pygit2
 import re
 import shutil
 from subprocess import CalledProcessError
 import sys
 from gitubuntu.git_repository import GitUbuntuRepository
 from gitubuntu.run import decode_binary, run
+
+try:
+    pkg = 'python3-pygit2'
+    import pygit2
+except ImportError:
+    logging.error('Is %s installed?', pkg)
+    sys.exit(1)
 
 class GitUbuntuClone:
     def parse_args(self, subparsers=None, base_subparsers=None):
