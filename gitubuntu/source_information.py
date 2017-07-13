@@ -242,10 +242,10 @@ class GitUbuntuSourceInformation(object):
     _active_series_list = None
     _stable_series_list = None
 
-    def __init__(self, dist_name, pkgname,
-                 pull_overrides_filename,
-                 retries,
-                 retry_backoffs
+    def __init__(self, dist_name, pkgname=None,
+                 pull_overrides_filename='/dev/null',
+                 retries=0,
+                 retry_backoffs=[]
                 ):
         self.launchpad = launchpad_login()
         self.dist_name = dist_name

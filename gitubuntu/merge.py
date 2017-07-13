@@ -195,7 +195,7 @@ class GitUbuntuMerge:
 	    # Don't need most arguments here as we're only grabbing some
 	    # data from launchpad about the active series
             ubuntu_source_information = GitUbuntuSourceInformation('ubuntu',
-                None, os.path.abspath(self.pullfile), None, None)
+                None)
             distribution = ubuntu_source_information.active_series_name_list[0]
         run(['dch', '--force-distribution', '--distribution',
              distribution, 'PLACEHOLDER'])
