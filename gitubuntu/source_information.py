@@ -324,7 +324,7 @@ class GitUbuntuSourceInformation(object):
            dsc=dsc, files=files)
 
     def launchpad_versions_published(self, workdir=None,
-        sorted_by_version=False
+        sorted_by_version=False, series=None
     ):
         args = {
                 'exact_match':True,
@@ -332,6 +332,8 @@ class GitUbuntuSourceInformation(object):
                }
         if not sorted_by_version:
             args['order_by_date'] = True
+        if series:
+            args['distro_series'] = series
 
         spph = self.archive.getPublishedSources(**args)
         if len(spph) == 0:
