@@ -242,6 +242,7 @@ def main():
 
         sys.exit(args.func(args))
     except KeyboardInterrupt:
+        raise
         sys.stderr.write('User abort\n')
         sys.exit(130)
 
