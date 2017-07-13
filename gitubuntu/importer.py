@@ -1267,10 +1267,11 @@ class GitUbuntuImport:
         if no_push:
             logging.info('Not pushing to remote as specified')
         else:
-            self.local_repo.git_run(['push', 'pkg',
-                                     'refs/heads/%s/*:refs/heads/*' % self.namespace])
-            self.local_repo.git_run(['push', 'pkg',
-                                     'refs/tags/%s/*:refs/tags/*' % self.namespace])
+            self.local_repo.git_run([
+                'push', '--atomic', 'pkg',
+                'refs/heads/%s/*:refs/heads/*' % self.namespace,
+                'refs/tags/%s/*:refs/tags/*' % self.namespace,
+            ])
             lp = launchpad_login_auth()
             lp_git_repo = lp.git_repositories.getByPath(
                               path='~%s/ubuntu/+source/%s/+git/%s' %
