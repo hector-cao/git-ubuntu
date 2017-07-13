@@ -647,7 +647,9 @@ class GitUbuntuRepository:
     def get_upstream_tag(self, version, namespace):
         return self.get_tag_reference(upstream_tag(version, namespace))
 
-    def nearest_remote_branches(self, commit_hash, prefix, max_commits=100):
+    def nearest_remote_branches(self, commit_hash, prefix=None,
+        max_commits=100
+    ):
         '''Return the set of remote branches nearest to @commit_hash
 
         This is the set of remote branch names that are currently on a found
@@ -667,7 +669,7 @@ class GitUbuntuRepository:
         # 1) cache all prefixed branch names by commit
         remote_heads_by_commit = collections.defaultdict(set)
         for b in self.remote_branches:
-            if b.branch_name.startswith(prefix):
+            if prefix is None or b.branch_name.startswith(prefix):
                 remote_heads_by_commit[b.peel().id].add(b.branch_name)
 
         # 2) walk from commit_hash backwards until a cached commit is found
