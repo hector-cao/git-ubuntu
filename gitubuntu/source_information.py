@@ -239,7 +239,8 @@ class NoPublicationHistoryException(Exception):
 
 # An abstraction of an information source about source packages
 class GitUbuntuSourceInformation(object):
-    _series_list = None
+    _active_series_list = None
+    _stable_series_list = None
 
     def __init__(self, dist_name, pkgname,
                  pull_overrides_filename,
@@ -278,27 +279,37 @@ class GitUbuntuSourceInformation(object):
             return False
 
     @property
-    def active_series_list(self):
+    def active_series(self):
         if self.dist_name.startswith('ppa:'):
             return []
         # return a list of series names sorted with newest first.
-        if self._series_list is None:
-            _series = sorted([r for r in self.dist.series if r.active],
-                             key=lambda s: float(s.version), reverse=True)
-            self._series_list = [r.name for r in _series]
-        return self._series_list
+        if self._active_series_list is None:
+            self._active_series_list = sorted(
+                [r for r in self.dist.series if r.active],
+                key=lambda s: float(s.version), reverse=True
+            )
+        return self._active_series_list
 
     @property
-    def stable_series_list(self):
+    def stable_series(self):
         if self.dist_name.startswith('ppa:'):
             return []
         # return a list of released series names sorted with newest first.
-        if self._series_list is None:
-            _series = sorted([r for r in self.dist.series if r.active and
-                              r.status in ('Current Stable Release', 'Supported')],
-                             key=lambda s: float(s.version), reverse=True)
-            self._series_list = [r.name for r in _series]
-        return self._series_list
+        if self._stable_series_list is None:
+            self._stable_series_list = sorted(
+                [r for r in self.dist.series if r.active and
+                 r.status in ('Current Stable Release', 'Supported')],
+                key=lambda s: float(s.version), reverse=True
+            )
+        return self._stable_series_list
+
+    @property
+    def active_series_name_list(self):
+        return [r.name for r in self.active_series]
+
+    @property
+    def stable_series_name_list(self):
+        return [r.name for r in self.stable_series]
 
     def get_corrected_spi(self, srcpkg, workdir=None):
        try:
@@ -381,7 +392,7 @@ class GitUbuntuSourceInformation(object):
                  in seen_versions:
                 continue
             spi = self.get_corrected_spi(srcpkg, workdir)
-            if active_series_only and spi.series.name.lower() not in self.active_series_list:
+            if active_series_only and spi.series.name.lower() not in self.active_series_name_list:
                 continue
             seen_versions.append(
                 (

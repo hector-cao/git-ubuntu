@@ -702,7 +702,7 @@ class GitUbuntuImport:
             )
             devel_hash = None
             devel_name = None
-            for rel in self.ubuntu_sinfo.active_series_list:
+            for rel in self.ubuntu_sinfo.active_series_name_list:
                 series_devel_hash = None
                 series_devel_name = None
                 series_devel_version = None
