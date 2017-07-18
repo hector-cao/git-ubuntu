@@ -69,6 +69,7 @@ def main():
             'remote': 'gitubuntu.remote',
             'submit': 'gitubuntu.submit',
             'lint': 'gitubuntu.lint',
+            'review': 'gitubuntu.review',
         }
 
         known_network_subcommands = {
@@ -81,6 +82,7 @@ def main():
             'queue',
             'remote',
             'submit',
+            'review',
         }
 
         parser = argparse.ArgumentParser(
