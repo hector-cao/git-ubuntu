@@ -185,10 +185,11 @@ def main():
             run(['git', 'config', 'gitubuntu.lpuser'], quiet=True)
         except CalledProcessError:
             if isatty(sys.stdin.fileno()):
-                user = input('gitubuntu.lpuser is not set. What is your '
-                             'Launchpad username? We will set this in '
-                             'your personally global git configuration '
-                             'for you. To abort, press Enter.\n')
+                user = input("gitubuntu.lpuser is not set. What is your "
+                    "Launchpad username? We will set this in your "
+                    "personally global git configuration for you. "
+                    "To abort, press Enter.\nUsername: "
+                )
                 if len(user) == 0:
                     logging.error('git-ubuntu requires a launchpad user')
                     sys.exit(1)
