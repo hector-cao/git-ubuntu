@@ -90,9 +90,13 @@ class GitUbuntuLint:
         if not self._check_commitish_exists(actual_commitish):
             return False
 
-        expected_commitish_obj = self.local_repo.get_commitish(
-            expected_commitish
-        )
+        try:
+            expected_commitish_obj = self.local_repo.get_commitish(
+                expected_commitish
+            )
+        except KeyError:
+            fatal("Unable to find expected commit: %s", expected_commitish)
+
         actual_commitish_obj = self.local_repo.get_commitish(
             actual_commitish
         )
