@@ -91,8 +91,17 @@ Example:
             os.path.join(directory, '.git', 'hooks')
         )
 
-        local_repo.add_base_remotes(args.package)
-        local_repo.fetch_base_remotes(must_exist=True)
+        try:
+            local_repo.add_base_remotes(args.package)
+            local_repo.fetch_base_remotes(must_exist=True)
+        except SystemExit:
+            logging.error("Unable to find an imported repository for %s. "
+                "Please request an import by e-mailing "
+                "usd-import-team@lists.launchpad.net.",
+                args.package
+            )
+            shutil.rmtree(local_repo.local_dir)
+            raise
 
         try:
             local_repo.add_lpuser_remote(pkgname=args.package)
