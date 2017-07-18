@@ -343,7 +343,6 @@ class GitUbuntuRepository:
         """Same as cached object in the environment"""
         return self.raw_repo.path
 
-    @property
     def _references(self, prefix=''):
         return [self.raw_repo.lookup_reference(r) for r in
                 self.raw_repo.listall_references() if
