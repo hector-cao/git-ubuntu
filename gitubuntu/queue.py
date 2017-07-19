@@ -213,7 +213,9 @@ class GitUbuntuQueue:
             logging.debug('Considering %s', series)
             series_parent = parent
             try:
-                devel_head_ref = repo.lookup_reference('refs/remotes/pkg/ubuntu/%s-devel' % series)
+                devel_head_ref = repo.raw_repo.lookup_reference(
+                    'refs/remotes/pkg/ubuntu/%s-devel' % series
+                )
             except KeyError:
                 if source:
                     devel_srcpkg_name = source
@@ -246,7 +248,7 @@ class GitUbuntuQueue:
                 logging.debug('Considering %s', tag_name)
                 if not trim:
                     continue
-                tag_ref = repo.lookup_reference(tag_name)
+                tag_ref = repo.raw_repo.lookup_reference(tag_name)
                 try:
                     tag = tag_ref.peel(pygit2.Tag)
                 except ValueError:
@@ -290,7 +292,7 @@ class GitUbuntuQueue:
 
     def clean(self, repo):
         for tag_name in self._fetch_queue_tag_names(repo):
-            tag_ref = repo.lookup_reference(tag_name)
+            tag_ref = repo.raw_repo.lookup_reference(tag_name)
             tag_ref.delete()
 
     def main(self, args):
