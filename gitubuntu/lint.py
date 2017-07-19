@@ -269,25 +269,31 @@ class GitUbuntuLint:
             self.local_repo.get_commitish(new).id)
         )
         self.local_repo.checkout_commitish(new)
+        changelog_files = []
         try:
-            for cmd in ['git-ubuntu.merge-changelogs', 'git-merge-changelogs']:
-                try:
-                    run([cmd, merge_base_id, old, new])
-                    break
-                except (CalledProcessError, FileNotFoundError):
-                    continue
-            else:
-                logging.error("Unable to find/execute merge-changelogs")
-                return None
-
+            for tree in [merge_base_id, old, new]:
+                changelog_files.append(
+                    self.local_repo.extract_file_from_treeish(
+                        tree,
+                        "debian/changelog",
+                    )
+                )
+            run(["dpkg-mergechangelogs"] + [f.name for f in changelog_files] +
+                ["debian/changelog"]
+            )
             self.local_repo.git_run(
-                ["--work-tree", ".", "add", "-f", "-A"],
+                ["--work-tree", ".", "add", "-f", "debian/changelog"],
             )
             cp = self.local_repo.git_run(
                 ["--work-tree", ".", "write-tree"],
             )
             return decode_binary(cp.stdout).strip()
+        except (CalledProcessError, FileNotFoundError):
+            logging.error("Unable to find/execute dpkg-mergechangelogs")
+            return None
         finally:
+            for f in changelog_files:
+                f.close()
             self.local_repo.git_run(["clean", "-f", "-d"])
             self.local_repo.reset_commitish(new)
             self.local_repo.checkout_commitish(commitish_id)
