@@ -181,9 +181,9 @@ class GitUbuntuLint:
         debian_tree = self.local_repo.raw_repo[tree["debian"].id] # XXX: follow symlinks
         return self.local_repo.raw_repo[debian_tree["control"].id]
 
-    def _check_changelog_addition(self, mc_treeish, commitish):
+    def _check_changelog_addition(self, base_treeish, commitish):
         changelog_patch = self.local_repo.raw_repo.diff(
-            self.get_changelog_blob(mc_treeish),
+            self.get_changelog_blob(base_treeish),
             self.get_changelog_blob(commitish)
         )
 
