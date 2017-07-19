@@ -36,7 +36,10 @@ import sys
 import tempfile
 import time
 from gitubuntu.cache import CACHE_PATH
-from gitubuntu.dsc import GitUbuntuDsc
+from gitubuntu.dsc import (
+    GitUbuntuDsc,
+    GitUbuntuDscError,
+)
 from gitubuntu.git_repository import (
     GitUbuntuRepository,
     GitUbuntuRepositoryFetchError,
@@ -44,6 +47,7 @@ from gitubuntu.git_repository import (
     applied_tag,
     import_tag,
     upstream_tag,
+    PristineTarError,
 )
 from gitubuntu.run import decode_binary, run, runq
 from gitubuntu.source_information import GitUbuntuSourceInformation, NoPublicationHistoryException, SourceExtractionException, launchpad_login_auth
@@ -341,14 +345,19 @@ class GitUbuntuImport:
 
         self.local_repo.clean_repository_state()
 
-    def orig_imported(self, orig_tarball):
-        """Determines if a given tarball has already been imported
+    def orig_imported(self, orig_tarball_paths, dist):
+        """Determines if a list of paths to tarballs have already been imported to @dist
 
         Assumes that the pristine-tar branch exists
         """
-        cp = run(['pristine-tar', 'list'])
-        tarballs = decode_binary(cp.stdout).strip()
-        return orig_tarball in tarballs
+        try:
+            return self.local_repo.verify_pristine_tar(
+                orig_tarball_paths,
+                dist,
+                self.namespace
+            )
+        except PristineTarError as e:
+            raise GitUbuntuImportOrigError from e
 
     def import_orig(self, spi):
         """Imports the orig-tarball using gbp import-org --pristine-tar
@@ -361,23 +370,14 @@ class GitUbuntuImport:
         version = str(spi.version)
         dist = spi.distribution.name.lower()
 
-        # adapted from ubuntutools.SourcePackage.verify_orig
-        orig_tarball = None
-        components = []
-        orig_re = re.compile(r'.*\.orig(-(?P<component>[^.]+))?\.tar\.[^.]+$')
-        for entry in dsc['Files']:
-            m = orig_re.match(entry['name'])
-            if m is not None:
-                if m.group('component') is not None:
-                    components.append(m.group('component'))
-                else:
-                    if orig_tarball is None:
-                        orig_tarball = entry['name']
-                    else:
-                        raise GitUbuntuImportOrigError('Multiple base orig '
-                            'tarballs in DSC for version %s' % version)
+        try:
+            orig_tarball_path = dsc.orig_tarball_path
+        except GitUbuntuDscError as e:
+            raise GitUbuntuImportOrigError(
+                'Unable to import orig tarball in DSC for version %s' % version
+            ) from e
 
-        if orig_tarball is None:
+        if orig_tarball_path is None:
             # native packages only have a .tar.*
             native_re = re.compile(r'.*\.tar\.[^.]+$')
             for entry in dsc['Files']:
@@ -386,55 +386,54 @@ class GitUbuntuImport:
             raise GitUbuntuImportOrigError('No orig tarball in '
                 'DSC for version %s.' % version)
 
-        # update the branch name so that gbp is happy
-        self.local_repo.git_run(['branch', '-M',
-                      '%s/importer/%s/pristine-tar' % (self.namespace, dist),
-                      'pristine-tar'
-                     ]
-                    )
+        try:
+            orig_component_paths = dsc.component_tarball_paths
+        except GitUbuntuDscError as e:
+            raise GitUbuntuImportOrigError(
+                'Unable to import component tarballs in DSC for version '
+                '%s' % version
+            ) from e
+
+        orig_paths = [orig_tarball_path] + list(orig_component_paths.values())
+        if (not orig_tarball_path or
+            self.orig_imported(orig_paths, dist)):
+            return
+        if not all(map(os.path.exists, orig_paths)):
+            raise GitUbuntuImportOrigError(
+                'Unable to find tarball: %s' %
+                [p for p in orig_paths if not os.path.exists(p)]
+            )
 
         try:
-            oldcwd = os.getcwd()
-            # gbp fails if the tag already exist
-            if (not orig_tarball or
-                self.orig_imported(orig_tarball)):
-                return
-            if not os.path.exists(dsc.orig_tarball_path):
-                raise GitUbuntuImportOrigError('Unable to find tarball: '
-                    '%s' % dsc.orig_tarball_path)
+            with self.local_repo.pristine_tar_branches(dist, self.namespace):
+                oldcwd = os.getcwd()
+                # gbp does not support running from arbitrary git trees or
+                # working directories
+                # https://github.com/agx/git-buildpackage/pull/16
+                os.chdir(self.local_repo.local_dir)
 
-            # gbp does not support running from arbitrary git trees or
-            # working directories
-            # https://github.com/agx/git-buildpackage/pull/16
-            os.chdir(self.local_repo.local_dir)
+                ext = os.path.splitext(dsc.orig_tarball_path)[1]
 
-            ext = os.path.splitext(dsc.orig_tarball_path)[1]
-
-            # make this non-fatal if upstream already exist as tagged?
-            cmd = ['gbp', 'import-orig', '--no-merge',
-                 '--upstream-branch', 'do-not-push',
-                 '--pristine-tar', '--no-interactive',
-                 '--no-symlink-orig',
-                 '--upstream-tag=%s/upstream/%s/%%(version)s%s' %
-                     (self.namespace, dist, ext)]
-            if len(components) > 0:
-                cmd.extend(map(lambda x: '--component=%s' % x, components))
-            cmd.extend([dsc.orig_tarball_path,])
-            run(cmd, env=self.local_repo.env)
+                # make this non-fatal if upstream already exist as tagged?
+                cmd = ['gbp', 'import-orig', '--no-merge',
+                     '--upstream-branch', 'do-not-push',
+                     '--pristine-tar', '--no-interactive',
+                     '--no-symlink-orig',
+                     '--upstream-tag=%s/upstream/%s/%%(version)s%s' %
+                         (self.namespace, dist, ext)]
+                cmd.extend(map(lambda x: '--component=%s' % x,
+                    list(orig_component_paths.keys()))
+                )
+                cmd.extend([orig_tarball_path,])
+                run(cmd, env=self.local_repo.env)
         except CalledProcessError as e:
-            raise GitUbuntuImportOrigError('Unable to import tarballs: '
-                '%s' % orig_paths) from e
+            raise GitUbuntuImportOrigError(
+                'Unable to import tarballs: %s' % orig_paths
+            ) from e
         finally:
             os.chdir(oldcwd)
 
             self.local_repo.clean_repository_state()
-
-            # update the branch name so that the importer is happy
-            self.local_repo.git_run(['branch', '-M',
-                         'pristine-tar',
-                         '%s/importer/%s/pristine-tar' % (self.namespace, dist),
-                        ]
-                       )
 
     def import_patches_unapplied_tree(self, dsc_pathname):
         """Imports the patches-unapplied source package and writes the
