@@ -2,6 +2,7 @@
 ### XXX: is any of this data in lp already?
 
 import collections
+from contextlib import contextmanager
 from copy import copy
 from functools import lru_cache
 import itertools
@@ -15,6 +16,7 @@ from subprocess import CalledProcessError
 import sys
 import tempfile
 import time
+from gitubuntu.dsc import component_tarball_matches
 from gitubuntu.run import run, runq, decode_binary
 try:
     pkg = 'python3-debian'
@@ -361,6 +363,15 @@ def test_changelog_utf8():
 class GitUbuntuChangelogError(Exception):
     pass
 
+class PristineTarError(Exception):
+    pass
+
+class PristineTarNotFoundError(PristineTarError):
+    pass
+
+class MultiplePristineTarFoundError(PristineTarError):
+    pass
+
 
 def git_dep14_tag(version):
     """Munge a version string according to taken from
@@ -468,6 +479,146 @@ class GitUbuntuRepository:
         self.create_orphan_branch('%s/importer/debian/pristine-tar' % prefix,
                                   'Initial Debian pristine-tar branch.'
                                  )
+
+    @contextmanager
+    def pristine_tar_branches(self, dist, namespace='pkg'):
+        """Context manager wrapping pristine-tar branch manipulation
+
+        In this context, the repository pristine-tar branch will point to
+        the pristine-tar branch for @dist distribution in @namespace.
+        If a local branch named pristine-tar exists already, it will be
+        moved to a (hopefully) safe name.
+        """
+        pt_branch = '%s/importer/%s/pristine-tar' % (namespace, dist)
+        old_pt_branch = self.raw_repo.lookup_branch('pristine-tar')
+        if old_pt_branch:
+            self.git_run(['branch', '-M', 'pristine-tar', 'pristine-tar.bak'])
+        self.git_run(['branch', 'pristine-tar', pt_branch])
+        yield
+        self.git_run(['branch', '-D', 'pristine-tar'])
+        if old_pt_branch:
+            self.git_run(['branch', '-M', 'pristine-tar.bak', 'pristine-tar'])
+
+    def pristine_tar_list(self, dist, namespace='pkg'):
+        with self.pristine_tar_branches(dist, namespace):
+            cp = run(['pristine-tar', 'list'])
+            return decode_binary(cp.stdout).strip().splitlines()
+
+    def pristine_tar_extract(self, pkgname, version, dist=None, namespace='pkg'):
+        '''Extract orig tarballs for a given package and upstream version
+
+        returns: list of tarball paths that are now present on the
+        filesystem. They will be in the parent directory.
+
+        This function will fail if the expected tarballs are already
+        present by name in the parent directory. If, at some point, this
+        is not desired, we would need to pass --git-force-create to
+        gbp-buildpackage.
+
+        The files, once created, are the responsibility of the caller to
+        remove, if necessary.
+
+        throws:
+        - PristineTarNotFoundError if no suitable tarballs are found
+        - MultiplePristineTarFoundError if multiple distinct suitable tarballs
+          are found
+        - CalledProcessError if gbp-buildpackage fails
+
+        '''
+        dists = [dist] if dist else ['debian', 'ubuntu']
+        for dist in dists:
+            main_tarball = '%s_%s.orig.tar' % (pkgname, version)
+
+            all_tarballs = self.pristine_tar_list(dist, namespace)
+
+            potential_main_tarballs = [tarball for tarball
+                in all_tarballs if tarball.startswith(main_tarball)]
+            if len(potential_main_tarballs) == 0:
+                continue
+            if len(potential_main_tarballs) > 1:
+                # This will need some extension/flag for the case of there
+                # being multiple imports with varying compression
+                raise MultiplePristineTarFoundError(
+                    'More than one pristine-tar tarball found for %s: %s' %
+                    (version, potential_main_tarballs)
+                )
+            ext = os.path.splitext(potential_main_tarballs[0])[1]
+            tarballs = []
+            tarballs.append(
+                os.path.join(os.path.pardir, potential_main_tarballs[0])
+            )
+            cmd = ['gbp', 'buildpackage', '--git-builder=/bin/true',
+                   '--git-pristine-tar', '--git-ignore-branch',
+                   '--git-upstream-tag=%s/upstream/%s/%%(version)s%s' %
+                   (namespace, dist, ext)]
+            # This will probably break if the component tarballs get
+            # compressed differently, as each component tarball will show up
+            # multiple times
+            # Breaks may be too strong -- we will 'over cache' tarballs, and
+            # then it's up to dpkg-buildpackage to use the 'correct' one
+            potential_component_tarballs = {
+                component_tarball_matches(tarball, pkgname, version).group('component') : tarball
+                for tarball in all_tarballs
+                if component_tarball_matches(tarball, pkgname, version)
+            }
+            tarballs.extend(map(lambda x : os.path.join(os.path.pardir, x),
+                list(potential_component_tarballs.values()))
+            )
+            cmd.extend(map(lambda x : '--git-component=%s' % x,
+                list(potential_component_tarballs.keys()))
+            )
+            with self.pristine_tar_branches(dist, namespace):
+                run(cmd)
+            return tarballs
+
+        raise PristineTarNotFoundError(
+            'No pristine-tar tarball found for %s' % version
+        )
+
+    def pristine_tar_exists(self, pkgname, version, namespace='pkg'):
+        '''Report distributions that contain pristine-tar data for @version
+        '''
+        results = []
+        for dist in ['debian', 'ubuntu']:
+            main_tarball = '%s_%s.orig.tar' % (pkgname, version)
+
+            all_tarballs = self.pristine_tar_list(dist, namespace)
+
+            potential_main_tarballs = [tarball for tarball
+                in all_tarballs if tarball.startswith(main_tarball)]
+            if len(potential_main_tarballs) == 0:
+                continue
+            if len(potential_main_tarballs) > 1:
+                # This will need some extension/flag for the case of there
+                # being multiple imports with varying compression
+                raise MultiplePristineTarFoundError(
+                    'More than one pristine-tar tarball found for %s: %s' %
+                    (version, potential_main_tarballs)
+                )
+            results.append(dist)
+
+        return results
+
+    def verify_pristine_tar(self, tarball_paths, dist, namespace='pkg'):
+        '''Verify the pristine-tar data matches for a set of paths
+        '''
+        all_tarballs = self.pristine_tar_list(dist, namespace)
+        for path in tarball_paths:
+            if os.path.basename(path) not in all_tarballs:
+                break
+            try:
+                with self.pristine_tar_branches(dist, namespace):
+                    # need to handle this not existing
+                    run(['pristine-tar', 'verify', path])
+            except CalledProcessError as e:
+                raise PristineTarError(
+                    'Tarball has already been imported to %s with '
+                    'different contents' % dist
+                )
+        else:
+            return True
+
+        return False
 
     def set_git_attributes(self):
         git_attr_path = os.path.join(self.raw_repo.path,
