@@ -285,13 +285,14 @@ class GitUbuntuMerge:
             else:
                 msg = '%s is not an ancestor' % ancestors_checked.pop()
             if self.force:
-                logging.error('%s of the HEAD commit, but '
-                              '--force passed.' % (msg, self.tag_prefix))
+                logging.error("%s of the HEAD commit, but --force passed.",
+                    msg
+                )
             else:
-                logging.error('%s of the HEAD commit. Did '
-                              'you run `git-ubuntu merge start` first? '
-                              '(Pass -f to force the merge).' %
-                              (msg, self.tag_prefix))
+                logging.error("%s of the HEAD commit. Did you run "
+                    "`git-ubuntu merge start` first? (Pass -f to force "
+                    "the merge).", msg
+                )
                 sys.exit(1)
 
         # 1) git merge-changelogs old/ubuntu old/debian new/debian
