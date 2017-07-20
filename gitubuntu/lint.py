@@ -45,7 +45,7 @@ class GitUbuntuLint:
         parser.add_argument("commitish", type=str, default="HEAD", nargs="?",
             help="Commitish to lint"
         )
-        parser.add_argument("--lint-namespace", action="store_true",
+        parser.add_argument("--lint-namespace", type=str,
             help="Namespace the branches and tags to lint live in. "
                  "This will be derived if possible."
         )
@@ -380,7 +380,6 @@ class GitUbuntuLint:
 
     def do_merge_lint(self, old, new_base):
         ret = True
-        namespace = self.user_remote_branch.split("/")[0]
         # for now, assume pkg/ubuntu/devel and pkg/debian/sid are the merge
         # points and that we can do this command. Ideally, we abstract the merge
         # API into a better place
@@ -391,15 +390,15 @@ class GitUbuntuLint:
         # 1) check if old/debian, old/ubuntu and new/debian point to what we
         # expect - compare treeishs and commits
         ret = self._check_commitish_exists_and_same("old/debian",
-            "%s/old/debian" % namespace, merge_base_id,
+            "%sold/debian" % self.namespace, merge_base_id,
             check_commit_id=True
         )
         ret = self._check_commitish_exists_and_same("old/ubuntu",
-            "%s/old/ubuntu" % namespace, old,
+            "%sold/ubuntu" % self.namespace, old,
             check_commit_id=True
         )
         ret = self._check_commitish_exists_and_same("new/debian",
-            "%s/new/debian" % namespace, new_base,
+            "%snew/debian" % self.namespace, new_base,
             check_commit_id=True
         )
         old_ubuntu_version, _ = self.local_repo.get_changelog_versions_from_treeish(
@@ -410,16 +409,16 @@ class GitUbuntuLint:
 
         # 2) does reconstruct tag exist?
         # 2a) does import tag treeish match reconstruct tag treeish?
-        reconstruct_tag = "%s/reconstruct/%s" % (
-            namespace, old_ubuntu_tag_version
+        reconstruct_tag = "%sreconstruct/%s" % (
+            self.namespace, old_ubuntu_tag_version
         )
         if self._check_commitish_exists_and_same(import_tag, reconstruct_tag,
            import_tag
         ):
            # 2b) does deconstruct tag exist?
            # 2b1) does import tag treeish match deconstruct tag treeish?
-           deconstruct_tag = "%s/deconstruct/%s" % (
-               namespace, old_ubuntu_tag_version
+           deconstruct_tag = "%sdeconstruct/%s" % (
+               self.namespace, old_ubuntu_tag_version
            )
            ret = self._check_commitish_exists_and_same(
                import_tag, deconstruct_tag, import_tag
@@ -428,8 +427,8 @@ class GitUbuntuLint:
            ret = False
 
         # 3) does logical tag exist?
-        logical_tag = "%s/logical/%s" % (
-            namespace, old_ubuntu_tag_version
+        logical_tag = "%slogical/%s" % (
+            self.namespace, old_ubuntu_tag_version
         )
         if self._check_commitish_exists(logical_tag):
             # 3a) only lint further if 3.0
@@ -544,22 +543,27 @@ class GitUbuntuLint:
             self.commitish = "HEAD"
         self.commitish_id = str(commitish_obj.id)
 
-        user_remote_branches = self.local_repo.nearest_remote_branches(
-            self.commitish
-        )
-        if len(user_remote_branches) == 0:
-            logging.error("Unable to automatically determine target "
-                "branch: No candidate branches found. Please pass "
-                "--lint-namespace."
+        if args.lint_namespace is None:
+            user_remote_branches = self.local_repo.nearest_remote_branches(
+                self.commitish, prefix=self.local_repo.lp_user
             )
-            sys.exit(1)
-        if len(user_remote_branches) > 1:
-            logging.error("Unable to automatically determine target "
-                "branch: Multiple candidate branches found: %s. Please "
-                "pass  --target-branch.", ", ".join(user_remote_branches)
-            )
-            sys.exit(1)
-        self.user_remote_branch = user_remote_branches.pop()
+            if len(user_remote_branches) == 0:
+                logging.error("Unable to automatically determine target "
+                    "branch: No candidate branches found. Please pass "
+                    "--lint-namespace."
+                )
+                sys.exit(1)
+            if len(user_remote_branches) > 1:
+                logging.error("Unable to automatically determine target "
+                    "branch: Multiple candidate branches found: %s. Please "
+                    "pass  --target-branch.", ", ".join(user_remote_branches)
+                )
+                sys.exit(1)
+            self.namespace = user_remote_branches.pop().split("/")[0] + "/"
+        else:
+            self.namespace = args.lint_namespace
+            if len(self.namespace) != 0:
+                self.namespace = self.namespace + "/"
 
         self.pkgname = self.local_repo.get_changelog_srcpkg_from_treeish(
             self.commitish
