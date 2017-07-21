@@ -545,7 +545,7 @@ class GitUbuntuLint:
 
         if args.lint_namespace is None:
             user_remote_branches = self.local_repo.nearest_remote_branches(
-                self.commitish, prefix=self.local_repo.lp_user
+                self.commitish
             )
             if len(user_remote_branches) == 0:
                 logging.error("Unable to automatically determine target "
