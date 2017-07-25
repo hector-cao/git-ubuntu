@@ -474,12 +474,12 @@ class GitUbuntuLint:
         # relative to target
         ret = self._check_changelog_addition(
             self.pkg_remote_branch, self.commitish
-        )
+        ) and ret
         # 2) does versioning make sense?
         if dist in ["devel", ubuntu_source_information.active_series_name_list[0]]:
             ret = self._check_versioning(self.commitish,
                 self._next_development_version("pkg/ubuntu/devel")
-            )
+            ) and ret
         elif dist in ubuntu_source_information.stable_series_name_list:
             ret = self._check_versioning(
                 self.commitish,
@@ -491,7 +491,7 @@ class GitUbuntuLint:
                     ),
                     self.pkgname,
                 ),
-            )
+            ) and ret
         else:
             error("Targetted distribution (%s) is not active", dist)
             ret = False
@@ -501,7 +501,7 @@ class GitUbuntuLint:
         )
         ret = self._check_update_maintainer(
             self.pkg_remote_branch, new_update_maintainer_treeish, self.commitish
-        )
+        ) and ret
         return ret
 
     def main(self, args):
