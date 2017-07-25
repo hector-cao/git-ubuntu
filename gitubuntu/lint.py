@@ -361,23 +361,6 @@ class GitUbuntuLint:
             debian.debian_support.Version(version)
         )
 
-    def _next_sru_version(self, commitish):
-        # given a commitish, return the version object for the next development
-        # version
-        dist = self.local_repo.get_changelog_distribution_from_treeish(
-            commitish
-        )
-        dist = dist.split("-")[0]
-        # Don"t need most arguments here as we"re only grabbing some
-        # data from launchpad about the active series
-        ubuntu_source_information = GitUbuntuSourceInformation("ubuntu")
-
-        series = next(s for s in ubuntu_source_information.active_series
-            if s.name == dist
-        )
-
-        return gitubuntu.versioning.next_sru_version(series, self.pkgname)
-
     def do_merge_lint(self, old, new_base):
         ret = True
         # for now, assume pkg/ubuntu/devel and pkg/debian/sid are the merge
@@ -498,8 +481,16 @@ class GitUbuntuLint:
                 self._next_development_version("pkg/ubuntu/devel")
             )
         elif dist in ubuntu_source_information.stable_series_name_list:
-            ret = self._check_versioning(self.commitish,
-                self._next_sru_version(self.pkg_remote_branch)
+            ret = self._check_versioning(
+                self.commitish,
+                gitubuntu.versioning.next_sru_version(
+                    next(
+                        s
+                        for s in ubuntu_source_information.active_series
+                        if s.name == dist
+                    ),
+                    self.pkgname,
+                ),
             )
         else:
             error("Targetted distribution (%s) is not active", dist)
