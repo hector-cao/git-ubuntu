@@ -1,4 +1,6 @@
+from collections import namedtuple
 import copy
+import functools
 import logging
 import re
 import sys
@@ -22,11 +24,16 @@ __all__ = [
    "version_compare",
 ]
 
-def _decompose_version_string(version_string):
-    """Return the "Ubuntu"-relevant parts of a version string
+# see _decompose_version_string for explanation of members
+_VersionComps = namedtuple(
+    "_VersionComps",
+    ["prefix_parts", "ubuntu_maj", "ubuntu_series", "ubuntu_min"]
+)
 
-    Returns a 3-tuple of (prefix_parts, ubuntu_maj, ubuntu_min), throwing away
-    some information.
+def _decompose_version_string(version_string):
+    """Return the "Ubuntu"-relevant components of a version string
+
+    Returns a _VersionComps namedtuple, throwing away some information.
 
     prefix_parts is a list of separated string parts forming the first
     "non-Ubuntu" part of the string, to which Ubuntu-specific version parts
@@ -40,10 +47,15 @@ def _decompose_version_string(version_string):
     "1.0-2ubuntu3.4", 3 is the major Ubuntu version number in both cases. In
     "1.0-2", the major Ubuntu version number is not present.
 
+    ubuntu_series is the "series" in the Ubuntu version number as a string, or
+    None if not present. For example, in the version string
+    "1.0.2ubuntu3.17.04.4", 17.04 is the Ubuntu series string. In both
+    "1.0-2ubuntu3.4" and "1.0-2", the Ubuntu series is not present.
+
     ubuntu_min is the "minor" Ubuntu version number as an integer, or None if
-    not present. For example, in the version strings "1.0-2ubuntu3.4", 4 is the
-    Ubuntu minor version number. In both "1.0-2" and "1.0-2ubuntu3", the minor
-    Ubuntu version number is not present.
+    not present. For example, in the version strings "1.0-2ubuntu3.4" and
+    "1.0-2ubuntu3.17.04.4", 4 is the Ubuntu minor version number. In both
+    "1.0-2" and "1.0-2ubuntu3", the minor Ubuntu version number is not present.
 
     For version strings not following these standard forms, the result is
     undefined except where specific test cases exist for them.
@@ -56,9 +68,13 @@ def _decompose_version_string(version_string):
     ]
 
     if 'build' in parts and 'ubuntu' in parts:
-        raise ValueError("Not sure how to decompose %s" % version_string)
+        raise ValueError("Not sure how to decompose %s: both build and "
+            "ubuntu found" % version_string
+        )
     elif 'build' in parts:
-        return parts[:parts.index('build')], None, None
+        return _VersionComps._make(
+            [parts[:parts.index('build')], None, None, None]
+        )
     elif 'ubuntu' in parts:
         ubuntu_idx = parts.index('ubuntu')
         static_parts = parts[:ubuntu_idx]
@@ -68,6 +84,7 @@ def _decompose_version_string(version_string):
         except IndexError:
             # nothing after "Xubuntu", treated as 1
             ubuntu_maj = 1
+        ubuntu_series = None
         if len(suffix_parts) < 2:
             ubuntu_min = None
         else:
@@ -75,9 +92,18 @@ def _decompose_version_string(version_string):
                 ubuntu_min = int(suffix_parts[-1])
             except ValueError:
                 ubuntu_min = None
-        return static_parts, ubuntu_maj, ubuntu_min
+            if len(suffix_parts[1:-1]) > 2:
+                ubuntu_series = ''.join(suffix_parts[2:-2])
+                if not re.match(r'\d\d\.\d\d', ubuntu_series):
+                    raise ValueError("Not sure how to decompose %s: "
+                        "series %s not in expected format" %
+                        (version_string, ubuntu_series)
+                    )
+        return _VersionComps._make(
+            [static_parts, ubuntu_maj, ubuntu_series, ubuntu_min]
+        )
     else:
-        return parts, None, None
+        return _VersionComps._make([parts, None, None, None])
 
 
 def _bump_version_object(old_version_object, bump_function):
@@ -87,8 +113,8 @@ def _bump_version_object(old_version_object, bump_function):
     non-native packages need to have their upstream_version bumped with their
     debian_version staying the same. The bumping mechanism is the same either
     way. This function handles this by working out which is needed, calling
-    bump_function with the old version string to return a bumped attribute
-    string, and creating a new Version object with the required attributed
+    bump_function with the old version suffix to return a bumped attribute
+    suffix, and creating a new Version object with the required attributed
     bumped accordingly.
     """
 
@@ -97,50 +123,62 @@ def _bump_version_object(old_version_object, bump_function):
     else:
         bump_attr = 'debian_version'
 
-    old_version_string = getattr(old_version_object, bump_attr)
-    new_version_string = bump_function(old_version_string)
+    old_version_suffix = getattr(old_version_object, bump_attr)
+    # While we are only bumping a specific suffix, we need to know the
+    # entire version for SRU version testing
+    new_version_suffix = bump_function(old_version_object, old_version_suffix)
     new_version_object = copy.deepcopy(old_version_object)
-    setattr(new_version_object, bump_attr, new_version_string)
+    setattr(new_version_object, bump_attr, new_version_suffix)
     return new_version_object
 
 
-def _bump_development_version_suffix_string(version_suffix_string):
+def _bump_development_version_suffix_string(version, version_suffix_string):
     """Return the next development version suffix
 
-    Keeping the static parts the same, bump the Ubuntu major version
-    (see _decompose_version_string for definitions of these terms) and
-    drop any minors.
+    Keeping the static components the same, bump the Ubuntu major
+    version (see _decompose_version_string for definitions of these terms)
+    and drop any minors.
     """
-    static_parts, old_ubuntu_maj, _ = _decompose_version_string(
-        version_suffix_string
-    )
 
-    new_ubuntu_maj = 1 if old_ubuntu_maj is None else old_ubuntu_maj + 1
-    new_suffix_parts = static_parts + ['ubuntu', str(new_ubuntu_maj)]
+    old_suffix_comps = _decompose_version_string(version_suffix_string)
 
-    return ''.join(new_suffix_parts)
+    new_ubuntu_maj = 1 if old_suffix_comps.ubuntu_maj is None else old_suffix_comps.ubuntu_maj + 1
+    new_suffix_comps = old_suffix_comps.prefix_parts + ['ubuntu', str(new_ubuntu_maj)]
+
+    return ''.join(new_suffix_comps)
 
 
-def _bump_sru_version_suffix_string(version_suffix_string, series_string=None):
+def _bump_sru_version_suffix_string(befores, series, afters, version,
+    version_suffix_string
+):
     """Return the next SRU version suffix
 
-    Keeping the static parts the same, maintain the same major (or set
-    it to 0 if the first major) and bump the minor. Keep the series
+    Keeping the static components the same, maintain the same major (or
+    set it to 0 if the first major) and bump the minor. Keep the series
     string (e.g., 16.04) in the version, if it was present before.
     """
-    static_parts, old_maj, old_min = _decompose_version_string(
-        version_suffix_string
-    )
 
-    new_maj = 0 if old_maj is None else old_maj
-    new_min = 1 if old_min is None else old_min + 1
+    befores_comps = [_decompose_version_string(str(v)) for v in befores]
+    afters_comps = [_decompose_version_string(str(v)) for v in afters]
+    old_suffix_comps = _decompose_version_string(version_suffix_string)
+    old_version_comps = _decompose_version_string(str(version))
+
+    new_maj = 0 if old_suffix_comps.ubuntu_maj is None else old_suffix_comps.ubuntu_maj
+    new_min = 1 if old_suffix_comps.ubuntu_min is None else old_suffix_comps.ubuntu_min + 1
 
     bumped_parts = ['ubuntu', str(new_maj), '.']
-    if series_string:
-        bumped_parts.extend([series_string, '.'])
+    if old_suffix_comps.ubuntu_series:
+        bumped_parts.extend([old_suffix_comps.ubuntu_series, '.'])
+    elif str(version) in [str(v) for v in befores + afters]:
+        bumped_parts.extend([series, '.'])
+    elif any(
+        v.prefix_parts + ['ubuntu', str(v.ubuntu_maj), '.'] == old_version_comps.prefix_parts + bumped_parts
+        for v in befores_comps + afters_comps
+    ):
+        bumped_parts.extend([series, '.'])
     bumped_parts.append(str(new_min))
 
-    return ''.join(static_parts + bumped_parts)
+    return ''.join(old_suffix_comps.prefix_parts + bumped_parts)
 
 
 def next_development_version(version_string):
@@ -154,11 +192,15 @@ def next_development_version(version_string):
 
 def _next_sru_version(befores, series, current, afters):
     """Return the next SRU version respecting other series information
-
-    Currently incorrect, as it does not actually use other series
-    information.
     """
-    return _bump_version_object(current, _bump_sru_version_suffix_string)
+    return _bump_version_object(current,
+        functools.partial(
+            _bump_sru_version_suffix_string,
+            befores,
+            series,
+            afters
+        )
+    )
 
 
 def max_version(lp_series_object, pkgname):
@@ -204,12 +246,12 @@ def version_compare(a, b):
 
 
 @pytest.mark.parametrize('test_input, expected', [
-    ('2', (['2'], None, None)),
-    ('2ubuntu1', (['2'], 1, None)),
-    ('2ubuntu1.3', (['2'], 1, 3)),
-    ('2ubuntu0.16.04.3', (['2'], 0, 3)),
-    ('2build1', (['2'], None, None)),
-    ('2build1.3', (['2'], None, None)),
+    ('2', _VersionComps._make([['2'], None, None, None])),
+    ('2ubuntu1', _VersionComps._make([['2'], 1, None, None])),
+    ('2ubuntu1.3', _VersionComps._make([['2'], 1, None, 3])),
+    ('2ubuntu0.16.04.3', _VersionComps._make([['2'], 0, '16.04', 3])),
+    ('2build1', _VersionComps._make([['2'], None, None, None])),
+    ('2build1.3', _VersionComps._make([['2'], None, None, None])),
 ])
 def test_decompose_version_string(test_input, expected):
     assert _decompose_version_string(test_input) == expected
