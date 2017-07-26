@@ -362,6 +362,11 @@ class GitUbuntuLint:
         )
 
     def do_merge_lint(self, old, new_base):
+        """
+
+        @old: old/ubuntu commitish string
+        @new_base: new/debian commitish string
+        """
         ret = True
         # for now, assume pkg/ubuntu/devel and pkg/debian/sid are the merge
         # points and that we can do this command. Ideally, we abstract the merge
