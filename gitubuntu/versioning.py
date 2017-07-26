@@ -9,6 +9,9 @@ try:
     import pytest
     pkg = 'python3-debian'
     import debian
+    # This effectively declares an interface for the type of Version
+    # object we want to use in the git-ubuntu code
+    from debian.debian_support import NativeVersion as Version
 except ImportError:
     logging.error('Is %s installed?', pkg)
     sys.exit(1)
@@ -48,7 +51,7 @@ def _decompose_version_string(version_string):
     parts = [
         part
         for part in
-        debian.debian_support.NativeVersion.re_all_digits_or_not.findall(version_string)
+        Version.re_all_digits_or_not.findall(version_string)
     ]
 
     if 'build' in parts and 'ubuntu' in parts:
@@ -141,7 +144,7 @@ def max_version(lp_series, pkgname):
     for spi in ubuntu_source_information.launchpad_versions_published(
         sorted_by_version=True, series=lp_series
     ):
-        return debian.debian_support.Version(spi.version)
+        return Version(spi.version)
 
 
 def next_sru_version(series, pkgname):
@@ -182,9 +185,7 @@ def test_decompose_version_string(test_input, expected):
     ('1.0-3ubuntu', '1.0-3ubuntu2'),
 ])
 def test_next_development_version(test_input, expected):
-    assert next_development_version(
-        debian.debian_support.NativeVersion(test_input)
-    ) == expected
+    assert next_development_version(Version(test_input)) == expected
 
 
 @pytest.mark.parametrize('before, series, current, after, expected', [
@@ -193,8 +194,8 @@ def test_next_development_version(test_input, expected):
 ])
 def test_next_sru_version(before, series, current, after, expected):
     assert _next_sru_version(
-        before=[debian.debian_supported.NativeVersion(vstr) for vstr in before],
+        before=[Version(vstr) for vstr in before],
         series=series,
-        current=debian.debian_supported.NativeVersion(current),
-        after=[debian.debian_supported.NativeVersion(vstr) for vstr in after],
+        current=Version(current),
+        after=[Version(vstr) for vstr in after],
     ) == expected
