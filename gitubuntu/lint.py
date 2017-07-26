@@ -343,7 +343,7 @@ class GitUbuntuLint:
             commitish
         )
         return gitubuntu.versioning.next_development_version(
-            debian.debian_support.Version(version)
+            gitubuntu.versioning.Version(version)
         )
 
     def do_merge_lint(self, old, new_base):
