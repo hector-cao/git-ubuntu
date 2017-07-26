@@ -270,26 +270,27 @@ class GitUbuntuLint:
         )
         self.local_repo.checkout_commitish(new)
         try:
-            run(["git-ubuntu.merge-changelogs", merge_base_id, old, new])
-        except (CalledProcessError, FileNotFoundError):
-            try:
-                run(["git-merge-changelogs", merge_base_id, old, new])
-            except (CalledProcessError, FileNotFoundError):
+            for cmd in ['git-ubuntu.merge-changelogs', 'git-merge-changelogs']:
+                try:
+                    run([cmd, merge_base_id, old, new])
+                    break
+                except (CalledProcessError, FileNotFoundError):
+                    continue
+            else:
                 logging.error("Unable to find/execute merge-changelogs")
                 return None
-        finally:
+
             self.local_repo.git_run(
                 ["--work-tree", ".", "add", "-f", "-A"],
             )
             cp = self.local_repo.git_run(
                 ["--work-tree", ".", "write-tree"],
             )
-            treeish = decode_binary(cp.stdout).strip()
+            return decode_binary(cp.stdout).strip()
+        finally:
             self.local_repo.git_run(["clean", "-f", "-d"])
             self.local_repo.reset_commitish(new)
             self.local_repo.checkout_commitish(commitish_id)
-
-        return treeish
 
     def treeish_after_update_maintainer(self, new):
         commitish_id = str(self.local_repo.raw_repo.head.resolve().peel().id)
@@ -299,19 +300,18 @@ class GitUbuntuLint:
         except (CalledProcessError, FileNotFoundError):
             logging.error("Unable to find/execute update-maintainer")
             return None
-        finally:
+        else:
             self.local_repo.git_run(
                 ["--work-tree", ".", "add", "-f", "-A"],
             )
             cp = self.local_repo.git_run(
                 ["--work-tree", ".", "write-tree"],
             )
-            treeish = decode_binary(cp.stdout).strip()
+            return decode_binary(cp.stdout).strip()
+        finally:
             self.local_repo.git_run(["clean", "-f", "-d"])
             self.local_repo.reset_commitish(new)
             self.local_repo.checkout_commitish(commitish_id)
-
-        return treeish
 
     def _check_update_maintainer(self, new, um_treeish, commitish):
         # is every hunk of diff new -> um_treeish in new -> commitish?
