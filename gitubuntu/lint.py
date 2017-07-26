@@ -292,9 +292,9 @@ class GitUbuntuLint:
             self.local_repo.reset_commitish(new)
             self.local_repo.checkout_commitish(commitish_id)
 
-    def tree_after_update_maintainer(self, new):
+    def _tree_after_update_maintainer(self, commitish_string):
         commitish_id = str(self.local_repo.raw_repo.head.resolve().peel().id)
-        self.local_repo.checkout_commitish(new)
+        self.local_repo.checkout_commitish(commitish_string)
         try:
             run(["update-maintainer"])
         except (CalledProcessError, FileNotFoundError):
@@ -310,34 +310,19 @@ class GitUbuntuLint:
             return decode_binary(cp.stdout).strip()
         finally:
             self.local_repo.git_run(["clean", "-f", "-d"])
-            self.local_repo.reset_commitish(new)
+            self.local_repo.reset_commitish(commitish_string)
             self.local_repo.checkout_commitish(commitish_id)
 
-    def _check_update_maintainer(self, new, um_treeish, commitish):
-        # is every hunk of diff new -> um_treeish in new -> commitish?
-        expected_patch = self.local_repo.raw_repo.diff(
-            self.get_control_blob(new),
-            self.get_control_blob(um_treeish)
-        )
+    def _check_update_maintainer(self, commitish_string):
+        commitish = self.local_repo.get_commitish(commitish_string)
+        tree_string = self._tree_after_update_maintainer(commitish_string)
 
-        actual_patch = self.local_repo.raw_repo.diff(
-            self.get_control_blob(new),
-            self.get_control_blob(um_treeish)
-        )
-
-        ret = True
-        for missing_hunk in filter(
-            lambda x : not self.hunk_in_patch(x, actual_patch),
-            expected_patch.hunks
-        ):
-            error("Unable to find expected update-maintainer hunk:")
-            self.print_hunk(missing_hunk)
-            ret = False
-
-        if ret:
+        if str(commitish.peel(pygit2.Tree).id) != tree_string:
+            error("update-maintainer does not appear to have been run")
+            return False
+        else:
             self.success("Verified that update-maintainer has been run")
-
-        return ret
+            return True
 
     def _check_versioning(self, commitish, expected_version):
         version, _ = self.local_repo.get_changelog_versions_from_treeish(
@@ -451,12 +436,7 @@ class GitUbuntuLint:
             new_merge_changelogs_treeish, self.commitish
         ) and ret
         # 6) has update-maintainer been run?
-        new_update_maintainer_treeish = self.tree_after_update_maintainer(
-            new_base
-        )
-        ret = self._check_update_maintainer(
-            new_base, new_update_maintainer_treeish, self.commitish
-        ) and ret
+        ret = self._check_update_maintainer(self.commitish) and ret
         # 7) does versioning make sense?
         ret = self._check_versioning(
             self.commitish, self._next_development_version(new_base)
@@ -468,6 +448,8 @@ class GitUbuntuLint:
         # forward
         # 11) TODO: compare side-by-side for delta we cannot find any longer
         # 12) TODO: compare side-by-side for delta that is new
+
+        return ret
 
     def do_change_lint(self):
         ret = True
@@ -501,12 +483,7 @@ class GitUbuntuLint:
             error("Targetted distribution (%s) is not active", dist)
             ret = False
         # 3) has update-maintainer been run?
-        new_update_maintainer_treeish = self.tree_after_update_maintainer(
-            self.pkg_remote_branch
-        )
-        ret = self._check_update_maintainer(
-            self.pkg_remote_branch, new_update_maintainer_treeish, self.commitish
-        ) and ret
+        ret = self._check_update_maintainer(self.commitish) and ret
         return ret
 
     def main(self, args):
