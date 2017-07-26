@@ -380,15 +380,15 @@ class GitUbuntuLint:
         ret = self._check_commitish_exists_and_same("old/debian",
             "%sold/debian" % self.namespace, merge_base_id,
             check_commit_id=True
-        )
+        ) and ret
         ret = self._check_commitish_exists_and_same("old/ubuntu",
             "%sold/ubuntu" % self.namespace, old,
             check_commit_id=True
-        )
+        ) and ret
         ret = self._check_commitish_exists_and_same("new/debian",
             "%snew/debian" % self.namespace, new_base,
             check_commit_id=True
-        )
+        ) and ret
         old_ubuntu_version, _ = self.local_repo.get_changelog_versions_from_treeish(
             old
         )
@@ -410,7 +410,7 @@ class GitUbuntuLint:
            )
            ret = self._check_commitish_exists_and_same(
                import_tag, deconstruct_tag, import_tag
-           )
+           ) and ret
         else:
            ret = False
 
@@ -449,18 +449,18 @@ class GitUbuntuLint:
         # top relative to new/debian, relative to merge-changelogs result
         ret = self._check_changelog_addition(
             new_merge_changelogs_treeish, self.commitish
-        )
+        ) and ret
         # 6) has update-maintainer been run?
         new_update_maintainer_treeish = self.tree_after_update_maintainer(
             new_base
         )
         ret = self._check_update_maintainer(
             new_base, new_update_maintainer_treeish, self.commitish
-        )
+        ) and ret
         # 7) does versioning make sense?
         ret = self._check_versioning(
             self.commitish, self._next_development_version(new_base)
-        )
+        ) and ret
         # 8) TODO: list old logical delta for convenience
         # 9) TODO: list new logical delta for convenience
         # 10) TODO: compare side-by-side for delta we can determine has been
