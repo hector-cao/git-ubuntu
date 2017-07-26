@@ -262,7 +262,7 @@ class GitUbuntuLint:
                 return True
         return False
 
-    def treeish_after_merge_changelogs(self, old, new):
+    def tree_after_merge_changelogs(self, old, new):
         commitish_id = str(self.local_repo.raw_repo.head.resolve().peel().id)
         merge_base_id = str(self.local_repo.raw_repo.merge_base(
             self.local_repo.get_commitish(old).id,
@@ -292,7 +292,7 @@ class GitUbuntuLint:
             self.local_repo.reset_commitish(new)
             self.local_repo.checkout_commitish(commitish_id)
 
-    def treeish_after_update_maintainer(self, new):
+    def tree_after_update_maintainer(self, new):
         commitish_id = str(self.local_repo.raw_repo.head.resolve().peel().id)
         self.local_repo.checkout_commitish(new)
         try:
@@ -436,7 +436,7 @@ class GitUbuntuLint:
         else:
             ret = False
         # result of running merge-changelogs on the new_base
-        new_merge_changelogs_treeish = self.treeish_after_merge_changelogs(
+        new_merge_changelogs_treeish = self.tree_after_merge_changelogs(
             old, new_base
         )
         # 4) has merge-changelogs been run?
@@ -446,7 +446,7 @@ class GitUbuntuLint:
             new_merge_changelogs_treeish, self.commitish
         )
         # 6) has update-maintainer been run?
-        new_update_maintainer_treeish = self.treeish_after_update_maintainer(
+        new_update_maintainer_treeish = self.tree_after_update_maintainer(
             new_base
         )
         ret = self._check_update_maintainer(
@@ -496,7 +496,7 @@ class GitUbuntuLint:
             error("Targetted distribution (%s) is not active", dist)
             ret = False
         # 3) has update-maintainer been run?
-        new_update_maintainer_treeish = self.treeish_after_update_maintainer(
+        new_update_maintainer_treeish = self.tree_after_update_maintainer(
             self.pkg_remote_branch
         )
         ret = self._check_update_maintainer(
