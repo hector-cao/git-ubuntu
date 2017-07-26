@@ -142,11 +142,11 @@ def next_sru_version(series, pkgname):
     ubuntu_source_information = GitUbuntuSourceInformation('ubuntu')
     active_series = ubuntu_source_information.active_series
     before = [max_version(before_series, pkgname)
-        for before_series in active_series 
+        for before_series in active_series
         if float(before_series.version) < float(series.version)
     ]
     after = [max_version(after_series, pkgname)
-        for after_series in active_series 
+        for after_series in active_series
         if float(after_series.version) > float(series.version)
     ]
     current = max_version(series, pkgname)
