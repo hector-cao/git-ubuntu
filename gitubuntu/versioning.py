@@ -34,15 +34,10 @@ def _decompose_version_string(version_string):
     "1.0-2ubuntu3.4", 3 is the major Ubuntu version number in both cases. In
     "1.0-2", the major Ubuntu version number is not present.
 
-    ubuntu_series is the "series" in the Ubuntu version number as a string, or
-    None if not present. For example, in the version string
-    "1.0.2ubuntu3.17.04.4", 17.04 is the Ubuntu series string. In both
-    "1.0-2ubuntu3.4" and "1.0-2", the Ubuntu series is not present.
-
     ubuntu_min is the "minor" Ubuntu version number as an integer, or None if
-    not present. For example, in the version strings "1.0-2ubuntu3.4" and
-    "1.0-2ubuntu3.17.04.4", 4 is the Ubuntu minor version number. In both
-    "1.0-2" and "1.0-2ubuntu3", the minor Ubuntu version number is not present.
+    not present. For example, in the version strings "1.0-2ubuntu3.4", 4 is the
+    Ubuntu minor version number. In both "1.0-2" and "1.0-2ubuntu3", the minor
+    Ubuntu version number is not present.
 
     For version strings not following these standard forms, the result is
     undefined except where specific test cases exist for them.
@@ -67,21 +62,16 @@ def _decompose_version_string(version_string):
         except IndexError:
             # nothing after "Xubuntu", treated as 1
             ubuntu_maj = 1
-        ubuntu_series = None
         if len(suffix_parts) < 2:
             ubuntu_min = None
         else:
             try:
                 ubuntu_min = int(suffix_parts[-1])
-                if len(suffix_parts) > 2:
-                    ubuntu_series = ''.join(suffix_parts[2:-2])
-                    if not re.match(r'\d\d\.\d\d', ubuntu_series): 
-                        ubuntu_series = None
             except ValueError:
                 ubuntu_min = None
-        return static_parts, ubuntu_maj, ubuntu_series, ubuntu_min
+        return static_parts, ubuntu_maj, ubuntu_min
     else:
-        return parts, None, None, None
+        return parts, None, None
 
 
 def _bump_version_object(old_version_object, bump_function):
@@ -109,7 +99,7 @@ def _bump_version_object(old_version_object, bump_function):
 
 
 def _bump_development_version_string(version):
-    static_parts, old_ubuntu_maj, _, _ = _decompose_version_string(version)
+    static_parts, old_ubuntu_maj, _ = _decompose_version_string(version)
 
     new_ubuntu_maj = 1 if old_ubuntu_maj is None else old_ubuntu_maj + 1
     new_parts = static_parts + ['ubuntu', str(new_ubuntu_maj)]
@@ -117,8 +107,8 @@ def _bump_development_version_string(version):
     return ''.join(new_parts)
 
 
-def _bump_sru_version_string(version):
-    static_parts, old_maj, series, old_min = _decompose_version_string(version)
+def _bump_sru_version_string(version, series=None):
+    static_parts, old_maj, old_min = _decompose_version_string(version)
 
     new_maj = 0 if old_maj is None else old_maj
     new_min = 1 if old_min is None else old_min + 1
