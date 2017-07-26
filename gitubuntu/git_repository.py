@@ -121,8 +121,6 @@ class GitUbuntuRepository:
                     sys.exit(1)
             self._local_dir = local_dir
 
-        logging.info('Using git repository at %s' % self._local_dir)
-
         self.raw_repo = pygit2.init_repository(self._local_dir)
 
         self._env = os.environ.copy()

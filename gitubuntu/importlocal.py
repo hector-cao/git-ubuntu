@@ -71,6 +71,9 @@ class GitUbuntuImportLocal(GitUbuntuImport):
         self.skip_orig = args.skip_orig
 
         self.local_repo = GitUbuntuRepository(directory)
+        if not directory:
+            logging.info('Using git repository at %s', self.local_repo.local_dir)
+
         self.local_repo.ensure_importer_branches_exist(self.namespace)
         if len(self.local_repo.raw_repo.status()) != 0:
             logging.error('Working tree must be clean to continue.')

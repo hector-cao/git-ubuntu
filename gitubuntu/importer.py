@@ -1158,6 +1158,8 @@ class GitUbuntuImport:
         logging.info('Ubuntu Server Team importer v%s' % VERSION)
 
         self.local_repo = GitUbuntuRepository(directory, user, args.proto)
+        if not directory:
+            logging.info('Using git repository at %s', self.local_repo.local_dir)
 
         atexit.register(self.cleanup, no_clean, self.local_repo.local_dir)
 
