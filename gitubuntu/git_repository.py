@@ -439,7 +439,7 @@ class GitUbuntuRepository:
         cat_changelog_cmd = (
             "echo %s | "
             "git cat-file --batch --follow-symlinks | "
-            "sed -n '1{/^[^ ]* blob/!{p;q1}};2,$p'"
+            "sed -n '1{/^[^ ]* blob/!{p;q1}};${/^$/d};2,$p'"
             % changelog_file
         )
 
