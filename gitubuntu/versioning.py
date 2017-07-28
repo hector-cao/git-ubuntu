@@ -16,6 +16,12 @@ except ImportError:
     logging.error('Is %s installed?', pkg)
     sys.exit(1)
 
+__all__ = [
+   "next_development_version",
+   "next_sru_version",
+   "version_compare",
+]
+
 def _decompose_version_string(version_string):
     """Return the "Ubuntu"-relevant parts of a version string
 
