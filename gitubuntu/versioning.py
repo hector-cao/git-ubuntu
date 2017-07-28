@@ -152,7 +152,7 @@ def next_development_version(version_string):
     )
 
 
-def _next_sru_version(before, series, current, after):
+def _next_sru_version(befores, series, current, afters):
     """Return the next SRU version respecting other series information
 
     Currently incorrect, as it does not actually use other series
@@ -181,16 +181,16 @@ def next_sru_version(lp_series_object, pkgname):
     # for a series extract the required parameters
     ubuntu_source_information = GitUbuntuSourceInformation('ubuntu')
     active_series_objects = ubuntu_source_information.active_series
-    before = [max_version(before_series_object, pkgname)
+    befores = [max_version(before_series_object, pkgname)
         for before_series_object in active_series_objects
         if float(before_series_object.version) < float(lp_series_object.version)
     ]
-    after = [max_version(after_series_object, pkgname)
+    afters = [max_version(after_series_object, pkgname)
         for after_series_object in active_series_objects
         if float(after_series_object.version) > float(lp_series_object.version)
     ]
     current = max_version(lp_series_object, pkgname)
-    return _next_sru_version(before, lp_series_object, current, after)
+    return _next_sru_version(befores, lp_series_object, current, afters)
 
 
 def version_compare(a, b):
@@ -229,7 +229,7 @@ def test_next_development_version(test_input, expected):
     assert next_development_version(Version(test_input)) == expected
 
 
-@pytest.mark.parametrize('before, series, current, after, expected', [
+@pytest.mark.parametrize('befores, series, current, afters, expected', [
     ([], '16.04', '1.0-1', [], '1.0-1ubuntu0.1'),
     (['1.0-1'], '16.04', '1.0-1', [], '1.0-1ubuntu0.16.04.1'),
     ([], '16.04', '1.0-1', ['1.0-1'], '1.0-1ubuntu0.16.04.1'),
@@ -244,12 +244,12 @@ def test_next_development_version(test_input, expected):
     (['1.0-1'], '16.04', '1.0-2ubuntu1', ['1.0-2ubuntu11'], '1.0-2ubuntu1.1'),
     ([], '16.04', '1.0-2ubuntu1', ['2.0-2ubuntu1'], '1.0-2ubuntu1.1'),
 ])
-def test_next_sru_version(before, series, current, after, expected):
+def test_next_sru_version(befores, series, current, afters, expected):
     assert _next_sru_version(
-        before=[Version(vstr) for vstr in before],
+        befores=[Version(vstr) for vstr in befores],
         series=series,
         current=Version(current),
-        after=[Version(vstr) for vstr in after],
+        afters=[Version(vstr) for vstr in afters],
     ) == expected
 
 
