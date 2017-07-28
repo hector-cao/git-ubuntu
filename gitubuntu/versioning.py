@@ -127,8 +127,11 @@ def _bump_sru_version_string(version, series=None):
     return ''.join(static_parts + bumped_parts)
 
 
-def next_development_version(version):
-    return _bump_version_object(version, _bump_development_version_string)
+def next_development_version(version_string):
+    return _bump_version_object(
+        Version(version_string),
+        _bump_development_version_string
+    )
 
 
 def _next_sru_version(before, series, current, after):

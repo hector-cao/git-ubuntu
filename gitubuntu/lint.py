@@ -348,9 +348,7 @@ class GitUbuntuLint:
         version, _ = self.local_repo.get_changelog_versions_from_treeish(
             commitish
         )
-        return gitubuntu.versioning.next_development_version(
-            gitubuntu.versioning.Version(version)
-        )
+        return gitubuntu.versioning.next_development_version(version)
 
     def do_merge_lint(self, old, new_base):
         """
