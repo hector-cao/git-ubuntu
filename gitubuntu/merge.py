@@ -10,6 +10,7 @@ import textwrap
 from gitubuntu.git_repository import GitUbuntuRepository, git_dep14_tag
 from gitubuntu.run import decode_binary, run
 from gitubuntu.source_information import GitUbuntuSourceInformation
+from gitubuntu.versioning import version_compare
 
 class TagException(Exception):
     pass
@@ -330,7 +331,7 @@ class GitUbuntuMerge:
 
         try:
             onto_version, _ = self.local_repo.get_changelog_versions_from_treeish(self.onto)
-            if self.local_repo.version_compare(commitish_version, onto_version) >= 0:
+            if version_compare(commitish_version, onto_version) >= 0:
                 if self.force:
                     logging.info('%s version (%s) is after %s version (%s), '
                                  'but --force passed.', self.commitish,

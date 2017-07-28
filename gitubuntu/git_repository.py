@@ -17,8 +17,6 @@ import tempfile
 import time
 from gitubuntu.run import run, runq, decode_binary
 try:
-    pkg = 'python3-debian'
-    import debian
     pkg = 'python3-pygit2'
     import pygit2
 except ImportError:
@@ -868,16 +866,6 @@ class GitUbuntuRepository:
              check=False, env=self._env)
         runq(['git', 'reset', '--hard'], env=self._env)
         runq(['git', 'clean', '-f', '-d'], env=self._env)
-
-    @staticmethod
-    def version_compare(a, b):
-        if a is None:
-            if b is None:
-                return 0
-            return -1
-        if b is None:
-            return 1
-        return debian.debian_support.version_compare(a, b)
 
     def get_all_changelog_versions_from_treeish(self, treeish):
         try:

@@ -41,6 +41,7 @@ from gitubuntu.git_repository import GitUbuntuRepository, orphan_tag, applied_ta
 from gitubuntu.run import decode_binary, run, runq
 from gitubuntu.source_information import GitUbuntuSourceInformation, NoPublicationHistoryException, SourceExtractionException, launchpad_login_auth
 from gitubuntu.version import VERSION
+from gitubuntu.versioning import version_compare
 try:
     pkg = 'python3-pygit2'
     import pygit2
@@ -688,7 +689,7 @@ class GitUbuntuImport:
                     devel_head_version, _ = self.local_repo.get_changelog_versions_from_treeish(devel_head_hash)
                 except AttributeError:
                     devel_head_version = None
-                if self.local_repo.version_compare(spi.version, devel_head_version) <= 0:
+                if version_compare(spi.version, devel_head_version) <= 0:
                     return
                 logging.debug("Updating %s to %s" % (devel_head,
                                                      spi.head_name(namespace)))
@@ -709,14 +710,13 @@ class GitUbuntuImport:
                 # Find highest version publish in these pockets
                 for suff in ("-proposed", "-updates", "-security", ""):
                     name = "%s/ubuntu/%s%s" % (namespace, rel, suff)
-                    if name in ubuntu_head_versions and \
-                        self.local_repo.version_compare(
-                            ubuntu_head_versions[name]['version'],
-                            series_devel_version
-                        ) > 0:
-                            series_devel_name = name
-                            series_devel_version = ubuntu_head_versions[name]['version']
-                            series_devel_hash = str(ubuntu_head_versions[name]['head'].peel().id)
+                    if name in ubuntu_head_versions and version_compare(
+                        ubuntu_head_versions[name]['version'],
+                        series_devel_version
+                    ) > 0:
+                        series_devel_name = name
+                        series_devel_version = ubuntu_head_versions[name]['version']
+                        series_devel_hash = str(ubuntu_head_versions[name]['head'].peel().id)
                 if series_devel_hash:
                     if not devel_hash:
                         devel_hash = series_devel_hash
@@ -843,7 +843,7 @@ class GitUbuntuImport:
                 except AttributeError:
                     pass
 
-            if self.local_repo.version_compare(str(spi.version), unapplied_tip_version) <= 0:
+            if version_compare(str(spi.version), unapplied_tip_version) <= 0:
                 logging.warn('Version to import (%s) is not after %s tip (%s)',
                              spi.version, pretty_head_name, unapplied_tip_version
                             )
@@ -1003,7 +1003,7 @@ class GitUbuntuImport:
                 except AttributeError:
                     pass
 
-            if self.local_repo.version_compare(str(spi.version), applied_tip_version) <= 0:
+            if version_compare(str(spi.version), applied_tip_version) <= 0:
                 logging.warn('Version to import (%s) is not after %s tip (%s)',
                              spi.version, pretty_head_name, applied_tip_version
                             )

@@ -11,6 +11,7 @@ from gitubuntu.git_repository import GitUbuntuRepository, git_dep14_tag
 from gitubuntu.run import decode_binary, run, runq
 from gitubuntu.version import VERSION
 from gitubuntu.importer import GitUbuntuImport
+from gitubuntu.versioning import version_compare
 try:
     pkg = 'python3-pygit2'
     import pygit2
@@ -143,7 +144,7 @@ class GitUbuntuImportLocal(GitUbuntuImport):
         unapplied_changelog_parent_commit = None
         applied_changelog_parent_commit = None
 
-        if self.local_repo.version_compare(changelog_version, head_version) <= 0:
+        if version_compare(changelog_version, head_version) <= 0:
             logging.warn('Version to import (%s) is not after HEAD '
                          'version (%s), history may not make sense.',
                          changelog_version, head_version

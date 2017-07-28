@@ -152,6 +152,17 @@ def next_sru_version(series, pkgname):
     current = max_version(series, pkgname)
     return _next_sru_version(before, series, current, after)
 
+
+def version_compare(a, b):
+    if a is None:
+        if b is None:
+            return 0
+        return -1
+    if b is None:
+        return 1
+    return debian.debian_support.version_compare(a, b)
+
+
 @pytest.mark.parametrize('test_input, expected', [
     ('2', (['2'], None, None)),
     ('2ubuntu1', (['2'], 1, None)),
@@ -189,3 +200,16 @@ def test_next_sru_version(before, series, current, after, expected):
         current=Version(current),
         after=[Version(vstr) for vstr in after],
     ) == expected
+
+
+@pytest.mark.parametrize('a, b, expected', [
+    (None, '1.0-1', -1),
+    (None, None, 0),
+    ('1.0-1', None, 1),
+    ('1.0-1', '1.0-1ubuntu1', -1),
+    ('1.0-1ubuntu1', '1.0-1ubuntu1', 0),
+    ('1.0-1ubuntu1', '2.0-1', -1),
+    ('1.0-1ubuntu1', '1.0-2', -1),
+])
+def test_version_compare(a, b, expected):
+    assert version_compare(a, b) == expected
