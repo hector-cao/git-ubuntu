@@ -104,62 +104,93 @@ def _bump_version_object(old_version_object, bump_function):
     return new_version_object
 
 
-def _bump_development_version_string(version):
-    static_parts, old_ubuntu_maj, _ = _decompose_version_string(version)
+def _bump_development_version_suffix_string(version_suffix_string):
+    """Return the next development version suffix
+
+    Keeping the static parts the same, bump the Ubuntu major version
+    (see _decompose_version_string for definitions of these terms) and
+    drop any minors.
+    """
+    static_parts, old_ubuntu_maj, _ = _decompose_version_string(
+        version_suffix_string
+    )
 
     new_ubuntu_maj = 1 if old_ubuntu_maj is None else old_ubuntu_maj + 1
-    new_parts = static_parts + ['ubuntu', str(new_ubuntu_maj)]
+    new_suffix_parts = static_parts + ['ubuntu', str(new_ubuntu_maj)]
 
-    return ''.join(new_parts)
+    return ''.join(new_suffix_parts)
 
 
-def _bump_sru_version_string(version, series=None):
-    static_parts, old_maj, old_min = _decompose_version_string(version)
+def _bump_sru_version_suffix_string(version_suffix_string, series_string=None):
+    """Return the next SRU version suffix
+
+    Keeping the static parts the same, maintain the same major (or set
+    it to 0 if the first major) and bump the minor. Keep the series
+    string (e.g., 16.04) in the version, if it was present before.
+    """
+    static_parts, old_maj, old_min = _decompose_version_string(
+        version_suffix_string
+    )
 
     new_maj = 0 if old_maj is None else old_maj
     new_min = 1 if old_min is None else old_min + 1
 
     bumped_parts = ['ubuntu', str(new_maj), '.']
-    if series:
-        bumped_parts.extend([series, '.'])
+    if series_string:
+        bumped_parts.extend([series_string, '.'])
     bumped_parts.append(str(new_min))
 
     return ''.join(static_parts + bumped_parts)
 
 
 def next_development_version(version_string):
+    """Return the next development version relative to @version_string
+    """
     return _bump_version_object(
         Version(version_string),
-        _bump_development_version_string
+        _bump_development_version_suffix_string
     )
 
 
 def _next_sru_version(before, series, current, after):
-    return _bump_version_object(current, _bump_sru_version_string)
+    """Return the next SRU version respecting other series information
+
+    Currently incorrect, as it does not actually use other series
+    information.
+    """
+    return _bump_version_object(current, _bump_sru_version_suffix_string)
 
 
-def max_version(lp_series, pkgname):
+def max_version(lp_series_object, pkgname):
+    """Return the latest published version for a given source package
+    and series
+    """
     ubuntu_source_information = GitUbuntuSourceInformation('ubuntu', pkgname)
     for spi in ubuntu_source_information.launchpad_versions_published(
-        sorted_by_version=True, series=lp_series
+        sorted_by_version=True, series=lp_series_object
     ):
         return Version(spi.version)
 
 
-def next_sru_version(series, pkgname):
+def next_sru_version(lp_series_object, pkgname):
+    """Return the next SRU version for a given source package and series
+
+    Queries Launchpad for publishing information about other active
+    series for the same source package.
+    """
     # for a series extract the required parameters
     ubuntu_source_information = GitUbuntuSourceInformation('ubuntu')
-    active_series = ubuntu_source_information.active_series
-    before = [max_version(before_series, pkgname)
-        for before_series in active_series
-        if float(before_series.version) < float(series.version)
+    active_series_objects = ubuntu_source_information.active_series
+    before = [max_version(before_series_object, pkgname)
+        for before_series_object in active_series_objects
+        if float(before_series_object.version) < float(lp_series_object.version)
     ]
-    after = [max_version(after_series, pkgname)
-        for after_series in active_series
-        if float(after_series.version) > float(series.version)
+    after = [max_version(after_series_object, pkgname)
+        for after_series_object in active_series_objects
+        if float(after_series_object.version) > float(lp_series_object.version)
     ]
-    current = max_version(series, pkgname)
-    return _next_sru_version(before, series, current, after)
+    current = max_version(lp_series_object, pkgname)
+    return _next_sru_version(before, lp_series_object, current, after)
 
 
 def version_compare(a, b):
