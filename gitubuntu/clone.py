@@ -96,7 +96,7 @@ Example:
 
         try:
             local_repo.add_base_remotes(args.package)
-            local_repo.fetch_base_remotes()
+            local_repo.fetch_base_remotes(verbose=True)
         except GitUbuntuRepositoryFetchError:
             logging.error("Unable to find an imported repository for %s. "
                 "Please request an import by e-mailing "
@@ -108,7 +108,7 @@ Example:
 
         try:
             local_repo.add_lpuser_remote(pkgname=args.package)
-            local_repo.fetch_lpuser_remote()
+            local_repo.fetch_lpuser_remote(verbose=True)
 
             logging.debug("added remote '%s' -> %s", local_repo.lp_user,
                 local_repo.raw_repo.remotes[local_repo.lp_user].url

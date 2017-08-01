@@ -70,7 +70,7 @@ class GitUbuntuRemote:
 
         if not self.no_fetch:
             try:
-                self.local_repo.fetch_remote(self.remote_name)
+                self.local_repo.fetch_remote(self.remote_name, verbose=True)
             except GitUbuntuRepositoryFetchError:
                 pass
 
