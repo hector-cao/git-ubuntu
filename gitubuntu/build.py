@@ -27,6 +27,7 @@ from gitubuntu.run import run, runq
 from gitubuntu.source_information import GitUbuntuSourceInformation, NoPublicationHistoryException
 from gitubuntu.cache import CACHE_PATH
 from gitubuntu.dsc import GitUbuntuDsc, orig_re
+from gitubuntu.versioning import version_compare
 try:
     pkg = 'python3-debian'
     from debian.changelog import Changelog
@@ -166,7 +167,10 @@ class GitUbuntuBuild:
                                       'publish %s matches %s' %
                                       (spi.version, last_upstream_version)
                                      )
-                        if spi.upstream_version < last_upstream_version:
+                        if version_compare(
+                            spi.upstream_version,
+                            last_upstream_version
+                        ) < 0:
                             logging.info('New upstream version detected '
                                 '(%s) which is after the last published '
                                 'upstream version (%s). Falling through '
@@ -174,7 +178,10 @@ class GitUbuntuBuild:
                                 last_upstream_version, spi.upstream_version)
                             upstream_version_found = True
                             break
-                        if spi.upstream_version == last_upstream_version:
+                        if version_compare(
+                            spi.upstream_version,
+                            last_upstream_version
+                        ) == 0:
                             logging.debug('Upstream version of publish %s '
                                           'matches' % spi.version
                                          )
