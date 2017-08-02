@@ -291,7 +291,7 @@ def test_next_development_version_string(test_input, expected):
     (['1.0-1'], '16.04', '1.0-2ubuntu1', ['1.0-2ubuntu11'], '1.0-2ubuntu1.1'),
     ([], '16.04', '1.0-2ubuntu1', ['2.0-2ubuntu1'], '1.0-2ubuntu1.1'),
 ])
-def test_next_sru_version(befores, series, current, afters, expected):
+def test__next_sru_version(befores, series, current, afters, expected):
     assert _next_sru_version(
         befores=[Version(vstr) for vstr in befores],
         series=series,
