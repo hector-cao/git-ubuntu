@@ -263,7 +263,7 @@ class GitUbuntuRepository:
         # XXX: want a remote alias of 'lpme' -> self.lp_user
         # self.git_run(['config', 'url.%s.insteadof' % self.lp_user, 'lpme'])
 
-    def _fetch_remote(self, remote_name, must_exist):
+    def fetch_remote(self, remote_name, must_exist):
         try:
             # Does not seem to be working with https
             # self.raw_repo.remotes[remote_name].fetch()
@@ -275,10 +275,6 @@ class GitUbuntuRepository:
                 sys.exit(1)
             else:
                 logging.debug('No objects found in remote %s', remote_name)
-
-    def fetch_remote(self, remote_name, must_exist):
-        self._fetch_remote(remote_name=remote_name,
-                           must_exist=must_exist)
 
     def fetch_base_remotes(self, must_exist):
         self.fetch_remote(remote_name='pkg', must_exist=must_exist)
@@ -300,9 +296,7 @@ class GitUbuntuRepository:
     def fetch_lpuser_remote(self, must_exist=False):
         if not self._fetch_proto:
             raise Exception('Cannot fetch using an object without a protocol')
-        self._fetch_remote(remote_name=self.lp_user,
-                           must_exist=must_exist)
-
+        self.fetch_remote(remote_name=self.lp_user, must_exist=must_exist)
 
     def copy_base_references(self, namespace):
         for ref in self.references:
