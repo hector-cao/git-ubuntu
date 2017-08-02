@@ -330,19 +330,19 @@ class GitUbuntuLint:
             self.success("Verified that update-maintainer has been run")
             return True
 
-    def _check_versioning(self, commitish, expected_version):
+    def _check_versioning(self, commitish, expected_version_string):
         version, _ = self.local_repo.get_changelog_versions_from_treeish(
             commitish
         )
-        if version != expected_version:
+        if version != expected_version_string:
             error("Version (%s) does not match expected version (%s)",
-                version, expected_version
+                version, expected_version_string
             )
             return False
         self.success("Verified that debian/changelog version is as expected")
         return True
 
-    def _next_development_version(self, commitish):
+    def _next_development_version_string(self, commitish):
         # given a commitish, return the version object for the next development
         # version
         version, _ = self.local_repo.get_changelog_versions_from_treeish(
@@ -443,7 +443,7 @@ class GitUbuntuLint:
         ret = self._check_update_maintainer(self.commitish) and ret
         # 7) does versioning make sense?
         ret = self._check_versioning(
-            self.commitish, self._next_development_version(new_base)
+            self.commitish, self._next_development_version_string(new_base)
         ) and ret
         # 8) TODO: list old logical delta for convenience
         # 9) TODO: list new logical delta for convenience
@@ -469,7 +469,7 @@ class GitUbuntuLint:
         # 2) does versioning make sense?
         if dist in ["devel", ubuntu_source_information.active_series_name_list[0]]:
             ret = self._check_versioning(self.commitish,
-                self._next_development_version("pkg/ubuntu/devel")
+                self._next_development_version_string("pkg/ubuntu/devel")
             ) and ret
         elif dist in ubuntu_source_information.stable_series_name_list:
             ret = self._check_versioning(
