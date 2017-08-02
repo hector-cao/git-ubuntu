@@ -273,7 +273,15 @@ class GitUbuntuRepository:
             # Does not seem to be working with https
             # self.raw_repo.remotes[remote_name].fetch()
             logging.debug('Fetching remote %s' % remote_name)
-            self.git_run(['fetch', remote_name], quiet=not verbose)
+            kwargs = {}
+            kwargs['quiet'] = False
+            if verbose:
+                # If we are redirecting stdout/stderr to the console, we
+                # do not need to have run() also emit it
+                kwargs['quiet'] = True
+                kwargs['stdout'] = None
+                kwargs['stderr'] = None
+            self.git_run(['fetch', remote_name], **kwargs)
         except CalledProcessError:
             raise GitUbuntuRepositoryFetchError(
                 'Unable to fetch remote %s' % remote_name
@@ -289,10 +297,15 @@ class GitUbuntuRepository:
             for refspec in refspecs:
                 logging.debug('Fetching refspec %s from remote %s' %
                              (refspec, remote_name))
-                self.git_run(
-                    ['fetch', remote_name, refspec],
-                    quiet=not verbose,
-                )
+                kwargs = {}
+                kwargs['quiet'] = False
+                if verbose:
+                    # If we are redirecting stdout/stderr to the console, we
+                    # do not need to have run() also emit it
+                    kwargs['quiet'] = True
+                    kwargs['stdout'] = None
+                    kwargs['stderr'] = None
+                self.git_run(['fetch', remote_name, refspec], **kwargs)
         except CalledProcessError:
             raise GitUbuntuRepositoryFetchError(
                 'Unable to fetch %s from remote %s' % (refspecs, remote_name)
