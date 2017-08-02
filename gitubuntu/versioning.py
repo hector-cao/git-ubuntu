@@ -148,8 +148,8 @@ def _bump_development_version_suffix_string(version, version_suffix_string):
     return ''.join(new_suffix_comps)
 
 
-def _bump_sru_version_suffix_string(befores, series, afters, version,
-    version_suffix_string
+def _bump_sru_version_suffix_string(befores, series_string, afters,
+    version, version_suffix_string
 ):
     """Return the next SRU version suffix
 
@@ -170,12 +170,12 @@ def _bump_sru_version_suffix_string(befores, series, afters, version,
     if old_suffix_comps.ubuntu_series:
         bumped_parts.extend([old_suffix_comps.ubuntu_series, '.'])
     elif str(version) in [str(v) for v in befores + afters]:
-        bumped_parts.extend([series, '.'])
+        bumped_parts.extend([series_string, '.'])
     elif any(
         v.prefix_parts + ['ubuntu', str(v.ubuntu_maj), '.'] == old_version_comps.prefix_parts + bumped_parts
         for v in befores_comps + afters_comps
     ):
-        bumped_parts.extend([series, '.'])
+        bumped_parts.extend([series_string, '.'])
     bumped_parts.append(str(new_min))
 
     return ''.join(old_suffix_comps.prefix_parts + bumped_parts)
@@ -190,14 +190,14 @@ def next_development_version_string(version_string):
     ))
 
 
-def _next_sru_version(befores, series, current, afters):
+def _next_sru_version(befores, series_string, current, afters):
     """Return the next SRU version respecting other series information
     """
     return _bump_version_object(current,
         functools.partial(
             _bump_sru_version_suffix_string,
             befores,
-            series,
+            series_string,
             afters
         )
     )
@@ -234,7 +234,7 @@ def next_sru_version_string(lp_series_object, pkgname):
     current = max_version(lp_series_object, pkgname)
     return str(_next_sru_version(
         befores,
-        lp_series_object,
+        str(lp_series_object.version),
         current,
         afters
     ))
@@ -276,7 +276,7 @@ def test_next_development_version_string(test_input, expected):
     assert next_development_version_string(test_input) == expected
 
 
-@pytest.mark.parametrize('befores, series, current, afters, expected', [
+@pytest.mark.parametrize('befores, series_string, current, afters, expected', [
     ([], '16.04', '1.0-1', [], '1.0-1ubuntu0.1'),
     (['1.0-1'], '16.04', '1.0-1', [], '1.0-1ubuntu0.16.04.1'),
     ([], '16.04', '1.0-1', ['1.0-1'], '1.0-1ubuntu0.16.04.1'),
@@ -291,10 +291,10 @@ def test_next_development_version_string(test_input, expected):
     (['1.0-1'], '16.04', '1.0-2ubuntu1', ['1.0-2ubuntu11'], '1.0-2ubuntu1.1'),
     ([], '16.04', '1.0-2ubuntu1', ['2.0-2ubuntu1'], '1.0-2ubuntu1.1'),
 ])
-def test__next_sru_version(befores, series, current, afters, expected):
+def test__next_sru_version(befores, series_string, current, afters, expected):
     assert _next_sru_version(
         befores=[Version(vstr) for vstr in befores],
-        series=series,
+        series_string=series_string,
         current=Version(current),
         afters=[Version(vstr) for vstr in afters],
     ) == expected
