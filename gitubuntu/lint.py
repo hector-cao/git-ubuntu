@@ -348,7 +348,7 @@ class GitUbuntuLint:
         version, _ = self.local_repo.get_changelog_versions_from_treeish(
             commitish
         )
-        return gitubuntu.versioning.next_development_version(version)
+        return gitubuntu.versioning.next_development_version_string(version)
 
     def do_merge_lint(self, old, new_base):
         """
@@ -474,7 +474,7 @@ class GitUbuntuLint:
         elif dist in ubuntu_source_information.stable_series_name_list:
             ret = self._check_versioning(
                 self.commitish,
-                gitubuntu.versioning.next_sru_version(
+                gitubuntu.versioning.next_sru_version_string(
                     next(
                         s
                         for s in ubuntu_source_information.active_series

@@ -19,8 +19,8 @@ except ImportError:
     sys.exit(1)
 
 __all__ = [
-   "next_development_version",
-   "next_sru_version",
+   "next_development_version_string",
+   "next_sru_version_string",
    "version_compare",
 ]
 
@@ -181,13 +181,13 @@ def _bump_sru_version_suffix_string(befores, series, afters, version,
     return ''.join(old_suffix_comps.prefix_parts + bumped_parts)
 
 
-def next_development_version(version_string):
+def next_development_version_string(version_string):
     """Return the next development version relative to @version_string
     """
-    return _bump_version_object(
+    return str(_bump_version_object(
         Version(version_string),
         _bump_development_version_suffix_string
-    )
+    ))
 
 
 def _next_sru_version(befores, series, current, afters):
@@ -214,7 +214,7 @@ def max_version(lp_series_object, pkgname):
         return Version(spi.version)
 
 
-def next_sru_version(lp_series_object, pkgname):
+def next_sru_version_string(lp_series_object, pkgname):
     """Return the next SRU version for a given source package and series
 
     Queries Launchpad for publishing information about other active
@@ -232,7 +232,12 @@ def next_sru_version(lp_series_object, pkgname):
         if float(after_series_object.version) > float(lp_series_object.version)
     ]
     current = max_version(lp_series_object, pkgname)
-    return _next_sru_version(befores, lp_series_object, current, afters)
+    return str(_next_sru_version(
+        befores,
+        lp_series_object,
+        current,
+        afters
+    ))
 
 
 def version_compare(a, b):
@@ -267,8 +272,8 @@ def test_decompose_version_string(test_input, expected):
     ('1ubuntu2', '1ubuntu3'),
     ('1.0-3ubuntu', '1.0-3ubuntu2'),
 ])
-def test_next_development_version(test_input, expected):
-    assert next_development_version(Version(test_input)) == expected
+def test_next_development_version_string(test_input, expected):
+    assert next_development_version_string(test_input) == expected
 
 
 @pytest.mark.parametrize('befores, series, current, afters, expected', [
