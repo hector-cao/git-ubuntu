@@ -263,12 +263,12 @@ class GitUbuntuRepository:
         # XXX: want a remote alias of 'lpme' -> self.lp_user
         # self.git_run(['config', 'url.%s.insteadof' % self.lp_user, 'lpme'])
 
-    def fetch_remote(self, remote_name, must_exist):
+    def fetch_remote(self, remote_name, must_exist, verbose=False):
         try:
             # Does not seem to be working with https
             # self.raw_repo.remotes[remote_name].fetch()
             logging.debug('Fetching remote %s' % remote_name)
-            self.git_run(['fetch', remote_name], quiet=not must_exist)
+            self.git_run(['fetch', remote_name], quiet=not verbose)
         except CalledProcessError:
             if must_exist:
                 logging.error('No objects found in remote %s', remote_name)
@@ -276,27 +276,39 @@ class GitUbuntuRepository:
             else:
                 logging.debug('No objects found in remote %s', remote_name)
 
-    def fetch_base_remotes(self, must_exist):
-        self.fetch_remote(remote_name='pkg', must_exist=must_exist)
+    def fetch_base_remotes(self, must_exist, verbose=False):
+        self.fetch_remote(
+            remote_name='pkg',
+            must_exist=must_exist,
+            verbose=verbose,
+        )
 
-    def fetch_remote_refspecs(self, remote_name, refspecs, must_exist):
+    def fetch_remote_refspecs(self, remote_name, refspecs, must_exist,
+        verbose=False
+    ):
         try:
             # Does not seem to be working with https
             # self.raw_repo.remotes[remote_name].fetch()
             for refspec in refspecs:
                 logging.debug('Fetching refspec %s from remote %s' %
                              (refspec, remote_name))
-                self.git_run(['fetch', remote_name, refspec],
-                             quiet=not must_exist)
+                self.git_run(
+                    ['fetch', remote_name, refspec],
+                    quiet=not verbose,
+                )
         except CalledProcessError:
             logging.debug('No objects found in remote %s', remote_name)
             if must_exist:
                 raise
 
-    def fetch_lpuser_remote(self, must_exist=False):
+    def fetch_lpuser_remote(self, must_exist=False, verbose=False):
         if not self._fetch_proto:
             raise Exception('Cannot fetch using an object without a protocol')
-        self.fetch_remote(remote_name=self.lp_user, must_exist=must_exist)
+        self.fetch_remote(
+             remote_name=self.lp_user,
+             must_exist=must_exist,
+             verbose=verbose,
+        )
 
     def copy_base_references(self, namespace):
         for ref in self.references:
