@@ -8,7 +8,10 @@ import urllib
 
 import pygit2
 
-from gitubuntu.git_repository import GitUbuntuRepository
+from gitubuntu.git_repository import (
+    GitUbuntuRepository,
+    GitUbuntuRepositoryFetchError,
+)
 import gitubuntu.importer
 import gitubuntu.source_information
 
@@ -302,7 +305,14 @@ class GitUbuntuQueue:
 
         if args.subsubcommand == 'sync':
             if args.fetch:
-                repo.fetch_base_remotes(must_exist=True)
+                try:
+                    repo.fetch_base_remotes()
+                except GitUbuntuRepositoryFetchError:
+                    logging.error('No objects found in remote %s',
+                        remote_name
+                    )
+                    sys.exit(1)
+
             self.sync(
                 repo,
                 lp,

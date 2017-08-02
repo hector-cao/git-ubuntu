@@ -5,7 +5,11 @@ import pygit2
 import re
 from subprocess import CalledProcessError
 import sys
-from gitubuntu.git_repository import GitUbuntuRepository, GitUbuntuChangelogError
+from gitubuntu.git_repository import (
+    GitUbuntuRepository,
+    GitUbuntuRepositoryFetchError,
+    GitUbuntuChangelogError,
+)
 from gitubuntu.run import decode_binary, run
 
 
@@ -65,7 +69,10 @@ class GitUbuntuRemote:
             )
 
         if not self.no_fetch:
-            self.local_repo.fetch_remote(self.remote_name, must_exist=False)
+            try:
+                self.local_repo.fetch_remote(self.remote_name)
+            except GitUbuntuRepositoryFetchError:
+                pass
 
         logging.debug("added remote '%s' -> %s", self.remote_name,
                       self.local_repo.raw_repo.remotes[self.remote_name].url)

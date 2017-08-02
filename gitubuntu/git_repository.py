@@ -87,6 +87,11 @@ def upstream_tag(version, namespace):
 def orphan_tag(version, namespace):
     return '%s/orphan/%s' % (namespace, git_dep14_tag(version))
 
+
+class GitUbuntuRepositoryFetchError(Exception):
+    pass
+
+
 class GitUbuntuRepository:
     """A class for interacting with an importer git repository
 
@@ -263,29 +268,21 @@ class GitUbuntuRepository:
         # XXX: want a remote alias of 'lpme' -> self.lp_user
         # self.git_run(['config', 'url.%s.insteadof' % self.lp_user, 'lpme'])
 
-    def fetch_remote(self, remote_name, must_exist, verbose=False):
+    def fetch_remote(self, remote_name, verbose=False):
         try:
             # Does not seem to be working with https
             # self.raw_repo.remotes[remote_name].fetch()
             logging.debug('Fetching remote %s' % remote_name)
             self.git_run(['fetch', remote_name], quiet=not verbose)
         except CalledProcessError:
-            if must_exist:
-                logging.error('No objects found in remote %s', remote_name)
-                sys.exit(1)
-            else:
-                logging.debug('No objects found in remote %s', remote_name)
+            raise GitUbuntuRepositoryFetchError(
+                'Unable to fetch remote %s' % remote_name
+            )
 
-    def fetch_base_remotes(self, must_exist, verbose=False):
-        self.fetch_remote(
-            remote_name='pkg',
-            must_exist=must_exist,
-            verbose=verbose,
-        )
+    def fetch_base_remotes(self, verbose=False):
+        self.fetch_remote(remote_name='pkg', verbose=verbose)
 
-    def fetch_remote_refspecs(self, remote_name, refspecs, must_exist,
-        verbose=False
-    ):
+    def fetch_remote_refspecs(self, remote_name, refspecs, verbose=False):
         try:
             # Does not seem to be working with https
             # self.raw_repo.remotes[remote_name].fetch()
@@ -297,18 +294,14 @@ class GitUbuntuRepository:
                     quiet=not verbose,
                 )
         except CalledProcessError:
-            logging.debug('No objects found in remote %s', remote_name)
-            if must_exist:
-                raise
+            raise GitUbuntuRepositoryFetchError(
+                'Unable to fetch %s from remote %s' % (refspecs, remote_name)
+            )
 
-    def fetch_lpuser_remote(self, must_exist=False, verbose=False):
+    def fetch_lpuser_remote(self, verbose=False):
         if not self._fetch_proto:
             raise Exception('Cannot fetch using an object without a protocol')
-        self.fetch_remote(
-             remote_name=self.lp_user,
-             must_exist=must_exist,
-             verbose=verbose,
-        )
+        self.fetch_remote(remote_name=self.lp_user, verbose=verbose)
 
     def copy_base_references(self, namespace):
         for ref in self.references:

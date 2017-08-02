@@ -37,7 +37,14 @@ import tempfile
 import time
 from gitubuntu.cache import CACHE_PATH
 from gitubuntu.dsc import GitUbuntuDsc
-from gitubuntu.git_repository import GitUbuntuRepository, orphan_tag, applied_tag, import_tag, upstream_tag
+from gitubuntu.git_repository import (
+    GitUbuntuRepository,
+    GitUbuntuRepositoryFetchError,
+    orphan_tag,
+    applied_tag,
+    import_tag,
+    upstream_tag,
+)
 from gitubuntu.run import decode_binary, run, runq
 from gitubuntu.source_information import GitUbuntuSourceInformation, NoPublicationHistoryException, SourceExtractionException, launchpad_login_auth
 from gitubuntu.version import VERSION
@@ -1165,16 +1172,22 @@ class GitUbuntuImport:
 
         self.local_repo.add_base_remotes(self.pkgname, repo_owner=owner)
         if not args.no_fetch:
-            self.local_repo.fetch_base_remotes(must_exist=False)
+            try:
+                self.local_repo.fetch_base_remotes()
+            except GitUbuntuRepositoryFetchError:
+                pass
 
         self.local_repo.delete_branches_in_namespace(self.namespace)
         self.local_repo.delete_tags_in_namespace(self.namespace)
 
         self.local_repo.copy_base_references(self.namespace)
         if not args.no_fetch:
-            self.local_repo.fetch_remote_refspecs('pkg',
-                refspecs=['refs/tags/*:refs/tags/%s/*' % self.namespace],
-                must_exist=False)
+            try:
+                self.local_repo.fetch_remote_refspecs('pkg',
+                    refspecs=['refs/tags/*:refs/tags/%s/*' % self.namespace],
+                )
+            except GitUbuntuRepositoryFetchError:
+                pass
 
         self.local_repo.ensure_importer_branches_exist(self.namespace)
 

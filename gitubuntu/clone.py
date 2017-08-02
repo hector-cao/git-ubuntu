@@ -5,7 +5,10 @@ import re
 import shutil
 from subprocess import CalledProcessError
 import sys
-from gitubuntu.git_repository import GitUbuntuRepository
+from gitubuntu.git_repository import (
+    GitUbuntuRepository,
+    GitUbuntuRepositoryFetchError,
+)
 from gitubuntu.run import decode_binary, run
 
 try:
@@ -93,8 +96,8 @@ Example:
 
         try:
             local_repo.add_base_remotes(args.package)
-            local_repo.fetch_base_remotes(must_exist=True)
-        except SystemExit:
+            local_repo.fetch_base_remotes()
+        except GitUbuntuRepositoryFetchError:
             logging.error("Unable to find an imported repository for %s. "
                 "Please request an import by e-mailing "
                 "usd-import-team@lists.launchpad.net.",
@@ -105,12 +108,12 @@ Example:
 
         try:
             local_repo.add_lpuser_remote(pkgname=args.package)
-            local_repo.fetch_lpuser_remote(must_exist=False)
+            local_repo.fetch_lpuser_remote()
 
             logging.debug("added remote '%s' -> %s", local_repo.lp_user,
                 local_repo.raw_repo.remotes[local_repo.lp_user].url
             )
-        except:
+        except GitUbuntuRepositoryFetchError:
             pass
 
         try:

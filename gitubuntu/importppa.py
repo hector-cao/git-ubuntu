@@ -6,7 +6,10 @@ import os
 import re
 import sys
 from gitubuntu.cache import CACHE_PATH
-from gitubuntu.git_repository import GitUbuntuRepository
+from gitubuntu.git_repository import (
+    GitUbuntuRepository,
+    GitUbuntuRepositoryFetchError,
+)
 from gitubuntu.importer import GitUbuntuImport
 from gitubuntu.source_information import GitUbuntuSourceInformation, NoPublicationHistoryException, SourceExtractionException, launchpad_login_auth
 from gitubuntu.version import VERSION
@@ -109,7 +112,10 @@ class GitUbuntuImportPPA(GitUbuntuImport):
 
         self.local_repo.add_remote(pkgname, owner, self.namespace, user)
         if not args.no_fetch:
-            self.local_repo.fetch_remote(self.namespace, must_exist=False)
+            try:
+                self.local_repo.fetch_remote(self.namespace)
+            except GitUbuntuRepositoryFetchError:
+                pass
 
         source_information = UbuntuSourceInformation(ppa, pkgname,
             os.path.abspath(args.pullfile),
