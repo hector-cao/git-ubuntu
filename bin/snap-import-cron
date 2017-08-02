@@ -1,5 +1,6 @@
 #!/bin/bash
 
 export PATH="$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$PATH"
+export PYTHONPATH="$SNAP/usr/lib/python3/dist-packages:$SNAP/usr/lib/python3.5/dist-packages:$PYTHONPATH"
 export LD_LIBRARY_PATH="$SNAP/usr/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH"
 exec "$SNAP/usr/bin/python3" "$SNAP/bin/import-cron" "$@"
