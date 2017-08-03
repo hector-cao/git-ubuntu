@@ -267,15 +267,23 @@ class GitUbuntuMerge:
         # can't find the bug-specific tag
         try:
             ancestors_checked.add('%snew/debian' % self.tag_prefix)
-            self.local_repo.git_run(['merge-base', '--is-ancestor',
-                                     '%snew/debian' % self.tag_prefix,
-                                     'HEAD'], quiet=True)
+            self.local_repo.git_run(
+                [
+                    'merge-base',
+                    '--is-ancestor',
+                    '%snew/debian' % self.tag_prefix,
+                    'HEAD',
+                ],
+                verbose=False,
+            )
             ancestor_check = True
         except subprocess.CalledProcessError as e:
             try:
                 ancestors_checked.add('new/debian')
-                self.local_repo.git_run(['merge-base', '--is-ancestor',
-                                         'new/debian', 'HEAD'], quiet=True)
+                self.local_repo.git_run(
+                    ['merge-base', '--is-ancestor', 'new/debian', 'HEAD'],
+                    verbose=False,
+                )
                 ancestor_check = True
             except subprocess.CalledProcessError as e:
                 pass

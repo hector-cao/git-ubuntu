@@ -21,16 +21,19 @@ def quoted_cmd(args):
 
 
 def runq(*args, **kwargs):
-    kwargs.update({'stdout': subprocess.DEVNULL,
-                   'stderr': subprocess.DEVNULL,
-                   'quiet': True})
+    kwargs.update({
+        'stdout': subprocess.DEVNULL,
+        'stderr': subprocess.DEVNULL,
+        'verbose': False,
+    })
     return run(*args, **kwargs)
 
 
 def run(args, env=None, check=True, shell=False,
-        input=None,
-        stderr=subprocess.PIPE, stdout=subprocess.PIPE,
-        stdin=subprocess.DEVNULL, quiet=False, rcs=[]):
+    input=None,
+    stderr=subprocess.PIPE, stdout=subprocess.PIPE,
+    stdin=subprocess.DEVNULL, verbose=True, rcs=[]
+):
     if shell:
         if isinstance(args, str):
             pcmd = quoted_cmd(["sh", '-c', args])
@@ -58,7 +61,7 @@ def run(args, env=None, check=True, shell=False,
             err = e.stderr.decode(errors="replace")
         if stdout is subprocess.PIPE:
             out = e.stdout.decode(errors="replace")
-        if not quiet and e.returncode not in rcs:
+        if verbose and e.returncode not in rcs:
             logging.error("Command exited %d: %s", e.returncode, pcmd)
             logging.error("stdout: %s",
                 out.rstrip().replace("\n", "\n  "))
@@ -67,11 +70,11 @@ def run(args, env=None, check=True, shell=False,
         raise e
 
 
-def decode_binary(binary, quiet=False):
+def decode_binary(binary, verbose=True):
     try:
         return binary.decode('utf-8')
     except UnicodeDecodeError as e:
-        if not quiet:
+        if verbose:
             logging.warning("Failed to decode blob: %s", e)
             logging.warning("blob=%s", binary.decode(errors='replace'))
         return binary.decode('utf-8', errors='replace')

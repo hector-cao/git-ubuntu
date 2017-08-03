@@ -136,8 +136,10 @@ class GitUbuntuRepository:
             self._lp_user = lp_user
         else:
             try:
-                cp = self.git_run(['config', 'gitubuntu.lpuser'],
-                                  quiet=True)
+                cp = self.git_run(
+                    ['config', 'gitubuntu.lpuser'],
+                    verbose=False,
+                )
                 self._lp_user = decode_binary(cp.stdout).strip()
             except CalledProcessError:
                 logging.error("Unable to determine Launchpad user")
@@ -274,11 +276,11 @@ class GitUbuntuRepository:
             # self.raw_repo.remotes[remote_name].fetch()
             logging.debug('Fetching remote %s' % remote_name)
             kwargs = {}
-            kwargs['quiet'] = False
+            kwargs['verbose'] = True
             if verbose:
                 # If we are redirecting stdout/stderr to the console, we
                 # do not need to have run() also emit it
-                kwargs['quiet'] = True
+                kwargs['verbose'] = False
                 kwargs['stdout'] = None
                 kwargs['stderr'] = None
             self.git_run(['fetch', remote_name], **kwargs)
@@ -298,11 +300,11 @@ class GitUbuntuRepository:
                 logging.debug('Fetching refspec %s from remote %s' %
                              (refspec, remote_name))
                 kwargs = {}
-                kwargs['quiet'] = False
+                kwargs['verbose'] = True
                 if verbose:
                     # If we are redirecting stdout/stderr to the console, we
                     # do not need to have run() also emit it
-                    kwargs['quiet'] = True
+                    kwargs['verbose'] = False
                     kwargs['stdout'] = None
                     kwargs['stderr'] = None
                 self.git_run(['fetch', remote_name, refspec], **kwargs)
@@ -530,13 +532,19 @@ class GitUbuntuRepository:
         try:
             cp = run(
                 '%s | dpkg-parsechangelog -l- %s' %
-                (cat_changelog_cmd, parse_params),
-                shell=True, env=self._env, quiet=True)
+                    (cat_changelog_cmd, parse_params),
+                shell=True,
+                env=self._env,
+                verbose=False,
+            )
         except CalledProcessError:
             try:
                 cp = run(
                     '%s | %s' % (cat_changelog_cmd, shell_cmd),
-                    shell=True, env=self._env, quiet=True)
+                    shell=True,
+                    env=self._env,
+                    verbose=False,
+                )
             except CalledProcessError:
                 raise GitUbuntuChangelogError('Unable to parse changelog')
 
