@@ -1,0 +1,11 @@
+testpkg (2.0) xenial; urgency=medium
+
+  * Dummy entry 2.
+
+ -- Test Maintainer <test-maintainer@donotmail.com>  Mon, 27 Aug 2016 12:10:34 -0700
+
+testpkg (1.0) xenial; urgency=medium
+
+  * Dummy entry 1.
+
+ -- Test Maintainer <test-maintainer@donotmail.com>  Mon, 12 May 2016 08:14:34 -0700

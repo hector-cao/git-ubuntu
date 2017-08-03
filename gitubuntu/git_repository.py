@@ -18,6 +18,8 @@ from gitubuntu.run import run, runq, decode_binary
 try:
     pkg = 'python3-pygit2'
     import pygit2
+    pkg = 'python3-pytest'
+    import pytest
 except ImportError:
     logging.error('Is %s installed?', pkg)
     sys.exit(1)
@@ -165,6 +167,15 @@ class Changelog:
             return self._dpkg_parsechangelog(parse_params)
         except CalledProcessError:
             return self._shell(shell_cmd)
+
+@pytest.mark.parametrize('changelog_path, expected', [
+    ('tests/changelogs/test_versions_1', ['1.0', None]),
+    ('tests/changelogs/test_versions_2', ['2.0', '1.0']),
+    ('tests/changelogs/test_versions_3', ['4.0', '3.0']),
+])
+def test_changelog_versions(changelog_path, expected):
+    test_changelog = Changelog.from_path(changelog_path)
+    assert [test_changelog.version, test_changelog.previous_version] == expected
 
 class GitUbuntuChangelogError(Exception):
     pass
