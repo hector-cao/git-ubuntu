@@ -135,6 +135,7 @@ drac
 drbd8
 drbd-utils
 drools
+dropbear
 dwarves-dfsg
 e2fsprogs
 ebtables
