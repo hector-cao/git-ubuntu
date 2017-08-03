@@ -182,7 +182,10 @@ def main():
                 args.retry_backoffs = [2 ** i for i in range(args.retries)]
 
         try:
-            run(['git', 'config', 'gitubuntu.lpuser'], verbose=False)
+            run(
+                ['git', 'config', 'gitubuntu.lpuser'],
+                verbose_on_failure=False,
+            )
         except CalledProcessError:
             if isatty(sys.stdin.fileno()):
                 user = input("gitubuntu.lpuser is not set. What is your "

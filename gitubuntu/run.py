@@ -24,7 +24,7 @@ def runq(*args, **kwargs):
     kwargs.update({
         'stdout': subprocess.DEVNULL,
         'stderr': subprocess.DEVNULL,
-        'verbose': False,
+        'verbose_on_failure': False,
     })
     return run(*args, **kwargs)
 
@@ -32,7 +32,7 @@ def runq(*args, **kwargs):
 def run(args, env=None, check=True, shell=False,
     input=None,
     stderr=subprocess.PIPE, stdout=subprocess.PIPE,
-    stdin=subprocess.DEVNULL, verbose=True, rcs=[]
+    stdin=subprocess.DEVNULL, verbose_on_failure=True, rcs=[]
 ):
     if shell:
         if isinstance(args, str):
@@ -61,7 +61,7 @@ def run(args, env=None, check=True, shell=False,
             err = e.stderr.decode(errors="replace")
         if stdout is subprocess.PIPE:
             out = e.stdout.decode(errors="replace")
-        if verbose and e.returncode not in rcs:
+        if verbose_on_failure and e.returncode not in rcs:
             logging.error("Command exited %d: %s", e.returncode, pcmd)
             logging.error("stdout: %s",
                 out.rstrip().replace("\n", "\n  "))

@@ -138,7 +138,7 @@ class GitUbuntuRepository:
             try:
                 cp = self.git_run(
                     ['config', 'gitubuntu.lpuser'],
-                    verbose=False,
+                    verbose_on_failure=False,
                 )
                 self._lp_user = decode_binary(cp.stdout).strip()
             except CalledProcessError:
@@ -276,11 +276,11 @@ class GitUbuntuRepository:
             # self.raw_repo.remotes[remote_name].fetch()
             logging.debug('Fetching remote %s' % remote_name)
             kwargs = {}
-            kwargs['verbose'] = True
+            kwargs['verbose_on_failure'] = True
             if verbose:
                 # If we are redirecting stdout/stderr to the console, we
                 # do not need to have run() also emit it
-                kwargs['verbose'] = False
+                kwargs['verbose_on_failure'] = False
                 kwargs['stdout'] = None
                 kwargs['stderr'] = None
             self.git_run(['fetch', remote_name], **kwargs)
@@ -300,11 +300,11 @@ class GitUbuntuRepository:
                 logging.debug('Fetching refspec %s from remote %s' %
                              (refspec, remote_name))
                 kwargs = {}
-                kwargs['verbose'] = True
+                kwargs['verbose_on_failure'] = True
                 if verbose:
                     # If we are redirecting stdout/stderr to the console, we
                     # do not need to have run() also emit it
-                    kwargs['verbose'] = False
+                    kwargs['verbose_on_failure'] = False
                     kwargs['stdout'] = None
                     kwargs['stderr'] = None
                 self.git_run(['fetch', remote_name, refspec], **kwargs)
@@ -535,7 +535,7 @@ class GitUbuntuRepository:
                     (cat_changelog_cmd, parse_params),
                 shell=True,
                 env=self._env,
-                verbose=False,
+                verbose_on_failure=False,
             )
         except CalledProcessError:
             try:
@@ -543,7 +543,7 @@ class GitUbuntuRepository:
                     '%s | %s' % (cat_changelog_cmd, shell_cmd),
                     shell=True,
                     env=self._env,
-                    verbose=False,
+                    verbose_on_failure=False,
                 )
             except CalledProcessError:
                 raise GitUbuntuChangelogError('Unable to parse changelog')

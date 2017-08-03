@@ -274,7 +274,7 @@ class GitUbuntuMerge:
                     '%snew/debian' % self.tag_prefix,
                     'HEAD',
                 ],
-                verbose=False,
+                verbose_on_failure=False,
             )
             ancestor_check = True
         except subprocess.CalledProcessError as e:
@@ -282,7 +282,7 @@ class GitUbuntuMerge:
                 ancestors_checked.add('new/debian')
                 self.local_repo.git_run(
                     ['merge-base', '--is-ancestor', 'new/debian', 'HEAD'],
-                    verbose=False,
+                    verbose_on_failure=False,
                 )
                 ancestor_check = True
             except subprocess.CalledProcessError as e:
