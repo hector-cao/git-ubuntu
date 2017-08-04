@@ -3,8 +3,7 @@
 
 import collections
 from copy import copy
-from enum import Enum, unique
-import functools
+from functools import lru_cache
 import itertools
 import logging
 import os
@@ -24,38 +23,152 @@ except ImportError:
     sys.exit(1)
 
 
-def memoize(obj):
-    cache = obj.cache = {}
+class ChangelogError(Exception):
+    pass
 
-    @functools.wraps(obj)
-    def memoizer(*args, **kwargs):
-        key = str(args) + str(kwargs)
-        if key not in cache:
-            cache[key] = obj(*args, **kwargs)
-        else:
-            logging.debug("Cache hit on %s %s = %s", str(args),
-                          str(kwargs),
-                          cache[key][:30].replace("\n", "\\n") + "..")
-        return cache[key]
-    return memoizer
+class Changelog:
+    '''Representation of a debian/changelog file found inside a git tree-ish
 
+    Uses dpkg-parsechangelog for parsing, but when this fails we fall
+    back to grep/sed-based pattern matching automatically.
+    '''
+    def __init__(self, content_bytes):
+        '''
+        contents: bytes string of file contents
+        '''
+        self._contents = content_bytes
+
+    @classmethod
+    def from_treeish(cls, repo, treeish_object):
+        '''
+        repo: pygit2.Repository instance
+        treeish_object: pygit2.Object subclass instance (must peel to pygit2.Tree)
+        '''
+        # We cannot use "git show" since it does not follow symlinks (LP:
+        # #1661092). Instead, use "git cat-file --batch --follow-symlinks" and
+        # parse the batch output (first line) to ensure that we get a blob
+        # rather than a symlink following failure. If we don't get a blob, then
+        # print what we got and exit 1.
+        changelog_file = '%s:debian/changelog' % treeish_object
+        cat_changelog_cmd = (
+            "echo %s | "
+            "git cat-file --batch --follow-symlinks | "
+            "sed -n '1{/^[^ ]* blob/!{p;q1}};2,$p'"
+            % changelog_file
+        )
+        cp = run(
+           cat_changelog_cmd,
+           shell=True,
+           env=repo.env,
+           verbose_on_failure=False,
+        )
+
+        out = decode_binary(cp.stdout).strip()
+
+        if '%s missing' % changelog_file in out:
+            raise GitUbuntuChangelogError('debian/changelog not found in '
+                                          '%s' % treeish)
+
+        return cls(cp.stdout)
+
+    @classmethod
+    def from_path(cls, path):
+        with open(path, 'rb') as f:
+            return cls(f.read())
+
+    @lru_cache()
+    def _dpkg_parsechangelog(self, parse_params):
+        cp = run(
+            'dpkg-parsechangelog -l- %s' % parse_params,
+            input=self._contents,
+            shell=True,
+            verbose_on_failure=False,
+        )
+        return decode_binary(cp.stdout).strip()
+
+    @lru_cache()
+    def _shell(self, cmd):
+        cp = run(
+            cmd,
+            input=self._contents,
+            shell=True,
+            verbose_on_failure=False,
+        )
+        return decode_binary(cp.stdout).strip()
+
+    @property
+    def version(self):
+        parse_params = '-n1 -SVersion'
+        shell_cmd = 'grep -m1 \'^\S\' | sed \'s/.*(\(.*\)).*/\\1/\''
+        try:
+            return self._dpkg_parsechangelog(parse_params)
+        except CalledProcessError:
+            return self._shell(shell_cmd)
+
+    @property
+    def previous_version(self):
+        parse_params = '-n1 -o1 -SVersion'
+        shell_cmd = 'grep -m1 \'^\S\' | tail -1 | sed \'s/.*(\(.*\)).*/\\1/\''
+        try:
+            return self._dpkg_parsechangelog(parse_params)
+        except CalledProcessError:
+            return self._shell(shell_cmd)
+
+    @property
+    def maintainer(self):
+        parse_params = '-SMaintainer'
+        shell_cmd = 'grep -m1 \'^ --\' | sed \'s/ -- \(.*\)  \(.*\)/\\1/\''
+        try:
+            return self._dpkg_parsechangelog(parse_params)
+        except CalledProcessError:
+            return self._shell(shell_cmd)
+
+    @property
+    def date(self):
+        parse_params = '-SDate'
+        shell_cmd = 'grep -m1 \'^ --\' | sed \'s/ -- \(.*\)  \(.*\)/\\2/\''
+        try:
+            return self._dpkg_parsechangelog(parse_params)
+        except CalledProcessError:
+            return self._shell(shell_cmd)
+
+    @property
+    def all_versions(self):
+        parse_params = '--format rfc822 -SVersion --all'
+        shell_cmd = 'grep \'^\S\' | sed \'s/.*(\(.*\)).*/\\1/\''
+        try:
+            version_lines = self._dpkg_parsechangelog(parse_params)
+        except CalledProcessError:
+            version_lines = self._shell(shell_cmd)
+        return [
+            v_stripped
+            for v_stripped in (
+                v.strip() for v in version_lines.splitlines()
+            )
+            if v_stripped
+        ]
+
+    @property
+    def distribution(self):
+        parse_params = '-SDistribution'
+        shell_cmd = 'grep -m1 \'^\S\' | sed \'s/.*\ .*\ \(.*\);.*/\\1/\''
+        try:
+            return self._dpkg_parsechangelog(parse_params)
+        except CalledProcessError:
+            return self._shell(shell_cmd)
+
+    @property
+    def srcpkg(self):
+        parse_params = '-SSource'
+        shell_cmd = 'grep -m1 \'^\S\' | sed \'s/\(.*\)\ .*\ .*;.*/\\1/\''
+        try:
+            return self._dpkg_parsechangelog(parse_params)
+        except CalledProcessError:
+            return self._shell(shell_cmd)
 
 class GitUbuntuChangelogError(Exception):
     pass
 
-
-@unique
-class ChangelogField(Enum):
-    """Trivial enum for specifying fields to extract from
-    debian/changelog
-    """
-    version = 1
-    previous_version = 2
-    maintainer = 3
-    date = 4
-    all_versions = 5
-    distribution = 6
-    srcpkg = 7
 
 def git_dep14_tag(version):
     """Munge a version string according to taken from
@@ -469,145 +582,59 @@ class GitUbuntuRepository:
         outfile.flush()
         return outfile
 
-    @memoize
-    def parse_changelog_field_in_treeish(self, treeish, field):
-        """Parse debian/changelog for specified field, using
-        dpkg-parsechangelog with fallback to shell munging
+    @lru_cache()
+    def get_changelog_from_treeish(self, treeish_string):
+        return Changelog.from_treeish(self.raw_repo, self.raw_repo.get(treeish_string))
 
-        dpkg-parsechangelog is preferentially used, however there have
-        been multiple cases where historical changelogs have not been
-        parseable. Fallback to a relatively dumb shell-based parsing for
-        relevant fields in that case. If that also fails, as a last
-        resort, see if any source patches are applicable.
-
-        Arguments:
-        treeish -- SHA1 of treeish
-        field -- ChangelogField value corresponding to field to extract
-
-        Returns:
-        A subprocess.CompletedProcess instance as returned by
-        subprocess.run
-        """
-        # in each case:
-        # parse_params is what is passed on to dpkg-parsechangelog
-        # shell_cmd is a suitable shell sequence to pipe the changelog
-        # through to achieve the same if dpkg-parsechangelog fails
-        if field is ChangelogField.version:
-            parse_params = '-n1 -SVersion'
-            shell_cmd = 'grep -m1 \'^\S\' | sed \'s/.*(\(.*\)).*/\\1/\''
-        elif field is ChangelogField.previous_version:
-            parse_params = '-n1 -o1 -SVersion'
-            shell_cmd = 'grep -m1 \'^\S\' | tail -1 | sed \'s/.*(\(.*\)).*/\\1/\''
-        elif field is ChangelogField.maintainer:
-            parse_params = '-SMaintainer'
-            shell_cmd = 'grep -m1 \'^ --\' | sed \'s/ -- \(.*\)  \(.*\)/\\1/\''
-        elif field is ChangelogField.date:
-            parse_params = '-SDate'
-            shell_cmd = 'grep -m1 \'^ --\' | sed \'s/ -- \(.*\)  \(.*\)/\\2/\''
-        elif field is ChangelogField.all_versions:
-            parse_params = '--format rfc822 -SVersion --all'
-            shell_cmd = 'grep \'^\S\' | sed \'s/.*(\(.*\)).*/\\1/\''
-        elif field is ChangelogField.distribution:
-            parse_params = '-SDistribution'
-            shell_cmd = 'grep -m1 \'^\S\' | sed \'s/.*\ .*\ \(.*\);.*/\\1/\''
-        elif field is ChangelogField.srcpkg:
-            parse_params = '-SSource'
-            shell_cmd = 'grep -m1 \'^\S\' | sed \'s/\(.*\)\ .*\ .*;.*/\\1/\''
-        else:
-            raise GitUbuntuChangelogError('Unknown changelog field %s' % field)
-
-        # We cannot use "git show" since it does not follow symlinks (LP:
-        # #1661092). Instead, use "git cat-file --batch --follow-symlinks" and
-        # parse the batch output (first line) to ensure that we get a blob
-        # rather than a symlink following failure. If we don't get a blob, then
-        # print what we got and exit 1.
-        changelog_file = '%s:debian/changelog' % treeish
-        cat_changelog_cmd = (
-            "echo %s | "
-            "git cat-file --batch --follow-symlinks | "
-            "sed -n '1{/^[^ ]* blob/!{p;q1}};2,$p'"
-            % changelog_file
-        )
-
-        try:
-            cp = run(
-                '%s | dpkg-parsechangelog -l- %s' %
-                    (cat_changelog_cmd, parse_params),
-                shell=True,
-                env=self._env,
-                verbose_on_failure=False,
-            )
-        except CalledProcessError:
-            try:
-                cp = run(
-                    '%s | %s' % (cat_changelog_cmd, shell_cmd),
-                    shell=True,
-                    env=self._env,
-                    verbose_on_failure=False,
-                )
-            except CalledProcessError:
-                raise GitUbuntuChangelogError('Unable to parse changelog')
-
-        out = decode_binary(cp.stdout).strip()
-
-        if '%s missing' % changelog_file in out:
-            raise GitUbuntuChangelogError('debian/changelog not found in '
-                                          '%s' % treeish)
-
-        return out
-
-    def get_changelog_versions_from_treeish(self, treeish):
+    def get_changelog_versions_from_treeish(self, treeish_string):
         """Extract current and prior versions from debian/changelog in a
-        given treeish
+        given @treeish_string
+
+        Returns (None, None) if the treeish supplied is None or if
+        'debian/changelog' does not exist in the treeish.
         """
-        current_version = None
-        last_version = None
-        if treeish is not None:
-            try:
-                current_version = self.parse_changelog_field_in_treeish(
-                         treeish, ChangelogField.version
-                                                                       )
-                last_version = self.parse_changelog_field_in_treeish(
-                         treeish, ChangelogField.previous_version
-                                                                    )
+        try:
+            changelog = self.get_changelog_from_treeish(treeish_string)
+        except KeyError:
+            # If 'debian/changelog' does
+            # not exist, then (None, None) is returned. KeyError propagates up
+            # from Changelog's __init__.
+            return None, None
+        try:
+            return changelog.version, changelog.previous_version
+        except CalledProcessError:
+            raise GitUbuntuChangelogError(
+                'Cannot get changelog versions'
+            )
 
-            except:
-                raise GitUbuntuChangelogError('Cannot get changelog versions')
-
-        return (current_version, last_version)
-
-    def get_changelog_distribution_from_treeish(self, treeish):
+    def get_changelog_distribution_from_treeish(self, treeish_string):
         """Extract targetted distribution from debian/changelog in a
         given treeish
         """
-        distribution = None
-        if treeish is not None:
-            try:
-                distribution = self.parse_changelog_field_in_treeish(
-                         treeish, ChangelogField.distribution
-                                                                    )
-            except:
-                raise GitUbuntuChangelogError(
-                    'Cannot get changelog distribution'
-                )
 
-        return distribution
+        if treeish_string is None:
+            return None
 
-    def get_changelog_srcpkg_from_treeish(self, treeish):
+        try:
+            return self.get_changelog_from_treeish(treeish_string).distribution
+        except (KeyError, CalledProcessError):
+            raise GitUbuntuChangelogError(
+                'Cannot get changelog distribution'
+            )
+
+    def get_changelog_srcpkg_from_treeish(self, treeish_string):
         """Extract srcpkg from debian/changelog in a given treeish
         """
-        srcpkg = None
-        if treeish is not None:
-            try:
-                srcpkg = self.parse_changelog_field_in_treeish(
-                         treeish, ChangelogField.srcpkg
-                                                                    )
-            except:
-                raise GitUbuntuChangelogError(
-                    'Cannot get changelog source package name'
-                )
 
-        return srcpkg
+        if treeish_string is None:
+            return None
+
+        try:
+            return self.get_changelog_from_treeish(treeish).srcpkg
+        except (KeyError, CalledProcessError):
+            raise GitUbuntuChangelogError(
+                'Cannot get changelog source package name'
+            )
 
     def get_heads_and_versions(self, head_prefix, namespace):
         """Extract the last version in debian/changelog of all
@@ -739,12 +766,9 @@ class GitUbuntuRepository:
     def get_commit_authorship(self, ref, spi):
         """Extract last debian/changelog entry's maintainer and date"""
         try:
-            author = self.parse_changelog_field_in_treeish(
-                ref, ChangelogField.maintainer
-                                                          )
-            date = self.parse_changelog_field_in_treeish(
-                ref, ChangelogField.date
-                                                        )
+            changelog = self.get_changelog_from_treeish(ref)
+            author = changelog.maintainer
+            date = changelog.date
         except:
             logging.exception('Cannot get commit authorship for %s' % ref)
             sys.exit(1)
@@ -888,19 +912,12 @@ class GitUbuntuRepository:
         runq(['git', 'clean', '-f', '-d'], env=self._env)
 
     def get_all_changelog_versions_from_treeish(self, treeish):
+        changelog = self.get_changelog_from_treeish(treeish)
         try:
-            lines = self.parse_changelog_field_in_treeish(
-                     treeish, ChangelogField.all_versions
-                                                         )
+            return changelog.all_versions
         except:
             logging.exception('Cannot get all versions from changelog')
             sys.exit(1)
-        versions = list()
-        for version in lines.splitlines():
-            version = version.strip()
-            if len(version) > 0:
-                versions.append(version)
-        return versions
 
     def annotated_tag(self, tag_name, commitish, force, msg=None):
         try:
