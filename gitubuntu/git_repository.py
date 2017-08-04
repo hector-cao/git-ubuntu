@@ -103,18 +103,20 @@ class Changelog:
         parse_params = '-n1 -SVersion'
         shell_cmd = 'grep -m1 \'^\S\' | sed \'s/.*(\(.*\)).*/\\1/\''
         try:
-            return self._dpkg_parsechangelog(parse_params)
+            raw_out = self._dpkg_parsechangelog(parse_params)
         except CalledProcessError:
-            return self._shell(shell_cmd)
+            raw_out = self._shell(shell_cmd)
+        return None if raw_out == '' else raw_out
 
     @property
     def previous_version(self):
         parse_params = '-n1 -o1 -SVersion'
         shell_cmd = 'grep -m1 \'^\S\' | tail -1 | sed \'s/.*(\(.*\)).*/\\1/\''
         try:
-            return self._dpkg_parsechangelog(parse_params)
+            raw_out = self._dpkg_parsechangelog(parse_params)
         except CalledProcessError:
-            return self._shell(shell_cmd)
+            raw_out = self._shell(shell_cmd)
+        return None if raw_out == '' else raw_out
 
     @property
     def maintainer(self):
