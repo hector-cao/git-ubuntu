@@ -14,11 +14,58 @@ import gitubuntu.versioning
 try:
     pkg = "python3-pygit2"
     import pygit2
+    pkg = 'python3-pytest'
+    import pytest
     pkg = "python3-debian"
     import debian
 except ImportError:
     logging.error("Is %s installed?", pkg)
     sys.exit(1)
+
+__all__ = [
+    'GitUbuntuLint',
+]
+
+class LintNamespaceError(Exception):
+    pass
+
+def _derive_lint_namespace(commitish_string, remote_names):
+    '''return the expected namespace to find tags in given
+
+    commitish_string is either 'HEAD' or is a ref-name
+
+    If it is HEAD, the namespace is ''
+    Else
+        If commitish_string resembles a remote/* ref path, use
+        remote/ as the namespace.
+        Else, warn and use ''
+    '''
+    if commitish_string == 'HEAD':
+        logging.warning("Detached HEAD, assuming no namespace for "
+            "tags. Pass --lint-namespace if this is incorrect."
+        )
+        return ''
+    for r in remote_names:
+        if commitish_string.startswith(r):
+            return r + '/'
+    else:
+        logging.warning("Not linting a remote-tracking branch, "
+            "assuming no namespace for branches and tags. Pass "
+            "--lint-namespace if this is incorrect."
+        )
+        return ''
+
+@pytest.mark.parametrize('commitish_string, remote_names, expected', [
+    ('HEAD', ['remoteA',], ''),
+    ('my-branch', ['remoteA', 'remoteB'], ''),
+    ('remoteA/my-branch', ['remoteA', 'remoteB'], 'remoteA/'),
+    ('nsA/test1', ['remoteA', 'remoteB'], ''),
+])
+def test__derive_lint_namespace(commitish_string, remote_names, expected):
+    assert _derive_lint_namespace(
+        commitish_string,
+        remote_names
+    ) == expected
 
 class GitUbuntuLint:
     def __init__(self):
@@ -46,8 +93,10 @@ class GitUbuntuLint:
             help="Commitish to lint"
         )
         parser.add_argument("--lint-namespace", type=str,
-            help="Namespace the branches and tags to lint live in. "
-                 "This will be derived if possible."
+            help="The git-ref prefix under which the branches and tags "
+                 "to lint can be found. If linting a remote-tracking "
+                 "branch, this will be default to the remote name. If "
+                 "linting a local branch, this will default to ''."
         )
         parser.add_argument("--target-branch", type=str,
             help="Target branch (typically a remote-tracking branch in pkg/) "
@@ -494,6 +543,14 @@ class GitUbuntuLint:
         ret = self._check_update_maintainer(commitish_string) and ret
         return ret
 
+    def derive_lint_namespace(self, commitish_string):
+        return _derive_lint_namespace(
+            commitish_string=commitish_string,
+            remote_names=[
+                r.name for r in self.local_repo.raw_repo.remotes
+            ],
+        )
+
     def main(self, args):
         # git ubuntu clone <pkgname>
         # cd <pkgname>
@@ -521,26 +578,27 @@ class GitUbuntuLint:
                 sys.exit(1)
         else:
             commitish_obj = self.local_repo.raw_repo.head
-            commitish_string = "HEAD"
+            if self.local_repo.head_is_detached:
+                commitish_string = 'HEAD'
+            else:
+                for head in self.local_repo.local_branches:
+                    if head.is_head():
+                        commitish_string = head.branch_name
+                        break
+                else:
+                    logging.error("HEAD is not detached, but unable to "
+                        "determine what local branch HEAD points to."
+                    )
+                    sys.exit(1)
         self.commitish_id = str(commitish_obj.id)
 
         if args.lint_namespace is None:
-            user_remote_branches = self.local_repo.nearest_remote_branches(
-                self.commitish
-            )
-            if len(user_remote_branches) == 0:
-                logging.error("Unable to automatically determine target "
-                    "branch: No candidate branches found. Please pass "
-                    "--lint-namespace."
+            try:
+                self.namespace = self.derive_lint_namespace(
+                    commitish_string
                 )
+            except LintNamespaceError:
                 sys.exit(1)
-            if len(user_remote_branches) > 1:
-                logging.error("Unable to automatically determine target "
-                    "branch: Multiple candidate branches found: %s. Please "
-                    "pass  --target-branch.", ", ".join(user_remote_branches)
-                )
-                sys.exit(1)
-            self.namespace = user_remote_branches.pop().split("/")[0] + "/"
         else:
             self.namespace = args.lint_namespace
             if len(self.namespace) != 0:
