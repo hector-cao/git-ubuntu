@@ -399,9 +399,6 @@ class GitUbuntuImport:
                 raise GitUbuntuImportOrigException('Unable to find tarball: '
                     '%s' % dsc.orig_tarball_path)
 
-            # going to be deleted
-            self.local_repo.git_run(['checkout', 'do-not-push'])
-
             # gbp does not support running from arbitrary git trees or
             # working directories
             # https://github.com/agx/git-buildpackage/pull/16
