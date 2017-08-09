@@ -875,3 +875,5 @@ yui3
 zerofree
 zlib
 zope.interface
+# Some packages that Ubuntu Studio care about
+qjackctl
