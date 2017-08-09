@@ -474,11 +474,21 @@ class GitUbuntuImport:
                                             "directory from dpkg-source -x")
 
         if os.path.isdir(os.path.join(extracted_dir, '.pc')):
-            self.local_repo.git_run(['--work-tree', extracted_dir, 'add', '-f', '-A'])
-            self.local_repo.git_run(['--work-tree', extracted_dir, 'rm', '.pc'])
-            cp = self.local_repo.git_run(['--work-tree', extracted_dir, 'write-tree'])
+            self.local_repo.git_run(
+                ['--work-tree', extracted_dir, 'add', '-f', '-A']
+            )
+            self.local_repo.git_run(
+                ['--work-tree', extracted_dir, 'rm', '-r', '-f', '.pc']
+            )
+            cp = self.local_repo.git_run(
+                ['--work-tree', extracted_dir, 'write-tree']
+            )
             import_tree_hash = decode_binary(cp.stdout).strip()
-            yield (import_tree_hash, None, 'Remove .pc directory from source package')
+            yield (
+                import_tree_hash,
+                None,
+                'Remove .pc directory from source package',
+            )
 
         try:
             try:
