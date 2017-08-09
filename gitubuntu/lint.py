@@ -437,13 +437,13 @@ class GitUbuntuLint:
         # 5) does changelog in new branch only have add hunks, and only at the
         # top relative to new/debian, relative to merge-changelogs result
         ret = self._check_changelog_addition(
-            new_merge_changelogs_treeish, self.commitish
+            new_merge_changelogs_treeish, self.commitish_string
         ) and ret
         # 6) has update-maintainer been run?
-        ret = self._check_update_maintainer(self.commitish) and ret
+        ret = self._check_update_maintainer(self.commitish_string) and ret
         # 7) does versioning make sense?
         ret = self._check_versioning(
-            self.commitish, self._next_development_version_string(new_base)
+            self.commitish_string, self._next_development_version_string(new_base)
         ) and ret
         # 8) TODO: list old logical delta for convenience
         # 9) TODO: list new logical delta for convenience
@@ -457,23 +457,23 @@ class GitUbuntuLint:
 
     def do_change_lint(self):
         ret = True
-        dist = self.local_repo.get_changelog_distribution_from_treeish(self.commitish)
+        dist = self.local_repo.get_changelog_distribution_from_treeish(self.commitish_string)
         # Don"t need most arguments here as we"re only grabbing some
         # data from launchpad about the active series
         ubuntu_source_information = GitUbuntuSourceInformation("ubuntu")
         # 1) does changelog in new branch only have additions at the top
         # relative to target
         ret = self._check_changelog_addition(
-            self.pkg_remote_branch, self.commitish
+            self.pkg_remote_branch, self.commitish_string
         ) and ret
         # 2) does versioning make sense?
         if dist in ["devel", ubuntu_source_information.active_series_name_list[0]]:
-            ret = self._check_versioning(self.commitish,
+            ret = self._check_versioning(self.commitish_string,
                 self._next_development_version_string("pkg/ubuntu/devel")
             ) and ret
         elif dist in ubuntu_source_information.stable_series_name_list:
             ret = self._check_versioning(
-                self.commitish,
+                self.commitish_string,
                 gitubuntu.versioning.next_sru_version_string(
                     next(
                         s
@@ -487,7 +487,7 @@ class GitUbuntuLint:
             error("Targetted distribution (%s) is not active", dist)
             ret = False
         # 3) has update-maintainer been run?
-        ret = self._check_update_maintainer(self.commitish) and ret
+        ret = self._check_update_maintainer(self.commitish_string) and ret
         return ret
 
     def main(self, args):
@@ -509,7 +509,7 @@ class GitUbuntuLint:
         if args.commitish:
             try:
                 commitish_obj = self.local_repo.get_commitish(args.commitish)
-                self.commitish = args.commitish
+                self.commitish_string = args.commitish
             except Exception as e:
                 logging.error("%s is not a defined object in this git "
                               "repository: %s", args.commitish, e
@@ -517,7 +517,7 @@ class GitUbuntuLint:
                 sys.exit(1)
         else:
             commitish_obj = self.local_repo.raw_repo.head
-            self.commitish = "HEAD"
+            self.commitish_string = "HEAD"
         self.commitish_id = str(commitish_obj.id)
 
         if args.lint_namespace is None:
@@ -543,14 +543,14 @@ class GitUbuntuLint:
                 self.namespace = self.namespace + "/"
 
         self.pkgname = self.local_repo.get_changelog_srcpkg_from_treeish(
-            self.commitish
+            self.commitish_string
         )
 
         if args.target_branch:
             self.pkg_remote_branch = args.target_branch
         else:
             pkg_remote_branches = self.local_repo.nearest_remote_branches(
-                    self.commitish, "pkg"
+                    self.commitish_string, "pkg"
             )
             if len(pkg_remote_branches) == 0:
                 logging.error("Unable to automatically determine importer "
