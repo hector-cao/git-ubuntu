@@ -101,31 +101,31 @@ class GitUbuntuSubmit:
         logging.debug("source package: %s", self.pkgname)
 
         if args.target_branch and args.target_user:
-            target_head = args.target_branch
+            target_head_string = args.target_branch
         else:
             if args.target_user == 'usd-import-team':
                 namespace = 'pkg'
             else:
                 namespace = args.target_user
-            target_heads = self.local_repo.nearest_remote_branches(
+            target_head_strings = self.local_repo.nearest_remote_branches(
                 'HEAD', prefix=namespace
             )
-            if len(target_heads) == 0:
+            if len(target_head_strings) == 0:
                 logging.error('Unable to automatically determine target '
                     'branch: No candidate branches found. Please pass '
                     '--target-branch.'
                 )
                 sys.exit(1)
-            if len(target_heads) > 1:
+            if len(target_head_strings) > 1:
                 logging.error('Unable to automatically determine target '
                     'branch: Multiple candidate branches found: %s. Please '
-                    'pass  --target-branch.', target_heads
+                    'pass  --target-branch.', target_head_strings
                 )
                 sys.exit(1)
-            target_head = target_heads.pop()
-            target_head = target_head[len(namespace)+1:]
+            target_head_string = target_head_strings.pop()
+            target_head_string = target_head_string[len(namespace)+1:]
 
-        logging.debug("target branch: %s", target_head)
+        logging.debug("target branch: %s", target_head_string)
 
         if not args.no_push:
             try:
@@ -149,7 +149,7 @@ class GitUbuntuSubmit:
                  (self.target_user, self.pkgname, self.pkgname)
         )
         target_git_ref = target_git_repo.getRefByPath(
-            path='refs/heads/%s' % target_head
+            path='refs/heads/%s' % target_head_string
         )
         logging.debug("target git ref: %s", target_git_ref)
 
