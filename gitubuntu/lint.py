@@ -5,6 +5,7 @@ import os
 from subprocess import CalledProcessError
 import sys
 import tempfile
+import unittest.mock
 from gitubuntu.git_repository import GitUbuntuRepository, git_dep14_tag
 from gitubuntu.logging import warning, error, fatal
 from gitubuntu.run import run, decode_binary
@@ -66,6 +67,94 @@ def test__derive_lint_namespace(commitish_string, remote_names, expected):
         commitish_string,
         remote_names
     ) == expected
+
+def _derive_target_branch_string(remote_branch_objects):
+    '''Given a list of branch objects, return the name of the one to use as the target branch
+
+    Returns either one of the branch objects' names, or the empty string
+    to indicate no suitable candidate.
+    '''
+    if len(remote_branch_objects) == 0:
+        logging.error("Unable to automatically determine importer "
+            "branch: No candidate branches found."
+        )
+        return ''
+    remote_branch_strings = [
+        b.branch_name for b in remote_branch_objects
+    ]
+    if len(remote_branch_objects) > 1:
+        # are all candidate branches for the same series?
+        pkg_remote_branch_serieses = set(
+            # remove the prefix, trim the distribution and
+            # extract the series
+            b[len('pkg/'):].split('/')[1].split('-')[0] for
+            b in remote_branch_strings
+        )
+        if len(pkg_remote_branch_serieses) != 1:
+            logging.error("Unable to automatically determine importer "
+                "branch: Multiple candidate branches found and "
+                "they do not target the same series: %s. Please pass "
+                "--target-branch.", ", ".join(remote_branch_strings)
+            )
+            return ''
+        # is a -devel branch present?
+        if not any('-devel' in b for b in remote_branch_strings):
+            logging.error("Unable to automatically determine importer "
+                "branch: Multiple candidate branches found and "
+                "none appear to be a -devel branch: %s. Please "
+                "pass  --target-branch.", ", ".join(remote_branch_strings)
+            )
+            return ''
+        # do the trees of each branch's tip match?
+        if len(
+            set(b.peel(pygit2.Tree).id for b in remote_branch_objects)
+        ) != 1:
+            logging.error("Unable to automatically determine importer "
+                "branch: Multiple candidate branches found and "
+                "their trees do not match: %s. This might be a "
+                "bug in `git ubuntu lint`, please report it at "
+                "https://bugs.launchpad.net/usd-importer. "
+                "Please pass  --target-branch.",
+                ", ".join(remote_branch_strings)
+            )
+            return ''
+        print(remote_branch_objects)
+        print(set(b.peel(pygit2.Tree).id for b in remote_branch_objects))
+        # if so, favor -devel
+        remote_branch_strings = [
+            b for b in remote_branch_strings if '-devel' in b
+        ]
+    return remote_branch_strings.pop()
+
+@pytest.mark.parametrize('same_remote_branch_names, different_remote_branch_names, expected', [
+    ([], [], ''),
+    (['pkg/ubuntu/xenial-devel',], [], 'pkg/ubuntu/xenial-devel'),
+    (['pkg/ubuntu/xenial-security',], [], 'pkg/ubuntu/xenial-security'),
+    (['pkg/ubuntu/xenial-updates', 'pkg/ubuntu/xenial-devel'], [],
+        'pkg/ubuntu/xenial-devel'
+    ),
+    ([], ['pkg/ubuntu/xenial-updates', 'pkg/ubuntu/xenial-devel'],
+        ''
+    ),
+])
+def test__derive_target_branch_string(same_remote_branch_names,
+    different_remote_branch_names, expected
+):
+    remote_branch_objects = []
+    for branch_name in same_remote_branch_names:
+        b = unittest.mock.Mock()
+        b.peel(pygit2.Tree).id = unittest.mock.sentinel.same_id
+        b.branch_name = branch_name
+        remote_branch_objects.append(b)
+    for branch_name in different_remote_branch_names:
+        b = unittest.mock.Mock()
+        b.peel(pygit2.Tree).id = object() # need a different sentinel for each
+        b.branch_name = branch_name
+        remote_branch_objects.append(b)
+    target_branch_string = _derive_target_branch_string(
+        remote_branch_objects
+    )
+    assert target_branch_string == expected
 
 class GitUbuntuLint:
     def __init__(self):
@@ -517,7 +606,7 @@ class GitUbuntuLint:
         # 1) does changelog in new branch only have additions at the top
         # relative to target
         ret = self._check_changelog_addition(
-            self.pkg_remote_branch, commitish_string
+            self.pkg_remote_branch_string, commitish_string
         ) and ret
         # 2) does versioning make sense?
         if dist in ["devel", ubuntu_source_information.active_series_name_list[0]]:
@@ -549,6 +638,11 @@ class GitUbuntuLint:
             remote_names=[
                 r.name for r in self.local_repo.raw_repo.remotes
             ],
+        )
+
+    def derive_target_branch(self, commitish_string):
+        return _derive_target_branch_string(
+            self.local_repo.nearest_remote_branches(commitish_string, 'pkg')
         )
 
     def main(self, args):
@@ -609,24 +703,11 @@ class GitUbuntuLint:
         )
 
         if args.target_branch:
-            self.pkg_remote_branch = args.target_branch
+            self.pkg_remote_branch_string = args.target_branch
         else:
-            pkg_remote_branches = self.local_repo.nearest_remote_branches(
-                    self.commitish_string, "pkg"
+            self.pkg_remote_branch_string = self.derive_target_branch(
+                commitish_string
             )
-            if len(pkg_remote_branches) == 0:
-                logging.error("Unable to automatically determine importer "
-                    "branch: No candidate branches found."
-                )
-                sys.exit(1)
-            if len(pkg_remote_branches) > 1:
-                logging.error("Unable to automatically determine importer "
-                    "branch: Multiple candidate branches found: %s. Please "
-                    "pass  --target-branch.",
-                    ", ".join(b.branch_name for b in pkg_remote_branches)
-                )
-                sys.exit(1)
-            self.pkg_remote_branch = pkg_remote_branches.pop().branch_name
 
         if 'debian' in self.pkg_remote_branch:
             lint_pass = self.do_merge_lint(
