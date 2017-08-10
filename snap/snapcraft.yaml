@@ -38,5 +38,6 @@ parts:
          - git-buildpackage
          - sendmail-bin
          - quilt
+         - ubuntu-dev-tools
       prime:
          - -usr/share/doc
