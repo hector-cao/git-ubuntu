@@ -312,6 +312,10 @@ class GitUbuntuLint:
                     "debian/control"
                 )
             return ret
+        error("Unexpected file changed between logical and deconstruct tags")
+        self.print_patch(patch)
+        return False
+
 
     def get_changelog_blob(self, commitish):
         tree = self.local_repo.get_commitish(commitish).peel(pygit2.Tree)
