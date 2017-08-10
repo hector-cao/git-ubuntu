@@ -285,8 +285,9 @@ class GitUbuntuLint:
             )
             return True
         if "debian/control" in patch.delta.new_file.path:
+            ret = True
             for hunk in patch.hunks:
-                ret = True
+                _ret = True
                 for line in hunk.lines:
                     if line.origin == " ":
                         continue
@@ -298,16 +299,19 @@ class GitUbuntuLint:
                             continue
                         if line.content.startswith("XSBC-Original-Maintainer:"):
                             continue
-                    ret = False
-                if not ret:
+                    _ret = False
+                if not _ret:
                     error("unexpected differences between logical "
                         "and deconstruct tags"
                     )
                     self.print_hunk(hunk)
-            self.success("Verified only update-maintainer changes are in diff "
-                "between deconstruct and logical to debian/control"
-            )
-            return True
+                ret = _ret and ret
+            if ret:
+                self.success("Verified only update-maintainer changes "
+                    "are in diff between deconstruct and logical to "
+                    "debian/control"
+                )
+            return ret
 
     def get_changelog_blob(self, commitish):
         tree = self.local_repo.get_commitish(commitish).peel(pygit2.Tree)
