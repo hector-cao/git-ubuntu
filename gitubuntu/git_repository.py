@@ -848,7 +848,7 @@ class GitUbuntuRepository:
         remote_heads_by_commit = collections.defaultdict(set)
         for b in self.remote_branches:
             if prefix is None or b.branch_name.startswith(prefix):
-                remote_heads_by_commit[b.peel().id].add(b.branch_name)
+                remote_heads_by_commit[b.peel().id].add(b)
 
         # 2) walk from commit_hash backwards until a cached commit is found
         commits = self.raw_repo.walk(

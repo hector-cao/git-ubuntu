@@ -622,10 +622,11 @@ class GitUbuntuLint:
             if len(pkg_remote_branches) > 1:
                 logging.error("Unable to automatically determine importer "
                     "branch: Multiple candidate branches found: %s. Please "
-                    "pass  --target-branch.", ", ".join(pkg_remote_branches)
+                    "pass  --target-branch.",
+                    ", ".join(b.branch_name for b in pkg_remote_branches)
                 )
                 sys.exit(1)
-            self.pkg_remote_branch = pkg_remote_branches.pop()
+            self.pkg_remote_branch = pkg_remote_branches.pop().branch_name
 
         if 'debian' in self.pkg_remote_branch:
             lint_pass = self.do_merge_lint(

@@ -107,22 +107,23 @@ class GitUbuntuSubmit:
                 namespace = 'pkg'
             else:
                 namespace = args.target_user
-            target_head_strings = self.local_repo.nearest_remote_branches(
+            target_head_objects = self.local_repo.nearest_remote_branches(
                 'HEAD', prefix=namespace
             )
-            if len(target_head_strings) == 0:
+            if len(target_head_objects) == 0:
                 logging.error('Unable to automatically determine target '
                     'branch: No candidate branches found. Please pass '
                     '--target-branch.'
                 )
                 sys.exit(1)
-            if len(target_head_strings) > 1:
+            if len(target_head_objects) > 1:
                 logging.error('Unable to automatically determine target '
                     'branch: Multiple candidate branches found: %s. Please '
-                    'pass  --target-branch.', target_head_strings
+                    'pass  --target-branch.',
+                    [b.branch_name for b in target_head_objects]
                 )
                 sys.exit(1)
-            target_head_string = target_head_strings.pop()
+            target_head_string = target_head_objects.pop().branch_name
             target_head_string = target_head_string[len(namespace)+1:]
 
         logging.debug("target branch: %s", target_head_string)
