@@ -793,12 +793,12 @@ class GitUbuntuRepository:
 
         return versions
 
-    def treeishs_identical(self, treeish1, treeish2):
-        if treeish1 is None or treeish2 is None:
+    def treeishs_identical(self, treeish_string1, treeish_string2):
+        if treeish_string1 is None or treeish_string2 is None:
             return False
-        _treeish1 = self.raw_repo.get(treeish1).peel(pygit2.Tree).id
-        _treeish2 = self.raw_repo.get(treeish2).peel(pygit2.Tree).id
-        return _treeish1 == _treeish2
+        _tree_id1 = self.raw_repo.get(treeish_string1).peel(pygit2.Tree).id
+        _tree_id2 = self.raw_repo.get(treeish_string2).peel(pygit2.Tree).id
+        return _tree_id1 == _tree_id2
 
     def get_head_by_name(self, name):
         try:
@@ -1146,7 +1146,7 @@ class GitUbuntuRepository:
         return tree_builder
 
     @classmethod
-    def _add_missing_tree_dirs(cls, repo, top_path, top_tree, _sub_path=''):
+    def _add_missing_tree_dirs(cls, repo, top_path, top_tree_object, _sub_path=''):
         """
         Recursively add empty directories to a tree object
 
@@ -1156,7 +1156,7 @@ class GitUbuntuRepository:
 
         repo: pygit2.Repository object
         top_path: path to the extracted contents of the tree
-        top_tree: tree object
+        top_tree_object: tree object
         _sub_path (internal): relative path for where we are for recursive call
 
         Returns None if oid unchanged, or oid if it changed.
@@ -1182,7 +1182,7 @@ class GitUbuntuRepository:
                 entry_oid = cls._add_missing_tree_dirs(
                     repo=repo,
                     top_path=top_path,
-                    top_tree=top_tree,
+                    top_tree_object=top_tree_object,
                     _sub_path=os.path.join(_sub_path, entry),
                 )
                 if entry_oid:
@@ -1194,7 +1194,7 @@ class GitUbuntuRepository:
                         # recursive call's tree object, so start one.
                         tree_builder = cls._create_replacement_tree_builder(
                             repo=repo,
-                            treeish=top_tree,
+                            treeish=top_tree_object,
                             sub_path=_sub_path,
                         )
                     # If the entry previous existed, remove it.
@@ -1240,7 +1240,7 @@ class GitUbuntuRepository:
         replacement_oid = self._add_missing_tree_dirs(
             repo=self.raw_repo,
             top_path=path,
-            top_tree=tree,
+            top_tree_object=tree,
         )
         if replacement_oid:
             # Empty directories had to be added
