@@ -7,6 +7,7 @@ from functools import lru_cache
 import itertools
 import logging
 import os
+import posixpath
 import re
 import shutil
 import stat
@@ -16,6 +17,8 @@ import tempfile
 import time
 from gitubuntu.run import run, runq, decode_binary
 try:
+    pkg = 'python3-debian'
+    import debian.changelog
     pkg = 'python3-pygit2'
     import pygit2
     pkg = 'python3-pytest'
@@ -24,6 +27,70 @@ except ImportError:
     logging.error('Is %s installed?', pkg)
     sys.exit(1)
 
+
+def _follow_symlinks_to_blob(repo, top_tree_object, search_path,
+    _rel_tree=None, _rel_path=''
+):
+    '''Recursively follow a path down a tree, following symlinks, to find blob
+
+    repo: pygit2.Repository object
+    top_tree: pygit2.Tree object of the top of the tree structure
+    search_path: '/'-separated path string of blob to find
+    _rel_tree: (internal) which tree to look further into
+    _rel_path: (internal) the path we are in so far
+    '''
+
+    NORMAL_BLOB_MODES = set([
+        pygit2.GIT_FILEMODE_BLOB,
+        pygit2.GIT_FILEMODE_BLOB_EXECUTABLE,
+    ])
+
+    _rel_tree = _rel_tree or top_tree_object
+    head, tail = posixpath.split(search_path)
+
+    # A traditional functional split would put a single entry in head with tail
+    # empty, but posixpath.split doesn't necessarily do this. Jiggle it round
+    # to make it appear to have traditional semantics.
+    if not head:
+        head = tail
+        tail = None
+
+    entry = _rel_tree[head]
+    if entry.type == 'tree':
+        return _follow_symlinks_to_blob(
+            repo=repo,
+            top_tree_object=top_tree_object,
+            search_path=tail,
+            _rel_tree=repo.get(entry.id),
+            _rel_path=posixpath.join(_rel_path, head),
+        )
+    elif entry.type == 'blob' and entry.filemode == pygit2.GIT_FILEMODE_LINK:
+        # Found a symlink. Start again from the top with adjustment for symlink
+        # following
+        search_path = posixpath.normpath(
+            posixpath.join(_rel_path, repo.get(entry.id).data, tail)
+        )
+        return _follow_symlinks_to_blob(
+            repo=repo,
+            top_tree_object=top_tree_object,
+            search_path=search_path,
+        )
+    elif entry.type == 'blob' and entry.filemode in NORMAL_BLOB_MODES:
+        return repo.get(entry.id)
+    else:
+        # Found some special entry such as a "gitlink" (submodule entry)
+        raise ValueError(
+            "Found %r filemode %r looking for %r" %
+                (entry, entry.filemode, posixpath.join(_rel_path, search_path))
+        )
+
+
+def follow_symlinks_to_blob(repo, treeish_object, path):
+    return _follow_symlinks_to_blob(
+        repo=repo,
+        top_tree_object=treeish_object.peel(pygit2.Tree),
+        search_path=posixpath.normpath(path),
+    )
 
 class ChangelogError(Exception):
     pass
@@ -39,6 +106,10 @@ class Changelog:
         contents: bytes string of file contents
         '''
         self._contents = content_bytes
+        self._changelog = debian.changelog.Changelog(self._contents)
+        if not len(self._changelog.versions):
+            # assume bad read, so fall back to shell later
+            self._changelog = None
 
     @classmethod
     def from_treeish(cls, repo, treeish_object):
@@ -46,32 +117,12 @@ class Changelog:
         repo: pygit2.Repository instance
         treeish_object: pygit2.Object subclass instance (must peel to pygit2.Tree)
         '''
-        # We cannot use "git show" since it does not follow symlinks (LP:
-        # #1661092). Instead, use "git cat-file --batch --follow-symlinks" and
-        # parse the batch output (first line) to ensure that we get a blob
-        # rather than a symlink following failure. If we don't get a blob, then
-        # print what we got and exit 1.
-        changelog_file = '%s:debian/changelog' % treeish_object
-        cat_changelog_cmd = (
-            "echo %s | "
-            "git cat-file --batch --follow-symlinks | "
-            "sed -n '1{/^[^ ]* blob/!{p;q1}};2,$p'"
-            % changelog_file
+        blob = follow_symlinks_to_blob(
+            repo=repo,
+            treeish_object=treeish_object,
+            path='debian/changelog'
         )
-        cp = run(
-           cat_changelog_cmd,
-           shell=True,
-           env=repo.env,
-           verbose_on_failure=False,
-        )
-
-        out = decode_binary(cp.stdout).strip()
-
-        if '%s missing' % changelog_file in out:
-            raise GitUbuntuChangelogError('debian/changelog not found in '
-                                          '%s' % treeish)
-
-        return cls(cp.stdout)
+        return cls(blob.data)
 
     @classmethod
     def from_path(cls, path):
@@ -99,7 +150,7 @@ class Changelog:
         return decode_binary(cp.stdout).strip()
 
     @property
-    def version(self):
+    def _shell_version(self):
         parse_params = '-n1 -SVersion'
         shell_cmd = 'grep -m1 \'^\S\' | sed \'s/.*(\(.*\)).*/\\1/\''
         try:
@@ -109,7 +160,22 @@ class Changelog:
         return None if raw_out == '' else raw_out
 
     @property
-    def previous_version(self):
+    def version(self):
+        if self._changelog:
+            try:
+                ret = str(self._changelog.versions[0])
+                if ret != self._shell_version:
+                    raise ChangelogError(
+                        'Old (%s) and new (%s) changelog values do not agree' %
+                        (self._shell_version, ret)
+                    )
+                return ret
+            except IndexError:
+                return None
+        return self._shell_version
+
+    @property
+    def _shell_previous_version(self):
         parse_params = '-n1 -o1 -SVersion'
         shell_cmd = 'grep -m1 \'^\S\' | tail -1 | sed \'s/.*(\(.*\)).*/\\1/\''
         try:
@@ -119,7 +185,22 @@ class Changelog:
         return None if raw_out == '' else raw_out
 
     @property
-    def maintainer(self):
+    def previous_version(self):
+        if self._changelog:
+            try:
+                ret = str(self._changelog.versions[1])
+                if ret != self._shell_previous_version:
+                    raise ChangelogError(
+                        'Old (%s) and new (%s) changelog values do not agree' %
+                        (self._shell_previous_version, ret)
+                    )
+                return ret
+            except IndexError:
+                return None
+        return self._shell_previous_version
+
+    @property
+    def _shell_maintainer(self):
         parse_params = '-SMaintainer'
         shell_cmd = 'grep -m1 \'^ --\' | sed \'s/ -- \(.*\)  \(.*\)/\\1/\''
         try:
@@ -128,7 +209,19 @@ class Changelog:
             return self._shell(shell_cmd)
 
     @property
-    def date(self):
+    def maintainer(self):
+        if self._changelog:
+            ret = self._changelog.author
+            if ret != self._shell_maintainer:
+                raise ChangelogError(
+                    'Old (%s) and new (%s) changelog values do not agree' %
+                    (self._shell_maintainer, ret)
+                )
+            return ret
+        return self._shell_maintainer
+
+    @property
+    def _shell_date(self):
         parse_params = '-SDate'
         shell_cmd = 'grep -m1 \'^ --\' | sed \'s/ -- \(.*\)  \(.*\)/\\2/\''
         try:
@@ -137,7 +230,19 @@ class Changelog:
             return self._shell(shell_cmd)
 
     @property
-    def all_versions(self):
+    def date(self):
+        if self._changelog:
+            ret = self._changelog.date
+            if ret != self._shell_date:
+                raise ChangelogError(
+                    'Old (%s) and new (%s) changelog values do not agree' %
+                    (self._shell_date, ret)
+                )
+            return ret
+        return self._shell_date
+
+    @property
+    def _shell_all_versions(self):
         parse_params = '--format rfc822 -SVersion --all'
         shell_cmd = 'grep \'^\S\' | sed \'s/.*(\(.*\)).*/\\1/\''
         try:
@@ -153,7 +258,19 @@ class Changelog:
         ]
 
     @property
-    def distribution(self):
+    def all_versions(self):
+        if self._changelog:
+            ret = [str(v) for v in self._changelog.versions]
+            if ret != self._shell_all_versions:
+                raise ChangelogError(
+                    'Old (%s) and new (%s) changelog values do not agree' %
+                    (self._shell_all_versions, ret)
+                )
+            return ret
+        return self._shell_all_versions
+
+    @property
+    def _shell_distribution(self):
         parse_params = '-SDistribution'
         shell_cmd = 'grep -m1 \'^\S\' | sed \'s/.*\ .*\ \(.*\);.*/\\1/\''
         try:
@@ -162,13 +279,37 @@ class Changelog:
             return self._shell(shell_cmd)
 
     @property
-    def srcpkg(self):
+    def distribution(self):
+        if self._changelog:
+            ret = self._changelog.package
+            if ret != self._shell_distribution:
+                raise ChangelogError(
+                    'Old (%s) and new (%s) changelog values do not agree' %
+                    (self._shell_srcpkg, ret)
+                )
+            return ret
+        return self._shell_distribution
+
+    @property
+    def _shell_srcpkg(self):
         parse_params = '-SSource'
         shell_cmd = 'grep -m1 \'^\S\' | sed \'s/\(.*\)\ .*\ .*;.*/\\1/\''
         try:
             return self._dpkg_parsechangelog(parse_params)
         except CalledProcessError:
             return self._shell(shell_cmd)
+
+    @property
+    def srcpkg(self):
+        if self._changelog:
+            ret = self._changelog.package
+            if ret != self._shell_srcpkg:
+                raise ChangelogError(
+                    'Old (%s) and new (%s) changelog values do not agree' %
+                    (self._shell_srcpkg, ret)
+                )
+            return ret
+        return self._shell_srcpkg
 
 @pytest.mark.parametrize('changelog_path, expected', [
     ('tests/changelogs/test_versions_1', ['1.0', None]),
@@ -558,40 +699,22 @@ class GitUbuntuRepository:
     def garbage_collect(self):
         self.git_run(['gc'])
 
-    def extract_file_from_treeish(self, treeish, filename, outfile=None):
+    def extract_file_from_treeish(self, treeish_string, filename):
         """extract a file from @treeish to a local file
 
         Arguments:
         treeish - SHA1 of treeish
         filename - file to extract from @treeish
-        outfile - name of file to copy @filename contents to, will be overwritten.
-                  If None, will be a NamedTemporaryFile.
+
+        Returns a NamedTemporaryFile that is flushed but not rewound.
         """
-        if outfile is None:
-            outfile = tempfile.NamedTemporaryFile(mode='w+')
-        else:
-            outfile = open(outfile, mode='w+')
-
-        changelog_file = '%s:debian/changelog' % treeish
-
-        cat_changelog_cmd = (
-            "echo %s | "
-            "git cat-file --batch --follow-symlinks | "
-            "sed -n '1{/^[^ ]* blob/!{p;q1}};${/^$/d};2,$p'"
-            % changelog_file
+        blob = follow_symlinks_to_blob(
+            self.raw_repo,
+            treeish_object=self.raw_repo.get(treeish_string),
+            path=filename,
         )
-
-        try:
-            cp = run(cat_changelog_cmd, shell=True, env=self._env,
-                     stdout=outfile)
-        except CalledProcessError:
-            raise GitUbuntuChangelogError('Unable to extract file')
-
-        outfile.seek(0)
-        if '%s missing' % changelog_file in outfile.read():
-            raise GitUbuntuChangelogError('debian/changelog not found in '
-                                          '%s' % treeish)
-
+        outfile = tempfile.NamedTemporaryFile()
+        outfile.write(blob.data)
         outfile.flush()
         return outfile
 
