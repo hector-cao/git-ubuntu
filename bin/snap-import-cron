@@ -1,5 +1,9 @@
 #!/bin/bash
 
+# do not want to change the global PYTHONPATH, as we are in python3 and
+# there would be cross-talk
+alias gbp="PYTHONPATH=$SNAP/usr/lib/python2.7:$SNAP/usr/lib/python2.7/dist-packages $SNAP/usr/bin/gbp"
+
 export PATH="$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$PATH"
 export LD_LIBRARY_PATH="$SNAP/lib/x86_64-linux-gnu:$SNAP/usr/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH"
 export PERL5LIB="$SNAP/usr/share/perl5:$PERL5LIB"
