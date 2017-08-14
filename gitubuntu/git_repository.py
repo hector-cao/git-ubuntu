@@ -720,7 +720,10 @@ class GitUbuntuRepository:
 
     @lru_cache()
     def get_changelog_from_treeish(self, treeish_string):
-        return Changelog.from_treeish(self.raw_repo, self.raw_repo.get(treeish_string))
+        return Changelog.from_treeish(
+            self.raw_repo,
+            self.raw_repo.revparse_single(treeish_string),
+        )
 
     def get_changelog_versions_from_treeish(self, treeish_string):
         """Extract current and prior versions from debian/changelog in a
