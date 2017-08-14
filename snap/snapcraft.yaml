@@ -7,15 +7,15 @@ grade: stable
 
 apps:
    git-ubuntu:
-      command: bin/snap-git-ubuntu
+      command: snap/bin/git-ubuntu
    import-cron:
-      command: bin/snap-import-cron
+      command: snap/bin/import-cron
    man:
-      command: bin/snap-git-ubuntu-man
+      command: snap/bin/git-ubuntu-man
    reconstruct-changelog:
-      command: bin/snap-git-reconstruct-changelog
+      command: snap/bin/git-reconstruct-changelog
    merge-changelogs:
-      command: bin/snap-git-merge-changelogs
+      command: snap/bin/git-merge-changelogs
 
 parts:
    main:
