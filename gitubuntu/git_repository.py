@@ -716,7 +716,7 @@ class GitUbuntuRepository:
         """
         blob = follow_symlinks_to_blob(
             self.raw_repo,
-            treeish_object=self.raw_repo.get(treeish_string),
+            treeish_object=self.raw_repo.revparse_single(treeish_string),
             path=filename,
         )
         outfile = tempfile.NamedTemporaryFile()
@@ -807,8 +807,10 @@ class GitUbuntuRepository:
     def treeishs_identical(self, treeish_string1, treeish_string2):
         if treeish_string1 is None or treeish_string2 is None:
             return False
-        _tree_id1 = self.raw_repo.get(treeish_string1).peel(pygit2.Tree).id
-        _tree_id2 = self.raw_repo.get(treeish_string2).peel(pygit2.Tree).id
+        _tree_obj1 = self.raw_repo.revparse_single(treeish_string1)
+        _tree_id1 = _tree_obj1.peel(pygit2.Tree).id
+        _tree_obj2 = self.raw_repo.revparse_single(treeish_string2)
+        _tree_id2 = _tree_obj2.peel(pygit2.Tree).id
         return _tree_id1 == _tree_id2
 
     def get_head_by_name(self, name):
