@@ -717,7 +717,7 @@ class GitUbuntuLint:
                 commitish_string
             )
 
-        if 'debian' in self.pkg_remote_branch:
+        if 'debian' in self.pkg_remote_branch_string:
             lint_pass = self.do_merge_lint(
                 commitish_string,
                 'pkg/ubuntu/devel',
