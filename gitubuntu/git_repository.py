@@ -320,6 +320,12 @@ def test_changelog_versions(changelog_path, expected):
     test_changelog = Changelog.from_path(changelog_path)
     assert [test_changelog.version, test_changelog.previous_version] == expected
 
+
+def test_changelog_distribution():
+    test_changelog = Changelog.from_path('tests/changelogs/test_distribution')
+    assert test_changelog.distribution == 'xenial'
+
+
 class GitUbuntuChangelogError(Exception):
     pass
 
