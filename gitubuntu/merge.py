@@ -343,6 +343,7 @@ class GitUbuntuMerge:
         )
 
         try:
+            self.onto_obj = self.local_repo.get_commitish(self.onto)
             onto_version, _ = self.local_repo.get_changelog_versions_from_treeish(self.onto)
             if version_compare(commitish_version, onto_version) >= 0:
                 if self.force:
@@ -356,9 +357,7 @@ class GitUbuntuMerge:
                                   self.commitish, commitish_version,
                                   self.onto, onto_version)
                     sys.exit(1)
-
-            self.onto_obj = self.local_repo.get_commitish(self.onto)
-        except:
+        except KeyError:
             logging.info('%s is not a defined object in this '
                          'git repository.', self.onto)
             logging.info('Creating a local branch named %s '
