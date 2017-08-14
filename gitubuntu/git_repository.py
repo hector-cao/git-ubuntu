@@ -731,6 +731,8 @@ class GitUbuntuRepository:
 
         Returns (None, None) if the treeish supplied is None or if
         'debian/changelog' does not exist in the treeish.
+
+        Returns (current, previous) on success.
         """
         try:
             changelog = self.get_changelog_from_treeish(treeish_string)
