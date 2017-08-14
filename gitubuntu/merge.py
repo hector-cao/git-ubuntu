@@ -331,7 +331,7 @@ class GitUbuntuMerge:
         try:
             self.commitish_obj = self.local_repo.get_commitish(self.commitish)
             commitish_version, _ = self.local_repo.get_changelog_versions_from_treeish(self.commitish)
-        except:
+        except KeyError:
             logging.error('%s is not a defined object in this git '
                           'repository.' % self.commitish
                          )
