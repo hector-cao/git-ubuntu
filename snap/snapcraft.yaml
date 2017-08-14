@@ -30,6 +30,7 @@ parts:
          - python3-launchpadlib
          - python3-ubuntutools
          - python3-pkg-resources
+         - python3-keyrings.alt
          - python3-lazr.restfulclient
          - python3-pytest
          - dpkg
