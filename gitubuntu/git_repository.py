@@ -281,11 +281,11 @@ class Changelog:
     @property
     def distribution(self):
         if self._changelog:
-            ret = self._changelog.package
+            ret = self._changelog.distributions
             if ret != self._shell_distribution:
                 raise ChangelogError(
                     'Old (%s) and new (%s) changelog values do not agree' %
-                    (self._shell_srcpkg, ret)
+                    (self._shell_distribution, ret)
                 )
             return ret
         return self._shell_distribution
