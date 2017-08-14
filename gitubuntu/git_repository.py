@@ -777,7 +777,7 @@ class GitUbuntuRepository:
             return None
 
         try:
-            return self.get_changelog_from_treeish(treeish).srcpkg
+            return self.get_changelog_from_treeish(treeish_string).srcpkg
         except (KeyError, CalledProcessError):
             raise GitUbuntuChangelogError(
                 'Cannot get changelog source package name'
