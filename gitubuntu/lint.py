@@ -118,8 +118,6 @@ def _derive_target_branch_string(remote_branch_objects):
                 ", ".join(remote_branch_strings)
             )
             return ''
-        print(remote_branch_objects)
-        print(set(b.peel(pygit2.Tree).id for b in remote_branch_objects))
         # if so, favor -devel
         remote_branch_strings = [
             b for b in remote_branch_strings if '-devel' in b
