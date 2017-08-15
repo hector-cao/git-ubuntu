@@ -83,6 +83,19 @@ def _derive_target_branch_string(remote_branch_objects):
         b.branch_name for b in remote_branch_objects
     ]
     if len(remote_branch_objects) > 1:
+        # do the trees of each branch's tip match?
+        if len(
+            set(b.peel(pygit2.Tree).id for b in remote_branch_objects)
+        ) != 1:
+            logging.error("Unable to automatically determine importer "
+                "branch: Multiple candidate branches found and "
+                "their trees do not match: %s. This might be a "
+                "bug in `git ubuntu lint`, please report it at "
+                "https://bugs.launchpad.net/usd-importer. "
+                "Please pass  --target-branch.",
+                ", ".join(remote_branch_strings)
+            )
+            return ''
         # are all candidate branches for the same series?
         pkg_remote_branch_serieses = set(
             # remove the prefix, trim the distribution and
@@ -103,19 +116,6 @@ def _derive_target_branch_string(remote_branch_objects):
                 "branch: Multiple candidate branches found and "
                 "none appear to be a -devel branch: %s. Please "
                 "pass  --target-branch.", ", ".join(remote_branch_strings)
-            )
-            return ''
-        # do the trees of each branch's tip match?
-        if len(
-            set(b.peel(pygit2.Tree).id for b in remote_branch_objects)
-        ) != 1:
-            logging.error("Unable to automatically determine importer "
-                "branch: Multiple candidate branches found and "
-                "their trees do not match: %s. This might be a "
-                "bug in `git ubuntu lint`, please report it at "
-                "https://bugs.launchpad.net/usd-importer. "
-                "Please pass  --target-branch.",
-                ", ".join(remote_branch_strings)
             )
             return ''
         # if so, favor -devel
