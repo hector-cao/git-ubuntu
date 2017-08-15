@@ -716,6 +716,8 @@ class GitUbuntuLint:
             self.pkg_remote_branch_string = self.derive_target_branch(
                 commitish_string
             )
+            if len(self.pkg_remote_branch_string) == 0:
+                sys.exit(1)
 
         if 'debian' in self.pkg_remote_branch_string:
             lint_pass = self.do_merge_lint(
