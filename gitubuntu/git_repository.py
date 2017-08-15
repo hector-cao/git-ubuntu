@@ -106,9 +106,12 @@ class Changelog:
         contents: bytes string of file contents
         '''
         self._contents = content_bytes
-        self._changelog = debian.changelog.Changelog(self._contents)
-        if not len(self._changelog.versions):
-            # assume bad read, so fall back to shell later
+        try:
+            self._changelog = debian.changelog.Changelog(self._contents)
+            if not len(self._changelog.versions):
+                # assume bad read, so fall back to shell later
+                self._changelog = None
+        except UnicodeDecodeError:
             self._changelog = None
 
     @classmethod
@@ -330,6 +333,11 @@ def test_changelog_date():
     assert test_changelog.date == 'Mon, 12 May 2016 08:14:34 -0700'
     test_changelog = Changelog.from_path('tests/changelogs/test_date_2')
     assert test_changelog.date == 'Mon, 12 May 2016 08:14:34 -0700'
+
+
+def test_changelog_utf8():
+    test_changelog = Changelog.from_path('tests/changelogs/test_utf8_error')
+    assert test_changelog.version == '1.0.3-2'
 
 
 class GitUbuntuChangelogError(Exception):
