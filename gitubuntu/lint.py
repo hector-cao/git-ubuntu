@@ -96,6 +96,13 @@ def _derive_target_branch_string(remote_branch_objects):
                 ", ".join(remote_branch_strings)
             )
             return ''
+        # is ubuntu/devel one of the candidates?
+        try:
+            return [
+                b for b in remote_branch_strings if 'ubuntu/devel' in b
+            ].pop()
+        except IndexError:
+            pass
         # are all candidate branches for the same series?
         pkg_remote_branch_serieses = set(
             # remove the prefix, trim the distribution and
@@ -134,6 +141,7 @@ def _derive_target_branch_string(remote_branch_objects):
     ([], ['pkg/ubuntu/xenial-updates', 'pkg/ubuntu/xenial-devel'],
         ''
     ),
+    (['pkg/ubuntu/zesty-devel', 'pkg/ubuntu/zesty-proposed', 'pkg/ubuntu/devel'], [], 'pkg/ubuntu/devel'),
 ])
 def test__derive_target_branch_string(same_remote_branch_names,
     different_remote_branch_names, expected
