@@ -107,11 +107,14 @@ class Changelog:
         '''
         self._contents = content_bytes
         try:
-            self._changelog = debian.changelog.Changelog(self._contents)
+            self._changelog = debian.changelog.Changelog(
+                self._contents,
+                strict=True
+            )
             if not len(self._changelog.versions):
                 # assume bad read, so fall back to shell later
                 self._changelog = None
-        except UnicodeDecodeError:
+        except (UnicodeDecodeError, debian.changelog.ChangelogParseError):
             self._changelog = None
 
     @classmethod
