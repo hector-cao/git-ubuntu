@@ -163,7 +163,7 @@ class Changelog:
     def version(self):
         if self._changelog:
             try:
-                ret = str(self._changelog.versions[0])
+                ret = str(self._changelog.versions[0]).strip()
                 if ret != self._shell_version:
                     raise ChangelogError(
                         'Old (%s) and new (%s) changelog values do not agree' %
@@ -188,7 +188,7 @@ class Changelog:
     def previous_version(self):
         if self._changelog:
             try:
-                ret = str(self._changelog.versions[1])
+                ret = str(self._changelog.versions[1]).strip()
                 if ret != self._shell_previous_version:
                     raise ChangelogError(
                         'Old (%s) and new (%s) changelog values do not agree' %
@@ -211,7 +211,7 @@ class Changelog:
     @property
     def maintainer(self):
         if self._changelog:
-            ret = self._changelog.author
+            ret = self._changelog.author.strip()
             if ret != self._shell_maintainer:
                 raise ChangelogError(
                     'Old (%s) and new (%s) changelog values do not agree' %
@@ -232,7 +232,7 @@ class Changelog:
     @property
     def date(self):
         if self._changelog:
-            ret = self._changelog.date
+            ret = self._changelog.date.strip()
             if ret != self._shell_date:
                 raise ChangelogError(
                     'Old (%s) and new (%s) changelog values do not agree' %
@@ -260,7 +260,7 @@ class Changelog:
     @property
     def all_versions(self):
         if self._changelog:
-            ret = [str(v) for v in self._changelog.versions]
+            ret = [str(v).strip() for v in self._changelog.versions]
             if ret != self._shell_all_versions:
                 raise ChangelogError(
                     'Old (%s) and new (%s) changelog values do not agree' %
@@ -302,7 +302,7 @@ class Changelog:
     @property
     def srcpkg(self):
         if self._changelog:
-            ret = self._changelog.package
+            ret = self._changelog.package.strip()
             if ret != self._shell_srcpkg:
                 raise ChangelogError(
                     'Old (%s) and new (%s) changelog values do not agree' %
@@ -324,6 +324,12 @@ def test_changelog_versions(changelog_path, expected):
 def test_changelog_distribution():
     test_changelog = Changelog.from_path('tests/changelogs/test_distribution')
     assert test_changelog.distribution == 'xenial'
+
+def test_changelog_date():
+    test_changelog = Changelog.from_path('tests/changelogs/test_date_1')
+    assert test_changelog.date == 'Mon, 12 May 2016 08:14:34 -0700'
+    test_changelog = Changelog.from_path('tests/changelogs/test_date_2')
+    assert test_changelog.date == 'Mon, 12 May 2016 08:14:34 -0700'
 
 
 class GitUbuntuChangelogError(Exception):
