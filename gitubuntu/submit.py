@@ -145,10 +145,19 @@ class GitUbuntuSubmit:
         lp = launchpad_login_auth()
 
         # get target git_ref object
-        target_git_repo = lp.git_repositories.getByPath(
-            path='~%s/ubuntu/+source/%s/+git/%s' %
-                 (self.target_user, self.pkgname, self.pkgname)
+        path='~%s/ubuntu/+source/%s/+git/%s' % (
+            self.target_user,
+            self.pkgname,
+            self.pkgname,
         )
+        target_git_repo = lp.git_repositories.getByPath(path)
+        if target_git_repo is None:
+            logging.error(
+                "Unable to find target repository (path=%s)",
+                path,
+            )
+            sys.exit(1)
+
         target_git_ref = target_git_repo.getRefByPath(
             path='refs/heads/%s' % target_head_string
         )
@@ -156,10 +165,19 @@ class GitUbuntuSubmit:
 
         logging.debug("Deduced user: %s", self.local_repo.lp_user)
         # get source git_ref object
-        source_git_repo = lp.git_repositories.getByPath(
-            path='~%s/ubuntu/+source/%s/+git/%s' %
-                 (self.local_repo.lp_user, self.pkgname, self.pkgname)
+        path='~%s/ubuntu/+source/%s/+git/%s' % (
+            self.local_repo.lp_user,
+            self.pkgname,
+            self.pkgname,
         )
+        source_git_repo = lp.git_repositories.getByPath(path)
+        if source_git_repo is None:
+            logging.error(
+                "Unable to find source repository (path=%s)",
+                path,
+            )
+            sys.exit(1)
+
         source_git_ref = source_git_repo.getRefByPath(path=self.source_branch)
         if source_git_ref == None:
             logging.error("Unable to find branch %s in %s's repository. "
