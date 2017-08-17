@@ -41,5 +41,6 @@ parts:
          - sendmail-bin
          - quilt
          - ubuntu-dev-tools
+         - pristine-tar
       prime:
          - -usr/share/doc
