@@ -576,7 +576,7 @@ class GitUbuntuLint:
                 for patch in diff:
                     if not self._check_deconstruct_to_logical_patch(patch):
                         ret = False
-            except NotImplementedError:
+            except (FileNotFoundError, NotImplementedError):
                 warning("cannot lint logical tag since source "
                     "format is not 3.0 (quilt)."
                 )
