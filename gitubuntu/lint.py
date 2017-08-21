@@ -561,25 +561,19 @@ class GitUbuntuLint:
             self.namespace, old_ubuntu_tag_version
         )
         if self._check_commitish_exists(logical_tag):
-            # 3a) only lint further if 3.0
-            try:
-                with open("debian/source/format") as f:
-                    if "3.0 (quilt)" not in f.read():
-                        raise NotImplementedError("Not 3.0 (quilt)")
-                # 3b) is the only diff between logical tag and
-                # deconstruct tag in debian/changelog and
-                # update-maintainer in debian/control
-                diff = self.local_repo.raw_repo.diff(
-                    logical_tag,
-                    deconstruct_tag
-                )
-                for patch in diff:
-                    if not self._check_deconstruct_to_logical_patch(patch):
-                        ret = False
-            except (FileNotFoundError, NotImplementedError):
-                warning("cannot lint logical tag since source "
-                    "format is not 3.0 (quilt)."
-                )
+            # 3a) is the only diff between logical tag and
+            # deconstruct tag in debian/changelog and
+            # update-maintainer in debian/control
+            diff = self.local_repo.raw_repo.diff(
+                logical_tag,
+                deconstruct_tag
+            )
+            for patch in diff:
+                if not self._check_deconstruct_to_logical_patch(patch):
+                    ret = False
+            # 3b) only lint further if 3.0
+            # TODO: if 3.0 (quilt), the only changes should be in quilt
+            # patches
         else:
             ret = False
         # result of running merge-changelogs on the new_base
