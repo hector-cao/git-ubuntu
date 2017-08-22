@@ -297,13 +297,17 @@ class GitUbuntuLint:
                 for line in hunk.lines:
                     if line.origin == " ":
                         continue
+                    content = line.content.strip()
                     if line.origin == "-":
-                        if line.content.startswith("Maintainer:"):
+                        if content.startswith("Maintainer:"):
                             continue
                     if line.origin == "+":
-                        if line.content.rstrip() == "Maintainer: Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>":
+                        if (
+                            content.startswith("Maintainer:") and
+                            content.endswith("<ubuntu-devel-discuss@lists.ubuntu.com>")
+                        ):
                             continue
-                        if line.content.startswith("XSBC-Original-Maintainer:"):
+                        if content.startswith("XSBC-Original-Maintainer:"):
                             continue
                     _ret = False
                 if not _ret:
