@@ -239,6 +239,33 @@ class GitUbuntuBuild:
             logging.error('Failed to build package.')
 
 
+class NativenessMismatchError(Exception): pass
+
+def is_native_package(changelog):
+    """Determine if package is native
+
+    @changelog: gitubuntu.git_repository.Changelog object
+
+    os.getpwd() is used to look for debian/source/format
+    """
+    version_is_native = '-' not in changelog.version
+
+    try:
+        with open('debian/source/format', 'r') as f:
+            if 'native' not in f.read() and version_is_native:
+                raise NativenessMismatchError(
+                    "Native versioning found in debian/changelog, but "
+                    "debian/source/format does not indicate a native "
+                    "source package."
+                )
+    except FileNotFoundError:
+        logging.warning(
+            "No debian/source/format file found. "
+            "Unable to verify native packaging format."
+        )
+        return version_is_native
+
+
 # Adapted from https://docs.python.org/3/library/itertools.html
 def unique_everseen(iterable):
     "List unique elements, preserving order. Remember all elements ever seen."
