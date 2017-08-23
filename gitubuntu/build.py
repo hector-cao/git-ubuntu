@@ -28,7 +28,12 @@ from subprocess import CalledProcessError
 import sys
 from gitubuntu.cache import CACHE_PATH
 from gitubuntu.dsc import GitUbuntuDsc
-from gitubuntu.git_repository import Changelog
+from gitubuntu.git_repository import (
+    Changelog,
+    GitUbuntuRepository,
+    MultiplePristineTarFoundError,
+    PristineTarNotFoundError,
+)
 from gitubuntu.run import run, runq
 from gitubuntu.source_information import (
     GitUbuntuSourceInformation,
@@ -232,6 +237,57 @@ def fetch_orig_from_cache(changelog, source, dl_cache=None):
     return True
 
 
+def fetch_orig_from_pristine_tar(changelog, source, repo):
+    """Fetch orig tarballs from pristine-tar branches
+
+    @changelog: gitubuntu.git_repository.Changelog object representing required version
+    @source: 'debian' or 'ubuntu': which branch to use
+    @repo: gitubuntu.git_repository.GitRepository object containing pristine-tar data
+
+    Returns True if orig tarballs found and extracted to parent directory.
+    Returns None if matching orig tarballs were not found in the pristine-tar
+    branches.
+    """
+    try:
+        results = repo.pristine_tar_exists(
+            changelog.srcpkg,
+            changelog.upstream_version,
+        )
+    except MultiplePristineTarFoundError as e:
+        logging.warning("%s. This is often because the orig "
+            "tarball compression changed and it is not possible "
+            "to determine which tarball to use automatically.", e
+        )
+        return None
+
+    if len(results) == 0:
+        logging.warning("No pristine-tar data found for %s",
+            changelog.upstream_version
+        )
+        return None
+
+    if len(results) == 1 and source not in results:
+        logging.warning("pristine-tar data found for %s, but expected to "
+            "find %s", next(iter(results)), source
+        )
+        return None
+
+    if len(results) == 2:
+        logging.warning("pristine-tar data found for both debian and "
+            "ubuntu, using %s", source
+        )
+
+    try:
+        repo.pristine_tar_extract(
+            changelog.srcpkg,
+            changelog.upstream_version,
+            source,
+        )
+        return True
+    except CalledProcessError:
+        return None
+
+
 def fetch_orig_from_launchpad(changelog, source, pullfile, retries,
     retry_backoffs, dl_cache=None,
 ):
@@ -343,6 +399,15 @@ class GitUbuntuBuild:
             help="Build an Ubuntu merge. Implies searching Debian for "
                 "published versions first.",
         )
+        parser.add_argument(
+            '--no-pristine-tar',
+            action='store_true',
+            help="Do not use pristine-tar branches to generate orig "
+                "tarballs. This can be necessary as we stabilize the pristine-tar "
+                "data generation, particularly if multiple component tarballs are "
+                "present.",
+
+        )
         parser.add_argument('rem_args', help=argparse.SUPPRESS,
                             nargs=argparse.REMAINDER)
         if not subparsers:
@@ -369,8 +434,7 @@ class GitUbuntuBuild:
             )
             sys.exit(1)
 
-    @classmethod
-    def derive_orig_search_list_from_args(cls, args):
+    def derive_orig_search_list_from_args(self, args):
         source = 'debian' if args.for_merge else 'ubuntu'
         orig_search_list = [
             OrigSearchListEntry(
@@ -383,6 +447,18 @@ class GitUbuntuBuild:
                 source=source,
                 must_build=True,
             ),
+        ]
+        if not args.no_pristine_tar:
+            orig_search_list.append(
+                OrigSearchListEntry(
+                    mechanism=functools.partial(fetch_orig_from_pristine_tar,
+                        repo=self.local_repo,
+                    ),
+                    source=source,
+                    must_build=True,
+                )
+            )
+        orig_search_list.extend([
             OrigSearchListEntry(
                 mechanism=functools.partial(fetch_orig_from_launchpad,
                     pullfile=args.pullfile,
@@ -398,7 +474,7 @@ class GitUbuntuBuild:
                 source=[],
                 must_build=True,
             ),
-        ]
+        ])
 
         return orig_search_list
 
@@ -409,6 +485,7 @@ class GitUbuntuBuild:
             rem_args = rem_args[1:]
 
         self.check_repository()
+        self.local_repo = GitUbuntuRepository('.')
 
         changelog = Changelog.from_path('debian/changelog')
 

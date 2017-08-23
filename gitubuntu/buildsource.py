@@ -38,6 +38,15 @@ class GitUbuntuBuildSource(GitUbuntuBuild):
                 "dpkg-buildpackage."
             ),
         )
+        parser.add_argument(
+            '--no-pristine-tar',
+            action='store_true',
+            help="Do not use pristine-tar branches to generate orig "
+                "tarballs. This can be necessary as we stabilize the pristine-tar "
+                "data generation, particularly if multiple component tarballs are "
+                "present.",
+
+        )
         parser.add_argument('rem_args', help=argparse.SUPPRESS,
             nargs=argparse.REMAINDER
         )
