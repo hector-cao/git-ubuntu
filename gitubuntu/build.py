@@ -360,13 +360,16 @@ class GitUbuntuBuild:
             sys.exit(1)
 
         if len(cp.stdout) > 0:
-            logging.warning('Working tree is not clean. `git status` output follows.')
+            logging.warning(
+                "Working tree is not clean. `git status` output follows."
+            )
             run(['git', 'status'], stdout=None)
 
         if not os.path.isfile('debian/changelog'):
-            logging.error('No debian/changelog found, is this a source '
-                          'package repository? See `git ubuntu clone`.'
-                         )
+            logging.error(
+                "No debian/changelog found, is this a source "
+                "package repository? See `git ubuntu clone`."
+            )
             sys.exit(1)
 
     def main(self, args):
