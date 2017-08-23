@@ -17,6 +17,7 @@
 # 2) call dpkg-buildpackage $@
 
 import argparse
+from collections import namedtuple
 from itertools import filterfalse
 import logging
 import os
@@ -37,6 +38,26 @@ try:
 except ImportError:
     logging.error('Is %s installed?', pkg)
     sys.exit(1)
+
+
+# We don't really know for certain if we have the correct set of orig tarballs
+# in the parent directory until we try to build the package. To try and infer
+# the real truth without trying to build it would involve re-implementing some
+# of dpkg-source, which we'd like to avoid. Instead, we will attempt various
+# ways of fetching the orig tarballs and consider it done when a build is
+# successful.
+
+# An "orig search list" is a list of OrigSearchListEntry namedtuples that tells
+# us in what order to look for an orig tarball using different sources and
+# mechanisms.
+OrigSearchListEntry = namedtuple(
+    'OrigSearchListEntry',
+    [
+        'mechanism',   # how we look
+        'source',      # where we look (eg. 'debian' or 'ubuntu')
+        'must_build',  # whether a build failure terminates the search
+    ],
+)
 
 
 class NoUpstreamFoundException(Exception):
