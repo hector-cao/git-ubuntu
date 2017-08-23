@@ -19,6 +19,7 @@ from gitubuntu.run import run, runq, decode_binary
 try:
     pkg = 'python3-debian'
     import debian.changelog
+    import debian.debian_support
     pkg = 'python3-pygit2'
     import pygit2
     pkg = 'python3-pytest'
@@ -168,6 +169,16 @@ class Changelog:
         except CalledProcessError:
             raw_out = self._shell(shell_cmd)
         return None if raw_out == '' else raw_out
+
+    @property
+    def upstream_version(self):
+        if self._changelog:
+           return self._changelog.upstream_version
+        version = self._shell_version
+        m = debian.debian_support.Version.re_valid_version.match(version)
+        if m is None:
+            raise ValueError("Invalid version string: %s", version)
+        return m.group('upstream_version')
 
     @property
     def version(self):
