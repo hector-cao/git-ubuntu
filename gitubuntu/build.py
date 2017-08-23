@@ -17,6 +17,7 @@
 # 2) call dpkg-buildpackage $@
 
 import argparse
+from itertools import filterfalse
 import logging
 import os
 import re
@@ -31,6 +32,8 @@ from gitubuntu.versioning import version_compare
 try:
     pkg = 'python3-debian'
     from debian.changelog import Changelog
+    pkg = 'python3-pytest'
+    import pytest
 except ImportError:
     logging.error('Is %s installed?', pkg)
     sys.exit(1)
@@ -234,3 +237,23 @@ class GitUbuntuBuild:
             run(['dpkg-buildpackage'] + rem_args)
         except CalledProcessError as e:
             logging.error('Failed to build package.')
+
+
+# Adapted from https://docs.python.org/3/library/itertools.html
+def unique_everseen(iterable):
+    "List unique elements, preserving order. Remember all elements ever seen."
+    # unique_everseen('AAAABBBCCDAABBB') --> A B C D
+    seen = set()
+    # I'm not sure I like the idea of modifying the seen set during the
+    # iteration of filterfalse. This then depends on the exact evaluation
+    # order of filterfalse (eg. if it started looking ahead, this function
+    # would return incorrect results). But this is what the officially
+    # documented example does.
+    for element in filterfalse(seen.__contains__, iterable):
+        seen.add(element)
+        yield element
+@pytest.mark.parametrize('iterable, expected', [
+    ('AAAABBBCCDAABBB', ['A', 'B', 'C', 'D']),
+])
+def test_unique_everseen(iterable, expected):
+    assert list(unique_everseen(iterable)) == expected
