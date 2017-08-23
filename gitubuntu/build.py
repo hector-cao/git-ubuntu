@@ -64,6 +64,25 @@ OrigSearchListEntry = namedtuple(
 )
 
 
+# All of the fetch* functions have expected semantics:
+# - They take a gitubuntu.git_repository.Changelog object and a source
+#   string (see OrigSearchListEntry for the possible values)
+# - They return:
+#   - None if nothing has been done, and the parent directory does
+#     not contain suitable orig tarballs
+#   - True if the parent directory contains suitable tarballs, strictly
+#     based upon the mechanism in question
+
+def fetch_orig_noop(changelog, source):
+    """Just return True
+
+    Used for a "nothing: just try to build it" fetch mechanism that complies
+    with the generic fetch mechanism protocol. This is useful if the package
+    can have no orig tarball because it is a native package, for example.
+    """
+    return True
+
+
 class NoUpstreamFoundException(Exception):
     pass
 
