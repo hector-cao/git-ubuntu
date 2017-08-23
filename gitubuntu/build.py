@@ -525,6 +525,69 @@ def derive_source_from_changelog(changelog):
         return 'ubuntu'
     raise ValueError("Unable to determine distribution from %s" % series)
 
+def expand_changelog_source_aliases(orig_search_list, changelog):
+    """Replace 'changelog' sources by reading debian/changelog
+
+    @param orig_search_list: list of OrigSearchListEntry namedtuples
+    Returns: a sequence with changelog sources expanded
+    """
+    for entry in orig_search_list:
+        if entry.source == 'changelog':
+            yield entry._replace(
+                source=derive_source_from_changelog(changelog),
+            )
+        else:
+            yield entry
+
+
+def fetch_orig(orig_search_list, changelog, rem_args=[]):
+    unaliased_orig_search_list = expand_changelog_source_aliases(
+        orig_search_list,
+        changelog,
+    )
+    # Follow searches already attempted as a 'changelog' source alias
+    # may expand to a duplicate.
+    for entry in unique_everseen(unaliased_orig_search_list):
+        if not entry.mechanism(changelog, entry.source):
+            logging.debug('%s(source=%s) failed',
+                entry.mechanism.__name__,
+                entry.source,
+            )
+            continue  # search returned negative; try next search entry
+        try:
+            # Attempt build
+            run(['dpkg-buildpackage'] + rem_args)
+        except CalledProcessError:
+            if must_build:
+                # Build failed and the search list declares this fatal
+                logging.error("Failed to build")
+                raise RuntimeError("Unable to build using %s(source=%s)" % (
+                    entry.mechanism.__name__,
+                    entry.source,
+                ))
+            else:
+                # Build failed, but the search list entry declares that
+                # this should not be fatal and so we try the next search
+                # entry
+                logging.debug(
+                    "Ignoring failure to build using %s(source=%s)",
+                    entry.mechanism.__name__,
+                    entry.source,
+                )
+                continue
+        else:
+            logging.info('Successfully built using %s(source=%s)',
+                entry.mechanism.__name__,
+                entry.source,
+            )
+            break
+    else:
+        raise RuntimeError(
+            "All potential search mechanisms were tried, "
+            "but none produced a successful build."
+        )
+
+
 class NativenessMismatchError(Exception): pass
 
 def is_native_package(changelog):
