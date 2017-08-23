@@ -35,6 +35,8 @@ from gitubuntu.source_information import (
 )
 from gitubuntu.versioning import version_compare
 try:
+    pkg = 'python3-debian'
+    from debian.debfile import PART_EXTS
     pkg = 'python3-distro-info'
     from distro_info import DebianDistroInfo, UbuntuDistroInfo
     pkg = 'python3-pytest'
@@ -81,6 +83,37 @@ def fetch_orig_noop(changelog, source):
     can have no orig tarball because it is a native package, for example.
     """
     return True
+
+
+def fetch_orig_from_parent_dir(changelog, source):
+    """Look for orig tarballs in the parent directory
+
+    @changelog: gitubuntu.git_repository.Changelog object representing required version
+    @source: ignored; only to match generic fetch mechanism protocol
+
+    Returns True if orig tarballs are found using a regex
+
+    XXX Before 1.0, this should be updated to use pristine-tar, if
+    possible, to see if the provided tarballs are verifiable. We can use
+    derive_source_from_changelog to determine which pristine-tar
+    branches to use. An exception should be raised if they fail to
+    verify.
+    XXX It is unclear what to do if tarballs are present in the parent
+    directory, but not in pristine-tar. By default, I think we should
+    use them (perhaps with a warning) and provide a mechanism to
+    override that behavior (e.g., by allowing the user to specify the
+    mechanism explicitly to be launchpad or pristine-tar)
+
+    Returns None if orig tarballs were not found in the parent directory.
+    """
+    assert changelog.upstream_version and changelog.srcpkg
+    prefix = '%s_%s.orig.tar.' % (changelog.srcpkg, changelog.upstream_version)
+    possible_filenames = frozenset([
+        (prefix + ext) for ext in PART_EXTS
+    ])
+    if any(f in os.listdir(os.path.pardir) for f in possible_filenames):
+        return True
+    return None
 
 
 class NoUpstreamFoundException(Exception):
