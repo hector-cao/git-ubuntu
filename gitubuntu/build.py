@@ -232,6 +232,92 @@ def fetch_orig_from_cache(changelog, source, dl_cache=None):
     return True
 
 
+def fetch_orig_from_launchpad(changelog, source, pullfile, retries,
+    retry_backoffs, dl_cache=None,
+):
+    """Fetch orig tarballs from Launchpad
+
+    @changelog: gitubuntu.git_repository.Changelog object representing required version
+    @source: 'debian' or 'ubuntu': which Launchpad distribution to search
+
+    Returns True if matching orig tarballs found and extracted to parent
+    directory.
+
+    Returns None if matching orig tarballs were not found in the specified
+    distribution in Launchpad.
+    """
+    assert changelog.upstream_version and changelog.srcpkg
+    assert source in ['debian', 'ubuntu']
+    dist_sinfo = GitUbuntuSourceInformation(
+        dist_name=source,
+        pkgname=changelog.srcpkg,
+        pull_overrides_filename=os.path.abspath(pullfile),
+        retries=retries,
+        retry_backoffs=retry_backoffs,
+    )
+
+    try:
+        versions_published = dist_sinfo.launchpad_versions_published(
+            workdir=dl_cache,
+            sorted_by_version=True,
+        )
+    except NoPublicationHistoryException:
+        logging.warning(
+            "No publication history found for %s in %s. ",
+            pkgname,
+            dist_name,
+        )
+        return None
+
+    for spi in versions_published:
+        logging.debug(
+            "Checking if upstream version of publish %s matches %s",
+            spi.version,
+            changelog.upstream_version,
+        )
+        if spi.upstream_version < changelog.upstream_version:
+            logging.info(
+                "New upstream version detected (%s) which is after the last "
+                "published upstream version (%s).",
+                changelog.upstream_version,
+                spi.upstream_version,
+            )
+            return None
+        elif spi.upstream_version == changelog.upstream_version:
+            logging.debug(
+                "Upstream version of publish %s matches",
+                spi.version,
+            )
+
+            spi.pull()
+            dsc = GitUbuntuDsc(spi.dsc_pathname)
+            orig_paths = dsc.all_tarball_paths
+            if dl_cache is None:
+                _symlink_paths_into_parent_dir(orig_paths)
+            else:
+                srcpkg_cache_dir = os.path.join(
+                    dl_cache,
+                    derive_source_from_changelog(changelog),
+                    changelog.srcpkg,
+                    changelog.upstream_version,
+                )
+                if not os.path.isdir(srcpkg_cache_dir):
+                    os.makedirs(srcpkg_cache_dir, exist_ok=True)
+                # populate cache
+                logging.debug("Caching dsc file")
+                _populate_cache(srcpkg_cache_dir, dsc.dsc_path, 'DSC')
+
+                cached_paths  = []
+                for path in orig_paths:
+                    cached_paths.append(_populate_cache(srcpkg_cache_dir, path))
+                _symlink_paths_into_parent_dir(cached_paths)
+
+            return True
+
+    # Fell out of the for loop: didn't find anything.
+    return None
+
+
 class NoUpstreamFoundException(Exception):
     pass
 
