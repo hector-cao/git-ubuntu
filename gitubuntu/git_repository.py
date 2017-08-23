@@ -68,7 +68,11 @@ def _follow_symlinks_to_blob(repo, top_tree_object, search_path,
         # Found a symlink. Start again from the top with adjustment for symlink
         # following
         search_path = posixpath.normpath(
-            posixpath.join(_rel_path, repo.get(entry.id).data, tail)
+            posixpath.join(
+                _rel_path,
+                decode_binary(repo.get(entry.id).data),
+                tail,
+            )
         )
         return _follow_symlinks_to_blob(
             repo=repo,
