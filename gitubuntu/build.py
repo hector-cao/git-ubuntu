@@ -35,6 +35,8 @@ from gitubuntu.source_information import (
 )
 from gitubuntu.versioning import version_compare
 try:
+    pkg = 'python3-distro-info'
+    from distro_info import DebianDistroInfo, UbuntuDistroInfo
     pkg = 'python3-pytest'
     import pytest
 except ImportError:
@@ -261,6 +263,13 @@ class GitUbuntuBuild:
         except CalledProcessError as e:
             logging.error('Failed to build package.')
 
+def derive_source_from_changelog(changelog):
+    series = changelog.distribution
+    if DebianDistroInfo().valid(codename=series):
+        return 'debian'
+    if UbuntuDistroInfo().valid(codename=series):
+        return 'ubuntu'
+    raise ValueError("Unable to determine distribution from %s" % series)
 
 class NativenessMismatchError(Exception): pass
 

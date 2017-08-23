@@ -26,6 +26,7 @@ parts:
       stage-packages:
          - python3-argcomplete
          - python3-debian
+         - python3-distro-info
          - python3-pygit2
          - python3-launchpadlib
          - python3-ubuntutools

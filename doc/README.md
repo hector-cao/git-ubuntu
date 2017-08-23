@@ -21,7 +21,7 @@ or
 3. Get necessary dependencies
 
         $ sudo apt update -qy
-        $ deps="dpkg-dev git-buildpackage python3-argcomplete python3-lazr.restfulclient python3-debian python3-launchpadlib python3-pygit2 python3-ubuntutools python3-pkg-resources python3-pytest quilt"
+        $ deps="dpkg-dev git-buildpackage python3-argcomplete python3-lazr.restfulclient python3-debian python3-distro-info python3-launchpadlib python3-pygit2 python3-ubuntutools python3-pkg-resources python3-pytest quilt"
         $ sudo apt install -qy $deps
 
 ## Getting via snap ##
