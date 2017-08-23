@@ -372,6 +372,40 @@ class GitUbuntuBuild:
             )
             sys.exit(1)
 
+    @classmethod
+    def derive_orig_search_list_from_args(cls, args):
+        source = 'debian' if args.for_merge else 'ubuntu'
+        orig_search_list = [
+            OrigSearchListEntry(
+                mechanism=fetch_orig_from_parent_dir,
+                source=None,
+                must_build=True,
+            ),
+            OrigSearchListEntry(
+                mechanism=fetch_orig_from_cache,
+                source=source,
+                must_build=True,
+            ),
+            OrigSearchListEntry(
+                mechanism=functools.partial(fetch_orig_from_launchpad,
+                    pullfile=args.pullfile,
+                    retries=args.retries,
+                    retry_backoffs=args.retry_backoffs,
+                    dl_cache=args.dl_cache,
+                ),
+                source=source,
+                must_build=True,
+            ),
+            OrigSearchListEntry(
+                mechanism=fetch_orig_noop,
+                source=[],
+                must_build=True,
+            ),
+        ]
+
+        return orig_search_list
+
+
     def main(self, args):
         rem_args = args.rem_args
         if len(rem_args) > 0:
@@ -548,9 +582,13 @@ def fetch_orig(orig_search_list, changelog, rem_args=[]):
     # Follow searches already attempted as a 'changelog' source alias
     # may expand to a duplicate.
     for entry in unique_everseen(unaliased_orig_search_list):
+        try:
+            mechanism_name = entry.mechanism.__name__
+        except AttributeError:
+            mechanism_name = entry.mechanism.func.__name__
         if not entry.mechanism(changelog, entry.source):
             logging.debug('%s(source=%s) failed',
-                entry.mechanism.__name__,
+                mechanism_name,
                 entry.source,
             )
             continue  # search returned negative; try next search entry
@@ -571,13 +609,13 @@ def fetch_orig(orig_search_list, changelog, rem_args=[]):
                 # entry
                 logging.debug(
                     "Ignoring failure to build using %s(source=%s)",
-                    entry.mechanism.__name__,
+                    mechanism_name,
                     entry.source,
                 )
                 continue
         else:
             logging.info('Successfully built using %s(source=%s)',
-                entry.mechanism.__name__,
+                mechanism_name,
                 entry.source,
             )
             break
