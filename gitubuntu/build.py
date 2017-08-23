@@ -116,6 +116,99 @@ def fetch_orig_from_parent_dir(changelog, source):
     return None
 
 
+def _symlink_into_parent_dir(path):
+    """Sybmolic link file into parent directory.
+
+    @param path: string path of the target of the intended link
+
+    Creates a symlink with the same name as the target file in the parent
+    directory.
+
+    Returns as a string the relative path to the new symlink.
+    """
+    destination_path = os.path.join(os.path.pardir, os.path.basename(path))
+    if os.path.exists(destination_path):
+        if not os.path.islink(destination_path):
+            raise FileExistsError('File exists %s' % destination_path)
+        target = os.readlink(destination_path)
+        if not target.startswith('/'):
+            target = os.path.join(os.path.dirname(destination_path), target)
+        if target == path:
+            return None
+        raise FileExistsError('Link at %s does not point to %s' %
+            (
+                destination_path,
+                path,
+            )
+        )
+    os.symlink(path, destination_path)
+    return destination_path
+
+
+def _symlink_paths_into_parent_dir(paths):
+    """Symbolic link a list of paths into parent directory.
+
+    @param paths: list of paths to symlink into parent directory
+
+    Creates a symlink with the same name as the target file in the parent
+    directory.
+
+    Returns as a string the relative path to the new symlink.
+    """
+    # refuse to override a file without force
+    # if a file already exists and points to where we want it, that's ok
+    # if a file already exists and is either not a link or does not
+    # point where we want it, raise an exception
+
+    unwind_unlink_paths = []
+    for path in paths:
+        try:
+            old_path = _symlink_into_parent_dir(path)
+            if old_path is not None:
+                unwind_unlink_paths.append(old_path)
+        except:
+            for path in unwind_unlink_paths:
+                os.unlink(path)
+            raise
+
+
+def fetch_orig_from_cache(changelog, source, dl_cache=None):
+    """Look for orig tarballs in the download cache
+
+    @param changelog: gitubuntu.git_repository.Changelog object representing required
+    version
+    @param source: 'debian' or 'ubuntu': which cache to use
+    @param dl_cache: string path to use as the cache directory; if
+    None the the global CACHE_PATH is used
+
+    Returns True if orig tarballs are found and the dsc verifies.
+    Returns None if no matching upstream version was found in the cache.
+
+    Raises XXX if a dsc found but failed to verify.
+    """
+    assert changelog.upstream_version and changelog.srcpkg
+    cached_dsc_path = os.path.join(
+        dl_cache or os.path.join(os.getcwd(), '.git', CACHE_PATH),
+        source,
+        changelog.srcpkg,
+        changelog.upstream_version,
+        'DSC',
+    )
+    try:
+        dsc = GitUbuntuDsc(cached_dsc_path)
+    except FileNotFoundError:
+        return None
+    if dsc.verify() is None:
+        logging.warn(
+            "Cache dir found, but verification of orig tarball %s failed.",
+            orig,
+        )
+        return None  # XXX decide - see docstring
+    _symlink_paths_into_parent_dir(dsc.all_tarball_paths)
+
+    return True
+
+
 class NoUpstreamFoundException(Exception):
     pass
 
