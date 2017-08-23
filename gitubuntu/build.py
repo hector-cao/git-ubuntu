@@ -58,15 +58,15 @@ class GitUbuntuBuild:
         else:
             parser = argparse.ArgumentParser(**kwargs)
         parser.add_argument('--dl-cache', type=str,
-                            help=('Cache directory for downloads.'),
-                            default=self.CACHE_DIR
-                           )
-        parser.add_argument('--for-merge', action='store_true',
-                            help=('Build an Ubuntu merge. Implies '
-                                  'searching Debian for published '
-                                  'versions first.'
-                                 )
-                           )
+            help='Cache directory for downloads.',
+            default=self.CACHE_DIR
+        )
+        parser.add_argument(
+            '--for-merge',
+            action='store_true',
+            help="Build an Ubuntu merge. Implies searching Debian for "
+                "published versions first.",
+        )
         parser.add_argument('rem_args', help=argparse.SUPPRESS,
                             nargs=argparse.REMAINDER)
         if not subparsers:
