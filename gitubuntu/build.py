@@ -27,6 +27,7 @@ from subprocess import CalledProcessError
 import sys
 from gitubuntu.cache import CACHE_PATH
 from gitubuntu.dsc import GitUbuntuDsc, orig_re
+from gitubuntu.git_repository import Changelog
 from gitubuntu.run import run, runq
 from gitubuntu.source_information import (
     GitUbuntuSourceInformation,
@@ -34,8 +35,6 @@ from gitubuntu.source_information import (
 )
 from gitubuntu.versioning import version_compare
 try:
-    pkg = 'python3-debian'
-    from debian.changelog import Changelog
     pkg = 'python3-pytest'
     import pytest
 except ImportError:
@@ -128,7 +127,7 @@ class GitUbuntuBuild:
 
         self.check_repository()
 
-        changelog = Changelog(file=open('debian/changelog'))
+        changelog = Changelog.from_path('debian/changelog')
 
         srcpkg_name = changelog.get_package()
 
