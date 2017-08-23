@@ -18,6 +18,7 @@
 
 import argparse
 from collections import namedtuple
+import functools
 from itertools import filterfalse
 import logging
 import os
@@ -26,14 +27,13 @@ import shutil
 from subprocess import CalledProcessError
 import sys
 from gitubuntu.cache import CACHE_PATH
-from gitubuntu.dsc import GitUbuntuDsc, orig_re
+from gitubuntu.dsc import GitUbuntuDsc
 from gitubuntu.git_repository import Changelog
 from gitubuntu.run import run, runq
 from gitubuntu.source_information import (
     GitUbuntuSourceInformation,
     NoPublicationHistoryException,
 )
-from gitubuntu.versioning import version_compare
 try:
     pkg = 'python3-debian'
     from debian.debfile import PART_EXTS
@@ -318,9 +318,6 @@ def fetch_orig_from_launchpad(changelog, source, pullfile, retries,
     return None
 
 
-class NoUpstreamFoundException(Exception):
-    pass
-
 class GitUbuntuBuild:
     def parse_args(self, subparsers=None, base_subparsers=None):
         kwargs = dict(
@@ -411,145 +408,31 @@ class GitUbuntuBuild:
         if len(rem_args) > 0:
             rem_args = rem_args[1:]
 
-        dl_cache = args.dl_cache
-        if dl_cache is None:
-            dl_cache = self.CACHE_DIR
-
         self.check_repository()
 
         changelog = Changelog.from_path('debian/changelog')
 
-        srcpkg_name = changelog.get_package()
-
-        if '-' not in changelog.full_version:
-            logging.debug('%s appears to be a native package, '
-                         'not caching.' % srcpkg_name
-                        )
-            run(['dpkg-buildpackage'] + rem_args)
-            sys.exit(0)
-
-        last_upstream_version = changelog.upstream_version
-
-        srcpkg_cache_dir = os.path.join(dl_cache,
-                                        srcpkg_name,
-                                        last_upstream_version
-                                       )
-        if not os.path.isdir(srcpkg_cache_dir):
-            os.makedirs(srcpkg_cache_dir, exist_ok=True)
-
-        cached_dsc_path = os.path.join(srcpkg_cache_dir, 'DSC')
-
-        upstream_version_found = False
-        cache_is_valid = False
-
-        logging.debug('Checking for a DSC file at %s' % cached_dsc_path)
-        if os.path.isfile(cached_dsc_path):
-            logging.debug('Found a DSC file at %s' % cached_dsc_path)
-            # used later for symlinking as well
-            cache_is_valid = True
-            dsc = GitUbuntuDsc(cached_dsc_path)
-            if dsc.verify() is None:
-                cache_is_valid = False
-                logging.warn('Cache dir found, but verification '
-                             'of orig tarball %s failed.' % orig)
-            upstream_version_found = cache_is_valid
-
-        if not cache_is_valid:
-            debian_source_information = GitUbuntuSourceInformation('debian',
-                srcpkg_name, os.path.abspath(args.pullfile),
-                args.retries, args.retry_backoffs)
-            ubuntu_source_information = GitUbuntuSourceInformation('ubuntu',
-                srcpkg_name, os.path.abspath(args.pullfile),
-                args.retries, args.retry_backoffs)
-
-            if args.for_merge:
-                dist_sinfos = (
-                    ("debian", debian_source_information),
-                    ("ubuntu", ubuntu_source_information)
-                              )
-            else:
-                dist_sinfos = (
-                    ("ubuntu", ubuntu_source_information),
-                    ("debian", debian_source_information)
-                              )
-            for distname, dist_sinfo in dist_sinfos:
-                if upstream_version_found:
-                    break
-                try:
-                    for spi in dist_sinfo.launchpad_versions_published(
-                        workdir=dl_cache, sorted_by_version=True
-                    ):
-                        logging.debug('Checking if upstream version of '
-                                      'publish %s matches %s' %
-                                      (spi.version, last_upstream_version)
-                                     )
-                        if version_compare(
-                            spi.upstream_version,
-                            last_upstream_version
-                        ) < 0:
-                            logging.info('New upstream version detected '
-                                '(%s) which is after the last published '
-                                'upstream version (%s). Falling through '
-                                'to just calling dpkg-buildpackage.',
-                                last_upstream_version, spi.upstream_version)
-                            upstream_version_found = True
-                            break
-                        if version_compare(
-                            spi.upstream_version,
-                            last_upstream_version
-                        ) == 0:
-                            logging.debug('Upstream version of publish %s '
-                                          'matches' % spi.version
-                                         )
-                            upstream_version_found = True
-                            spi.pull()
-                            # used later for symlinking
-                            dsc = spi.dsc
-                            # populate cache
-                            logging.debug('Caching dsc file')
-                            shutil.copyfile(spi.dsc_pathname,
-                                            os.path.join(srcpkg_cache_dir,
-                                                         'DSC'
-                                                        )
-                                           )
-                            for entry in spi.dsc['Files']:
-                                if orig_re.match(entry['name']):
-                                    logging.debug('Caching orig tarball %s' %
-                                                  entry['name']
-                                                 )
-                                    shutil.copy(os.path.join(spi.workdir,
-                                                             entry['name']
-                                                            ),
-                                                srcpkg_cache_dir
-                                               )
-                            break
-                except NoPublicationHistoryException:
-                    logging.warning("No publication history found for %s in %s. ",
-                                    pkgname, distname)
-
-        if not upstream_version_found:
-            raise NoUpstreamFoundException("Unable to find any prior "
-                                           "publish with a matching upstream "
-                                           "version to %s" % changelog.full_version)
-
-        # symlink orig tarballs
         try:
-            for entry in dsc['Files']:
-                if orig_re.match(entry['name']):
-                    logging.debug('Symlinking %s' % entry['name'])
-                    try:
-                        os.unlink(os.path.join('..', entry['name']))
-                    except FileNotFoundError:
-                        pass
-                    os.symlink(os.path.join(srcpkg_cache_dir, entry['name']),
-                        os.path.join('..', entry['name']))
-        except UnboundLocalError:
-            pass
+            native = is_native_package(changelog)
+        except NativenessMismatchError as e:
+            logging.error("%s" % e)
+            sys.exit(1)
 
-        try:
-            run(['dpkg-buildpackage'] + rem_args)
-        except CalledProcessError as e:
-            logging.error('Failed to build package.')
+        if native:
+            # No orig tarball required
+            orig_search_list = [
+                OrigSearchListEntry(
+                    mechanism=fetch_orig_noop,
+                    source=[],
+                    must_build=True,
+                ),
+            ]
+        else:
+            orig_search_list = self.derive_orig_search_list_from_args(args)
+
+        # See http://pad.ubuntu.com/KKB1kMR0JH for logic
+        fetch_orig(orig_search_list, changelog, rem_args)
+
 
 def derive_source_from_changelog(changelog):
     series = changelog.distribution
