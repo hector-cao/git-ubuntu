@@ -25,10 +25,13 @@ import re
 import shutil
 from subprocess import CalledProcessError
 import sys
-from gitubuntu.run import run, runq
-from gitubuntu.source_information import GitUbuntuSourceInformation, NoPublicationHistoryException
 from gitubuntu.cache import CACHE_PATH
 from gitubuntu.dsc import GitUbuntuDsc, orig_re
+from gitubuntu.run import run, runq
+from gitubuntu.source_information import (
+    GitUbuntuSourceInformation,
+    NoPublicationHistoryException,
+)
 from gitubuntu.versioning import version_compare
 try:
     pkg = 'python3-debian'
