@@ -150,7 +150,7 @@ class GitUbuntuSubmit:
             self.pkgname,
             self.pkgname,
         )
-        target_git_repo = lp.git_repositories.getByPath(path)
+        target_git_repo = lp.git_repositories.getByPath(path=path)
         if target_git_repo is None:
             logging.error(
                 "Unable to find target repository (path=%s)",
@@ -170,7 +170,7 @@ class GitUbuntuSubmit:
             self.pkgname,
             self.pkgname,
         )
-        source_git_repo = lp.git_repositories.getByPath(path)
+        source_git_repo = lp.git_repositories.getByPath(path=path)
         if source_git_repo is None:
             logging.error(
                 "Unable to find source repository (path=%s)",
