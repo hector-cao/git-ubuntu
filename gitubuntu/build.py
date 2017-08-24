@@ -145,6 +145,29 @@ def _symlink_into_parent_dir(path):
     return destination_path
 
 
+def _populate_cache(cache, src_path, cache_file_name=None):
+    """Copy file to path in cache
+
+    @param cache: path to cache directory
+    @param src_path: path to file to cache
+    @param cache_file_name: name of file to store in cache. If None, use
+    the same name as src_path
+
+    returns path to cached file
+    """
+
+    if cache_file_name is None:
+        cache_file_name = os.path.basename(src_path)
+
+    target_path = os.path.join(cache, cache_file_name)
+    shutil.copyfile(
+        src_path,
+        target_path,
+    )
+
+    return target_path
+
+
 def _symlink_paths_into_parent_dir(paths):
     """Symbolic link a list of paths into parent directory.
 
