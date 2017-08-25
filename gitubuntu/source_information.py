@@ -101,6 +101,10 @@ class GitUbuntuSourcePackageInformation:
             else:
                 func = DebianSourcePackage
 
+        # do this here, in case files is passed
+        if workdir and not os.path.isdir(workdir):
+             os.makedirs(workdir, exist_ok=True)
+
         self._archive_srcpkg = func(package=self._pkgname,
                                     version=self._version,
                                     workdir=workdir,
