@@ -426,6 +426,7 @@ class GitUbuntuBuild:
                 "Working tree is not clean. `git status` output follows."
             )
             run(['git', 'status'], stdout=None)
+            sys.exit(1)
 
         if not os.path.isfile('debian/changelog'):
             logging.error(
