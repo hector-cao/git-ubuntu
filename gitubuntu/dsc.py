@@ -73,3 +73,7 @@ class GitUbuntuDsc(Dsc):
                 components[component_name] = component
         self._components = components
         return self._components
+
+    @property
+    def all_tarball_paths(self):
+        return [self.orig_tarball_path] + list(self.component_tarball_paths.values())
