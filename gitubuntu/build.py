@@ -213,9 +213,6 @@ class NoUpstreamFoundException(Exception):
     pass
 
 class GitUbuntuBuild:
-    def __init__(self):
-        self.CACHE_DIR = os.path.join(os.getcwd(), '.git', CACHE_PATH)
-
     def parse_args(self, subparsers=None, base_subparsers=None):
         kwargs = dict(
             description='Build a git-ubuntu-cloned tree with dpkg-buildpackage',
@@ -232,7 +229,7 @@ class GitUbuntuBuild:
             parser = argparse.ArgumentParser(**kwargs)
         parser.add_argument('--dl-cache', type=str,
             help='Cache directory for downloads.',
-            default=self.CACHE_DIR
+            default=os.path.join(os.getcwd(), '.git', CACHE_PATH),
         )
         parser.add_argument(
             '--for-merge',
