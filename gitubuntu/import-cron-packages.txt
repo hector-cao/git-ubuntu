@@ -422,7 +422,7 @@ libusb-1.0
 libusbx
 libutempter
 libuuid-perl
-#libvirt
+libvirt
 libvirt-python
 libvpd
 libx11
