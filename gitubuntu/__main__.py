@@ -17,24 +17,13 @@ top_level_defaults = object()
 def main():
     try:
         import argparse
+        from importlib import import_module
         import logging
         from os import isatty
         import shutil
         from subprocess import CalledProcessError
         import sys
         import textwrap
-        from gitubuntu.importer import GitUbuntuImport
-        from gitubuntu.build import GitUbuntuBuild
-        from gitubuntu.buildsource import GitUbuntuBuildSource
-        from gitubuntu.merge import GitUbuntuMerge
-        from gitubuntu.clone import GitUbuntuClone
-        from gitubuntu.tag import GitUbuntuTag
-        from gitubuntu.queue import GitUbuntuQueue
-        from gitubuntu.importlocal import GitUbuntuImportLocal
-        from gitubuntu.importppa import GitUbuntuImportPPA
-        from gitubuntu.remote import GitUbuntuRemote
-        from gitubuntu.submit import GitUbuntuSubmit
-        from gitubuntu.lint import GitUbuntuLint
         from gitubuntu.run import run
 
         try:
@@ -64,34 +53,43 @@ def main():
 
         logging.getLogger('keyring').setLevel(logging.WARNING)
 
-        known_subcommands = {'import':GitUbuntuImport,
-                             'build':GitUbuntuBuild,
-                             'build-source':GitUbuntuBuildSource,
-                             'merge':GitUbuntuMerge,
-                             'clone':GitUbuntuClone,
-                             'tag':GitUbuntuTag,
-                             'queue':GitUbuntuQueue,
-                             'import-local':GitUbuntuImportLocal,
-                             'import-ppa':GitUbuntuImportPPA,
-                             'remote':GitUbuntuRemote,
-                             'submit':GitUbuntuSubmit,
-                             'lint':GitUbuntuLint,
-                            }
+        known_subcommands = {
+            'import': 'gitubuntu.importer',
+            'build': 'gitubuntu.build',
+            'build-source': 'gitubuntu.buildsource',
+            'merge': 'gitubuntu.merge',
+            'clone': 'gitubuntu.clone',
+            'tag': 'gitubuntu.tag',
+            'queue': 'gitubuntu.queue',
+            'import-local': 'gitubuntu.importlocal',
+            'import-ppa': 'gitubuntu.importppa',
+            'remote': 'gitubuntu.remote',
+            'submit': 'gitubuntu.submit',
+            'lint': 'gitubuntu.lint',
+        }
 
-        known_network_subcommands = {'import', 'import-local',
-                                     'import-ppa', 'clone', 'build',
-                                     'build-source', 'queue',
-                                     'remote', 'submit'}
+        known_network_subcommands = {
+            'import',
+            'import-local',
+            'import-ppa',
+            'clone',
+            'build',
+            'build-source',
+            'queue',
+            'remote',
+            'submit',
+        }
 
         parser = argparse.ArgumentParser(
             description='Ubuntu git development tool',
             formatter_class=argparse.RawTextHelpFormatter,
-            epilog='More information is available at https://wiki.ubuntu.com/UbuntuDevelopment/Merging/GitWorkflow.'
-                                        )
-        subparsers = parser.add_subparsers(dest='subcommand',
-                                           help='',
-                                           metavar='%s' % '|'.join(sorted(known_subcommands))
-                                          )
+            epilog='More information is available at https://wiki.ubuntu.com/UbuntuDevelopment/Merging/GitWorkflow.',
+        )
+        subparsers = parser.add_subparsers(
+            dest='subcommand',
+            help='',
+            metavar='%s' % '|'.join(sorted(known_subcommands)),
+        )
         # This help ends up not being very useful to the end user
         # subparsers.required = True
 
@@ -131,11 +129,14 @@ def main():
         width, _ = shutil.get_terminal_size()
         subhelp_width = width - 30
         for sub in sorted(known_subcommands):
-            s = known_subcommands[sub]()
+            m = import_module(known_subcommands[sub])
             if sub in known_network_subcommands:
-                help_text = s.parse_args(subparsers, [base_subparser, network_base_subparser])
+                help_text = m.parse_args(
+                    subparsers,
+                    [base_subparser, network_base_subparser],
+                )
             else:
-                help_text = s.parse_args(subparsers, [base_subparser])
+                help_text = m.parse_args(subparsers, [base_subparser])
             subparsers.help += '\n'
             subparsers.help += '\n'.join(
                 textwrap.wrap(
@@ -166,22 +167,22 @@ def main():
         # fragile, assumes developers will pass the base_subparser above
         # should make this structural in the classes
         if args.verbose:
-            logging.basicConfig(level=logging.DEBUG,
-                                format='%(asctime)s - %(levelname)s:%(message)s',
-                                datefmt='%m/%d/%Y %H:%M:%S',
-                               )
+            level=logging.DEBUG
         else:
-            logging.basicConfig(level=logging.INFO,
-                                format='%(asctime)s - %(levelname)s:%(message)s',
-                                datefmt='%m/%d/%Y %H:%M:%S',
-                               )
+            level=logging.INFO
+        logging.basicConfig(
+            level=level,
+            format='%(asctime)s - %(levelname)s:%(message)s',
+            datefmt='%m/%d/%Y %H:%M:%S',
+        )
         if args.subcommand in known_network_subcommands:
             try:
                 retry_backoffs = args.retry_backoffs
                 if len(retry_backoffs) != args.retries:
-                    logging.error('Number of backoffs specified in '
-                                  '--retry-backoffs must match --retries.'
-                                 )
+                    logging.error(
+                        "Number of backoffs specified in "
+                        "--retry-backoffs must match --retries."
+                    )
                     sys.exit(1)
             except AttributeError:
                 args.retry_backoffs = [2 ** i for i in range(args.retries)]
@@ -193,26 +194,30 @@ def main():
             )
         except CalledProcessError:
             if isatty(sys.stdin.fileno()):
-                user = input("gitubuntu.lpuser is not set. What is your "
+                user = input(
+                    "gitubuntu.lpuser is not set. What is your "
                     "Launchpad username? We will set this in your "
                     "personally global git configuration for you. "
                     "To abort, press Enter.\nUsername: "
                 )
                 if len(user) == 0:
-                    logging.error('git-ubuntu requires a launchpad user')
+                    logging.error("git-ubuntu requires a launchpad user")
                     sys.exit(1)
                 else:
-                    logging.warning('Setting the Launchpad user for '
-                                    'git-ubuntu to %s with '
-                                    '`git config --global gitubuntu.lpuser %s`.',
-                                    user, user)
+                    logging.warning(
+                        "Setting the Launchpad user for git-ubuntu to %s "
+                        "with `git config --global gitubuntu.lpuser %s`.",
+                        user,
+                        user,
+                    )
                     run(['git', 'config', '--global', 'gitubuntu.lpuser', user])
             else:
-                logging.error('Not connected to a TTY and no '
-                              'git-ubuntu lpuser defined. Please run '
-                              '`git config --global gitubuntu.lpuser '
-                              '<Launchpad username>` and re-run this '
-                              'command.')
+                logging.error(
+                    "Not connected to a TTY and no git-ubuntu lpuser "
+                    "defined. Please run `git config --global "
+                    "gitubuntu.lpuser <Launchpad username>` and re-run "
+                    "this command."
+                )
                 sys.exit(1)
 
         args.func(args)

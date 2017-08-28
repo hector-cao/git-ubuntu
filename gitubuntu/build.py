@@ -372,142 +372,152 @@ def fetch_orig_from_launchpad(changelog, source, pullfile, retries,
     return None
 
 
-class GitUbuntuBuild:
-    def parse_args(self, subparsers=None, base_subparsers=None):
-        kwargs = dict(
-            description='Build a git-ubuntu-cloned tree with dpkg-buildpackage',
-            formatter_class=argparse.ArgumentDefaultsHelpFormatter,
-            usage='%(prog)s [options] -- ...',
-            epilog='Any arguments after -- are passed to dpkg-buildpackage.'
-                     )
-        if base_subparsers:
-            kwargs['parents'] = base_subparsers
-        if subparsers:
-            parser = subparsers.add_parser('build', **kwargs)
-            parser.set_defaults(func=self.main)
-        else:
-            parser = argparse.ArgumentParser(**kwargs)
-        parser.add_argument('--dl-cache', type=str,
-            help='Cache directory for downloads.',
-            default=os.path.join(os.getcwd(), '.git', CACHE_PATH),
+def check_repository():
+    try:
+        cp = run(['git', 'status', '--porcelain'])
+    except CalledProcessError:
+        logging.error('Is the current directory a git repository?')
+        sys.exit(1)
+
+    if len(cp.stdout) > 0:
+        logging.warning(
+            "Working tree is not clean. `git status` output follows."
         )
-        parser.add_argument(
-            '--for-merge',
-            action='store_true',
-            help="Build an Ubuntu merge. Implies searching Debian for "
-                "published versions first.",
+        run(['git', 'status'], stdout=None)
+        sys.exit(1)
+
+    if not os.path.isfile('debian/changelog'):
+        logging.error(
+            "No debian/changelog found, is this a source "
+            "package repository? See `git ubuntu clone`."
         )
-        parser.add_argument(
-            '--no-pristine-tar',
-            action='store_true',
-            help="Do not use pristine-tar branches to generate orig "
-                "tarballs. This can be necessary as we stabilize the pristine-tar "
-                "data generation, particularly if multiple component tarballs are "
-                "present.",
+        sys.exit(1)
 
-        )
-        parser.add_argument('rem_args', help=argparse.SUPPRESS,
-                            nargs=argparse.REMAINDER)
-        if not subparsers:
-            return parser.parse_args()
-        return 'build - %s' % kwargs['description']
 
-    def check_repository(self):
-        try:
-            cp = run(['git', 'status', '--porcelain'])
-        except CalledProcessError:
-            logging.error('Is the current directory a git repository?')
-            sys.exit(1)
+def main(search_list, changelog, rem_args):
+    """main entry point for build
 
-        if len(cp.stdout) > 0:
-            logging.warning(
-                "Working tree is not clean. `git status` output follows."
-            )
-            run(['git', 'status'], stdout=None)
-            sys.exit(1)
+    @param search_list: list of OrigSearchListEntry namedtuples
+    @param changelog: gitubuntu.git_repository.Changelog object for source package to build
+    @param rem_args: namespace object of remaining arguments to pass onto dpkg-buildpackage
+    """
+    check_repository()
 
-        if not os.path.isfile('debian/changelog'):
-            logging.error(
-                "No debian/changelog found, is this a source "
-                "package repository? See `git ubuntu clone`."
-            )
-            sys.exit(1)
+    fetch_orig_and_build(search_list, changelog, rem_args)
 
-    def derive_orig_search_list_from_args(self, args):
-        source = 'debian' if args.for_merge else 'ubuntu'
-        orig_search_list = [
+
+def parse_args(subparsers=None, base_subparsers=None):
+    kwargs = dict(
+        description='Build a git-ubuntu-cloned tree with dpkg-buildpackage',
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+        usage='%(prog)s [options] -- ...',
+        epilog='Any arguments after -- are passed to dpkg-buildpackage.'
+                 )
+    if base_subparsers:
+        kwargs['parents'] = base_subparsers
+    if subparsers:
+        parser = subparsers.add_parser('build', **kwargs)
+        parser.set_defaults(func=cli_main)
+    else:
+        parser = argparse.ArgumentParser(**kwargs)
+    parser.add_argument('--dl-cache', type=str,
+        help='Cache directory for downloads.',
+        default=os.path.join(os.getcwd(), '.git', CACHE_PATH),
+    )
+    parser.add_argument(
+        '--for-merge',
+        action='store_true',
+        help="Build an Ubuntu merge. Implies searching Debian for "
+            "published versions first.",
+    )
+    parser.add_argument(
+        '--no-pristine-tar',
+        action='store_true',
+        help="Do not use pristine-tar branches to generate orig "
+            "tarballs. This can be necessary as we stabilize the pristine-tar "
+            "data generation, particularly if multiple component tarballs are "
+            "present.",
+
+    )
+    parser.add_argument('rem_args', help=argparse.SUPPRESS,
+                        nargs=argparse.REMAINDER)
+    if not subparsers:
+        return parser.parse_args()
+    return 'build - %s' % kwargs['description']
+
+
+def derive_orig_search_list_from_args(args):
+    source = 'debian' if args.for_merge else 'ubuntu'
+    orig_search_list = [
+        OrigSearchListEntry(
+            mechanism=fetch_orig_from_parent_dir,
+            source=None,
+            must_build=True,
+        ),
+        OrigSearchListEntry(
+            mechanism=fetch_orig_from_cache,
+            source=source,
+            must_build=True,
+        ),
+    ]
+    if not args.no_pristine_tar:
+        orig_search_list.append(
             OrigSearchListEntry(
-                mechanism=fetch_orig_from_parent_dir,
-                source=None,
-                must_build=True,
-            ),
-            OrigSearchListEntry(
-                mechanism=fetch_orig_from_cache,
-                source=source,
-                must_build=True,
-            ),
-        ]
-        if not args.no_pristine_tar:
-            orig_search_list.append(
-                OrigSearchListEntry(
-                    mechanism=functools.partial(fetch_orig_from_pristine_tar,
-                        repo=self.local_repo,
-                    ),
-                    source=source,
-                    must_build=True,
-                )
-            )
-        orig_search_list.extend([
-            OrigSearchListEntry(
-                mechanism=functools.partial(fetch_orig_from_launchpad,
-                    pullfile=args.pullfile,
-                    retries=args.retries,
-                    retry_backoffs=args.retry_backoffs,
-                    dl_cache=args.dl_cache,
+                mechanism=functools.partial(fetch_orig_from_pristine_tar,
+                    repo=GitUbuntuRepository('.'),
                 ),
                 source=source,
                 must_build=True,
+            )
+        )
+    orig_search_list.extend([
+        OrigSearchListEntry(
+            mechanism=functools.partial(fetch_orig_from_launchpad,
+                pullfile=args.pullfile,
+                retries=args.retries,
+                retry_backoffs=args.retry_backoffs,
+                dl_cache=args.dl_cache,
             ),
+            source=source,
+            must_build=True,
+        ),
+        OrigSearchListEntry(
+            mechanism=fetch_orig_noop,
+            source=[],
+            must_build=True,
+        ),
+    ])
+
+    return orig_search_list
+
+
+def cli_main(args):
+    rem_args = args.rem_args
+    if len(rem_args) > 0:
+        rem_args = rem_args[1:]
+
+    changelog = Changelog.from_path('debian/changelog')
+
+    try:
+        native = is_native_package(changelog)
+    except NativenessMismatchError as e:
+        logging.error("%s" % e)
+        sys.exit(1)
+
+    if native:
+        # No orig tarball required
+        orig_search_list = [
             OrigSearchListEntry(
                 mechanism=fetch_orig_noop,
                 source=[],
                 must_build=True,
             ),
-        ])
+        ]
+    else:
+        orig_search_list = derive_orig_search_list_from_args(args)
 
-        return orig_search_list
-
-
-    def main(self, args):
-        rem_args = args.rem_args
-        if len(rem_args) > 0:
-            rem_args = rem_args[1:]
-
-        self.check_repository()
-        self.local_repo = GitUbuntuRepository('.')
-
-        changelog = Changelog.from_path('debian/changelog')
-
-        try:
-            native = is_native_package(changelog)
-        except NativenessMismatchError as e:
-            logging.error("%s" % e)
-            sys.exit(1)
-
-        if native:
-            # No orig tarball required
-            orig_search_list = [
-                OrigSearchListEntry(
-                    mechanism=fetch_orig_noop,
-                    source=[],
-                    must_build=True,
-                ),
-            ]
-        else:
-            orig_search_list = self.derive_orig_search_list_from_args(args)
-
-        # See http://pad.ubuntu.com/KKB1kMR0JH for logic
-        fetch_orig_and_build(orig_search_list, changelog, rem_args)
+    # See http://pad.ubuntu.com/KKB1kMR0JH for logic
+    main(orig_search_list, changelog, rem_args)
 
 
 def derive_source_from_changelog(changelog):

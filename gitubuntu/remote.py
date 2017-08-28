@@ -5,6 +5,7 @@ import pygit2
 import re
 from subprocess import CalledProcessError
 import sys
+from gitubuntu.__main__ import top_level_defaults
 from gitubuntu.git_repository import (
     GitUbuntuRepository,
     GitUbuntuRepositoryFetchError,
@@ -13,111 +14,166 @@ from gitubuntu.git_repository import (
 from gitubuntu.run import decode_binary, run
 
 
-class GitUbuntuRemote:
-    def parse_args(self, subparsers=None, base_subparsers=None):
-        kwargs = dict(
-            description='Add a launchpad user\'s repository as a remote',
-            formatter_class=argparse.RawTextHelpFormatter)
-        if base_subparsers:
-            kwargs['parents'] = base_subparsers
-        if subparsers:
-            parser = subparsers.add_parser('remote', **kwargs)
-            parser.set_defaults(func=self.main)
-        else:
-            parser = argparse.ArgumentParser(**kwargs)
-        parser.add_argument('subsubcommand',
-                            help='add - Add a launchpad user\'s repository as a remote',
-                            metavar='add',
-                            choices=['add'])
-        parser.add_argument('user', type=str,
-                            help='Launchpad user to add as a remote')
-        parser.add_argument('url', type=str,
-                            help='Specify URL to add as a remote. If '
-                                 'not specified, a URL is derived from '
-                                 'USER and the repository source package.',
-                            default=None,
-                            nargs='?')
-        parser.add_argument('--directory', type=str,
-                            help='Local git directory to modify. If not '
-                                 'specified, the current directory is '
-                                 'assumed')
-        parser.add_argument('-l', '--lp-user', type=str,
-                            help=argparse.SUPPRESS)
-        parser.add_argument('-r', '--remote-name', type=str,
-                            help='Specify remote name. If not '
-                                 'specified the remote will be named '
-                                 'after the user argument.')
-        parser.add_argument('--no-fetch', action='store_true',
-                            help='Do not fetch the remote after adding')
-        parser.add_argument('--package', type=str,
-                            help='Specify the source package rather than '
-                                 'automatically determining it from '
-                                 'debian/changelog')
-        if not subparsers:
-            return parser.parse_args()
-        return 'remote - %s' % kwargs['description']
+def parse_args(subparsers=None, base_subparsers=None):
+    kwargs = dict(
+        description='Add a launchpad user\'s repository as a remote',
+        formatter_class=argparse.RawTextHelpFormatter)
+    if base_subparsers:
+        kwargs['parents'] = base_subparsers
+    if subparsers:
+        parser = subparsers.add_parser('remote', **kwargs)
+        parser.set_defaults(func=cli_main)
+    else:
+        parser = argparse.ArgumentParser(**kwargs)
+    parser.add_argument('subsubcommand',
+                        help='add - Add a launchpad user\'s repository as a remote',
+                        metavar='add',
+                        choices=['add'])
+    parser.add_argument('user', type=str,
+                        help='Launchpad user to add as a remote')
+    parser.add_argument('url', type=str,
+                        help='Specify URL to add as a remote. If '
+                             'not specified, a URL is derived from '
+                             'USER and the repository source package.',
+                        default=None,
+                        nargs='?')
+    parser.add_argument('--directory', type=str,
+                        help='Local git directory to modify. If not '
+                             'specified, the current directory is '
+                             'assumed')
+    parser.add_argument('-l', '--lp-user', type=str,
+                        help=argparse.SUPPRESS)
+    parser.add_argument('-r', '--remote-name', type=str,
+                        help='Specify remote name. If not '
+                             'specified the remote will be named '
+                             'after the user argument.')
+    parser.add_argument('--no-fetch', action='store_true',
+                        help='Do not fetch the remote after adding')
+    parser.add_argument('--package', type=str,
+                        help='Specify the source package rather than '
+                             'automatically determining it from '
+                             'debian/changelog')
+    if not subparsers:
+        return parser.parse_args()
+    return 'remote - %s' % kwargs['description']
 
-    def do_add(self):
-        if self.url:
-            self.local_repo.git_run(
-                ['remote', 'add', self.remote_name, self.url]
-            )
-        else:
-            self.local_repo.add_remote(
-                self.package, repo_owner=self.user,
-                remote_name=self.remote_name
-            )
+def cli_main(args):
+    if args.directory is not None:
+        directory = os.path.abspath(args.directory)
+    else:
+        directory = os.getcwd()
 
-        if not self.no_fetch:
-            try:
-                self.local_repo.fetch_remote(self.remote_name, verbose=True)
-            except GitUbuntuRepositoryFetchError:
-                pass
+    main(
+        args.subsubcommand,
+        args.user,
+        args.package,
+        args.url,
+        args.lp_user,
+        directory,
+        args.remote_name,
+        args.no_fetch,
+        args.proto,
+    )
 
-        logging.debug("added remote '%s' -> %s", self.remote_name,
-                      self.local_repo.raw_repo.remotes[self.remote_name].url)
+def do_add(repo, package, user, url=None, remote_name=None, no_fetch=False):
+    """add a remote to a repository
 
-    def main(self, args):
-        self.user = args.user
-        self.url = args.url
-        self.lp_user = args.lp_user
-        if args.directory is not None:
-            directory = os.path.abspath(args.directory)
-        else:
-            directory = os.getcwd()
-        if args.remote_name is not None:
-            self.remote_name = args.remote_name
-        else:
-            self.remote_name = self.user
-        self.no_fetch = args.no_fetch
+    @repo: GitUbuntuRepository to modify
+    @package: source package name (XXX: is this derive-able from @repo?)
+    @user: remote user's repository to add as remote
+    @url: URL to add as a remote
+    @remote_name: specify the name of the new remote
+    @no_fetch: if True, do not fetch the remote after adding it
 
-        self.local_repo = GitUbuntuRepository(
-            local_dir=directory,
-            lp_user=self.lp_user,
-            fetch_proto=args.proto
+    If url is None, the remote URL will be derived from @package and
+    @user.
+
+    If @remote_name is not specified, it will be set to @user.
+    """
+    if url:
+        repo.git_run(['remote', 'add', remote_name, url])
+    else:
+        repo.add_remote(
+            pkgname=package,
+            repo_owner=user,
+            remote_name=remote_name,
         )
 
+    if not no_fetch:
         try:
-            repo_pkg = self.local_repo.get_changelog_srcpkg_from_treeish('HEAD')
-        except GitUbuntuChangelogError:
-            repo_pkg = None
+            repo.fetch_remote(remote_name, verbose=True)
+        except GitUbuntuRepositoryFetchError:
+            pass
 
-        if args.package is not None:
-            self.package = args.package
-            if repo_pkg is not None and repo_pkg != self.package:
-                logging.warning('Specified sourcepackage (%s) does not '
-                                'match debian/changelog (%s).',
-                                self.package, repo_pkg)
+    logging.debug(
+        "added remote '%s' -> %s",
+        remote_name,
+        repo.raw_repo.remotes[remote_name].url,
+    )
+
+def main(
+    subcommand,
+    user,
+    package=None,
+    url=None,
+    lp_user=None,
+    directory=None,
+    remote_name=None,
+    no_fetch=False,
+    proto=top_level_defaults.proto,
+):
+    """Entry point to remote subcommand
+    @subcommand: string action to take. Currently only 'add' supported.
+    @user: string Launchpad user's repository to add
+    @package: string name of source package
+    @url: the string URL of the remote to add
+    @lp_user: string user to authenticate to Launchpad as
+    @proto: string protocol to use (one of 'http', 'https', 'git')
+
+    If package is None, it will be derived from HEAD's debian/changelog.
+
+    If url is None, it will be derived from @user and @package.
+
+    If lp_user is None, value of `git config gitubuntu.lpuser` will be
+    used.
+
+    If directory is None, the current directory is used.
+
+    If remote_name is None, the remote will be named @user.
+    """
+    if directory is None:
+        directory = os.path.abspath(os.getcwd())
+
+    repo = GitUbuntuRepository(
+        local_dir=directory,
+        lp_user=lp_user,
+        fetch_proto=proto
+    )
+
+    try:
+        repo_pkg = repo.get_changelog_srcpkg_from_treeish('HEAD')
+    except GitUbuntuChangelogError:
+        repo_pkg = None
+
+    if package is not None:
+        if repo_pkg is not None and repo_pkg != package:
+            logging.warning(
+                "Specified sourcepackage (%s) does not match "
+                "debian/changelog (%s).",
+                package,
+                repo_pkg,
+            )
+    else:
+        if repo_pkg:
+            package = repo_pkg
         else:
-            if repo_pkg:
-                self.package = repo_pkg
-            else:
-                logging.error('Unable to determine source package name. '
-                              'Does debian/changelog exist in the '
-                              'current branch?')
-                sys.exit(1)
+            logging.error(
+                "Unable to determine source package name. Does "
+                "debian/changelog exist in the current branch?"
+            )
+            sys.exit(1)
 
-        if args.subsubcommand == 'add':
-            self.do_add()
+    if subcommand == 'add':
+        do_add(repo, package, user, url, remote_name, no_fetch)
 
 # vi: ts=4 expandtab

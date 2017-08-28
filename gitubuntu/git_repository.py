@@ -766,6 +766,8 @@ class GitUbuntuRepository:
     def fetch_remote(self, remote_name, verbose=False):
         try:
             # Does not seem to be working with https
+            # https://github.com/libgit2/pygit2/issues/573
+            # https://github.com/libgit2/libgit2/issues/3786
             # self.raw_repo.remotes[remote_name].fetch()
             logging.debug('Fetching remote %s' % remote_name)
             kwargs = {}
@@ -788,6 +790,8 @@ class GitUbuntuRepository:
     def fetch_remote_refspecs(self, remote_name, refspecs, verbose=False):
         try:
             # Does not seem to be working with https
+            # https://github.com/libgit2/pygit2/issues/573
+            # https://github.com/libgit2/libgit2/issues/3786
             # self.raw_repo.remotes[remote_name].fetch()
             for refspec in refspecs:
                 logging.debug('Fetching refspec %s from remote %s' %
