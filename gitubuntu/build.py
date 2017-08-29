@@ -431,7 +431,7 @@ class GitUbuntuBuild:
             orig_search_list = self.derive_orig_search_list_from_args(args)
 
         # See http://pad.ubuntu.com/KKB1kMR0JH for logic
-        fetch_orig(orig_search_list, changelog, rem_args)
+        fetch_orig_and_build(orig_search_list, changelog, rem_args)
 
 
 def derive_source_from_changelog(changelog):
@@ -457,7 +457,7 @@ def expand_changelog_source_aliases(orig_search_list, changelog):
             yield entry
 
 
-def fetch_orig(orig_search_list, changelog, rem_args=[]):
+def fetch_orig_and_build(orig_search_list, changelog, rem_args=[]):
     unaliased_orig_search_list = expand_changelog_source_aliases(
         orig_search_list,
         changelog,
