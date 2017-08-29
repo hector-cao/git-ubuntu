@@ -5,6 +5,14 @@ import pygit2
 import pytest
 
 
+# General notes
+
+# Sometimes tests need to check an object hash matches something in a supplied
+# builder repo tree. In this case, it seems redundant and messy to have to
+# write that object again to get its hash. Perhaps objects should cache their
+# hashes or something?
+
+
 class NamedMixin:
     def __init__(self, name=None):
         self.name = name
@@ -23,6 +31,10 @@ class Blob(NamedMixin):
 
 class ExecutableBlob(Blob):
     GIT_TREE_ATTR = pygit2.GIT_FILEMODE_BLOB_EXECUTABLE
+
+
+class Link(NamedMixin):
+    GIT_TREE_ATTR = pygit2.GIT_FILEMODE_LINK
 
 
 class Tree(NamedMixin):
