@@ -10,7 +10,14 @@ except ImportError:
     sys.exit(1)
 
 orig_re = re.compile(r'.*\.orig\.tar\.[^.]+$')
-component_re = re.compile(r'.*\.orig-(?P<component>[^.]+)\.tar\.[^.]+$')
+component_re = re.compile(r'^(?P<pkgname>.*)_(?P<version>.*)\.orig-(?P<component>[^.]+)\.tar\.[^.]+$')
+
+def component_tarball_matches(tarball, pkgname, version):
+    m = component_re.match(tarball)
+    if m:
+        if m.group('pkgname') != pkgname or m.group('version') != version:
+            return None
+    return m
 
 class GitUbuntuDscError(Exception):
     pass
