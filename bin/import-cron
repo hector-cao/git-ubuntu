@@ -7,12 +7,16 @@ import sys
 import tempfile
 import time
 # we know that our relative path doesn't include the module
-sys.path.insert(0,
-                os.path.abspath(os.path.join(os.path.dirname(__file__),
-                                             '..'
-                                            )
-                               )
-               )
+try:
+    realpath = os.readlink(__file__)
+except OSError:
+    realpath = __file__
+sys.path.insert(
+    0,
+    os.path.abspath(
+        os.path.join(os.path.dirname(realpath), os.path.pardir)
+    )
+)
 from gitubuntu.source_information import launchpad_login
 from gitubuntu.run import run
 try:

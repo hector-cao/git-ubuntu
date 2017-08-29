@@ -9,8 +9,12 @@ try:
     realpath = os.readlink(__file__)
 except OSError:
     realpath = __file__
-sys.path.insert(0,
-    os.path.abspath(os.path.join(os.path.dirname(realpath), '..')))
+sys.path.insert(
+    0,
+    os.path.abspath(
+        os.path.join(os.path.dirname(realpath), os.path.pardir)
+    )
+)
 
 from gitubuntu.__main__ import main
 
