@@ -839,6 +839,7 @@ vblade-persist
 vcversioner
 vgabios
 vim
+virt-manager
 vlan
 vlock
 vm-builder
