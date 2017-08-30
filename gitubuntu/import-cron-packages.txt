@@ -1,11 +1,11 @@
-## This is the list of things I thik we should get generally imported
+## This is the list of things I think we should get generally imported
 ## and maintained as imported.
 ##
-## this is a list of all source packages that the server team "cares" about.
+## This is a list of all source packages that the server team "cares" about.
 ## It is the superset (total of 865 source packages)
 ##  a.) packages server team subscribed too (currently 513)
 ##  b.) source package for any binary package shipped in an cloud image (443)
-##     these were obtained with 
+##     these were obtained with:
 ##      https://gist.github.com/smoser/a9060547e85f02b32d11f1b09cc5d1db
 accountsservice
 acl
