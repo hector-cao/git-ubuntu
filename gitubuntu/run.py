@@ -1,5 +1,4 @@
 import logging
-import os
 import subprocess
 
 
@@ -19,14 +18,6 @@ def quoted_cmd(args):
         else:
            ret.append('"%s"' % arg)
     return ' '.join(ret)
-
-
-def _find_in_path(exe):
-    for p in os.getenv("PATH", "/usr/bin:/bin"):
-        path = os.path.join(p, exe)
-        if os.path.exists(path):
-            return path
-    return exe
 
 
 def runq(*args, **kwargs):
@@ -49,12 +40,6 @@ def run(args, env=None, check=True, shell=False,
         else:
             pcmd = quoted_cmd(["sh", '-c'] + args)
     else:
-        cmd = args[0]
-        _args = args[1:]
-        if not cmd.startswith('/'):
-            cmd = _find_in_path(cmd)
-
-        args = [cmd] + _args
         pcmd = quoted_cmd(args)
 
     try:
