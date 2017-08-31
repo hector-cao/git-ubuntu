@@ -156,6 +156,8 @@ class GitUbuntuImport:
                             help=argparse.SUPPRESS)
         parser.add_argument('--skip-orig', action='store_true',
                             help=argparse.SUPPRESS)
+        parser.add_argument('--reimport', action='store_true',
+                            help=argparse.SUPPRESS)
         if not subparsers:
             return parser.parse_args()
         return 'import - %s' % kwargs['description']
@@ -1177,7 +1179,7 @@ class GitUbuntuImport:
         atexit.register(self.cleanup, no_clean, self.local_repo.local_dir)
 
         self.local_repo.add_base_remotes(self.pkgname, repo_owner=owner)
-        if not args.no_fetch:
+        if not args.no_fetch and not args.reimport:
             try:
                 self.local_repo.fetch_base_remotes()
             except GitUbuntuRepositoryFetchError:
@@ -1187,10 +1189,25 @@ class GitUbuntuImport:
         self.local_repo.delete_tags_in_namespace(self.namespace)
 
         self.local_repo.copy_base_references(self.namespace)
-        if not args.no_fetch:
+        if not args.no_fetch and not args.reimport:
             try:
                 self.local_repo.fetch_remote_refspecs('pkg',
                     refspecs=['refs/tags/*:refs/tags/%s/*' % self.namespace],
+                )
+            except GitUbuntuRepositoryFetchError:
+                pass
+
+        if args.reimport:
+            if args.no_fetch:
+                logging.warning("--reimport specified with --no-fetch. "
+                    "Upload tags would not be incorporated into the new "
+                    "import and will be lost forever. This is not "
+                    "currently supported."
+                )
+                sys.exit(1)
+            try:
+                self.local_repo.fetch_remote_refspecs('pkg',
+                    refspecs=['refs/tags/upload/*:refs/tags/%s/upload/*' % self.namespace],
                 )
             except GitUbuntuRepositoryFetchError:
                 pass
@@ -1288,6 +1305,12 @@ class GitUbuntuImport:
         if no_push:
             logging.info('Not pushing to remote as specified')
         else:
+            if args.reimport:
+                 self.local_repo.git_run([
+                     'push', '--atomic', 'pkg', '--delete',
+                     'refs/heads/*',
+                     'refs/tags/*',
+                 ])
             self.local_repo.git_run([
                 'push', '--atomic', 'pkg',
                 'refs/heads/%s/*:refs/heads/*' % self.namespace,
