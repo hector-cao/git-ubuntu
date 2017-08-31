@@ -48,7 +48,7 @@ def run(args, env=None, check=True, shell=False,
     else:
         cmd = args[0]
         _args = args[1:]
-    if not _cmd.startswith('/'):
+    if not cmd.startswith('/'):
         cmd = _find_in_path(cmd)
 
     args = [cmd] + _args
