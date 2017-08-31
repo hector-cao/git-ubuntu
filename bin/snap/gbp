@@ -1,8 +1,8 @@
 #!/bin/bash
 
-export PATH="$SNAP/bin/snap:$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$PATH"
-export PYTHONPATH="$SNAP/lib/python2.7/site/site-packages:$PYTHONPATH"
-export LD_LIBRARY_PATH="$SNAP/lib/x86_64-linux-gnu:$SNAP/usr/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH"
-export PERL5LIB="$SNAP/usr/share/perl5:$PERL5LIB"
+export PATH="$SNAP/bin/snap:$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin"
+export PYTHONPATH="$SNAP/lib/python2.7/site/site-packages"
+export LD_LIBRARY_PATH="$SNAP/lib/x86_64-linux-gnu:$SNAP/usr/lib/x86_64-linux-gnu"
+export PERL5LIB="$SNAP/usr/share/perl5"
 export DPKG_DATADIR="$SNAP/usr/share/dpkg"
 exec "$SNAP/usr/bin/python" "$SNAP/bin/gbp" "$@"
