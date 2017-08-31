@@ -18,6 +18,18 @@ apps:
       command: bin/snap/snap-git-merge-changelogs
 
 parts:
+   gbp:
+      plugin: python
+      python-version: python2
+      source: https://github.com/nacc/git-buildpackage.git
+      source-type: git
+      source-branch: 0.8.18_snap_pristinetar
+      requirements: requirements.txt
+      stage:
+         - -usr/bin/py*
+         - -usr/bin/2to3-2.7
+         - -usr/share/*python*
+         - -usr/lib/python2.7
    main:
       plugin: dump
       source: https://git.launchpad.net/usd-importer
@@ -38,7 +50,6 @@ parts:
          - dpkg-dev
          - libdpkg-perl
          - git
-         - git-buildpackage
          - sendmail-bin
          - quilt
          - ubuntu-dev-tools
