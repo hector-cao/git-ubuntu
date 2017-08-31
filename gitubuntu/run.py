@@ -20,6 +20,14 @@ def quoted_cmd(args):
     return ' '.join(ret)
 
 
+def _find_in_path(exe):
+    for p in os.getenv("PATH", "/usr/bin:/bin"):
+        path = os.path.join(p, exe)
+        if os.path.exists(path):
+            return path
+    return exe
+
+
 def runq(*args, **kwargs):
     kwargs.update({
         'stdout': subprocess.DEVNULL,
@@ -34,11 +42,19 @@ def run(args, env=None, check=True, shell=False,
     stderr=subprocess.PIPE, stdout=subprocess.PIPE,
     stdin=subprocess.DEVNULL, verbose_on_failure=True, rcs=[]
 ):
+    if isinstance(args, str):
+        cmd, _args = args.split(maxsplit=1)
+        _args = _args.split()
+    else:
+        cmd = args[0]
+        _args = args[1:]
+    if not _cmd.startswith('/'):
+        cmd = _find_in_path(cmd)
+
+    args = [cmd] + _args
+
     if shell:
-        if isinstance(args, str):
-            pcmd = quoted_cmd(["sh", '-c', args])
-        else:
-            pcmd = quoted_cmd(["sh", '-c'] + args)
+        pcmd = quoted_cmd(["sh", '-c'] + args)
     else:
         pcmd = quoted_cmd(args)
 
