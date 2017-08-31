@@ -43,20 +43,18 @@ def run(args, env=None, check=True, shell=False,
     stderr=subprocess.PIPE, stdout=subprocess.PIPE,
     stdin=subprocess.DEVNULL, verbose_on_failure=True, rcs=[]
 ):
-    if isinstance(args, str):
-        cmd, _args = args.split(maxsplit=1)
-        _args = _args.split()
+    if shell:
+        if isinstance(args, str):
+            pcmd = quoted_cmd(["sh", '-c', args])
+        else:
+            pcmd = quoted_cmd(["sh", '-c'] + args)
     else:
         cmd = args[0]
         _args = args[1:]
-    if not cmd.startswith('/'):
-        cmd = _find_in_path(cmd)
+        if not cmd.startswith('/'):
+            cmd = _find_in_path(cmd)
 
-    args = [cmd] + _args
-
-    if shell:
-        pcmd = quoted_cmd(["sh", '-c'] + args)
-    else:
+        args = [cmd] + _args
         pcmd = quoted_cmd(args)
 
     try:
