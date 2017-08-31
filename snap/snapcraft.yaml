@@ -54,5 +54,6 @@ parts:
          - quilt
          - ubuntu-dev-tools
          - pristine-tar
+         - man-db
       prime:
          - -usr/share/doc
