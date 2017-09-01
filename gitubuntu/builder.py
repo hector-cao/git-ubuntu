@@ -1,4 +1,3 @@
-import collections
 import tempfile
 import unittest
 
@@ -14,18 +13,9 @@ import pytest
 # hashes or something?
 
 
-WrittenEntry = collections.namedtuple('WrittenEntry', ['id', 'obj'])
-
-
 class NamedMixin:
     def __init__(self, name=None):
         self.name = name
-
-
-class WriteMixin:
-    def write(self, repo):
-        for entry in self.write_yielding_all_entries(repo): pass
-        return entry.id
 
 
 class Placeholder:
@@ -36,7 +26,7 @@ class Placeholder:
         yield parent, self
 
 
-class Blob(NamedMixin, WriteMixin):
+class Blob(NamedMixin):
     GIT_TREE_ATTR = pygit2.GIT_FILEMODE_BLOB
 
     def __init__(self, content, **kwargs):
@@ -46,8 +36,8 @@ class Blob(NamedMixin, WriteMixin):
     def walk(self, parent=None):
         yield parent, self
 
-    def write_yielding_all_entries(self, repo):
-        yield WrittenEntry(repo.create_blob(self.content), self)
+    def write(self, repo):
+        return repo.create_blob(self.content)
 
 
 class ExecutableBlob(Blob):
@@ -58,7 +48,7 @@ class Link(NamedMixin):
     GIT_TREE_ATTR = pygit2.GIT_FILEMODE_LINK
 
 
-class Tree(NamedMixin, WriteMixin):
+class Tree(NamedMixin):
     GIT_TREE_ATTR = pygit2.GIT_FILEMODE_TREE
 
     def __init__(self, entries, **kwargs):
@@ -97,20 +87,18 @@ class Tree(NamedMixin, WriteMixin):
             yield from entry.walk(parent=self)
         yield parent, self
 
-    def write_yielding_all_entries(self, repo):
+    def write(self, repo):
         tree_builder = repo.TreeBuilder()
         for name, entry in self.entries.items():
-            for written_entry in entry.write_yielding_all_entries(repo):
-                yield written_entry
             tree_builder.insert(
                 name,  # name
-                written_entry.id,  # oid
+                entry.write(repo),  # oid
                 entry.GIT_TREE_ATTR,  # attr
             )
-        yield WrittenEntry(tree_builder.write(), self)
+        return tree_builder.write()
 
 
-class Commit(NamedMixin, WriteMixin):
+class Commit(NamedMixin):
     def __init__(self, tree, **kwargs):
         super().__init__(**kwargs)
         self.tree = tree
@@ -118,20 +106,14 @@ class Commit(NamedMixin, WriteMixin):
     def walk(self, parent=None):
         yield parent, self
 
-    def write_yielding_all_entries(self, repo):
-        for written_entry in self.tree.write_yielding_all_entries(repo):
-            yield written_entry
-
-        yield WrittenEntry(
-            repo.create_commit(
-                None,
-                pygit2.Signature(name='Test Builder', email='test@example.com'),
-                pygit2.Signature(name='Test Builder', email='test@example.com'),
-                'Test commit',
-                written_entry.id,
-                [],
-            ),
-            self
+    def write(self, repo):
+        return repo.create_commit(
+            None,
+            pygit2.Signature(name='Test Builder', email='test@example.com'),
+            pygit2.Signature(name='Test Builder', email='test@example.com'),
+            'Test commit',
+            self.tree.write(repo),
+            [],
         )
 
     def __getitem__(self, k):
