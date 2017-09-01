@@ -59,3 +59,5 @@ parts:
          - man-db
       prime:
          - -usr/share/doc
+      install: |
+         - cp $SNAPCRAFT_PART_INSTALL/usr/bin/fakeroot-sysv $SNAPCRAFT_PART_INSTALL/usr/bin/fakeroot
