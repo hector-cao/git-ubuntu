@@ -28,12 +28,23 @@ class WriteMixin:
         return entry.id
 
 
+class Placeholder:
+    def __init__(self, target_name):
+        self.target_name = target_name
+
+    def walk(self, parent=None):
+        yield parent, self
+
+
 class Blob(NamedMixin, WriteMixin):
     GIT_TREE_ATTR = pygit2.GIT_FILEMODE_BLOB
 
     def __init__(self, content, **kwargs):
         super().__init__(**kwargs)
         self.content = content
+
+    def walk(self, parent=None):
+        yield parent, self
 
     def write_yielding_all_entries(self, repo):
         yield WrittenEntry(repo.create_blob(self.content), self)
@@ -59,6 +70,10 @@ class Tree(NamedMixin, WriteMixin):
             return self
 
         for entry in self.entries.values():
+            if isinstance(entry, Placeholder):
+                # As an exception, Placeholders don't have names so cannot be
+                # located using this method.
+                continue
             if entry.name == k:
                 return entry
             elif isinstance(entry, type(self)):
@@ -67,6 +82,19 @@ class Tree(NamedMixin, WriteMixin):
                 except KeyError:
                     pass
         raise KeyError('Object named %r not found' % k)
+
+    def replace(self, old, new):
+        # XXX inefficient
+        for name, entry in self.entries.items():
+            if entry is old:
+                self.entries[name] = new
+                return
+        raise KeyError("Cannot find %r in entries" % old)
+
+    def walk(self, parent=None):
+        for entry in self.entries.values():
+            yield from entry.walk(parent=self)
+        yield parent, self
 
     def write_yielding_all_entries(self, repo):
         tree_builder = repo.TreeBuilder()
@@ -86,6 +114,9 @@ class Commit(NamedMixin, WriteMixin):
         super().__init__(**kwargs)
         self.tree = tree
 
+    def walk(self, parent=None):
+        yield parent, self
+
     def write_yielding_all_entries(self, repo):
         for written_entry in self.tree.write_yielding_all_entries(repo):
             yield written_entry
@@ -104,6 +135,12 @@ class Commit(NamedMixin, WriteMixin):
 
     def __getitem__(self, k):
         return self if self.name == k else self.tree[k]
+
+
+def replace_placeholders(top):
+    for parent, obj in top.walk():
+        if isinstance(obj, Placeholder):
+            parent.replace(obj, top[obj.target_name])
 
 
 class TestObjectCreation(unittest.TestCase):
@@ -142,3 +179,12 @@ class TestObjectCreation(unittest.TestCase):
         assert isinstance(commit['blob'], Blob)
         with pytest.raises(KeyError):
             commit['absent']
+
+
+class TestPlaceHolder(unittest.TestCase):
+    def testTwoBlobsOneTree(self):
+        common_blob = Blob(b'qux', name='name')
+        top = Tree({'foo': common_blob, 'bar': Placeholder('name')})
+        assert top.entries['foo'] is not top.entries['bar']
+        replace_placeholders(top)
+        assert top.entries['foo'] is top.entries['bar']
