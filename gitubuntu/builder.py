@@ -69,6 +69,7 @@ class Tree(NamedMixin, WriteMixin):
         if k == self.name:
             return self
 
+        # XXX inefficient
         for entry in self.entries.values():
             if isinstance(entry, Placeholder):
                 # As an exception, Placeholders don't have names so cannot be
