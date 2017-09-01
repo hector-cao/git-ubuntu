@@ -1185,10 +1185,11 @@ class GitUbuntuImport:
             except GitUbuntuRepositoryFetchError:
                 pass
 
-        self.local_repo.delete_branches_in_namespace(self.namespace)
-        self.local_repo.delete_tags_in_namespace(self.namespace)
+        if not args.no_fetch:
+            self.local_repo.delete_branches_in_namespace(self.namespace)
+            self.local_repo.delete_tags_in_namespace(self.namespace)
+            self.local_repo.copy_base_references(self.namespace)
 
-        self.local_repo.copy_base_references(self.namespace)
         if not args.no_fetch and not args.reimport:
             try:
                 self.local_repo.fetch_remote_refspecs('pkg',
