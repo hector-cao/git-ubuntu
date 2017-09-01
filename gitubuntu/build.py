@@ -557,7 +557,7 @@ def fetch_orig_and_build(orig_search_list, changelog, rem_args=[]):
             # Attempt build
             run(['dpkg-buildpackage'] + rem_args)
         except CalledProcessError:
-            if must_build:
+            if entry.must_build:
                 # Build failed and the search list declares this fatal
                 logging.error("Failed to build")
                 raise RuntimeError("Unable to build using %s(source=%s)" % (
