@@ -1312,21 +1312,40 @@ class GitUbuntuImport:
         if no_push:
             logging.info('Not pushing to remote as specified')
         else:
+            lp = launchpad_login_auth()
+            repo_path = '~%s/ubuntu/+source/%s/+git/%s' % (
+                owner,
+                self.pkgname,
+                self.pkgname,
+            )
+            lp_git_repo = lp.git_repositories.getByPath(path=repo_path)
             if args.reimport:
-                 self.local_repo.git_run([
-                     'push', '--atomic', 'pkg', '--delete',
-                     'refs/heads/*',
-                     'refs/tags/*',
-                 ])
+                if not lp_git_repo.canBeDeleted():
+                   logging.warning(
+                       "There are linked MPs to the pkg repository, "
+                       "which will be deleted:"
+                   )
+                   for mp in lp_git_repo.landing_candidate_collection_link:
+                       logging.warning(
+                           "Adding comment to %s indicating reimport",
+                           mp.web_link
+                       )
+                       mp.createComment(
+                           content="%s has been reimported and this MP "
+                               "must be resubmitted." %
+                               self.pkgname,
+                           subject="Source package has been reimported" %
+                               self.pkgname,
+                       )
+                lp_git_repo.lp_delete()
+
             self.local_repo.git_run([
                 'push', '--atomic', 'pkg',
                 'refs/heads/%s/*:refs/heads/*' % self.namespace,
                 'refs/tags/%s/*:refs/tags/*' % self.namespace,
             ])
-            lp = launchpad_login_auth()
-            lp_git_repo = lp.git_repositories.getByPath(
-                              path='~%s/ubuntu/+source/%s/+git/%s' %
-                                   (owner, self.pkgname, self.pkgname))
+            # update our reference
+            lp_git_repo = lp.git_repositories.getByPath(path=repo_path)
             for i in range(args.retries):
                 try:
                     if only_debian:
