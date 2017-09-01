@@ -18,6 +18,16 @@ class NamedMixin:
         self.name = name
 
 
+class WriteMixin:
+    def write(self, repo, record=None):
+        record = record or dict()
+        try:
+            return record[self]
+        except KeyError:
+            record[self] = self._obj_to_oid(repo, record)
+            return record[self]
+
+
 class Placeholder:
     def __init__(self, target_name):
         self.target_name = target_name
@@ -26,7 +36,7 @@ class Placeholder:
         yield parent, self
 
 
-class Blob(NamedMixin):
+class Blob(NamedMixin, WriteMixin):
     GIT_TREE_ATTR = pygit2.GIT_FILEMODE_BLOB
 
     def __init__(self, content, **kwargs):
@@ -36,7 +46,7 @@ class Blob(NamedMixin):
     def walk(self, parent=None):
         yield parent, self
 
-    def write(self, repo):
+    def _obj_to_oid(self, repo, record):
         return repo.create_blob(self.content)
 
 
@@ -48,7 +58,7 @@ class Link(NamedMixin):
     GIT_TREE_ATTR = pygit2.GIT_FILEMODE_LINK
 
 
-class Tree(NamedMixin):
+class Tree(NamedMixin, WriteMixin):
     GIT_TREE_ATTR = pygit2.GIT_FILEMODE_TREE
 
     def __init__(self, entries, **kwargs):
@@ -87,18 +97,18 @@ class Tree(NamedMixin):
             yield from entry.walk(parent=self)
         yield parent, self
 
-    def write(self, repo):
+    def _obj_to_oid(self, repo, record):
         tree_builder = repo.TreeBuilder()
         for name, entry in self.entries.items():
             tree_builder.insert(
                 name,  # name
-                entry.write(repo),  # oid
+                entry.write(repo, record=record),  # oid
                 entry.GIT_TREE_ATTR,  # attr
             )
         return tree_builder.write()
 
 
-class Commit(NamedMixin):
+class Commit(NamedMixin, WriteMixin):
     def __init__(self, tree, **kwargs):
         super().__init__(**kwargs)
         self.tree = tree
@@ -106,7 +116,7 @@ class Commit(NamedMixin):
     def walk(self, parent=None):
         yield parent, self
 
-    def write(self, repo):
+    def _obj_to_oid(self, repo, record=None):
         return repo.create_commit(
             None,
             pygit2.Signature(name='Test Builder', email='test@example.com'),
@@ -124,6 +134,17 @@ def replace_placeholders(top):
     for parent, obj in top.walk():
         if isinstance(obj, Placeholder):
             parent.replace(obj, top[obj.target_name])
+
+
+def replace_placeholders_maybe(top):
+    """Recursively replace placerholders iff top is a Placeholder.
+
+    Returns top"""
+
+    if isinstance(top, PlaceHolder):
+        replace_placeholders(top)
+
+    return top
 
 
 class TestObjectCreation(unittest.TestCase):
