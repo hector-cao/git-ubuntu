@@ -1205,12 +1205,13 @@ class GitUbuntuImport:
 
         if args.reimport:
             if args.no_fetch:
-                logging.warning("--reimport specified with --no-fetch. "
-                    "Upload tags would not be incorporated into the new "
-                    "import and will be lost forever. This is not "
-                    "currently supported."
+                logging.warning(
+                    "--reimport specified with --no-fetch. Upload "
+                    "tags would not be incorporated into the new import "
+                    "and would be lost forever. This is not currently "
+                    "supported and --no-fetch will be ignored for upload "
+                    "tags."
                 )
-                sys.exit(1)
             try:
                 self.local_repo.fetch_remote_refspecs('pkg',
                     refspecs=['refs/tags/upload/*:refs/tags/%s/upload/*' % self.namespace],
