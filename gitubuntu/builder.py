@@ -1,3 +1,4 @@
+import collections
 import tempfile
 import unittest
 
@@ -13,20 +14,29 @@ import pytest
 # hashes or something?
 
 
+WrittenEntry = collections.namedtuple('WrittenEntry', ['id', 'obj'])
+
+
 class NamedMixin:
     def __init__(self, name=None):
         self.name = name
 
 
-class Blob(NamedMixin):
+class WriteMixin:
+    def write(self, repo):
+        for entry in self.write_yielding_all_entries(repo): pass
+        return entry.id
+
+
+class Blob(NamedMixin, WriteMixin):
     GIT_TREE_ATTR = pygit2.GIT_FILEMODE_BLOB
 
     def __init__(self, content, **kwargs):
         super().__init__(**kwargs)
         self.content = content
 
-    def write(self, repo):
-        return repo.create_blob(self.content)
+    def write_yielding_all_entries(self, repo):
+        yield WrittenEntry(repo.create_blob(self.content), self)
 
 
 class ExecutableBlob(Blob):
@@ -37,7 +47,7 @@ class Link(NamedMixin):
     GIT_TREE_ATTR = pygit2.GIT_FILEMODE_LINK
 
 
-class Tree(NamedMixin):
+class Tree(NamedMixin, WriteMixin):
     GIT_TREE_ATTR = pygit2.GIT_FILEMODE_TREE
 
     def __init__(self, entries, **kwargs):
@@ -58,30 +68,38 @@ class Tree(NamedMixin):
                     pass
         raise KeyError('Object named %r not found' % k)
 
-    def write(self, repo):
+    def write_yielding_all_entries(self, repo):
         tree_builder = repo.TreeBuilder()
         for name, entry in self.entries.items():
+            for written_entry in entry.write_yielding_all_entries(repo):
+                yield written_entry
             tree_builder.insert(
                 name,  # name
-                entry.write(repo),  # oid
+                written_entry.id,  # oid
                 entry.GIT_TREE_ATTR,  # attr
             )
-        return tree_builder.write()
+        yield WrittenEntry(tree_builder.write(), self)
 
 
-class Commit(NamedMixin):
+class Commit(NamedMixin, WriteMixin):
     def __init__(self, tree, **kwargs):
         super().__init__(**kwargs)
         self.tree = tree
 
-    def write(self, repo):
-        return repo.create_commit(
-            None,
-            pygit2.Signature(name='Test Builder', email='test@example.com'),
-            pygit2.Signature(name='Test Builder', email='test@example.com'),
-            'Test commit',
-            self.tree.write(repo),
-            [],
+    def write_yielding_all_entries(self, repo):
+        for written_entry in self.tree.write_yielding_all_entries(repo):
+            yield written_entry
+
+        yield WrittenEntry(
+            repo.create_commit(
+                None,
+                pygit2.Signature(name='Test Builder', email='test@example.com'),
+                pygit2.Signature(name='Test Builder', email='test@example.com'),
+                'Test commit',
+                written_entry.id,
+                [],
+            ),
+            self
         )
 
     def __getitem__(self, k):
