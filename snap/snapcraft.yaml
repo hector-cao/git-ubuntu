@@ -48,6 +48,7 @@ parts:
          - python3-pytest
          - dpkg
          - dpkg-dev
+         - fakeroot
          - libdpkg-perl
          - git
          - sendmail-bin
