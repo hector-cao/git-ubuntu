@@ -1154,9 +1154,14 @@ class GitUbuntuImport:
             user = args.lp_user
         except AttributeError:
             user = None
-        # --active-series-only/--no-fetch/--skip-orig implies --no-push
-        no_push = (args.no_push or args.no_fetch or
-                   args.active_series_only or args.skip_orig)
+        # --active-series-only/--no-fetch to a tmpdir/--skip-orig
+        # implies --no-push
+        no_push = (
+            args.no_push or
+            (args.no_fetch and not directory) or
+            args.active_series_only or
+            args.skip_orig
+        )
         try:
             dl_cache = args.dl_cache
         except AttributeError:
