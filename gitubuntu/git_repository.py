@@ -121,7 +121,11 @@ class Changelog:
             if not len(self._changelog.versions):
                 # assume bad read, so fall back to shell later
                 self._changelog = None
-        except (UnicodeDecodeError, debian.changelog.ChangelogParseError):
+        except (
+            UnicodeDecodeError,
+            ValueError,
+            debian.changelog.ChangelogParseError
+        ):
             self._changelog = None
 
     @classmethod
