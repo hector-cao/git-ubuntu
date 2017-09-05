@@ -257,10 +257,15 @@ class GitUbuntuSourceInformation(object):
             _, ppa = dist_name.split(':')
             ppa_owner, ppa_name = ppa.split('/', 1)
             possible_people = self.launchpad.people.findPerson(text=ppa_owner)
+            person = None
             for person in possible_people:
                 if person.name == ppa_owner:
                     ppa_owner = person
                     break
+            if person is None:
+                raise ValueError(
+                    "Unable to find owner for PPA: %s" % dist_name
+                )
             self.archive = person.getPPAByName(name=ppa_name)
         else:
             self.dist = self.launchpad.distributions[dist_name]
