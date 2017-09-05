@@ -38,12 +38,11 @@ from gitubuntu.run import run, runq
 from gitubuntu.source_information import (
     GitUbuntuSourceInformation,
     NoPublicationHistoryException,
+    derive_source_from_series,
 )
 try:
     pkg = 'python3-debian'
     from debian.debfile import PART_EXTS
-    pkg = 'python3-distro-info'
-    from distro_info import DebianDistroInfo, UbuntuDistroInfo
     pkg = 'python3-pytest'
     import pytest
 except ImportError:
@@ -512,12 +511,7 @@ class GitUbuntuBuild:
 
 
 def derive_source_from_changelog(changelog):
-    series = changelog.distribution
-    if DebianDistroInfo().valid(codename=series):
-        return 'debian'
-    if UbuntuDistroInfo().valid(codename=series):
-        return 'ubuntu'
-    raise ValueError("Unable to determine distribution from %s" % series)
+    return derive_source_from_series(changelog.distribution)
 
 def expand_changelog_source_aliases(orig_search_list, changelog):
     """Replace 'changelog' sources by reading debian/changelog

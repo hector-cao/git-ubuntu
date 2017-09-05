@@ -10,6 +10,8 @@ _lp_service = 'production'
 _lp_api_version = 'devel'
 
 try:
+    pkg = 'python3-distro-info'
+    from distro_info import DebianDistroInfo, UbuntuDistroInfo
     pkg = 'python3-launchpadlib'
     from launchpadlib.launchpad import Launchpad as LP
     pkg = 'python3-ubuntutools'
@@ -46,6 +48,14 @@ def launchpad_login_auth():
     _LP_LOGIN_AUTH = LP.login_with('git-ubuntu-importer', _lp_service,
                                    version=_lp_api_version)
     return _LP_LOGIN_AUTH
+
+
+def derive_source_from_series(series):
+    if DebianDistroInfo().valid(codename=series):
+        return 'debian'
+    if UbuntuDistroInfo().valid(codename=series):
+        return 'ubuntu'
+    raise ValueError("Unable to determine distribution from %s" % series)
 
 
 class GitUbuntuPPASourcePackage(UbuntuSourcePackage):
