@@ -1325,18 +1325,21 @@ class GitUbuntuImport:
                        "There are linked MPs to the pkg repository, "
                        "which will be deleted:"
                    )
-                   for mp in lp_git_repo.landing_candidate_collection_link:
+                   for mp in lp_git_repo.landing_candidates:
                        logging.warning(
                            "Adding comment to %s indicating reimport",
                            mp.web_link
                        )
                        mp.createComment(
                            content="%s has been reimported and this MP "
-                               "must be resubmitted." %
+                               "must be manually resubmitted." %
                                self.pkgname,
                            subject="Source package has been reimported" %
                                self.pkgname,
                        )
+                       # repo deletion will delete the MP, but hopefully
+                       # the above comment will be sufficient to explain
+                       # why
                 lp_git_repo.lp_delete()
 
             self.local_repo.git_run([
