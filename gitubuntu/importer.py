@@ -361,17 +361,14 @@ class GitUbuntuImport:
         except PristineTarError as e:
             raise GitUbuntuImportOrigError from e
 
-    def import_orig(self, spi):
+    def import_orig(self, dsc, version, dist):
         """Imports the orig-tarball using gbp import-org --pristine-tar
 
         Arguments:
-        spi - A GitUbuntuSourcePackageInformation instance
+        dsc - A GitUbuntuRepository object
+        version - the string package version
+        dist - the string distribution, either 'ubuntu' or 'debian'
         """
-        dsc = GitUbuntuDsc(spi.dsc_pathname)
-        upstream_version = str(spi.upstream_version)
-        version = str(spi.version)
-        dist = spi.distribution.name.lower()
-
         try:
             orig_tarball_path = dsc.orig_tarball_path
         except GitUbuntuDscError as e:
@@ -785,7 +782,11 @@ class GitUbuntuImport:
             spi.distribution.name.lower()
         )
         if not self.skip_orig:
-            self.import_orig(spi)
+            self.import_orig(
+                GitUbuntuDsc(spi.dsc_pathname),
+                version = str(spi.version),
+                dist = spi.distribution.name.lower(),
+            )
 
         unapplied_import_tree_hash = self.import_patches_unapplied_tree(spi.dsc_pathname)
         logging.debug('Imported patches-unapplied version %s as tree %s',
