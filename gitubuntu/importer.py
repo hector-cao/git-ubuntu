@@ -1334,8 +1334,7 @@ class GitUbuntuImport:
                            content="%s has been reimported and this MP "
                                "must be manually resubmitted." %
                                self.pkgname,
-                           subject="Source package has been reimported" %
-                               self.pkgname,
+                           subject="%s has been reimported" % self.pkgname,
                        )
                        # repo deletion will delete the MP, but hopefully
                        # the above comment will be sufficient to explain
