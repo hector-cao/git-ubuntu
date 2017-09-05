@@ -1,0 +1,21 @@
+#!/bin/bash
+# This assumes the snap is installed (otherwise, manual PATH
+# manipulation is necessary so git-ubuntu is in it)
+
+set -e
+
+TEMPDIR=$(mktemp -d)
+
+pushd ${TEMPDIR}
+
+# Can we clone?
+git-ubuntu clone ipsec-tools
+cd ipsec-tools
+# Can we build the source package? (should use pristine-tar)
+git-ubuntu build-source
+
+# Can we from scratch import?
+git-ubuntu import --reimport --no-push ipsec-tools
+
+popd ${TEMPDIR}
+rm -rf ${TEMPDIR}
