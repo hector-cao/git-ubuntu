@@ -364,24 +364,28 @@ class GitUbuntuLint:
             ret = False
 
         added_lines = [l.content for l in changelog_patch.hunks[0].lines if l.origin == "+"]
-        if added_lines[-1] != "\n":
-            error("last added line to changelog must be blank")
+        if len(added_lines) == 0:
+            error("No lines added to changelog")
             ret = False
+        else:
+            if added_lines[-1] != "\n":
+                error("last added line to changelog must be blank")
+                ret = False
 
-        changelog = debian.changelog.Changelog("".join(added_lines[:-1]),
-            strict=True
-        )
-        if len(changelog.versions) != 1:
-            error("must add exactly one changelog entry")
-            ret = False
+            changelog = debian.changelog.Changelog("".join(added_lines[:-1]),
+                strict=True
+            )
+            if len(changelog.versions) != 1:
+                error("must add exactly one changelog entry")
+                ret = False
 
-        if any(["\t" in l for l in added_lines]):
-            warning("Tab characters found in new changelog entry")
-            ret = False
+            if any(["\t" in l for l in added_lines]):
+                warning("Tab characters found in new changelog entry")
+                ret = False
 
-        if any([l.endswith(" \n") for l in added_lines]):
-            warning("Trailing whitespace found in new changelog entry")
-            ret = False
+            if any([l.endswith(" \n") for l in added_lines]):
+                warning("Trailing whitespace found in new changelog entry")
+                ret = False
 
         if ret:
             self.success("Verified that only new modifications to changelog "
