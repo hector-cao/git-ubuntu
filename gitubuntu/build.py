@@ -228,8 +228,7 @@ def fetch_orig_from_cache(changelog, source, dl_cache=None):
         return None
     if dsc.verify() is None:
         logging.warn(
-            "Cache dir found, but verification of orig tarball %s failed.",
-            orig,
+            "Cache dir found, but verification of orig tarball(s) failed."
         )
         return None  # XXX decide - see docstring
     _symlink_paths_into_parent_dir(dsc.all_tarball_paths)
@@ -320,8 +319,8 @@ def fetch_orig_from_launchpad(changelog, source, pullfile, retries,
     except NoPublicationHistoryException:
         logging.warning(
             "No publication history found for %s in %s. ",
-            pkgname,
-            dist_name,
+            changelog.srcpkg,
+            source,
         )
         return None
 
