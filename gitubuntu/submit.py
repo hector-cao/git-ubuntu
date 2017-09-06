@@ -42,7 +42,7 @@ class GitUbuntuSubmit:
         )
         parser.add_argument('--reviewer', action='append',
             help='Specify reviewers for the proposed merge. This '
-		 'will default to the canonical-server team. This option can be '
+                 'will default to the canonical-server team. This option can be '
                  'specified multiple times.',
             default=['canonical-server']
         )
