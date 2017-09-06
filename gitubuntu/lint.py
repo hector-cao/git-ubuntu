@@ -684,7 +684,7 @@ class GitUbuntuLint:
                 sys.exit(1)
         else:
             commitish_obj = self.local_repo.raw_repo.head
-            if self.local_repo.head_is_detached:
+            if self.local_repo.raw_repo.head_is_detached:
                 commitish_string = 'HEAD'
             else:
                 for head in self.local_repo.local_branches:
