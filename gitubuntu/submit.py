@@ -73,7 +73,6 @@ class GitUbuntuSubmit:
     def main(self, args):
         self.directory = args.directory
         self.force = args.force
-        self.pullfile = args.pullfile
         self.target_user = args.target_user
         try:
             self.user = args.lp_user
