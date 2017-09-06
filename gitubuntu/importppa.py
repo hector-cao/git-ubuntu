@@ -168,7 +168,7 @@ class GitUbuntuImportPPA(GitUbuntuImport):
             history_found = True
         except NoPublicationHistoryException:
             logging.warning("No publication history found for %s in %s. ",
-                            pkgname, distname)
+                            pkgname, ppa)
 
         if not history_found:
             logging.error("No publication history for '%s' in %s. "
