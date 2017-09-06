@@ -308,9 +308,7 @@ class GitUbuntuQueue:
                 try:
                     repo.fetch_base_remotes()
                 except GitUbuntuRepositoryFetchError:
-                    logging.error('No objects found in remote %s',
-                        remote_name
-                    )
+                    logging.error('No objects found in remote pkg')
                     sys.exit(1)
 
             self.sync(
