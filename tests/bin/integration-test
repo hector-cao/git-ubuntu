@@ -17,5 +17,5 @@ git-ubuntu build-source
 # Can we from scratch import?
 git-ubuntu import --reimport --no-push ipsec-tools
 
-popd ${TEMPDIR}
+popd
 rm -rf ${TEMPDIR}
