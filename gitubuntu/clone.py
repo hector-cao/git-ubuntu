@@ -45,7 +45,7 @@ Example:
         )
         parser.add_argument('directory', type=str,
             help='Local directory to clone to. If not specified, a '
-                 ' directory with the same name as PACKAGE will be '
+                 'directory with the same name as PACKAGE will be '
                  'used',
             default=None,
             nargs='?'
