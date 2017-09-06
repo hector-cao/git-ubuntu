@@ -88,15 +88,19 @@ class GitUbuntuSubmit:
                 logging.warning("Specified branch (%s) does not exist locally.",
                     args.branch
                 )
+            self.commitish_string = args.branch
         else:
             if self.local_repo.raw_repo.head_is_detached:
                 logging.error("Please create a local branch before submitting.")
                 sys.exit(1)
             self.source_branch = self.local_repo.raw_repo.head.name
+            self.commitish_string = 'HEAD'
 
         logging.debug("source branch: %s", self.source_branch)
 
-        self.pkgname = self.local_repo.get_changelog_srcpkg_from_treeish('HEAD')
+        self.pkgname = self.local_repo.get_changelog_srcpkg_from_treeish(
+            self.commitish_string
+        )
 
         logging.debug("source package: %s", self.pkgname)
 
