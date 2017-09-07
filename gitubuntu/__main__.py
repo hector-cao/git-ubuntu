@@ -90,7 +90,7 @@ def main():
                                     metavar='[%s]' % '|'.join(known_protos),
                                     choices=known_protos,
                                     help='Specify protocol to use for fetch. Default: %(default)s',
-                                    default='git'
+                                    default='https'
                                    )
 
         width, _ = shutil.get_terminal_size()
