@@ -57,6 +57,9 @@ parts:
          - pristine-tar
          - tar
          - man-db
+         - pbzip2
+         - bzip2
+         - xz-utils
       prime:
          - -usr/share/doc
       install: |
