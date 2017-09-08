@@ -110,7 +110,7 @@ class GitUbuntuImportPPA(GitUbuntuImport):
 
         atexit.register(self.cleanup, no_clean, self.local_repo.local_dir)
 
-        self.local_repo.add_remote(pkgname, owner, self.namespace, user)
+        self.local_repo.add_remote(pkgname, owner, self.namespace)
         if not args.no_fetch:
             try:
                 self.local_repo.fetch_remote(self.namespace)
