@@ -64,6 +64,7 @@ class GitUbuntuPPASourcePackage(UbuntuSourcePackage):
         super(GitUbuntuPPASourcePackage, self).__init__(*args, **kwargs)
         _, ppa = ppa_spec.split(':')
         self._ppa_owner, self._ppa_name = ppa.split('/', 1)
+        self._spph = None
 
     def _lp_url(self, filename):
         "Build a source package URL on Launchpad"
