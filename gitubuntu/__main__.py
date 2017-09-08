@@ -107,20 +107,6 @@ def main():
                                                        break_on_hyphens=False
                                                       )
                                         )
-        help_text = '\n'.join(textwrap.wrap('File specifying '
-                                            'parent-child relationship '
-                                            'overrides as:',
-                                            subhelp_width
-                                           )
-                             )
-        help_text += '\n'
-        help_text += '<pkgname> <child version> <publish parent version> <changelog parent version>\n'
-        help_text += '\n'.join(textwrap.wrap('with one override per '
-                                             'line.',
-                                             subhelp_width
-                                            )
-                              )
-        help_text += '\ndefault=%(default)s'
         parser.add_argument('-P', '--parentfile', type=str,
                             help=argparse.SUPPRESS,
                             default=pkg_resources.resource_filename(
@@ -128,22 +114,6 @@ def main():
                                 'parent_overrides.txt'
                                                                    )
                            )
-        help_text = '\n'.join(textwrap.wrap('File specifying source '
-                                            'files to use instead of '
-                                            'Launchpad to work around '
-                                            'source file shadowing: ',
-                                            subhelp_width
-                                           )
-                             )
-        help_text += '\n'
-        help_text += '<pkgname> <version> <URL of DSC file> <URLs of orig files>\n'
-        help_text += '\n'.join(textwrap.wrap('with one package per line. '
-                                             '\'-\' for the DSC file '
-                                             'indicates to use the one '
-                                             'from Launchpad.'
-                                            )
-                              )
-        help_text += '\ndefault=%(default)s'
         parser.add_argument('-L', '--pullfile', type=str,
                             help=argparse.SUPPRESS,
                             default=pkg_resources.resource_filename(
