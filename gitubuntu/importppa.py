@@ -83,7 +83,7 @@ class GitUbuntuImportPPA(GitUbuntuImport):
                           'ppa:<name>', args.ppa)
             sys.exit(1)
         ppa = args.ppa
-        pkgname = args.package
+        self.pkgname = args.package
         owner = args.lp_owner
         user = args.lp_user
         no_clean = args.no_clean
@@ -110,14 +110,14 @@ class GitUbuntuImportPPA(GitUbuntuImport):
 
         atexit.register(self.cleanup, no_clean, self.local_repo.local_dir)
 
-        self.local_repo.add_remote(pkgname, owner, self.namespace)
+        self.local_repo.add_remote(self.pkgname, owner, self.namespace)
         if not args.no_fetch:
             try:
                 self.local_repo.fetch_remote(self.namespace)
             except GitUbuntuRepositoryFetchError:
                 pass
 
-        source_information = GitUbuntuSourceInformation(ppa, pkgname,
+        source_information = GitUbuntuSourceInformation(ppa, self.pkgname,
             os.path.abspath(args.pullfile),
             args.retries, args.retry_backoffs)
 
@@ -168,11 +168,11 @@ class GitUbuntuImportPPA(GitUbuntuImport):
             history_found = True
         except NoPublicationHistoryException:
             logging.warning("No publication history found for %s in %s. ",
-                            pkgname, ppa)
+                            self.pkgname, ppa)
 
         if not history_found:
             logging.error("No publication history for '%s' in %s. "
-                          "Wrong source package name?", pkgname, ppa)
+                          "Wrong source package name?", self.pkgname, ppa)
             sys.exit(1)
 
         try:
@@ -188,7 +188,7 @@ class GitUbuntuImportPPA(GitUbuntuImport):
                     pass
         except NoPublicationHistoryException:
             logging.warning("No publication history found for %s in %s. ",
-                            pkgname, ppa)
+                            self.pkgname, ppa)
         except:
             logging.error("Unable to import patches-applied to %s", ppa)
 
