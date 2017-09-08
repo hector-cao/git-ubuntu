@@ -670,7 +670,6 @@ class GitUbuntuLint:
                            )
         self.directory = args.directory
         self.local_repo = GitUbuntuRepository(self.directory)
-        self.pullfile = args.pullfile
         self.verbose = args.verbose
 
         if args.commitish:
