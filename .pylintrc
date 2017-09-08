@@ -1,0 +1,11 @@
+[MASTER]
+
+# use multiple processes
+jobs=2
+
+[MESSAGES CONTROL]
+
+disable=len-as-condition
+
+[TYPECHECK]
+ignored-modules=pygit2
