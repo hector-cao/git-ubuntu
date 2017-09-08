@@ -151,7 +151,7 @@ class GitUbuntuImportPPA(GitUbuntuImport):
 
         os.makedirs(workdir, exist_ok=True)
 
-        self.parse_parentfile(pkgname, args.parentfile)
+        self.parse_parentfile(args.parentfile)
 
         history_found = False
         try:
