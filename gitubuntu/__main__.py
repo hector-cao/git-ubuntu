@@ -1,5 +1,19 @@
 #!/usr/bin/env python3
 
+from collections import namedtuple
+TopLevelDefaults = namedtuple(
+    'TopLevelDefaults',
+    [
+        'verbose',
+        'retries',
+        'retry_backoffs',
+        'proto',
+        'parentfile',
+        'pullfile',
+    ],
+)
+top_level_defaults = object()
+
 def main():
     try:
         import argparse
@@ -31,6 +45,22 @@ def main():
         except:
             logging.error('Is %s installed?', pkg)
             sys.exit(1)
+
+        global top_level_defaults
+        top_level_defaults = TopLevelDefaults(
+            verbose=False,
+            retries=3,
+            retry_backoffs = [2 ** i for i in range(3)],
+            proto='https',
+            parentfile=pkg_resources.resource_filename(
+                'gitubuntu',
+                'parent_overrides.txt',
+            ),
+            pullfile=pkg_resources.resource_filename(
+                'gitubuntu',
+                'pull_overrides.txt',
+            ),
+        )
 
         logging.getLogger('keyring').setLevel(logging.WARNING)
 
@@ -67,31 +97,36 @@ def main():
 
         # common flags to all subcommands
         base_subparser = argparse.ArgumentParser(add_help=False)
-        base_subparser.add_argument('-v', '--verbose', action='store_true',
-                                    help='Increase verbosity')
+        base_subparser.add_argument(
+            '-v', '--verbose',
+            action='store_true',
+            help="Increase verbosity",
+            default=top_level_defaults.verbose,
+        )
         network_base_subparser = argparse.ArgumentParser(add_help=False)
         network_base_subparser.add_argument(
-                                    '--retries', type=int,
-                                    help='Number of times to attempt to retry '
-                                         'downloading from Launchpad.',
-                                    default=3
-                                   )
+            '--retries',
+            type=int,
+            help="Number of times to attempt to retry downloading from "
+                 "Launchpad.",
+            default=top_level_defaults.retries,
+        )
         network_base_subparser.add_argument(
-                                    '--retry-backoffs',
-                                    type=lambda s : [int(item) for item in s.split(',')],
-                                    help='Comma-separated list of backoffs in '
-                                         'seconds to use between each retry '
-                                         'attempt. Default is exponential backoff.',
-                                    default=argparse.SUPPRESS
-                                   )
+            '--retry-backoffs',
+            type=lambda s : [int(item) for item in s.split(',')],
+            help="Comma-separated list of backoffs in seconds to use "
+                "between each retry attempt. Default is exponential "
+                "backoff.",
+            default=argparse.SUPPRESS,
+        )
         known_protos = ['git', 'http', 'https']
         network_base_subparser.add_argument(
-                                    '--proto',
-                                    metavar='[%s]' % '|'.join(known_protos),
-                                    choices=known_protos,
-                                    help='Specify protocol to use for fetch. Default: %(default)s',
-                                    default='https'
-                                   )
+            '--proto',
+            metavar='[%s]' % '|'.join(known_protos),
+            choices=known_protos,
+            help="Specify protocol to use for fetch. Default: %(default)s",
+            default=top_level_defaults.proto,
+        )
 
         width, _ = shutil.get_terminal_size()
         subhelp_width = width - 30
@@ -102,25 +137,25 @@ def main():
             else:
                 help_text = s.parse_args(subparsers, [base_subparser])
             subparsers.help += '\n'
-            subparsers.help += '\n'.join(textwrap.wrap(help_text,
-                                                       subhelp_width,
-                                                       break_on_hyphens=False
-                                                      )
-                                        )
-        parser.add_argument('-P', '--parentfile', type=str,
-                            help=argparse.SUPPRESS,
-                            default=pkg_resources.resource_filename(
-                                'gitubuntu',
-                                'parent_overrides.txt'
-                                                                   )
-                           )
-        parser.add_argument('-L', '--pullfile', type=str,
-                            help=argparse.SUPPRESS,
-                            default=pkg_resources.resource_filename(
-                                'gitubuntu',
-                                'pull_overrides.txt'
-                                                                   )
-                           )
+            subparsers.help += '\n'.join(
+                textwrap.wrap(
+                    help_text,
+                    subhelp_width,
+                    break_on_hyphens=False,
+                )
+            )
+        parser.add_argument(
+            '-P', '--parentfile',
+            type=str,
+            help=argparse.SUPPRESS,
+            default=top_level_defaults.parentfile,
+        )
+        parser.add_argument(
+            '-L', '--pullfile',
+            type=str,
+            help=argparse.SUPPRESS,
+            default=top_level_defaults.pullfile,
+        )
 
         argcomplete.autocomplete(parser)
         args = parser.parse_args()
