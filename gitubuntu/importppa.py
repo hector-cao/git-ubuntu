@@ -117,7 +117,7 @@ class GitUbuntuImportPPA(GitUbuntuImport):
             except GitUbuntuRepositoryFetchError:
                 pass
 
-        source_information = UbuntuSourceInformation(ppa, pkgname,
+        source_information = GitUbuntuSourceInformation(ppa, pkgname,
             os.path.abspath(args.pullfile),
             args.retries, args.retry_backoffs)
 
