@@ -16,6 +16,7 @@ from subprocess import CalledProcessError
 import sys
 import tempfile
 import time
+from gitubuntu.__main__ import top_level_defaults
 from gitubuntu.dsc import component_tarball_matches
 from gitubuntu.run import run, runq, decode_binary
 try:
@@ -426,9 +427,14 @@ class GitUbuntuRepository:
 
     To access the underlying pygit2.Repository object, use the raw_repo
     property.
+
     """
 
     def __init__(self, local_dir, lp_user=None, fetch_proto=None):
+        """
+        If fetch_proto is None, the default value from
+        gitubuntu.__main__ will be used (top_level_defaults.proto).
+        """
         if local_dir is None:
             self._local_dir = tempfile.mkdtemp()
         else:
@@ -464,6 +470,9 @@ class GitUbuntuRepository:
             except CalledProcessError:
                 logging.error("Unable to determine Launchpad user")
                 sys.exit(1)
+
+        if fetch_proto is None:
+            fetch_proto = top_level_defaults.proto
 
         self._fetch_proto = fetch_proto
 
