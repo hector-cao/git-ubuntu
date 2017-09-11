@@ -32,9 +32,7 @@ parts:
          - -usr/lib/python2.7
    main:
       plugin: dump
-      source: https://git.launchpad.net/usd-importer
-      source-type: git
-      source-branch: master
+      source: .
       stage-packages:
          - python3-argcomplete
          - python3-debian
