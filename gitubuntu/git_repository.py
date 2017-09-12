@@ -773,12 +773,39 @@ class GitUbuntuRepository:
         # self.git_run(['config', 'url.%s.insteadof' % self.lp_user, 'lpme'])
 
     def fetch_remote(self, remote_name, verbose=False):
+        # Does not seem to be working with https
+        # https://github.com/libgit2/pygit2/issues/573
+        # https://github.com/libgit2/libgit2/issues/3786
+        # self.raw_repo.remotes[remote_name].fetch()
+        kwargs = {}
+        kwargs['verbose_on_failure'] = True
+        if verbose:
+            # If we are redirecting stdout/stderr to the console, we
+            # do not need to have run() also emit it
+            kwargs['verbose_on_failure'] = False
+            kwargs['stdout'] = None
+            kwargs['stderr'] = None
         try:
-            # Does not seem to be working with https
-            # https://github.com/libgit2/pygit2/issues/573
-            # https://github.com/libgit2/libgit2/issues/3786
-            # self.raw_repo.remotes[remote_name].fetch()
-            logging.debug('Fetching remote %s' % remote_name)
+            logging.debug("Fetching remote %s", remote_name)
+            cp = self.git_run(
+                args=['fetch', remote_name],
+                env={'GIT_TERMINAL_PROMPT': '0',},
+                **kwargs
+            )
+        except CalledProcessError:
+            raise GitUbuntuRepositoryFetchError(
+                "Unable to fetch remote %s" % remote_name
+            )
+
+    def fetch_base_remotes(self, verbose=False):
+        self.fetch_remote(remote_name='pkg', verbose=verbose)
+
+    def fetch_remote_refspecs(self, remote_name, refspecs, verbose=False):
+        # Does not seem to be working with https
+        # https://github.com/libgit2/pygit2/issues/573
+        # https://github.com/libgit2/libgit2/issues/3786
+        # self.raw_repo.remotes[remote_name].fetch()
+        for refspec in refspecs:
             kwargs = {}
             kwargs['verbose_on_failure'] = True
             if verbose:
@@ -787,37 +814,24 @@ class GitUbuntuRepository:
                 kwargs['verbose_on_failure'] = False
                 kwargs['stdout'] = None
                 kwargs['stderr'] = None
-            self.git_run(['fetch', remote_name], **kwargs)
-        except CalledProcessError:
-            raise GitUbuntuRepositoryFetchError(
-                'Unable to fetch remote %s' % remote_name
-            )
-
-    def fetch_base_remotes(self, verbose=False):
-        self.fetch_remote(remote_name='pkg', verbose=verbose)
-
-    def fetch_remote_refspecs(self, remote_name, refspecs, verbose=False):
-        try:
-            # Does not seem to be working with https
-            # https://github.com/libgit2/pygit2/issues/573
-            # https://github.com/libgit2/libgit2/issues/3786
-            # self.raw_repo.remotes[remote_name].fetch()
-            for refspec in refspecs:
-                logging.debug('Fetching refspec %s from remote %s' %
-                             (refspec, remote_name))
-                kwargs = {}
-                kwargs['verbose_on_failure'] = True
-                if verbose:
-                    # If we are redirecting stdout/stderr to the console, we
-                    # do not need to have run() also emit it
-                    kwargs['verbose_on_failure'] = False
-                    kwargs['stdout'] = None
-                    kwargs['stderr'] = None
-                self.git_run(['fetch', remote_name, refspec], **kwargs)
-        except CalledProcessError:
-            raise GitUbuntuRepositoryFetchError(
-                'Unable to fetch %s from remote %s' % (refspecs, remote_name)
-            )
+            try:
+                logging.debug(
+                    "Fetching refspec %s from remote %s",
+                    refspec,
+                    remote_name,
+                )
+                self.git_run(
+                    args=['fetch', remote_name, refspec],
+                    env={'GIT_TERMINAL_PROMPT': '0',},
+                    **kwargs,
+                )
+            except CalledProcessError:
+                raise GitUbuntuRepositoryFetchError(
+                    "Unable to fetch %s from remote %s" % (
+                        refspecs,
+                        remote_name,
+                    )
+                )
 
     def fetch_lpuser_remote(self, verbose=False):
         if not self._fetch_proto:
