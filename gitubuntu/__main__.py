@@ -1,6 +1,13 @@
 #!/usr/bin/env python3
 
 from collections import namedtuple
+try:
+    pkg = 'python3-pkg-resources'
+    import pkg_resources
+except:
+    logging.error('Is %s installed?', pkg)
+    sys.exit(1)
+
 TopLevelDefaults = namedtuple(
     'TopLevelDefaults',
     [
@@ -12,7 +19,20 @@ TopLevelDefaults = namedtuple(
         'pullfile',
     ],
 )
-top_level_defaults = object()
+top_level_defaults = TopLevelDefaults(
+    verbose=False,
+    retries=3,
+    retry_backoffs = [2 ** i for i in range(3)],
+    proto='https',
+    parentfile=pkg_resources.resource_filename(
+        'gitubuntu',
+        'parent_overrides.txt',
+    ),
+    pullfile=pkg_resources.resource_filename(
+        'gitubuntu',
+        'pull_overrides.txt',
+    ),
+)
 
 def main():
     try:
@@ -27,29 +47,11 @@ def main():
         from gitubuntu.run import run
 
         try:
-            pkg = 'python3-pkg-resources'
-            import pkg_resources
             pkg = 'python3-argcomplete'
             import argcomplete
         except:
             logging.error('Is %s installed?', pkg)
             sys.exit(1)
-
-        global top_level_defaults
-        top_level_defaults = TopLevelDefaults(
-            verbose=False,
-            retries=3,
-            retry_backoffs = [2 ** i for i in range(3)],
-            proto='https',
-            parentfile=pkg_resources.resource_filename(
-                'gitubuntu',
-                'parent_overrides.txt',
-            ),
-            pullfile=pkg_resources.resource_filename(
-                'gitubuntu',
-                'pull_overrides.txt',
-            ),
-        )
 
         logging.getLogger('keyring').setLevel(logging.WARNING)
 
