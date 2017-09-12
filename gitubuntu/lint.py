@@ -438,7 +438,11 @@ def hunk_in_patch(hunk, patch):
     return False
 
 def tree_after_merge_changelogs(repo, old, new):
-    commitish_id = str(repo.raw_repo.head.resolve().peel().id)
+    if repo.raw_repo.head_is_detached:
+        head_string = str(repo.raw_repo.head.resolve().peel().id)
+    else:
+        head_string = repo.raw_repo.head.name[len('refs/heads/'):]
+
     merge_base_id = str(
         repo.raw_repo.merge_base(
             repo.get_commitish(old).id,
@@ -473,10 +477,14 @@ def tree_after_merge_changelogs(repo, old, new):
             f.close()
         repo.git_run(["clean", "-f", "-d"])
         repo.reset_commitish(new)
-        repo.checkout_commitish(commitish_id)
+        repo.checkout_commitish(head_string)
 
 def _tree_after_update_maintainer(repo, commitish_string):
-    commitish_id = str(repo.raw_repo.head.resolve().peel().id)
+    if repo.raw_repo.head_is_detached:
+        head_string = str(repo.raw_repo.head.resolve().peel().id)
+    else:
+        head_string = repo.raw_repo.head.name[len('refs/heads/'):]
+
     repo.checkout_commitish(commitish_string)
     try:
         run(["update-maintainer"])
@@ -494,7 +502,7 @@ def _tree_after_update_maintainer(repo, commitish_string):
     finally:
         repo.git_run(["clean", "-f", "-d"])
         repo.reset_commitish(commitish_string)
-        repo.checkout_commitish(commitish_id)
+        repo.checkout_commitish(head_string)
 
 def _check_update_maintainer(repo, commitish_string):
     commitish = repo.get_commitish(commitish_string)
