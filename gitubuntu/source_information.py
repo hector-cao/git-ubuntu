@@ -58,10 +58,36 @@ def derive_source_from_series(series):
     raise ValueError("Unable to determine distribution from %s" % series)
 
 
+# The following two classes are trivial wrappers around their
+# corresponding ubuntutools.archive classes, except that they disable
+# the user of non-Launchpad masters or mirrors. Instead, all downloads
+# will go through Launchpad.
+class LaunchpadUbuntuSourcePackage(UbuntuSourcePackage):
+    def __init__(self, *args, **kwargs):
+        super(LaunchpadUbuntuSourcePackage, self).__init__(
+            *args,
+            **kwargs,
+        )
+        self.masters = list()
+        self.mirrors = list()
+
+
+class LaunchpadDebianSourcePackage(DebianSourcePackage):
+    def __init__(self, *args, **kwargs):
+        super(LaunchpadDebianSourcePackage, self).__init__(
+            *args,
+            **kwargs,
+        )
+        self.masters = list()
+        self.mirrors = list()
+
+
 class GitUbuntuPPASourcePackage(UbuntuSourcePackage):
     "Download / unpack an PPA source package"
     def __init__(self, ppa_spec, *args, **kwargs):
         super(GitUbuntuPPASourcePackage, self).__init__(*args, **kwargs)
+        self.masters = list()
+        self.mirrors = list()
         _, ppa = ppa_spec.split(':')
         self._ppa_owner, self._ppa_name = ppa.split('/', 1)
         self._spph = None
@@ -108,9 +134,9 @@ class GitUbuntuSourcePackageInformation:
                                      self._dist_name)
         else:
             if self.distribution.name.lower() == 'ubuntu':
-                func = UbuntuSourcePackage
+                func = LaunchpadUbuntuSourcePackage
             else:
-                func = DebianSourcePackage
+                func = LaunchpadDebianSourcePackage
 
         # do this here, in case files is passed
         if workdir and not os.path.isdir(workdir):
