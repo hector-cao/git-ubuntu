@@ -27,7 +27,7 @@ __all__ = [
 # see _decompose_version_string for explanation of members
 _VersionComps = namedtuple(
     "_VersionComps",
-    ["prefix_parts", "ubuntu_maj", "ubuntu_series", "ubuntu_min"]
+    ["prefix_parts", "ubuntu_maj", "ubuntu_series", "ubuntu_other", "ubuntu_min"]
 )
 
 def _decompose_version_string(version_string):
@@ -52,10 +52,19 @@ def _decompose_version_string(version_string):
     "1.0.2ubuntu3.17.04.4", 17.04 is the Ubuntu series string. In both
     "1.0-2ubuntu3.4" and "1.0-2", the Ubuntu series is not present.
 
+    ubuntu_other is any non-series information as a string between the
+    major and minor version numbers. For example, in the version strings
+    "1.0-2ubuntu3.4" and "1.0-2ubuntu3.17.04.4", the other Ubuntu
+    version string is not present. In both "1.0-2" and "1.0-2ubuntu3",
+    the other Ubuntu version number is not present. In
+    "1.2.2-0ubuntu13.1.23", "1" is the Ubuntu other version string.
+
     ubuntu_min is the "minor" Ubuntu version number as an integer, or None if
     not present. For example, in the version strings "1.0-2ubuntu3.4" and
     "1.0-2ubuntu3.17.04.4", 4 is the Ubuntu minor version number. In both
-    "1.0-2" and "1.0-2ubuntu3", the minor Ubuntu version number is not present.
+    "1.0-2" and "1.0-2ubuntu3", the minor Ubuntu version number is not
+    present. In "1.2.2-0ubuntu13.1.23", 23 is the Ubuntu minor version
+    number.
 
     For version strings not following these standard forms, the result is
     undefined except where specific test cases exist for them.
@@ -73,7 +82,7 @@ def _decompose_version_string(version_string):
         )
     elif 'build' in parts:
         return _VersionComps._make(
-            [parts[:parts.index('build')], None, None, None]
+            [parts[:parts.index('build')], None, None, None, None]
         )
     elif 'ubuntu' in parts:
         ubuntu_idx = parts.index('ubuntu')
@@ -85,6 +94,7 @@ def _decompose_version_string(version_string):
             # nothing after "Xubuntu", treated as 1
             ubuntu_maj = 1
         ubuntu_series = None
+        ubuntu_other = None
         if len(suffix_parts) < 2:
             ubuntu_min = None
         else:
@@ -95,15 +105,13 @@ def _decompose_version_string(version_string):
             if len(suffix_parts[1:-1]) > 2:
                 ubuntu_series = ''.join(suffix_parts[2:-2])
                 if not re.match(r'\d\d\.\d\d', ubuntu_series):
-                    raise ValueError("Not sure how to decompose %s: "
-                        "series %s not in expected format" %
-                        (version_string, ubuntu_series)
-                    )
+                    ubuntu_series = None
+                    ubuntu_other = ''.join(suffix_parts[2:-2])
         return _VersionComps._make(
-            [static_parts, ubuntu_maj, ubuntu_series, ubuntu_min]
+            [static_parts, ubuntu_maj, ubuntu_series, ubuntu_other, ubuntu_min]
         )
     else:
-        return _VersionComps._make([parts, None, None, None])
+        return _VersionComps._make([parts, None, None, None, None])
 
 
 def _bump_version_object(old_version_object, bump_function):
@@ -169,6 +177,8 @@ def _bump_sru_version_suffix_string(befores, series_string, afters,
     bumped_parts = ['ubuntu', str(new_maj), '.']
     if old_suffix_comps.ubuntu_series:
         bumped_parts.extend([old_suffix_comps.ubuntu_series, '.'])
+    elif old_suffix_comps.ubuntu_other:
+        bumped_parts.extend([old_suffix_comps.ubuntu_other, '.'])
     elif str(version) in [str(v) for v in befores + afters]:
         bumped_parts.extend([series_string, '.'])
     elif any(
@@ -251,12 +261,13 @@ def version_compare(a, b):
 
 
 @pytest.mark.parametrize('test_input, expected', [
-    ('2', _VersionComps._make([['2'], None, None, None])),
-    ('2ubuntu1', _VersionComps._make([['2'], 1, None, None])),
-    ('2ubuntu1.3', _VersionComps._make([['2'], 1, None, 3])),
-    ('2ubuntu0.16.04.3', _VersionComps._make([['2'], 0, '16.04', 3])),
-    ('2build1', _VersionComps._make([['2'], None, None, None])),
-    ('2build1.3', _VersionComps._make([['2'], None, None, None])),
+    ('2', _VersionComps._make([['2'], None, None, None, None])),
+    ('2ubuntu1', _VersionComps._make([['2'], 1, None, None, None])),
+    ('2ubuntu1.3', _VersionComps._make([['2'], 1, None, None, 3])),
+    ('2ubuntu0.16.04.3', _VersionComps._make([['2'], 0, '16.04', None, 3])),
+    ('2build1', _VersionComps._make([['2'], None, None, None, None])),
+    ('2build1.3', _VersionComps._make([['2'], None, None, None, None])),
+    ('0ubuntu13.1.22', _VersionComps._make([['0'], 13, None, '1', 22])),
 ])
 def test_decompose_version_string(test_input, expected):
     assert _decompose_version_string(test_input) == expected
