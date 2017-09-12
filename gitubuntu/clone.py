@@ -78,8 +78,8 @@ def main(
         os.path.join(directory, '.git', 'hooks')
     )
 
+    local_repo.add_base_remotes(package)
     try:
-        local_repo.add_base_remotes(package)
         local_repo.fetch_base_remotes(verbose=True)
     except GitUbuntuRepositoryFetchError:
         logging.error("Unable to find an imported repository for %s. "
@@ -90,13 +90,12 @@ def main(
         shutil.rmtree(local_repo.local_dir)
         return None
 
+    local_repo.add_lpuser_remote(pkgname=package)
+    logging.debug("added remote '%s' -> %s", local_repo.lp_user,
+        local_repo.raw_repo.remotes[local_repo.lp_user].url
+    )
     try:
-        local_repo.add_lpuser_remote(pkgname=package)
         local_repo.fetch_lpuser_remote(verbose=True)
-
-        logging.debug("added remote '%s' -> %s", local_repo.lp_user,
-            local_repo.raw_repo.remotes[local_repo.lp_user].url
-        )
     except GitUbuntuRepositoryFetchError:
         pass
 
