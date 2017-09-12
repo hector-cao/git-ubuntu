@@ -377,21 +377,23 @@ def check_repository():
         cp = run(['git', 'status', '--porcelain'])
     except CalledProcessError:
         logging.error('Is the current directory a git repository?')
-        sys.exit(1)
+        return False
 
     if len(cp.stdout) > 0:
         logging.warning(
             "Working tree is not clean. `git status` output follows."
         )
         run(['git', 'status'], stdout=None)
-        sys.exit(1)
+        return False
 
     if not os.path.isfile('debian/changelog'):
         logging.error(
             "No debian/changelog found, is this a source "
             "package repository? See `git ubuntu clone`."
         )
-        sys.exit(1)
+        return False
+
+    return True
 
 
 def main(search_list, changelog, rem_args):
@@ -401,7 +403,8 @@ def main(search_list, changelog, rem_args):
     @param changelog: gitubuntu.git_repository.Changelog object for source package to build
     @param rem_args: namespace object of remaining arguments to pass onto dpkg-buildpackage
     """
-    check_repository()
+    if not check_repository():
+        sys.exit(1)
 
     fetch_orig_and_build(search_list, changelog, rem_args)
 
