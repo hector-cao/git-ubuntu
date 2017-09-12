@@ -78,6 +78,10 @@ class GitUbuntuImportOrigError(GitUbuntuImportError):
     pass
 
 
+class ParentOverrideError(GitUbuntuImportError):
+    pass
+
+
 def dsc_to_tree_hash(repo, dsc_path):
     '''Convert a dsc file into a git tree in the given repo
 
@@ -911,14 +915,13 @@ def override_parents(repo, spi, namespace):
                          'specified in override file.'
                         )
         else:
-            logging.error('Specified publish parent override '
-                          '(%s) for version (%s) not found in tags. '
-                          'Unable to proceed.' % (
-                           _PARENT_OVERRIDES[spi.version]['publish_parent'],
-                           spi.version
-                           )
-                          )
-            sys.exit(1)
+            raise ParentOverrideError(
+                "Specified publish parent override (%s) for version (%s) "
+                "not found in tags. Unable to proceed." % (
+                    _PARENT_OVERRIDES[spi.version]['publish_parent'],
+                    spi.version
+                )
+            )
 
     unapplied_changelog_parent_tag = repo.get_import_tag(
         _PARENT_OVERRIDES[spi.version]['changelog_parent'],
@@ -957,12 +960,13 @@ def override_parents(repo, spi, namespace):
                 'in override file.'
             )
         else:
-            logging.error('Specified changelog parent override (%s) '
-                'for version (%s) not found in tags. Unable to proceed.',
-                _PARENT_OVERRIDES[spi.version]['changelog_parent'],
-                spi.version
+            raise ParentOverrideError(
+                "Specified changelog parent override (%s) for version "
+                "(%s) not found in tags. Unable to proceed." % (
+                    _PARENT_OVERRIDES[spi.version]['changelog_parent'],
+                    spi.version,
+                )
             )
-            sys.exit(1)
     return (
         unapplied_publish_parent_commit,
         unapplied_changelog_parent_commit,
@@ -1159,12 +1163,16 @@ def import_unapplied_spi(repo, spi, namespace, skip_orig, ubuntu_sinfo):
             spi.version
         )
 
-        (
-            unapplied_publish_parent_commit,
-            unapplied_changelog_parent_commit,
-            _,
-            _
-        ) = override_parents(repo, spi, namespace)
+        try:
+            (
+                unapplied_publish_parent_commit,
+                unapplied_changelog_parent_commit,
+                _,
+                _
+            ) = override_parents(repo, spi, namespace)
+        except ParentOverrideError as e:
+            logging.error("%s" % e)
+            sys.exit(1)
     else:
         # Get parent from publishing history (which is the last
         # published version in the corresponding series)
