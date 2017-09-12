@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 
 from collections import namedtuple
+import logging
+import sys
+
 try:
     pkg = 'python3-pkg-resources'
     import pkg_resources
@@ -38,11 +41,9 @@ def main():
     try:
         import argparse
         from importlib import import_module
-        import logging
         from os import isatty
         import shutil
         from subprocess import CalledProcessError
-        import sys
         import textwrap
         from gitubuntu.run import run
 
