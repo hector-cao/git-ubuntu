@@ -43,7 +43,7 @@ def main(
     if len(repo.raw_repo.status()) != 0:
         logging.error('Working tree must be clean to continue.')
         run(['git', 'status'], stdout=None)
-        sys.exit(1)
+        return 1
 
     if os.path.exists(dsc_path):
         dsc_path = os.path.abspath(dsc_path)
@@ -58,10 +58,10 @@ def main(
         dscs = glob.glob(os.path.join(dsc_dir, '*.dsc'))
         if len(dscs) == 0:
             logging.error('Unable to obtain DSC file.')
-            sys.exit(1)
+            return 1
         if len(dscs) > 1:
             logging.error('Multiple DSCs found in temporary directory.')
-            sys.exit(1)
+            return 1
         dsc_path = os.path.join(dsc_dir, dscs[0])
         os.chdir(oldcwd)
     logging.debug('Importing DSC at local path %s', dsc_path)
@@ -71,7 +71,7 @@ def main(
             'Unable to verify orig tarball specified by DSC %s',
             dsc_path,
         )
-        sys.exit(1)
+        return 1
 
     pkgname = dsc['Source']
 
@@ -180,7 +180,7 @@ def main(
         logging.error('Unable to import orig tarball for %s: %s',
                       changelog_version, e)
         raise
-        sys.exit(1)
+        return 1
 
     msg = (
         b'Import unapplied version %b\n\nImported using git-ubuntu-import.' %
@@ -283,6 +283,8 @@ def main(
 
     repo.garbage_collect()
 
+    return 0
+
 def parse_args(subparsers=None, base_subparsers=None):
     kwargs = dict(description='Import a DSC file locally',
                   #usage='%(prog)s [options] -- ...',
@@ -325,7 +327,7 @@ def cli_main(args):
     except AttributeError:
         directory = None
 
-    main(
+    return main(
         directory,
         args.namespace,
         args.dsc,

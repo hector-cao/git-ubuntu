@@ -63,7 +63,7 @@ def cli_main(args):
     else:
         directory = os.getcwd()
 
-    main(
+    return main(
         args.subsubcommand,
         args.user,
         args.package,
@@ -111,6 +111,8 @@ def do_add(repo, package, user, url=None, remote_name=None, no_fetch=False):
         repo.raw_repo.remotes[remote_name].url,
     )
 
+    return 0
+
 def main(
     subcommand,
     user,
@@ -140,6 +142,8 @@ def main(
     If directory is None, the current directory is used.
 
     If remote_name is None, the remote will be named @user.
+
+    Returns 0 if the subcommand succeeded; 1 otherwise.
     """
     if directory is None:
         directory = os.path.abspath(os.getcwd())
@@ -171,9 +175,11 @@ def main(
                 "Unable to determine source package name. Does "
                 "debian/changelog exist in the current branch?"
             )
-            sys.exit(1)
+            return 1
 
     if subcommand == 'add':
-        do_add(repo, package, user, url, remote_name, no_fetch)
+        return do_add(repo, package, user, url, remote_name, no_fetch)
+
+    return 1
 
 # vi: ts=4 expandtab

@@ -108,7 +108,7 @@ def parse_args(subparsers=None, base_subparsers=None):
     return 'queue - %s' % kwargs['description']
 
 def cli_main(args):
-    main(
+    return main(
         args.directory,
         args.subsubcommand,
         args.fetch if args.subsubcommand == 'sync' else None,
@@ -328,7 +328,7 @@ def main(
                 repo.fetch_base_remotes()
             except GitUbuntuRepositoryFetchError:
                 logging.error('No objects found in remote pkg')
-                sys.exit(1)
+                return 1
 
         sync(
             repo,
@@ -345,3 +345,5 @@ def main(
         # elif args.subsubcommand == 'reject':
     elif subsubcommand == 'clean':
         clean(repo)
+
+    return 0

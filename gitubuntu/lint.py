@@ -203,7 +203,7 @@ def parse_args(subparsers=None, base_subparsers=None):
 
 def cli_main(args):
     repo = GitUbuntuRepository(args.directory)
-    do_lint(
+    return do_lint(
         repo,
         args.commitish,
         args.lint_namespace,
@@ -724,6 +724,8 @@ def do_lint(
     branch.
 
     If lint_namespace is None, it will be derived from @commitish.
+
+    Returns 0 if the lint succeeds; 1 otherwise.
     """
     global _verbose
     _verbose = verbose
@@ -736,7 +738,7 @@ def do_lint(
             logging.error("%s is not a defined object in this git "
                           "repository: %s", commitish, e
                          )
-            sys.exit(1)
+            return 1
     else:
         commitish_obj = repo.raw_repo.head
         if repo.raw_repo.head_is_detached:
@@ -750,7 +752,7 @@ def do_lint(
                 logging.error("HEAD is not detached, but unable to "
                     "determine what local branch HEAD points to."
                 )
-                sys.exit(1)
+                return 1
     commitish_id = str(commitish_obj.id)
 
     if lint_namespace is None:
@@ -787,7 +789,7 @@ def do_lint(
 
     if lint_pass:
         print("All lint checks passed")
-        sys.exit(0)
+        return 0
     else:
         print("Some lint checks failed. Please investigate.")
-        sys.exit(1)
+        return 1

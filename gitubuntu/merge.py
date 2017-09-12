@@ -97,7 +97,7 @@ def parse_args(subparsers=None, base_subparsers=None):
     return 'merge - %s' % kwargs['description']
 
 def cli_main(args):
-    main(
+    return main(
         directory=args.directory,
         commitish=args.commitish,
         onto=args.onto,
@@ -175,8 +175,9 @@ def do_start(repo, tag_prefix, commitish, merge_base_id, onto, force, tag_only):
         do_tag(repo, tag_prefix, commitish, merge_base_id, onto, force)
         if not tag_only:
             do_reconstruct(repo, tag_prefix, commitish, merge_base_id, force)
+        return 0
     except (TagException, ReconstructException):
-        sys.exit(1)
+        return 1
 
 def do_merge_changelogs(repo, commitish, merge_base_id, onto):
     # save merge_base_id:debian/changelog to tmp file
@@ -329,7 +330,7 @@ def do_finish(repo, tag_prefix, commitish, merge_base_id, onto, release, bug, fo
                 "start` first? (Pass -f to force the merge).",
                 msg
             )
-            sys.exit(1)
+            return 1
 
     # 1) git merge-changelogs old/ubuntu old/debian new/debian
     do_merge_changelogs(repo, commitish, merge_base_id, onto)
@@ -339,6 +340,7 @@ def do_finish(repo, tag_prefix, commitish, merge_base_id, onto, release, bug, fo
     # (add flag to specify it?)
     # 3) update-maintainer
     do_update_maintainer(repo)
+    return 0
 
 
 def main(
@@ -363,6 +365,8 @@ def main(
     @bug: string bug number closed by this merge
     @release: string Ubuntu release to target this merge to
     @subcommand: string merge stage to run, one of 'start' or 'finish'
+
+    Returns 0 if the subcommand completes successfully; 1 otherwise.
     """
     repo = GitUbuntuRepository(directory)
     tag_prefix = ''
@@ -376,7 +380,7 @@ def main(
             "%s is not a defined object in this git repository.",
             commitish
         )
-        sys.exit(1)
+        return 1
 
     commitish_version, _ = repo.get_changelog_versions_from_treeish(
         str(commitish_obj.id),
@@ -405,7 +409,7 @@ def main(
                     onto,
                     onto_version,
                 )
-                sys.exit(1)
+                return 1
     except KeyError:
         logging.info("%s is not a defined object in this git repository.", onto)
         logging.info(
@@ -425,14 +429,14 @@ def main(
                 "Does it already exist (pass -f)?",
                 onto,
             )
-            sys.exit(1)
+            return 1
         onto_obj = repo.get_commitish(onto)
 
     cp = run(['git', 'status', '--porcelain'])
     if len(cp.stdout) > 0:
         logging.error('Working tree must be clean to continue:')
         logging.error(decode_binary(cp.stdout))
-        sys.exit(1)
+        return 1
 
     merge_base_id = repo.raw_repo.merge_base(
         onto_obj.id,
@@ -444,7 +448,7 @@ def main(
             onto,
             commitish,
         )
-        sys.exit(1)
+        return 1
 
     if merge_base_id == onto_obj.id:
         logging.error(
@@ -454,7 +458,7 @@ def main(
             commitish,
             onto,
         )
-        sys.exit(1)
+        return 1
 
     merge_base_id = str(merge_base_id)
     merge_base_version, _ = repo.get_changelog_versions_from_treeish(
@@ -462,7 +466,7 @@ def main(
     )
 
     if subcommand == 'start':
-        do_start(
+        return do_start(
             repo,
             tag_prefix,
             commitish,
@@ -472,7 +476,7 @@ def main(
             tag_only,
         )
     elif subcommand == 'finish':
-        do_finish(
+        return do_finish(
             repo,
             tag_prefix,
             commitish,

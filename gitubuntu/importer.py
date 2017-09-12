@@ -183,6 +183,9 @@ def main(
 
     If dl_cache is None, CACHE_PATH in the local repository will be
     used.
+
+    Returns 0 on successful import (which includes non-fatal failures);
+    1 otherwise.
     """
     if owner == 'usd-import-team':
         namespace = 'importer'
@@ -331,7 +334,7 @@ def main(
     if not history_found:
         logging.error("No publication history for '%s' in debian or ubuntu. "
                       "Wrong source package name?", pkgname)
-        sys.exit(1)
+        return 1
 
     if not skip_applied:
         import_publishes(
@@ -403,6 +406,8 @@ def main(
             except (NotFound, PreconditionFailed) as e:
                 time.sleep(retry_backoffs[i])
                 lp_git_repo.lp_refresh()
+
+    return 0
 
 
 def get_changelog_for_commit(
@@ -1172,7 +1177,7 @@ def import_unapplied_spi(repo, spi, namespace, skip_orig, ubuntu_sinfo):
             ) = override_parents(repo, spi, namespace)
         except ParentOverrideError as e:
             logging.error("%s" % e)
-            sys.exit(1)
+            return 1
     else:
         # Get parent from publishing history (which is the last
         # published version in the corresponding series)
@@ -1609,7 +1614,7 @@ def cli_main(args):
     except AttributeError:
         dl_cache = None
 
-    main(
+    return main(
         pkgname=args.package,
         owner=args.lp_owner,
         no_clean=no_clean,

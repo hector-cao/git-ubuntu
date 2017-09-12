@@ -63,4 +63,4 @@ def cli_main(args):
             args.rem_args += ['-sa']
         if not args.sign:
             args.rem_args += ['-us', '-uc']
-    build_cli_main(args)
+    return build_cli_main(args)

@@ -402,11 +402,13 @@ def main(search_list, changelog, rem_args):
     @param search_list: list of OrigSearchListEntry namedtuples
     @param changelog: gitubuntu.git_repository.Changelog object for source package to build
     @param rem_args: namespace object of remaining arguments to pass onto dpkg-buildpackage
+
+    Returns 0 if the build succeeds, 1 otherwise.
     """
     if not check_repository():
-        sys.exit(1)
+        return 1
 
-    fetch_orig_and_build(search_list, changelog, rem_args)
+    return fetch_orig_and_build(search_list, changelog, rem_args)
 
 
 def parse_args(subparsers=None, base_subparsers=None):
@@ -505,7 +507,7 @@ def cli_main(args):
         native = is_native_package(changelog)
     except NativenessMismatchError as e:
         logging.error("%s" % e)
-        sys.exit(1)
+        return 1
 
     if native:
         # No orig tarball required
@@ -520,7 +522,7 @@ def cli_main(args):
         orig_search_list = derive_orig_search_list_from_args(args)
 
     # See http://pad.ubuntu.com/KKB1kMR0JH for logic
-    main(orig_search_list, changelog, rem_args)
+    return main(orig_search_list, changelog, rem_args)
 
 
 def derive_source_from_changelog(changelog):
@@ -591,6 +593,8 @@ def fetch_orig_and_build(orig_search_list, changelog, rem_args=[]):
             "All potential search mechanisms were tried, "
             "but none produced a successful build."
         )
+
+    return 0
 
 
 class NativenessMismatchError(Exception): pass

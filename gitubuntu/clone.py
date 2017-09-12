@@ -50,7 +50,8 @@ def main(
     If lp_user is None, value of `git config gitubuntu.lpuser` will be
     used.
 
-    Returns the resulting GitUbuntuRepository object
+    Returns the resulting GitUbuntuRepository object, if successful;
+    None otherwise.
     """
     directory = (
         os.path.abspath(directory)
@@ -59,7 +60,7 @@ def main(
     )
     if os.path.isdir(directory):
         logging.error('directory %s exists' % directory)
-        sys.exit(1)
+        return None
 
     local_repo = GitUbuntuRepository(
         local_dir=directory,
@@ -82,7 +83,7 @@ def main(
             package
         )
         shutil.rmtree(local_repo.local_dir)
-        raise
+        return None
 
     try:
         local_repo.add_lpuser_remote(pkgname=package)
@@ -157,12 +158,14 @@ def cli_main(args):
     except AttributeError:
         lp_user = None
 
-    main(
+    if main(
         package=args.package,
         directory=args.directory,
         lp_user=lp_user,
         proto=args.proto,
-    )
+    ) is not None:
+        return 0
+    return 1
 
 
 # vi: ts=4 expandtab

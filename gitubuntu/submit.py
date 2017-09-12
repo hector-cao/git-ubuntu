@@ -74,7 +74,7 @@ def cli_main(args):
     except AttributeError:
         user = None
 
-    main(
+    return main(
         directory=args.directory,
         force=args.force,
         target_user=args.target_user,
@@ -116,6 +116,8 @@ def main(
     used.
 
     If branch is None, HEAD is used.
+
+    Returns 0 if the MP was created successfully; 1 otherwise.
     """
     repo = GitUbuntuRepository(directory, user, proto)
 
@@ -129,7 +131,7 @@ def main(
     else:
         if repo.raw_repo.head_is_detached:
             logging.error("Please create a local branch before submitting.")
-            sys.exit(1)
+            return 1
         source_branch = repo.raw_repo.head.name
         commitish_string = 'HEAD'
 
@@ -152,7 +154,7 @@ def main(
             namespace,
         )
         if len(target_head_string) == 0:
-            sys.exit(1)
+            return 1
 
     logging.debug("target branch: %s", target_head_string)
 
@@ -173,7 +175,7 @@ def main(
                 source_branch,
                 repo.lp_user,
             )
-            sys.exit(1)
+            return 1
 
     lp = launchpad_login_auth()
 
@@ -189,7 +191,7 @@ def main(
             "Unable to find target repository (path=%s)",
             path,
         )
-        sys.exit(1)
+        return 1
 
     target_git_ref = target_git_repo.getRefByPath(
         path='refs/heads/%s' % target_head_string
@@ -209,7 +211,7 @@ def main(
             "Unable to find source repository (path=%s)",
             path,
         )
-        sys.exit(1)
+        return 1
 
     source_git_ref = source_git_repo.getRefByPath(path=source_branch)
     if source_git_ref == None:
@@ -220,7 +222,7 @@ def main(
             source_branch,
             repo.lp_user,
         )
-        sys.exit(1)
+        return 1
     logging.debug("Source git ref: %s", source_git_ref)
 
     # create MP
@@ -228,7 +230,7 @@ def main(
         mp = source_git_ref.createMergeProposal(merge_target=target_git_ref)
     except BadRequest as e:
         logging.error("Unable to create merge proposal: %s", e)
-        sys.exit(1)
+        return 1
     # only take unique reviewers
     for potential_reviewer in set(reviewers):
         try:
@@ -245,3 +247,5 @@ def main(
             )
     print("Your merge proposal is now available at: %s" % mp.web_link)
     print("If it looks ok, please move it to the 'Needs Review' state.")
+
+    return 0

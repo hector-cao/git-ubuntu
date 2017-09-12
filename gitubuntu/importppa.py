@@ -60,7 +60,7 @@ def main(
             "Specified PPA (%s) is not in the format ppa:<name>",
             ppa,
         )
-        sys.exit(1)
+        return 1
     # what other transformations?
     namespace = ppa.replace(':', '_')
 
@@ -148,7 +148,7 @@ def main(
             pkgname,
             ppa,
         )
-        sys.exit(1)
+        return 1
 
     try:
         for srcpkg_information in \
@@ -178,6 +178,8 @@ def main(
     os.chdir(oldcwd)
 
     repo.garbage_collect()
+
+    return 0
 
 
 def parse_args(subparsers=None, base_subparsers=None):
@@ -238,7 +240,7 @@ def cli_main(args):
     except AttributeError:
         dl_cache = None
 
-    main(
+    return main(
         args.ppa,
         args.package,
         directory,

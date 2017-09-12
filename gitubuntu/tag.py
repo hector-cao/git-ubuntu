@@ -58,7 +58,7 @@ def parse_args(subparsers=None, base_subparsers=None):
     return 'tag - %s' % kwargs['description']
 
 def cli_main(args):
-    main(
+    return main(
         args.directory,
         args.commitish,
         args.force,
@@ -122,11 +122,11 @@ def main(
             "%s is not a defined object in this git repository.",
             commitish
         )
-        sys.exit(1)
+        return 1
 
     if len(repo.raw_repo.status()) != 0:
         logging.error('Working tree must be clean to continue.')
-        sys.exit(1)
+        return 1
 
     version, _ = repo.get_changelog_versions_from_treeish(changelog_commitish)
     dist = repo.get_changelog_distribution_from_treeish(changelog_commitish)
@@ -146,4 +146,6 @@ def main(
                 msg,
             )
         except:
-            sys.exit(1)
+            return 1
+
+    return 0
