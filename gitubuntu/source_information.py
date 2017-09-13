@@ -256,6 +256,7 @@ class NoPublicationHistoryException(Exception):
 class GitUbuntuSourceInformation(object):
     _active_series_list = None
     _stable_series_list = None
+    _current_series = None
 
     def __init__(self, dist_name, pkgname=None,
                  pull_overrides_filename='/dev/null',
@@ -299,6 +300,12 @@ class GitUbuntuSourceInformation(object):
             return False
 
     @property
+    def current_series(self):
+        if self.dist_name.startswith('ppa:'):
+             return None
+        return self.dist.current_series
+
+    @property
     def active_series(self):
         if self.dist_name.startswith('ppa:'):
             return []
@@ -322,6 +329,12 @@ class GitUbuntuSourceInformation(object):
                 key=lambda s: float(s.version), reverse=True
             )
         return self._stable_series_list
+
+    @property
+    def current_series_name(self):
+        if not self.current_series:
+             return None
+        return self.current_series.name
 
     @property
     def active_series_name_list(self):

@@ -4,9 +4,12 @@
 import argparse
 import logging
 import os
+from subprocess import CalledProcessError
 import sys
-from gitubuntu.build import cli_main as build_cli_main
+import gitubuntu.build
 from gitubuntu.cache import CACHE_PATH
+from gitubuntu.git_repository import Changelog
+from gitubuntu.run import run
 
 def parse_args(subparsers=None, base_subparsers=None):
     kwargs = dict(
@@ -43,6 +46,24 @@ def parse_args(subparsers=None, base_subparsers=None):
             "present.",
 
     )
+    parser.add_argument(
+        '--no-lxd',
+        action='store_true',
+        help="Do not use LXD to build the package, but build directly "
+            "on the host.",
+    )
+    parser.add_argument(
+        '--keep-build-env',
+        action='store_true',
+        help="Do not remove the build environment. By default, the "
+            "build environment is removed.",
+    )
+    parser.add_argument(
+        '--lxd-profile',
+        type=str,
+        help="LXD profile to use. If not specified, the default profile "
+            "is used.",
+    )
     parser.add_argument('rem_args', help=argparse.SUPPRESS,
         nargs=argparse.REMAINDER
     )
@@ -51,16 +72,53 @@ def parse_args(subparsers=None, base_subparsers=None):
     return "build-source - %s" % kwargs['description']
 
 def cli_main(args):
+    default_rem_args = ['-S', '-i', '-I', '-us', '-uc']
     if len(args.rem_args) != 0:
-        logging.warning('Passing specified flags (%s) on to '
-                        'dpkg-buildpackage. Did you mean to '
-                        'call `git ubuntu build` instead?' %
-                        ' '.join(args.rem_args)
-                       )
+        logging.warning(
+            "Appending specified flags (%s) to `dpkg-buildpackage %s`. "
+            "Did you mean to  call `git ubuntu build` instead?",
+            ' '.join(args.rem_args[1:]),
+            ' '.join(default_rem_args),
+        )
+        rem_args = list(set(args.rem_args[1:]).union(set(default_rem_args)))
     else:
-        args.rem_args = ['--', '-S', '-nc', '-d', '-i', '-I']
+        rem_args = default_rem_args
         if args.for_merge:
             args.rem_args += ['-sa']
-        if not args.sign:
-            args.rem_args += ['-us', '-uc']
-    return build_cli_main(args)
+
+    changelog = Changelog.from_path('debian/changelog')
+
+    try:
+        native = gitubuntu.build.is_native_package(changelog)
+    except gitubuntu.build.NativenessMismatchError as e:
+        logging.error("%s" % e)
+        return 1
+
+    if native:
+        # No orig tarball required
+        orig_search_list = [
+            gitubuntu.build.OrigSearchListEntry(
+                mechanism=gitubuntu.build.fetch_orig_noop,
+                source=[],
+                must_build=True,
+            ),
+        ]
+    else:
+        orig_search_list = gitubuntu.build.derive_orig_search_list_from_args(
+            args,
+        )
+
+    if len(
+        gitubuntu.build.main(
+            orig_search_list,
+            changelog,
+            rem_args,
+            sign=args.sign,
+            use_lxd=not args.no_lxd,
+            keep_build_env=args.keep_build_env,
+            lxd_profile=args.lxd_profile,
+        )
+    ) > 0:
+        return 0
+    else:
+        return 1
