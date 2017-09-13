@@ -441,7 +441,7 @@ def hunk_in_patch(hunk, patch):
 
 def tree_after_merge_changelogs(repo, old, new):
     if repo.raw_repo.head_is_detached:
-        head_string = str(repo.raw_repo.head.resolve().peel().id)
+        head_string = str(repo.raw_repo.head.peel(pygit2.Commit).id)
     else:
         head_string = repo.raw_repo.head.name[len('refs/heads/'):]
 
@@ -483,7 +483,7 @@ def tree_after_merge_changelogs(repo, old, new):
 
 def _tree_after_update_maintainer(repo, commitish_string):
     if repo.raw_repo.head_is_detached:
-        head_string = str(repo.raw_repo.head.resolve().peel().id)
+        head_string = str(repo.raw_repo.head.peel(pygit2.Commit).id)
     else:
         head_string = repo.raw_repo.head.name[len('refs/heads/'):]
 
