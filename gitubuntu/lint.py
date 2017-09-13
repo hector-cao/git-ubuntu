@@ -179,8 +179,10 @@ def parse_args(subparsers=None, base_subparsers=None):
     else:
         parser = argparse.ArgumentParser(**kwargs)
 
-    parser.add_argument("commitish", type=str, default="HEAD", nargs="?",
-        help="Commitish to lint"
+    parser.add_argument("commitish",
+        type=str,
+        nargs="?",
+        help="Commitish to lint",
     )
     parser.add_argument("--lint-namespace", type=str,
         help="The git-ref prefix under which the branches and tags "
@@ -748,7 +750,7 @@ def do_lint(
                          )
             return 1
     else:
-        commitish_obj = repo.raw_repo.head
+        commitish_obj = repo.raw_repo.head.peel(pygit2.Commit)
         if repo.raw_repo.head_is_detached:
             commitish_string = 'HEAD'
         else:
