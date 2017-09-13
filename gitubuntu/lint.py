@@ -742,7 +742,7 @@ def do_lint(
 
     if commitish:
         try:
-            commitish_obj = repo.get_commitish(commitish)
+            commitish_id = repo.get_commitish(commitish).id
             commitish_string = commitish
         except Exception as e:
             logging.error("%s is not a defined object in this git "
@@ -750,12 +750,11 @@ def do_lint(
                          )
             return 1
     else:
-        commitish_obj = repo.raw_repo.head.peel(pygit2.Commit)
+        commitish_id = repo.raw_repo.head.peel(pygit2.Commit).id
         if repo.raw_repo.head_is_detached:
             commitish_string = 'HEAD'
         else:
             commitish_string = repo.raw_repo.head.name[len('refs/heads/'):]
-    commitish_id = str(commitish_obj.id)
 
     if lint_namespace is None:
         try:
