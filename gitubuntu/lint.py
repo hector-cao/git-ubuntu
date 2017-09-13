@@ -754,15 +754,7 @@ def do_lint(
         if repo.raw_repo.head_is_detached:
             commitish_string = 'HEAD'
         else:
-            for head in repo.local_branches:
-                if head.is_head():
-                    commitish_string = head.branch_name
-                    break
-            else:
-                logging.error("HEAD is not detached, but unable to "
-                    "determine what local branch HEAD points to."
-                )
-                return 1
+            commitish_string = repo.raw_repo.head.name[len('refs/heads/'):]
     commitish_id = str(commitish_obj.id)
 
     if lint_namespace is None:
