@@ -569,7 +569,7 @@ def fetch_orig_and_build(orig_search_list, changelog, rem_args=[]):
                 # Build failed and the search list declares this fatal
                 logging.error("Failed to build")
                 raise RuntimeError("Unable to build using %s(source=%s)" % (
-                    entry.mechanism.__name__,
+                    mechanism_name,
                     entry.source,
                 ))
             else:
