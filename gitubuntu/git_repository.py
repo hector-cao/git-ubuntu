@@ -1347,7 +1347,7 @@ class GitUbuntuRepository:
 
     def commit_tree_hash(self, tree_hash, parents, log_message,
                          environment_spi=None):
-        commit_tree = ['git', 'commit-tree', tree_hash]
+        commit_tree = ['git', 'commit-tree', '--no-gpg-sign', tree_hash]
 
         for parent in parents:
             commit_tree.extend(['-p', parent])
