@@ -439,6 +439,24 @@ def main(
         return []
 
     try:
+        repo = GitUbuntuRepository('.')
+        pkg_remote_branch_string = derive_target_branch(repo, 'HEAD')
+        if len(pkg_remote_branch_string) == 0:
+            sys.exit(1)
+
+        # Implies a merge
+        if 'debian' in pkg_remote_branch_string:
+            oldubuntu_version, _ = repo.get_changelog_versions_from_treeish(
+                'pkg/ubuntu/devel',
+            )
+            if all('-v' not in arg for arg in rem_args):
+                rem_args.extend(['-v', oldubuntu_version,])
+            else:
+                logging.warning(
+                    "-v specified manually, not passing -v%s automatically",
+                    oldubuntu_version,
+                )
+
         files = fetch_orig_and_build(
             search_list,
             changelog,
