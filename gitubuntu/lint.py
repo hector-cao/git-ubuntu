@@ -657,6 +657,16 @@ def do_change_lint(repo, commitish_string, pkg_remote_branch_string):
         ret = False
     # 3) has update-maintainer been run?
     ret = _check_update_maintainer(repo, commitish_string) and ret
+    # 4) does target branch match changelog?
+    pkg_branch_series = pkg_remote_branch_string[len('pkg/'):].split('/')[1].split('-')[0]
+    if dist != pkg_branch_series:
+        error(
+            "Targetted branch distribution (%s) and changelog "
+            "distribution (%s) do not agree",
+            pkg_branch_series,
+            dist,
+        )
+        ret = False
     return ret
 
 def derive_lint_namespace(repo, commitish_string):
