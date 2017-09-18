@@ -803,6 +803,7 @@ tmux
 tomcat6
 tomcat7
 tomcat8
+tor
 twisted
 twisted-web
 txamqp
