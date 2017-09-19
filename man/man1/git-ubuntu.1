@@ -1,139 +1,214 @@
-.TH "GIT-UBUNTU" "1" "2017-05-22" "Git-Ubuntu 1.0" "Git-Ubuntu Manual"
+.TH "GIT-UBUNTU" "1" "2017-07-19" "Git-Ubuntu 0.2" "Git-Ubuntu Manual"
 
 .SH "NAME"
-git-ubuntu \- use git with a Launchpad hosted source package repository
+git-ubuntu \- use Git with a Launchpad hosted source package repository
 .SH "SYNOPSIS"
-.sp
-.nf
-\fIgit ubuntu\fR [\-h] [\-P PARENTFILE] [\-L PULLFILE] <command> [<args>]
-.fi
-.sp
+.SP
+.NF
+\fIgit ubuntu\fR [\-h] [\-v | \-\-verbose] [\-\-retries <num_retries>]
+[\-\-retry-backoffs <backoff,\&.\&.\&.>] [\-\-proto <proto>]
+[\-P | \-\-parentfile <parentfile>] [\-L | \-\-pullfile <pullfile>]
+<command> [<args>]
+.FI
+.SP
 .SH "DESCRIPTION"
-.sp
-\fIgit ubuntu\fR is a wrapper for interacting with a source package
-repository on Launchpad. \fIgit ubuntu\fR only 'trusts' the Publishing
-History of a source package as presented by Launchpad to provide
-source package information.
-.sp
+.SP
+\fIgit ubuntu\fR is a \fBgit\fR(1) subcommand for interacting with a
+source package repository on Launchpad\&.
+\fIgit ubuntu\fR only 'trusts' the Publishing History of a source
+package as presented by Launchpad to provide source package
+information\&.
+.SP
 Once tracking a Launchpad repository, the Git repository can be
-updated with normal \fIgit\fR commands. For Ubuntu developers,
-commands (detailed below) exist for performing Ubuntu merges, building
-source packages and dealing with the unapproved queue.
-.sp
-.SH "COMMANDS"
-.PP
-\fIbuild\fR
-\fIbuild-source\fR
-.RS 4
-.RE
-.PP
-\fIclone\fR
-.RS 4
-.RE
-.PP
-\fIimport\fR
-.RS 4
-.RE
-.PP
-\fIimport-local\fR
-.RS 4
-.RE
-.PP
-\fIimport-ppa\fR
-.RS 4
-.RE
-.PP
-\fImerge\fR
-.RS 4
-.RE
-.PP
-\fIqueue\fR
-.RS 4
-.RE
-.PP
-\fIremote\fR
-.RS 4
-.RE
-.PP
-\fItag\fR
-.RS 4
-.RE
+updated with normal \fIgit\fR commands\&.
+For Ubuntu developers, commands (detailed below) exist for performing
+Ubuntu merges, building source packages and dealing with the unapproved
+queue\&.
+.SP
 .SH "OPTIONS"
+.PP
+The following options are common to all \fBgit-ubuntu\fR subcommands\&.
 .PP
 \-h, \-\-help
 .RS 4
-Prints the synopsis and a list of the most commonly used commands.
+Prints the synopsis and a list of the most commonly used commands\&.
 .RE
 .PP
-\-P PARENTFILE, \-\-parentfile PARENTFILE
+\-v, \-\-verbose
 .RS 4
+Makes \fIgit ubuntu\fR verbose\&.
+Useful for debugging and seeing what underlying commands are run\&.
+.RE
+.PP
+\-\-retries <num_retries>
+.RS 4
+Number of retries to attempt for network interactions with Launchpad\&.
+The default is 3 retry attempts\&.
+.RE
+.PP
+\-\-retry-backoffs <backoff,\&.\&.\&.>
+.RS 4
+Comma-separated list of backoff durations (in seconds) to use between
+retry attempts\&.
+The default is exponential backoff (with the default --retries value,
+this corresponds to 1, 2 and 4 seconds between subsequent retry
+attempts)\&.
+.RE
+.PP
+\-\-proto <proto>
+.RS 4
+Protocol to use when fetching the configured repositories\&.
+"git", "http" and "https" are valid options, with "https" the default\&.
+.RE
+.PP
+\-p <parentfile>, \-\-parentfile <parentfile>
+.RS 4
+Path to a parent overrides file\&.
 The import algorithm cannot always correctly determine the parenting
 relationship between source package publications, particularly for
-older historical publications. \fIgit ubuntu\fR needs a mechanism
-to be told what the parents of a publication are when they cannot be
-correctly deduced. the PARENTFILE specifies this information in the
-following format:
+older historical publications\&.
+\fIgit ubuntu\fR needs a mechanism to be told what the parents of a
+publication are when they cannot be correctly deduced\&. The parentfile
+specifies this information in the following format:
 .RS 4
 <pkgname> <child version> <publish parent version> <changelog parent version>
 .RE
-with one override per line. 
-.sp
+with one override per line\&. 
+.SP
 A default override file is provided with \fIgit ubuntu\fR and
-end-users generally do not need to provide this option.
+end-users generally do not need to provide this option\&.
 .RE
 .PP
-\-L PULLFILE, \-\-pullfile PULLFILE
+\-l <pullfile>, \-\-pullfile <pullfile>
 .RS 4
-If, for any reason, the Launchpad source package data is inaccurate
-for a publish (this happens, e.g., when a same-versioned source
+Path to a pull overrides file\&.
+If the Launchpad source package data is inaccurate
+for a publish (this happens, for example, when a same-versioned source
 package is published multiple times with different orig tarballs),
 \fIgit ubuntu\fR needs a mechanism to be told where to obtain accurate
-sources from. The PULLFILE specifies this information in the following
-format:
+sources from\&.
+The pullfile specifies this information in the following format:
 .RS 4
-<pkgname> <version> <URL of DSC file> <URLs of orig files>
+<pkgname> <version> <url of dsc file> <urls of orig files>
 .RE
-with one package per line. '\-' for the DSC file indicates to use the
-one from Launchpad.
-.sp
+with one package per line\&.
+"-" for the dsc file indicates to use the one from launchpad\&.
+.SP
 A default override file is provided with \fIgit ubuntu\fR and
-end-users generally do not need to provide this option.
+end-users generally do not need to provide this option\&.
 .RE
-.sp
-.SH "EXIT VALUE"
-.sp
+.SP
+.SH "GIT UBUNTU COMMANDS"
+.PP
+\fBgit-ubuntu-build\fR(1)
+\fBgit-ubuntu-build-source\fR(1)
+.RS 4
+Build binary and source packages\&.
+.RE
+.PP
+\fBgit-ubuntu-clone\fR(1)
+.RS 4
+Clone a repository into a new directory\&.
+.RE
+.PP
+\fBgit-ubuntu-import\fR(1)
+.RS 4
+Import the Launchpad publishing history of a source package into a
+repository\&.
+.RE
+.PP
+\fBgit-ubuntu-import-local\fR(1)
+.RS 4
+Import a DSC file into a repository\&.
+.RE
+.PP
+\fBgit-ubuntu-import-ppa\fR(1)
+.RS 4
+Import the publishing history of a PPA into a repository\&.
+.RE
+.PP
+\fBgit-ubuntu-lint\fR(1)
+.RS 4
+Perform static checking on changes in a repository\&.
+.RE
+.PP
+\fBgit-ubuntu-merge\fR(1)
+.RS 4
+Perform an Ubuntu merge\&.
+.RE
+.PP
+\fBgit-ubuntu-queue\fR(1)
+.RS 4
+Interact with the unapproved queue\&.
+.RE
+.PP
+\fBgit-ubuntu-remote\fR(1)
+.RS 4
+Manage tracked repositories\&.
+.RE
+.PP
+\fBgit-ubuntu-review\fR(1)
+.RS 4
+Perform a review of a Launchpad Merge Proposal\&.
+.RE
+.PP
+\fBgit-ubuntu-submit\fR(1)
+.RS 4
+Submit changes to a repository as a Launchpad Merge Proposal\&.
+.RE
+.PP
+\fBgit-ubuntu-tag\fR(1)
+.RS 4
+Create a tag object, respecting DEP14\&.
+.RE
+.SP
+.SH "EXIT STATUS"
+.SP
 \fIgit ubuntu\fR exits with status 0 if a command completes
-successfully. \fIgit ubuntu\fR exits with nonzero exit status on
-errors.
-.sp
+successfully\&.
+\fIgit ubuntu\fR exits with nonzero exit status on errors\&.
+.SP
 .SH "FILES"
 .PP
-$GIT_DIR/.gitconfig, $HOME/.gitconfig
+$GIT_DIR/\&.gitconfig, $HOME/\&.gitconfig
 .RS 4
 Some \fIgit ubuntu\fR configuration is stored via \fIgit config\fR in
-both the global user and repository local level files. Specificially:
-.sp
-gitubuntu.lpuser
+both the global user and repository local level files\&.
+Specificially:
+.SP
 .RS 4
+gitubuntu\&.lpuser
+.RE
 Stores the Launchpad user name for authentication in the global user
-file.
+file\&.
 .RE
-.RE
-.sp
+.SP
 .SH "REPORTING BUGS"
-.sp
-Report bugs at .UR https://bugs.launchpad.net/usd-importer .UE.
-.SH "AUTHORS"
-.sp
-\fIgit ubuntu\fR was started conceptually by Robie Basak, and is
-currently maintained by Nishanth Aravamudan. Numerous contributions
-have been made by Scott Moser and other members of the Ubuntu Server
-team.
-.sp
-.SH "SEE ALSO"
-.sp
-\fBgit\fR(1)
-.sp
-.UR
-https://wiki.ubuntu.com/UbuntuDevelopment/Merging/GitWorkflow
+.SP
+Report bugs at
+.UR https://bugs.launchpad.net/usd-importer
 .UE
+\&.
+.PP
+.SH "AUTHORS"
+.SP
+\fIgit ubuntu\fR was started conceptually by Robie Basak, and is
+currently maintained by Nishanth Aravamudan\&.
+Numerous contributions have been made by Scott Moser and other members
+of the Ubuntu Server team\&.
+.SP
+.SH "SEE ALSO"
+.SP
+\fBgit\fR(1)
+.PP
+.UR https://wiki.ubuntu.com/UbuntuDevelopment/Merging/GitWorkflow
+.UE
+.PP
+.\" Would prefer to use the following URL, but it is static
+.\" .UR https://insights.ubuntu.com/2017/07/24/developing-ubuntu-using-git/
+.\" .UE
+.UR http://www.justgohome.co.uk/blog/2017/07/developing-ubuntu-using-git.html
+.UE
+.PP
+.SH "GIT-UBUNTU"
+Part of the \fBgit-ubuntu\fR(1) suite
