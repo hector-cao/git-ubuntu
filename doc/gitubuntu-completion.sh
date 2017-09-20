@@ -1,14 +1,35 @@
+SNAP_GIT_BASH_COMPLETION="/snap/git-ubuntu/current/usr/share/bash-completions/completions/git"
+if [ -f $SNAP_GIT_BASH_COMPLETION ]; then
+	. $SNAP_GIT_BASH_COMPLETION
+fi
+
 _git_ubuntu ()
 {
 	local subcommands="
-		import build build-source merge clone tag queue
-		import-local import-ppa remote
+		build
+		build-source
+		clone
+		import
+		import-local
+		import-ppa
+		lint
+		merge
+		queue
+		remote
+		review
+		submit
+		tag
 		"
 	local all_opts="
-		--verbose --parentfile= --pullfile= --help
+		-h --help
+		-l --pullfile
+		-v --verbose
+		-p --parentfile
 		"
 	local net_opts="
-		--retries --retry-backoffs --proto
+		--proto
+		--retries
+		--retry-backoffs
 		"
 	local subcommand="$(__git_find_on_cmdline "$subcommands")"
 	if [ -z "$subcommand" ]; then
@@ -20,70 +41,146 @@ _git_ubuntu ()
 	fi
 
 	case "$subcommand,$cur" in
-		import,--*)
-			__gitcomp "
-				--active-series-only --lp-user
-				--directory --no-clean --dl-cache
-				--no-fetch --no-push --lp-owner
-				$all_opts $net_opts
-				"
-			;;
 		build,--*)
 			__gitcomp "
-				--dl-cache --for-merge
-				$all_opts $net_opts
+				--dl-cache
+				--for-merge
+				--keep-build-env
+				--lxd-profile
+				--no-lxd
+				--no-pristine-tar
+				--sign
+				--
+				$all_opts
+				$net_opts
 				"
 			;;
 		build-source,--*)
 			__gitcomp "
-				--dl-cache --for-merge --sign
-				$all_opts $net_opts
-				"
-			;;
-		merge,--*)
-			__gitcomp "
-				start finish --bug --force --directory
-				--tag-only --release
+				--dl-cache
+				--for-merge
+				--keep-build-env
+				--lxd-profile
+				--no-lxd
+				--no-pristine-tar
+				--sign
+				--
 				$all_opts
+				$net_opts
 				"
 			;;
 		clone,--*)
 			__gitcomp "
-				--lp-user
-				$all_opts $net_opts
-				"
-			;;
-		tag,--*)
-			__gitcomp "
-				--bug --format --logical --upload
-				--deconstruct --force --reconstruct
+				-l --lp-user
 				$all_opts
+				$net_opts
 				"
 			;;
-		queue,--*)
+		import,--*)
 			__gitcomp "
-				sync
-				$all_opts $net_opts
+				--active-series-only
+				-d --directory
+				--dl-cache
+				--fixup-devel
+				-o --lp-owner
+				-l --lp-user
+				--no-clean
+				--no-fetch
+				--no-push
+				--reimport
+				--skip-applied
+				--skip-orig
+				$all_opts
+				$net_opts
 				"
 			;;
 		import-local,--*)
 			__gitcomp "
-				--patches-applied
+				-d --directory
+				--skip-applied
+				--skip-orig
 				$all_opts
 				"
 			;;
 		import-ppa,--*)
 			__gitcomp "
-				--directory --lp-owner --no-fetch
-				--dl-cache --lp-user --no-push
-				--no-clean
-				$all_opts $net_opts
+				-d --directory
+				--dl-cache
+				-l --lp-user
+				--skip-orig
+				$all_opts
+				$net_opts
+				"
+			;;
+		lint,--*)
+			__gitcomp "
+				-d --directory
+				--lint-namespace
+				--target-branch
+				$all_opts
+				"
+			;;
+		merge,--*)
+			__gitcomp "
+				start
+				finish
+				--bug
+				-d --directory
+				-f --force
+				--release
+				--tag-only
+				$all_opts
+				"
+			;;
+		queue,--*)
+			__gitcomp "
+				clean
+				sync
+				-d --directory
+				--new
+				--no-fetch
+				--no-trim
+				--orphan
+				--parent
+				--series
+				--source
+				--unapproved
+				$all_opts
+				$net_opts
 				"
 			;;
 		remote,--*)
 			__gitcomp "
-				add --no-fetch --lp-user
-				$all_opts $net_opts
+				add
+				-d --directory
+				-l --lp-user
+				--no-fetch
+				--package
+				-r --remote-name
+				$all_opts
+				$net_opts
+				"
+			;;
+		review,--*)
+			__gitcomp "
+				--add-comment
+				--clone
+				$all_opts
+				$net_opts
+				"
+			;;
+		tag,--*)
+			__gitcomp "
+				--bug
+				-d --directory
+				--deconstruct
+				--format
+				--logical
+				--print-name-only
+				--reconstruct
+				--upload
+				--force
+				$all_opts
 				"
 			;;
 	esac
