@@ -90,6 +90,9 @@ def do_add(repo, package, user, url=None, remote_name=None, no_fetch=False):
 
     If @remote_name is not specified, it will be set to @user.
     """
+    if remote_name is None:
+        remote_name = user
+
     if url:
         repo.git_run(['remote', 'add', remote_name, url])
     else:
