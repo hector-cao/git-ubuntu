@@ -131,8 +131,8 @@ Example:
      %(prog)s open-iscsi
    * clone to ubuntu.git
      %(prog)s open-iscsi ubuntu.git
-   * use https rather than git protocol for read-only remotes:
-     %(prog)s --https open-iscsi
+   * use git rather than https protocol for remotes:
+     %(prog)s --proto=git open-iscsi
 '''
                  )
     if base_subparsers:
