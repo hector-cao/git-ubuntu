@@ -905,6 +905,7 @@ def _do_build_lxd_exitstack(
         changelog.srcpkg,
         changelog.version,
     )
+    logging.info("Installing build dependencies in %s", container_name)
     try:
         # The following could be (which means we can drop the above pkg
         # installations):
@@ -924,7 +925,6 @@ def _do_build_lxd_exitstack(
             "Failed to install build dependencies in container"
         ) from e
 
-    logging.info("Installed build dependencies in %s", container_name)
     logging.info("Running dpkg-buildpackage in %s", container_name)
 
     try:
