@@ -1,7 +1,7 @@
 name: git-ubuntu
 version: git
 summary: Ubuntu development git tooling
-description: Imports, clones, etc. a source package in a git tree
+description: Maintain an Ubuntu source package in a git tree
 confinement: classic
 grade: stable
 
