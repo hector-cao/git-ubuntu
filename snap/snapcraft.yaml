@@ -1,5 +1,5 @@
 name: git-ubuntu
-version: 0
+version: git
 summary: Ubuntu development git tooling
 description: Imports, clones, etc. a source package in a git tree
 confinement: classic
