@@ -443,7 +443,10 @@ class GitUbuntuRepository:
                 os.mkdir(local_dir)
             except FileExistsError:
                 local_dir_list = os.listdir(local_dir)
-                if local_dir_list and '.git' not in local_dir_list:
+                if local_dir_list and os.getenv(
+                    'GIT_DIR',
+                    '.git',
+                ) not in local_dir_list:
                     logging.error('Specified directory %s must either '
                                   'be empty or have been previously '
                                   'imported to.', local_dir)

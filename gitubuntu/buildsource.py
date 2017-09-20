@@ -26,7 +26,11 @@ def parse_args(subparsers=None, base_subparsers=None):
         parser = argparse.ArgumentParser(**kwargs)
     parser.add_argument('--dl-cache', type=str,
         help=("Cache directory for downloads."),
-        default=os.path.join(os.getcwd(), '.git', CACHE_PATH),
+        default=os.path.join(
+            os.getcwd(),
+            os.getenv('GIT_DIR', '.git'),
+            CACHE_PATH
+        ),
     )
     parser.add_argument('--sign', action='store_true',
         help="Sign the source package.",

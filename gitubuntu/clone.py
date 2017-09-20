@@ -75,7 +75,11 @@ def main(
            'gitubuntu',
            'hooks',
         ),
-        os.path.join(directory, '.git', 'hooks')
+        os.path.join(
+            directory,
+            os.getenv('GIT_DIR', '.git'),
+            'hooks',
+        ),
     )
 
     local_repo.add_base_remotes(package)

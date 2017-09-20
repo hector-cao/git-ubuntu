@@ -224,7 +224,11 @@ def fetch_orig_from_cache(changelog, source, dl_cache=None):
     """
     assert changelog.upstream_version and changelog.srcpkg
     cached_dsc_path = os.path.join(
-        dl_cache or os.path.join(os.getcwd(), '.git', CACHE_PATH),
+        dl_cache or os.path.join(
+            os.getcwd(),
+            os.getenv('GIT_DIR', '.git'),
+            CACHE_PATH
+        ),
         source,
         changelog.srcpkg,
         changelog.upstream_version,
@@ -482,7 +486,11 @@ def parse_args(subparsers=None, base_subparsers=None):
         parser = argparse.ArgumentParser(**kwargs)
     parser.add_argument('--dl-cache', type=str,
         help='Cache directory for downloads.',
-        default=os.path.join(os.getcwd(), '.git', CACHE_PATH),
+        default=os.path.join(
+            os.getcwd(),
+            os.getenv('GIT_DIR', '.git'),
+            CACHE_PATH
+        ),
     )
     parser.add_argument('--sign', action='store_true',
         help="Sign the resulting changes file with debsign.",
