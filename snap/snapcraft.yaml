@@ -30,6 +30,54 @@ parts:
          - -usr/bin/2to3-2.7
          - -usr/share/*python*
          - -usr/lib/python2.7
+      after: [git, pristine-tar]
+   git:
+      plugin: autotools
+      source: https://github.com/nacc/git/archive/v2.14.1_nacc_fixes.tar.gz
+      source-type: tar
+      build-packages:
+        - libz-dev
+        - gettext
+        - libpcre3-dev
+        - libcurl4-gnutls-dev
+        - libexpat1-dev
+        - libyaml-perl
+        - tcl
+        - libhttp-date-perl
+        - libcgi-pm-perl
+        - libdbd-sqlite3-perl
+        - unzip
+        - libio-pty-perl
+   xz-utils:
+      plugin: autotools
+      source: https://github.com/xz-mirror/xz/releases/download/v5.2.2/xz-5.2.2.tar.xz
+      source-type: tar
+   tar:
+      plugin: x-tar
+      source: https://ftp.gnu.org/gnu/tar/tar-1.29.tar.xz
+      source-type: tar
+   xdelta3:
+      plugin: autotools
+      source: https://github.com/jmacd/xdelta/archive/v3.0.11.tar.gz
+      source-type: tar
+      build: |
+         cd xdelta3
+         ./run_release.sh || true
+         ./run_release.sh || true
+         autoreconf
+         ./configure --prefix=/usr
+         make
+      install: |
+         cd xdelta3
+         make install
+   pristine-tar:
+      plugin: make
+      source: https://anonscm.debian.org/cgit/collab-maint/pristine-tar.git
+      source-type: git
+      source-tag: '1.41'
+      prepare: |
+         perl Makefile.PL PREFIX=/usr
+      after: [git, xz-utils, tar, xdelta3]
    main:
       plugin: dump
       source: .
@@ -48,17 +96,14 @@ parts:
          - dpkg-dev
          - fakeroot
          - libdpkg-perl
-         - git
          - sendmail-bin
          - quilt
          - ubuntu-dev-tools
-         - pristine-tar
-         - tar
          - man-db
          - pbzip2
          - bzip2
-         - xz-utils
       prime:
          - -usr/share/doc
       install: |
          cp $SNAPCRAFT_PART_INSTALL/usr/bin/fakeroot-sysv $SNAPCRAFT_PART_INSTALL/usr/bin/fakeroot
+      after: [gbp, pristine-tar]
