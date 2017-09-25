@@ -149,7 +149,7 @@ parts:
       stage-packages:
          - distro-info
       after: [python3]
-   main:
+   git-ubuntu:
       plugin: python
       python-version: python3
       source: .
