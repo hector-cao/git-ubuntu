@@ -88,7 +88,8 @@ parts:
          perl Makefile.PL PREFIX=/usr
       after: [git, xz-utils, tar, xdelta3]
    main:
-      plugin: dump
+      plugin: python
+      python-version: python3
       source: .
       stage-packages:
          - python3-argcomplete
