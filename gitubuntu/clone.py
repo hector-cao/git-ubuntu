@@ -13,6 +13,8 @@ from gitubuntu.git_repository import (
 from gitubuntu.run import decode_binary, run
 
 try:
+    pkg = 'python3-pkg-resources'
+    import pkg_resources
     pkg = 'python3-pygit2'
     import pygit2
 except ImportError:
@@ -69,7 +71,10 @@ def main(
     )
 
     copy_hooks(
-        os.path.join(os.path.dirname(__file__), os.path.pardir, 'hooks'),
+        pkg_resources.resource_filename(
+           'gitubuntu',
+           'hooks',
+        ),
         os.path.join(directory, '.git', 'hooks')
     )
 
