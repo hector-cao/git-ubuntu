@@ -6,7 +6,7 @@ setup(name='gitubuntu',
       packages=['gitubuntu'],
       entry_points={
           'console_scripts': [
-              'gitubuntu = gitubuntu.__main__:main'
+              'git-ubuntu = gitubuntu.__main__:main'
                              ]
                    }
      )
