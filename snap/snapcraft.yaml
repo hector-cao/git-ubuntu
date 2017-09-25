@@ -20,17 +20,11 @@ apps:
          ORIG_PATH: "$PATH"
          LD_LIBRARY_PATH: "$SNAP/lib/x86_64-linux-gnu:$SNAP/usr/lib/x86_64-linux-gnu"
          PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
-   import-cron:
-      command: bin/snap/snap-import-cron
    man:
       command: wrappers/git-ubuntu-man
       environment:
          LD_LIBRARY_PATH: "$SNAP/usr/lib/man-db:$SNAP/lib/x86_64-linux-gnu:$SNAP/usr/lib/x86_64-linux-gnu"
          PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
-   reconstruct-changelog:
-      command: bin/snap/snap-git-reconstruct-changelog
-   merge-changelogs:
-      command: bin/snap/snap-git-merge-changelogs
 
 parts:
    gbp:
