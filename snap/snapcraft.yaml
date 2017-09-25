@@ -5,13 +5,28 @@ description: Maintain an Ubuntu source package in a git tree
 confinement: classic
 grade: stable
 
+environment:
+   CORE_SNAP: "/snap/core/current"
+   CORE_SNAP_PATH: "$CORE_SNAP/usr/local/sbin:$CORE_SNAP/usr/local/bin:$CORE_SNAP/usr/sbin:$CORE_SNAP/usr/bin:$CORE_SNAP/sbin:$CORE_SNAP/bin"
+   PERL5LIB: "$SNAP/usr/share/perl5:$SNAP/usr/share/perl/5.22"
+   DPKG_DATADIR: "$SNAP/usr/share/dpkg"
+   GIT_EXEC_PATH: "$SNAP/libexec/git-core"
+   GIT_TEMPLATE_DIR: "$SNAP/share/git-core/templates"
+
 apps:
    git-ubuntu:
-      command: bin/snap/snap-git-ubuntu
+      command: bin/git-ubuntu
+      environment:
+         ORIG_PATH: "$PATH"
+         LD_LIBRARY_PATH: "$SNAP/lib/x86_64-linux-gnu:$SNAP/usr/lib/x86_64-linux-gnu"
+         PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
    import-cron:
       command: bin/snap/snap-import-cron
    man:
-      command: bin/snap/snap-git-ubuntu-man
+      command: wrappers/git-ubuntu-man
+      environment:
+         LD_LIBRARY_PATH: "$SNAP/usr/lib/man-db:$SNAP/lib/x86_64-linux-gnu:$SNAP/usr/lib/x86_64-linux-gnu"
+         PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
    reconstruct-changelog:
       command: bin/snap/snap-git-reconstruct-changelog
    merge-changelogs:
