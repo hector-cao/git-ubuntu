@@ -116,3 +116,9 @@ parts:
       install: |
          cp $SNAPCRAFT_PART_INSTALL/usr/bin/fakeroot-sysv $SNAPCRAFT_PART_INSTALL/usr/bin/fakeroot
       after: [gbp, pristine-tar]
+   wrappers:
+      source: snap/
+      plugin: dump
+      organize:
+         wrappers/gbp: usr/local/bin/gbp
+         wrappers/quilt: usr/local/bin/quilt
