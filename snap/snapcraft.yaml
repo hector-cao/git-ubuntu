@@ -18,7 +18,7 @@ apps:
       command: bin/git-ubuntu
       environment:
          ORIG_PATH: "$PATH"
-         LD_LIBRARY_PATH: "$SNAP/lib/x86_64-linux-gnu:$SNAP/usr/lib/x86_64-linux-gnu"
+         PYTHONPATH: "$SNAP/lib/python3.6/site-packages"
          PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
    man:
       command: wrappers/git-ubuntu-man
@@ -98,6 +98,14 @@ parts:
          - -usr/lib/python3.5
          - -usr/lib/python3.6
       after: [python3]
+   python3:
+      source: http://www.python.org/ftp/python/3.6.2/Python-3.6.2.tar.xz
+      source-type: tar
+      plugin: autotools
+      configflags: [--prefix=/usr]
+      build-packages:
+         - libssl-dev
+         - libsqlite3-dev
    main:
       plugin: python
       python-version: python3
@@ -115,6 +123,12 @@ parts:
          - man-db
          - pbzip2
          - bzip2
+      stage:
+         - -usr/bin/py*
+         - -usr/bin/2to3*
+         - -usr/share/*python*
+         - -lib/python3.6/site-packages/oauth*
+         - -usr/lib/python3.6
       prime:
          - -usr/share/doc
       install: |
@@ -123,6 +137,7 @@ parts:
          - gbp
          - pristine-tar
          - oauth
+         - python3
    wrappers:
       source: snap/
       plugin: dump
