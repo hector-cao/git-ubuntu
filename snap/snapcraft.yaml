@@ -155,6 +155,10 @@ parts:
       source: .
       stage-packages:
          - fakeroot
+         - libffi-dev
+         - libssl-dev
+         - libgit2-dev
+         - libssh2-1-dev
          - sendmail-bin
          - quilt
          - man-db
