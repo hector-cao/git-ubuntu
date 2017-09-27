@@ -10,4 +10,14 @@ setup(name='gitubuntu',
         ],
     },
     include_package_data=True,
+    install_requires=[
+        'argcomplete==1.8.1',
+        'python-debian==0.1.31',
+        'pygit2==0.24.2',
+        'launchpadlib==1.10.4',
+        'setuptools',
+        'keyrings.alt==2.2',
+        'lazr.restfulclient==0.13.5',
+        'pytest==3.1.3',
+    ]
 )

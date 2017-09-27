@@ -103,15 +103,8 @@ parts:
       python-version: python3
       source: .
       stage-packages:
-         - python3-argcomplete
          - python3-distro-info
-         - python3-pygit2
-         - python3-launchpadlib
          - python3-ubuntutools
-         - python3-pkg-resources
-         - python3-keyrings.alt
-         - python3-lazr.restfulclient
-         - python3-pytest
          - dpkg
          - dpkg-dev
          - fakeroot
@@ -130,14 +123,6 @@ parts:
          - gbp
          - pristine-tar
          - oauth
-   python3-debian:
-      plugin: python
-      python-version: python3
-      source: https://anonscm.debian.org/git/pkg-python-debian/python-debian.git
-      source-type: git
-      source-tag: 0.1.30
-      prepare: |
-         ./debian/rules setup.py
    wrappers:
       source: snap/
       plugin: dump
