@@ -43,6 +43,7 @@ parts:
       after: [git, pristine-tar, python3]
    git:
       plugin: autotools
+      # want to use an upstream release of 2.14.2 or later, once available
       source: https://github.com/nacc/git/archive/v2.14.1_nacc_fixes.tar.gz
       source-type: tar
       build-packages:
