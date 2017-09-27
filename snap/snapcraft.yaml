@@ -87,6 +87,17 @@ parts:
       prepare: |
          perl Makefile.PL PREFIX=/usr
       after: [git, xz-utils, tar, xdelta3]
+   oauth:
+      plugin: python
+      python-version: python3
+      source: snap/oauth
+      stage:
+         - -usr/bin/py*
+         - -usr/bin/2to3*
+         - -usr/share/*python*
+         - -usr/lib/python3.5
+         - -usr/lib/python3.6
+      after: [python3]
    main:
       plugin: python
       python-version: python3
@@ -115,7 +126,10 @@ parts:
          - -usr/share/doc
       install: |
          cp $SNAPCRAFT_PART_INSTALL/usr/bin/fakeroot-sysv $SNAPCRAFT_PART_INSTALL/usr/bin/fakeroot
-      after: [gbp, pristine-tar]
+      after:
+         - gbp
+         - pristine-tar
+         - oauth
    python3-debian:
       plugin: python
       python-version: python3
