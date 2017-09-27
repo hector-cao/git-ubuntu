@@ -29,17 +29,18 @@ apps:
 parts:
    gbp:
       plugin: python
-      python-version: python2
+      python-version: python3
       source: https://github.com/nacc/git-buildpackage.git
       source-type: git
-      source-branch: 0.8.18_snap_pristinetar
+      source-branch: master-fix-tilde # want to use a tagged release once available
       requirements: requirements.txt
       stage:
          - -usr/bin/py*
-         - -usr/bin/2to3-2.7
+         - -usr/bin/2to3*
          - -usr/share/*python*
-         - -usr/lib/python2.7
-      after: [git, pristine-tar]
+         - -usr/lib/python3.5
+         - -usr/lib/python3.6
+      after: [git, pristine-tar, python3]
    git:
       plugin: autotools
       source: https://github.com/nacc/git/archive/v2.14.1_nacc_fixes.tar.gz
