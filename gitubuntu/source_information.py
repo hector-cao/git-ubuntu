@@ -229,11 +229,10 @@ class GitUbuntuSourcePackageInformation:
         return self._archive_srcpkg.dsc_pathname
 
     def pull(self):
-        pulled = False
         for i in range(self.retries+1):
             try:
                 self._archive_srcpkg.pull()
-                pulled = True
+                break
             except Exception as e:
                 logging.error('Failed to pull down source '
                               '(attempt %d/%d)' %
@@ -241,7 +240,7 @@ class GitUbuntuSourcePackageInformation:
                 logging.debug("Source package download error: %r" % e)
                 if i < self.retries:
                     time.sleep(self.retry_backoffs[i])
-        if not pulled:
+        else:
             raise DownloadError('Failed to pull down source')
 
     @property
