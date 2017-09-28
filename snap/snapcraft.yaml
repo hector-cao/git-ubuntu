@@ -187,3 +187,13 @@ parts:
       organize:
          wrappers/gbp: usr/local/bin/gbp
          wrappers/quilt: usr/local/bin/quilt
+   manpages:
+      source: man/
+      plugin: dump
+      organize:
+         man1: usr/share/man/man1
+   completion:
+      source: doc/
+      plugin: dump
+      organize:
+         gitubuntu-completion.sh: etc/bash_completion.d/git-ubuntu
