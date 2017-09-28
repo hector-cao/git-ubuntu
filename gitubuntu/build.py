@@ -31,6 +31,7 @@ import tempfile
 import time
 import traceback
 import uuid
+from gitubuntu.__main__ import top_level_defaults
 from gitubuntu.cache import CACHE_PATH
 from gitubuntu.dsc import GitUbuntuDsc
 from gitubuntu.git_repository import (
@@ -411,6 +412,8 @@ def main(
     use_lxd=True,
     keep_build_env=False,
     lxd_profile=None,
+    retries=top_level_defaults.retries,
+    retry_backoffs=top_level_defaults.retry_backoffs,
 ):
     """main entry point for build
 
@@ -423,6 +426,8 @@ def main(
     after building
     @param lxd_profile: string LXD profile to use, if @use_lxd is True.
     If None, the default profile is used.
+    @param retries: integer number of download retries to attempt
+    @param retry_backoffs: list of backoff durations to use between retries
 
     Returns the list of paths to built files, if any.
     """
@@ -437,6 +442,8 @@ def main(
             use_lxd,
             keep_build_env,
             lxd_profile,
+            retries,
+            retry_backoffs,
         )
         if len(files) and sign:
             changes_files = [f for f in files if 'changes' in f]
@@ -601,6 +608,8 @@ def cli_main(args):
             use_lxd=not args.no_lxd,
             keep_build_env=args.keep_build_env,
             lxd_profile=args.lxd_profile,
+            retries=args.retries,
+            retry_backoffs=args.retry_backoffs,
         )
     ) > 0:
         return 0
@@ -633,6 +642,8 @@ def do_build(
     use_lxd,
     keep_build_env,
     lxd_profile,
+    retries,
+    retry_backoffs,
 ):
     if use_lxd:
         return do_build_lxd(
@@ -641,6 +652,8 @@ def do_build(
             rem_args,
             keep_build_env,
             lxd_profile,
+            retries,
+            retry_backoffs,
         )
     else:
         return do_build_host(
@@ -729,7 +742,15 @@ def _do_build_host_exitstack(
 
     return built_pardir_contents
 
-def do_build_lxd(changelog, tarballs, rem_args, keep_build_env, profile):
+def do_build_lxd(
+    changelog,
+    tarballs,
+    rem_args,
+    keep_build_env,
+    profile,
+    retries,
+    retry_backoffs,
+):
     with ExitStack() as stack:
         return _do_build_lxd_exitstack(
             changelog,
@@ -737,6 +758,8 @@ def do_build_lxd(changelog, tarballs, rem_args, keep_build_env, profile):
             rem_args,
             keep_build_env,
             profile,
+            retries,
+            retry_backoffs,
             stack,
         )
 
@@ -768,6 +791,8 @@ def _do_build_lxd_exitstack(
     rem_args,
     keep_build_env,
     profile,
+    retries,
+    retry_backoffs,
     stack,
 ):
     lxc = _lxc_abspath()
@@ -831,21 +856,33 @@ def _do_build_lxd_exitstack(
             "manually stopped with:\n\tlxc stop --force %s",
             container_name,
         )
+    # wait for the LXD container to have networking, which always takes
+    # a bit of time
     time.sleep(10)
 
-    try:
-        _run_in_lxd(container_name, ['apt', 'update',])
-        _run_in_lxd(container_name, [
-            'apt',
-            'install',
-            '-y',
-            'devscripts',
-            'equivs',
-        ])
-    except Exception as e:
+    for i in range(retries+1):
+        try:
+            _run_in_lxd(container_name, ['apt', 'update',])
+            _run_in_lxd(container_name, [
+                'apt',
+                'install',
+                '-y',
+                'devscripts',
+                'equivs',
+            ])
+            break
+        except Exception as e:
+            logging.error(
+                "Failed to run apt in ephemeral build container "
+                "(attempt %d/%d)",
+                i+1, retries+1,
+            )
+            if i < retries:
+                time.sleep(retry_backoffs[i])
+    else:
         raise RuntimeError(
             "Failed to run apt in ephemeral build container"
-        ) from e
+        )
 
     try:
         run([
@@ -969,6 +1006,8 @@ def fetch_orig_and_build(
     use_lxd=True,
     keep_build_env=False,
     lxd_profile=None,
+    retries=top_level_defaults.retries,
+    retry_backoffs=top_level_defaults.retry_backoffs,
 ):
     unaliased_orig_search_list = expand_changelog_source_aliases(
         orig_search_list,
@@ -996,6 +1035,8 @@ def fetch_orig_and_build(
                 use_lxd,
                 keep_build_env,
                 lxd_profile,
+                retries,
+                retry_backoffs,
             )
         except RuntimeError as e:
             if entry.must_build:
