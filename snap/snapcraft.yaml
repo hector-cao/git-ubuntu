@@ -111,6 +111,19 @@ parts:
          - -usr/lib/python3.5
          - -usr/lib/python3.6
       after: [python3]
+   python2:
+      source: http://www.python.org/ftp/python/2.7.14/Python-2.7.14.tar.xz
+      source-type: tar
+      plugin: autotools
+      configflags: [--prefix=/usr]
+      build-packages:
+         - libssl-dev
+         - libsqlite3-dev
+      stage:
+         - -usr/bin/2to3*
+      # need it at runtime, but want to build it using the stage
+      # packages
+      after: [ubuntutools-python2]
    python3:
       source: http://www.python.org/ftp/python/3.6.2/Python-3.6.2.tar.xz
       source-type: tar
@@ -119,7 +132,19 @@ parts:
       build-packages:
          - libssl-dev
          - libsqlite3-dev
-   ubuntutools:
+   ubuntutools-python2:
+      plugin: python
+      python-version: python2
+      source: https://git.launchpad.net/ubuntu-dev-tools
+      source-type: git
+      source-tag: '0.161'
+      stage:
+         - -usr/bin/py*
+         - -usr/bin/2to3*
+         - -usr/share/*python*
+         - -lib/python2.7/site-packages/oauth*
+         - -usr/lib/python2.7
+   ubuntutools-python3:
       plugin: python
       python-version: python3
       source: https://git.launchpad.net/ubuntu-dev-tools
@@ -149,6 +174,19 @@ parts:
       stage-packages:
          - distro-info
       after: [python3]
+   devscripts:
+      plugin: nil
+      stage-packages:
+         - devscripts
+      stage:
+         - -usr/share/perl5/Dpkg*
+         - -usr/bin/dpkg*
+         - -usr/share/dpkg
+         - -usr/bin/py*
+         - -usr/bin/2to3*
+         - -usr/share/*python*
+         - -usr/lib/python3.5
+         - -usr/lib/python3.6
    git-ubuntu:
       plugin: python
       python-version: python3
@@ -179,8 +217,10 @@ parts:
          - pristine-tar
          - oauth
          - distro-info
-         - ubuntutools
+         - ubuntutools-python2
+         - ubuntutools-python3
          - python3
+         - devscripts
    wrappers:
       source: snap/
       plugin: dump
