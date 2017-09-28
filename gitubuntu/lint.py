@@ -440,20 +440,15 @@ def hunk_in_patch(hunk, patch):
     return False
 
 def tree_after_merge_changelogs(repo, old, new):
-    if repo.raw_repo.head_is_detached:
-        head_string = str(repo.raw_repo.head.peel(pygit2.Commit).id)
-    else:
-        head_string = repo.raw_repo.head.name[len('refs/heads/'):]
-
-    merge_base_id = str(
-        repo.raw_repo.merge_base(
-            repo.get_commitish(old).id,
-            repo.get_commitish(new).id
-        )
-    )
-    repo.checkout_commitish(new)
     changelog_files = []
     try:
+        merge_base_id = str(
+            repo.raw_repo.merge_base(
+               repo.get_commitish(old).id,
+                repo.get_commitish(new).id
+            )
+        )
+
         for tree in [merge_base_id, old, new]:
             changelog_files.append(
                 repo.extract_file_from_treeish(
@@ -461,50 +456,20 @@ def tree_after_merge_changelogs(repo, old, new):
                     "debian/changelog",
                 )
             )
-        run(["dpkg-mergechangelogs"] + [f.name for f in changelog_files] +
-            ["debian/changelog"]
-        )
-        repo.git_run(
-            ["--work-tree", ".", "add", "-f", "debian/changelog"],
-        )
-        cp = repo.git_run(
-            ["--work-tree", ".", "write-tree"],
-        )
-        return decode_binary(cp.stdout).strip()
-    except (CalledProcessError, FileNotFoundError):
-        logging.error("Unable to find/execute dpkg-mergechangelogs")
-        return None
+
+        cmd = ["dpkg-mergechangelogs",]
+        cmd.extend(f.name for f in changelog_files)
+        cmd.extend(["debian/changelog",])
+        return repo.tree_hash_after_command(new, cmd)
     finally:
         for f in changelog_files:
             f.close()
-        repo.git_run(["clean", "-f", "-d"])
-        repo.reset_commitish(new)
-        repo.checkout_commitish(head_string)
 
 def _tree_after_update_maintainer(repo, commitish_string):
-    if repo.raw_repo.head_is_detached:
-        head_string = str(repo.raw_repo.head.peel(pygit2.Commit).id)
-    else:
-        head_string = repo.raw_repo.head.name[len('refs/heads/'):]
-
-    repo.checkout_commitish(commitish_string)
-    try:
-        run(["update-maintainer"])
-    except (CalledProcessError, FileNotFoundError):
-        logging.error("Unable to find/execute update-maintainer")
-        return None
-    else:
-        repo.git_run(
-            ["--work-tree", ".", "add", "-f", "-A"],
-        )
-        cp = repo.git_run(
-            ["--work-tree", ".", "write-tree"],
-        )
-        return decode_binary(cp.stdout).strip()
-    finally:
-        repo.git_run(["clean", "-f", "-d"])
-        repo.reset_commitish(commitish_string)
-        repo.checkout_commitish(head_string)
+    return repo.tree_hash_after_command(
+        commitish_string,
+        ["update-maintainer",]
+    )
 
 def _check_update_maintainer(repo, commitish_string):
     commitish = repo.get_commitish(commitish_string)

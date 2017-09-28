@@ -1,9 +1,0 @@
-#!/bin/bash
-
-CORE_SNAP="/snap/core/current"
-CORE_SNAP_PATH="$CORE_SNAP/usr/local/sbin:$CORE_SNAP/usr/local/bin:$CORE_SNAP/usr/sbin:$CORE_SNAP/usr/bin:$CORE_SNAP/sbin:$CORE_SNAP:/bin"
-export PATH="$SNAP/bin/snap:$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
-export LD_LIBRARY_PATH="$SNAP/lib/x86_64-linux-gnu:$SNAP/usr/lib/x86_64-linux-gnu:$CORE_SNAP/lib/x86_64-linux-gnu:$CORE_SNAP/usr/lib/x86_64-linux-gnu"
-export PERL5LIB="$SNAP/usr/share/perl5"
-export DPKG_DATADIR="$SNAP/usr/share/dpkg"
-exec "$SNAP/usr/bin/python3" "$SNAP/bin/import-cron" "$@"

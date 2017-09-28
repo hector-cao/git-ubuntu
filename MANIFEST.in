@@ -1,0 +1,2 @@
+include gitubuntu/*.txt
+include gitubuntu/hooks/*

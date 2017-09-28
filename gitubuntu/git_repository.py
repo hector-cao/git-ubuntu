@@ -1509,3 +1509,29 @@ class GitUbuntuRepository:
         else:
             # No empty directories were added
             return tree_hash_str         # no replacement was needed
+
+    @contextmanager
+    def temporary_worktree(self, commitish):
+        with tempfile.TemporaryDirectory() as tempdir:
+            self.git_run(['worktree', 'add', '--force', tempdir, commitish])
+
+            oldcwd = os.getcwd()
+            os.chdir(tempdir)
+
+            yield
+
+            os.chdir(oldcwd)
+            self.git_run(['worktree', 'prune'])
+
+    def tree_hash_after_command(self, commitish, cmd):
+        with self.temporary_worktree(commitish):
+            try:
+                run(cmd)
+            except CalledProcessError as e:
+                logging.error("Unable to execute `%s`", ' '.join(cmd))
+                raise
+
+            run(["git", "add", "-f", ".",])
+            cp = run(["git", "write-tree"])
+            tree_hash = decode_binary(cp.stdout).strip()
+        return tree_hash

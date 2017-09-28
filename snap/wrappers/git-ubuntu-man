@@ -1,0 +1,3 @@
+#!/snap/core/current/bin/bash
+
+man -M $SNAP/usr/share/man $@ 2>/dev/null || man $@

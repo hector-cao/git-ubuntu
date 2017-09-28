@@ -1,64 +1,199 @@
 name: git-ubuntu
 version: git
 summary: Ubuntu development git tooling
-description: Imports, clones, etc. a source package in a git tree
+description: Maintain an Ubuntu source package in a git tree
 confinement: classic
 grade: stable
 
+environment:
+   CORE_SNAP: "/snap/core/current"
+   CORE_SNAP_PATH: "$CORE_SNAP/usr/local/sbin:$CORE_SNAP/usr/local/bin:$CORE_SNAP/usr/sbin:$CORE_SNAP/usr/bin:$CORE_SNAP/sbin:$CORE_SNAP/bin"
+   PERL5LIB: "$SNAP/usr/share/perl5:$SNAP/usr/share/perl/5.22"
+   DPKG_DATADIR: "$SNAP/usr/share/dpkg"
+   GIT_EXEC_PATH: "$SNAP/libexec/git-core"
+   GIT_TEMPLATE_DIR: "$SNAP/share/git-core/templates"
+
 apps:
    git-ubuntu:
-      command: bin/snap/snap-git-ubuntu
-   import-cron:
-      command: bin/snap/snap-import-cron
+      command: bin/git-ubuntu
+      environment:
+         ORIG_PATH: "$PATH"
+         PYTHONPATH: "$SNAP/lib/python3.6/site-packages"
+         PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
    man:
-      command: bin/snap/snap-git-ubuntu-man
-   reconstruct-changelog:
-      command: bin/snap/snap-git-reconstruct-changelog
-   merge-changelogs:
-      command: bin/snap/snap-git-merge-changelogs
+      command: wrappers/git-ubuntu-man
+      environment:
+         LD_LIBRARY_PATH: "$SNAP/usr/lib/man-db:$SNAP/lib/x86_64-linux-gnu:$SNAP/usr/lib/x86_64-linux-gnu"
+         PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
 
 parts:
    gbp:
       plugin: python
-      python-version: python2
+      python-version: python3
       source: https://github.com/nacc/git-buildpackage.git
       source-type: git
-      source-branch: 0.8.18_snap_pristinetar
+      source-branch: master-fix-tilde # want to use a tagged release once available
       requirements: requirements.txt
       stage:
          - -usr/bin/py*
-         - -usr/bin/2to3-2.7
+         - -usr/bin/2to3*
          - -usr/share/*python*
-         - -usr/lib/python2.7
-   main:
-      plugin: dump
+         - -usr/lib/python3.5
+         - -usr/lib/python3.6
+      after: [git, pristine-tar, python3]
+   git:
+      plugin: autotools
+      # want to use an upstream release of 2.14.2 or later, once available
+      source: https://github.com/nacc/git/archive/v2.14.1_nacc_fixes.tar.gz
+      source-type: tar
+      build-packages:
+        - libz-dev
+        - gettext
+        - libpcre3-dev
+        - libcurl4-gnutls-dev
+        - libexpat1-dev
+        - libyaml-perl
+        - tcl
+        - libhttp-date-perl
+        - libcgi-pm-perl
+        - libdbd-sqlite3-perl
+        - unzip
+        - libio-pty-perl
+   dpkg:
+      plugin: autotools
+      source: https://anonscm.debian.org/git/dpkg/dpkg.git
+      source-type: git
+      source-tag: '1.18.24'
+      configflags: [--prefix=/usr]
+      build-packages:
+        - pkg-config
+        - libncursesw5-dev
+   xz-utils:
+      plugin: autotools
+      source: https://github.com/xz-mirror/xz/releases/download/v5.2.2/xz-5.2.2.tar.xz
+      source-type: tar
+      after: [dpkg]
+   tar:
+      plugin: x-tar
+      source: https://ftp.gnu.org/gnu/tar/tar-1.29.tar.xz
+      source-type: tar
+      after: [xz-utils]
+   xdelta3:
+      plugin: autotools
+      source: https://github.com/jmacd/xdelta/archive/v3.0.11.tar.gz
+      source-type: tar
+      build: |
+         cd xdelta3
+         ./run_release.sh || true
+         ./run_release.sh || true
+         autoreconf
+         ./configure --prefix=/usr
+         make
+      install: |
+         cd xdelta3
+         make install
+   pristine-tar:
+      plugin: make
+      source: https://anonscm.debian.org/cgit/collab-maint/pristine-tar.git
+      source-type: git
+      source-tag: '1.41'
+      prepare: |
+         perl Makefile.PL PREFIX=/usr
+      after: [git, tar, xdelta3]
+   oauth:
+      plugin: python
+      python-version: python3
+      source: snap/oauth
+      stage:
+         - -usr/bin/py*
+         - -usr/bin/2to3*
+         - -usr/share/*python*
+         - -usr/lib/python3.5
+         - -usr/lib/python3.6
+      after: [python3]
+   python3:
+      source: http://www.python.org/ftp/python/3.6.2/Python-3.6.2.tar.xz
+      source-type: tar
+      plugin: autotools
+      configflags: [--prefix=/usr]
+      build-packages:
+         - libssl-dev
+         - libsqlite3-dev
+   ubuntutools:
+      plugin: python
+      python-version: python3
+      source: https://git.launchpad.net/ubuntu-dev-tools
+      source-type: git
+      source-tag: '0.161'
+      stage:
+         - -usr/bin/py*
+         - -usr/bin/2to3*
+         - -usr/share/*python*
+         - -lib/python3.5/site-packages/oauth*
+         - -lib/python3.6/site-packages/oauth*
+         - -usr/lib/python3.5
+         - -usr/lib/python3.6
+      after: [python3]
+   distro-info:
+      plugin: python
+      python-version: python3
+      source: https://anonscm.debian.org/git/collab-maint/distro-info.git
+      source-tag: 'debian/0.17'
+      source-subdir: python
+      stage:
+         - -usr/bin/py*
+         - -usr/bin/2to3*
+         - -usr/share/*python*
+         - -usr/lib/python3.5
+         - -usr/lib/python3.6
+      stage-packages:
+         - distro-info
+      after: [python3]
+   git-ubuntu:
+      plugin: python
+      python-version: python3
       source: .
       stage-packages:
-         - python3-argcomplete
-         - python3-debian
-         - python3-distro-info
-         - python3-pygit2
-         - python3-launchpadlib
-         - python3-ubuntutools
-         - python3-pkg-resources
-         - python3-keyrings.alt
-         - python3-lazr.restfulclient
-         - python3-pytest
-         - dpkg
-         - dpkg-dev
          - fakeroot
-         - libdpkg-perl
-         - git
+         - libffi-dev
+         - libssl-dev
+         - libgit2-dev
+         - libssh2-1-dev
          - sendmail-bin
          - quilt
-         - ubuntu-dev-tools
-         - pristine-tar
-         - tar
          - man-db
          - pbzip2
          - bzip2
-         - xz-utils
+      stage:
+         - -usr/bin/py*
+         - -usr/bin/2to3*
+         - -usr/share/*python*
+         - -lib/python3.6/site-packages/oauth*
+         - -usr/lib/python3.6
       prime:
          - -usr/share/doc
       install: |
          cp $SNAPCRAFT_PART_INSTALL/usr/bin/fakeroot-sysv $SNAPCRAFT_PART_INSTALL/usr/bin/fakeroot
+      after:
+         - gbp
+         - pristine-tar
+         - oauth
+         - distro-info
+         - ubuntutools
+         - python3
+   wrappers:
+      source: snap/
+      plugin: dump
+      organize:
+         wrappers/gbp: usr/local/bin/gbp
+         wrappers/quilt: usr/local/bin/quilt
+   manpages:
+      source: man/
+      plugin: dump
+      organize:
+         man1: usr/share/man/man1
+   completion:
+      source: doc/
+      plugin: dump
+      organize:
+         gitubuntu-completion.sh: etc/bash_completion.d/git-ubuntu
