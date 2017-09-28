@@ -149,6 +149,19 @@ parts:
       stage-packages:
          - distro-info
       after: [python3]
+   devscripts:
+      plugin: nil
+      stage-packages:
+         - devscripts
+      stage:
+         - -usr/share/perl5/Dpkg*
+         - -usr/bin/dpkg*
+         - -usr/share/dpkg
+         - -usr/bin/py*
+         - -usr/bin/2to3*
+         - -usr/share/*python*
+         - -usr/lib/python3.5
+         - -usr/lib/python3.6
    git-ubuntu:
       plugin: python
       python-version: python3
@@ -181,6 +194,7 @@ parts:
          - distro-info
          - ubuntutools
          - python3
+         - devscripts
    wrappers:
       source: snap/
       plugin: dump
