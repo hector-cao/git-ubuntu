@@ -111,6 +111,20 @@ parts:
          - -usr/lib/python3.5
          - -usr/lib/python3.6
       after: [python3]
+   launchpadlib:
+      plugin: python
+      python-version: python3
+      source: https://github.com/nacc/launchpadlib.git
+      source-type: git
+      source-branch: master
+      stage:
+         - -usr/bin/py*
+         - -usr/bin/2to3*
+         - -usr/share/*python*
+         - -lib/python3.6/site-packages/oauth*
+         - -usr/lib/python3.5
+         - -usr/lib/python3.6
+      after: [python3]
    python2:
       source: http://www.python.org/ftp/python/2.7.14/Python-2.7.14.tar.xz
       source-type: tar
@@ -207,6 +221,7 @@ parts:
          - -usr/bin/2to3*
          - -usr/share/*python*
          - -lib/python3.6/site-packages/oauth*
+         - -lib/python3.6/site-packages/launchpadlib*
          - -usr/lib/python3.6
       prime:
          - -usr/share/doc
