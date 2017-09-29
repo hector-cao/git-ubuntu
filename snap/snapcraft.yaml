@@ -87,7 +87,7 @@ parts:
          ./run_release.sh || true
          ./run_release.sh || true
          autoreconf
-         ./configure --prefix=/usr
+         ./configure --prefix=$SNAPCRAFT_PART_INSTALL/usr
          make
       install: |
          cd xdelta3
