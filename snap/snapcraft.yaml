@@ -72,6 +72,7 @@ parts:
       plugin: autotools
       source: https://github.com/xz-mirror/xz/releases/download/v5.2.2/xz-5.2.2.tar.xz
       source-type: tar
+      configflags: [--prefix=/usr]
       after: [dpkg]
    tar:
       plugin: x-tar
@@ -210,6 +211,12 @@ parts:
          - -usr/share/*python*
          - -usr/lib/python3.5
          - -usr/lib/python3.6
+         - -usr/bin/lzmainfo
+         - -usr/bin/xz
+         - -usr/bin/xzdiff
+         - -usr/bin/xzgrep
+         - -usr/bin/xzless
+         - -usr/bin/xzmore
    git-ubuntu:
       plugin: python
       python-version: python3
