@@ -72,12 +72,22 @@ parts:
       plugin: autotools
       source: https://github.com/xz-mirror/xz/releases/download/v5.2.2/xz-5.2.2.tar.xz
       source-type: tar
+      configflags: [--prefix=/usr]
       after: [dpkg]
    tar:
       plugin: x-tar
       source: https://ftp.gnu.org/gnu/tar/tar-1.29.tar.xz
       source-type: tar
       after: [xz-utils]
+   xdelta:
+      plugin: autotools
+      source: https://anonscm.debian.org/git/users/lamont/xdelta.git
+      source-type: git
+      source-tag: 'v1.1.3-9'
+      build-packages:
+         - libtool-bin
+         - libglib2.0-dev
+         - zlib1g-dev
    xdelta3:
       plugin: autotools
       source: https://github.com/jmacd/xdelta/archive/v3.0.11.tar.gz
@@ -87,7 +97,7 @@ parts:
          ./run_release.sh || true
          ./run_release.sh || true
          autoreconf
-         ./configure --prefix=/usr
+         ./configure --prefix=$SNAPCRAFT_PART_INSTALL/usr
          make
       install: |
          cd xdelta3
@@ -201,6 +211,12 @@ parts:
          - -usr/share/*python*
          - -usr/lib/python3.5
          - -usr/lib/python3.6
+         - -usr/bin/lzmainfo
+         - -usr/bin/xz
+         - -usr/bin/xzdiff
+         - -usr/bin/xzgrep
+         - -usr/bin/xzless
+         - -usr/bin/xzmore
    git-ubuntu:
       plugin: python
       python-version: python3
