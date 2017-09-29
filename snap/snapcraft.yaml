@@ -78,6 +78,15 @@ parts:
       source: https://ftp.gnu.org/gnu/tar/tar-1.29.tar.xz
       source-type: tar
       after: [xz-utils]
+   xdelta:
+      plugin: autotools
+      source: https://anonscm.debian.org/git/users/lamont/xdelta.git
+      source-type: git
+      source-tag: 'v1.1.3-9'
+      build-packages:
+         - libtool-bin
+         - libglib2.0-dev
+         - zlib1g-dev
    xdelta3:
       plugin: autotools
       source: https://github.com/jmacd/xdelta/archive/v3.0.11.tar.gz
