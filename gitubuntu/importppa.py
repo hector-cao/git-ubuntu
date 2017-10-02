@@ -47,7 +47,6 @@ def main(
     user,
     pullfile,
     parentfile,
-    no_clean,
     dl_cache,
     proto,
     retries,
@@ -69,8 +68,6 @@ def main(
     if not directory:
         logging.info('Using git repository at %s', repo.local_dir)
     repo.ensure_importer_branches_exist(namespace)
-
-    atexit.register(cleanup, no_clean, repo.local_dir)
 
     source_information = GitUbuntuSourceInformation(
         ppa,
@@ -207,11 +204,9 @@ def parse_args(subparsers=None, base_subparsers=None):
                               CACHE_PATH
                              ),
                         default=argparse.SUPPRESS)
-    parser.add_argument('--no-clean', action='store_true',
-                        help='Do not clean the temporary directory')
     parser.add_argument('-d', '--directory', type=str,
                         help='Use git repository at specified location rather '
-                             'than a temporary directory (implies --no-clean). '
+                             'than a temporary directory. '
                              'Will create the local repository if needed.',
                         default=argparse.SUPPRESS
                        )
@@ -225,10 +220,8 @@ def parse_args(subparsers=None, base_subparsers=None):
     return 'import-ppa - %s' % kwargs['description']
 
 def cli_main(args):
-    no_clean = args.no_clean
     try:
         directory = args.directory
-        no_clean = True
     except AttributeError:
         directory = None
     try:
@@ -243,7 +236,6 @@ def cli_main(args):
         args.lp_user,
         args.pullfile,
         args.parentfile,
-        no_clean,
         dl_cache,
         args.proto,
         args.retries,
