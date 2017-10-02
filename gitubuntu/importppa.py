@@ -44,7 +44,6 @@ def main(
     ppa,
     pkgname,
     directory,
-    owner,
     user,
     pullfile,
     parentfile,
@@ -199,9 +198,6 @@ def parse_args(subparsers=None, base_subparsers=None):
                         help='Name of PPA to update in the git tree')
     parser.add_argument('package', type=str,
                         help='Which package to update in the git tree')
-    parser.add_argument('-o', '--lp-owner', type=str,
-                        help='Which launchpad user\'s tree to update',
-                        default='usd-import-team')
     parser.add_argument('-l', '--lp-user', type=str,
                         help='Specify the Launchpad user to use',
                         default=getpass.getuser())
@@ -244,7 +240,6 @@ def cli_main(args):
         args.ppa,
         args.package,
         directory,
-        args.lp_owner,
         args.lp_user,
         args.pullfile,
         args.parentfile,
