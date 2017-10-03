@@ -46,6 +46,7 @@ from gitubuntu.source_information import (
     GitUbuntuSourceInformation,
     NoPublicationHistoryException,
     derive_source_from_series,
+    derive_codename_from_series,
 )
 try:
     pkg = 'python3-debian'
@@ -646,6 +647,9 @@ def cli_main(args):
 def derive_source_from_changelog(changelog):
     return derive_source_from_series(changelog.distribution)
 
+def derive_codename_from_changelog(changelog):
+    return derive_codename_from_series(changelog.distribution)
+
 def expand_changelog_source_aliases(orig_search_list, changelog):
     """Replace 'changelog' sources by reading debian/changelog
 
@@ -848,25 +852,21 @@ def _do_build_lxd_exitstack(
 
     container_name = 'gu-build-%s' % uuid.uuid4()
 
-    target_branch = derive_target_branch(
-        repo=GitUbuntuRepository('.'),
-        commitish_string=commitish,
-        namespace='pkg',
-    )
-    assert len(target_branch)
-    target_branch_series = target_branch[len('pkg/'):].split('/')[1].split('-')[0]
-    target_branch_source = target_branch[len('pkg/'):].split('/')[0]
-    source_info = GitUbuntuSourceInformation(dist_name=target_branch_source)
+    source = derive_source_from_changelog(changelog)
+    series = derive_codename_from_changelog(changelog)
+    devel_series = GitUbuntuSourceInformation(
+        dist_name=source
+    ).current_series_name
     cmd = [lxc, 'launch', '-e']
     if profile:
         cmd.extend(['-p', profile])
-    if target_branch_source == 'ubuntu':
-        if target_branch_series == 'devel':
-            cmd.extend(['ubuntu-daily:%s' % source_info.current_series_name,])
+    if source == 'ubuntu':
+        if series == 'devel' or series == devel_series:
+            cmd.extend(['ubuntu-daily:%s' % devel_series,])
         else:
-            cmd.extend(['ubuntu:%s' % target_branch_series,])
+            cmd.extend(['ubuntu:%s' % series,])
     else:
-        cmd.extend(['images:debian/%s' % target_branch_series,])
+        cmd.extend(['images:debian/%s' % series,])
     cmd.extend([container_name,])
     try:
         run(cmd)

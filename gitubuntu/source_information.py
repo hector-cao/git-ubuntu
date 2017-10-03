@@ -21,6 +21,9 @@ except ImportError:
     logging.error('Is %s installed?', pkg)
     sys.exit(1)
 
+_ddi = DebianDistroInfo()
+_udi = UbuntuDistroInfo()
+
 class SourceExtractionException(Exception):
     """Trivial exception class for source-extracting errors"""
     pass
@@ -51,12 +54,18 @@ def launchpad_login_auth():
 
 
 def derive_source_from_series(series):
-    if DebianDistroInfo().valid(codename=series):
+    if _ddi.valid(codename=series):
         return 'debian'
-    if UbuntuDistroInfo().valid(codename=series):
+    if _udi.valid(codename=series):
         return 'ubuntu'
     raise ValueError("Unable to determine distribution from %s" % series)
 
+def derive_codename_from_series(series):
+    if _ddi.valid(codename=series):
+        return _ddi.codename(release=series, default=series)
+    if _udi.valid(codename=series):
+        return _ddi.codename(release=series, default=series)
+    raise ValueError("Unable to determine codename from %s" % series)
 
 # The following two classes are trivial wrappers around their
 # corresponding ubuntutools.archive classes, except that they disable
