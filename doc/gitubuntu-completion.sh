@@ -83,6 +83,7 @@ _git_ubuntu ()
 		import,--*)
 			__gitcomp "
 				--active-series-only
+                                --allow-applied-failures
 				-d --directory
 				--dl-cache
 				--fixup-devel

@@ -142,6 +142,7 @@ def main(
     skip_orig,
     skip_applied,
     reimport,
+    allow_applied_failures,
     directory=None,
     dl_cache=None,
     user=None,
@@ -168,6 +169,9 @@ def main(
     publishes
     @reimport: if True, import the source package from scratch and
     delete/recreate the target repository.
+    @allow_import_failures: if True, and patches fail to apply for any
+    publish, that patches-applied import will be skipped rather than an
+    error
     @directory: string path for local repository
     @user: string user to authenticate to Launchpad as
     @proto: string protocol to use (one of 'http', 'https', 'git')
@@ -330,6 +334,7 @@ def main(
         workdir=workdir,
         fixup_devel=fixup_devel,
         skip_orig=skip_orig,
+        allow_applied_failures=allow_applied_failures,
     )
 
     if not history_found:
@@ -351,6 +356,7 @@ def main(
             workdir=workdir,
             fixup_devel=fixup_devel,
             skip_orig=skip_orig,
+            allow_applied_failures=allow_applied_failures,
         )
 
     os.chdir(oldcwd)
@@ -1290,7 +1296,13 @@ def import_unapplied_spi(repo, spi, namespace, skip_orig, ubuntu_sinfo):
         spi=spi,
     )
 
-def import_applied_spi(repo, spi, namespace, ubuntu_sinfo):
+def import_applied_spi(
+    repo,
+    spi,
+    namespace,
+    ubuntu_sinfo,
+    allow_applied_failures
+):
     """Imports a source package from Launchpad into the git
     repository
 
@@ -1409,35 +1421,40 @@ def import_applied_spi(repo, spi, namespace, ubuntu_sinfo):
     # Assume no patches to apply
     applied_import_tree_hash = unapplied_import_tree_hash
     # get tree id from above commit
-    for (
-       applied_import_tree_hash,
-       patch_name,
-       patch_desc
-    ) in import_patches_applied_tree(repo, spi.dsc_pathname):
-        # special case for .pc removal
-        if patch_name is None:
-            msg = b'%b.' % (patch_desc.encode())
-        else:
-            if patch_desc is None:
-                patch_desc = (
-                    "%s\n\nNo DEP3 Subject or Description header found" %
-                     patch_name
+    try:
+        for (
+           applied_import_tree_hash,
+           patch_name,
+           patch_desc
+        ) in import_patches_applied_tree(repo, spi.dsc_pathname):
+            # special case for .pc removal
+            if patch_name is None:
+                msg = b'%b.' % (patch_desc.encode())
+            else:
+                if patch_desc is None:
+                    patch_desc = (
+                        "%s\n\nNo DEP3 Subject or Description header found" %
+                         patch_name
+                    )
+                msg = b'%b\n\nGbp-Pq: %b.' % (
+                    patch_desc.encode(),
+                    patch_name.encode()
                 )
-            msg = b'%b\n\nGbp-Pq: %b.' % (
-                patch_desc.encode(),
-                patch_name.encode()
+            unapplied_parent_commit = repo.commit_tree_hash(
+                applied_import_tree_hash,
+                [unapplied_parent_commit],
+                msg,
+                spi
             )
-        unapplied_parent_commit = repo.commit_tree_hash(
-            applied_import_tree_hash,
-            [unapplied_parent_commit],
-            msg,
-            spi
-        )
 
-        logging.debug(
-            "Committed patch-application of %s as %s",
-            patch_name, unapplied_parent_commit
-        )
+            logging.debug(
+                "Committed patch-application of %s as %s",
+                patch_name, unapplied_parent_commit
+            )
+    except CalledProcessError as e:
+        if allow_applied_failures:
+            return
+        raise
 
     commit_applied_patches_import(
         repo,
@@ -1457,10 +1474,20 @@ def import_applied_spi(repo, spi, namespace, ubuntu_sinfo):
         spi=spi,
     )
 
-def import_publishes(repo, pkgname, namespace, patches_applied,
-    debian_head_versions, ubuntu_head_versions, debian_sinfo,
-    ubuntu_sinfo, active_series_only, workdir, fixup_devel, 
+def import_publishes(
+    repo,
+    pkgname,
+    namespace,
+    patches_applied,
+    debian_head_versions,
+    ubuntu_head_versions,
+    debian_sinfo,
+    ubuntu_sinfo,
+    active_series_only,
+    workdir,
+    fixup_devel,
     skip_orig,
+    allow_applied_failures,
 ):
     history_found = False
     only_debian = False
@@ -1469,13 +1496,16 @@ def import_publishes(repo, pkgname, namespace, patches_applied,
         _namespace = namespace
         namespace = '%s/applied' % namespace
         import_type = 'patches-applied'
-        import_func =  import_applied_spi
+        import_func =  functools.partial(
+            import_applied_spi,
+            allow_applied_failures=allow_applied_failures,
+        )
     else:
         _namespace = namespace
         import_type = 'patches-unapplied'
         import_func =  functools.partial(
             import_unapplied_spi,
-            skip_orig=skip_orig
+            skip_orig=skip_orig,
         )
     for distname, versions, dist_sinfo in (
             ("debian", debian_head_versions, debian_sinfo),
@@ -1577,6 +1607,11 @@ def parse_args(subparsers=None, base_subparsers=None):
                         help=argparse.SUPPRESS)
     parser.add_argument('--reimport', action='store_true',
                         help=argparse.SUPPRESS)
+    parser.add_argument(
+        '--allow-applied-failures',
+        action='store_true',
+        help=argparse.SUPPRESS,
+    )
     if not subparsers:
         return parser.parse_args()
     return 'import - %s' % kwargs['description']
@@ -1616,6 +1651,7 @@ def cli_main(args):
         skip_orig=args.skip_orig,
         skip_applied=args.skip_applied,
         reimport=args.reimport,
+        allow_applied_failures=args.allow_applied_failures,
         directory=directory,
         user=user,
         proto=args.proto,

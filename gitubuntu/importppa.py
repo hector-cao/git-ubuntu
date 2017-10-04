@@ -52,6 +52,7 @@ def main(
     retries,
     retry_backoffs,
     skip_orig,
+    allow_applied_failures,
 ):
     if re.match(r'ppa:\w+', ppa) is None:
         logging.error(
@@ -159,6 +160,7 @@ def main(
                     spi=srcpkg_information,
                     namespace=namespace,
                     ubuntu_sinfo=source_information,
+                    allow_applied_failures=allow_applied_failures,
                 )
             except DownloadError:
                 # it is non-fatal for a PPA to not have files for older
@@ -215,6 +217,11 @@ def parse_args(subparsers=None, base_subparsers=None):
         action='store_true',
         help=argparse.SUPPRESS,
     )
+    parser.add_argument(
+        '--allow-applied-failures',
+        action='store_true',
+        help=argparse.SUPPRESS,
+    )
     if not subparsers:
         return parser.parse_args()
     return 'import-ppa - %s' % kwargs['description']
@@ -241,4 +248,5 @@ def cli_main(args):
         args.retries,
         args.retry_backoffs,
         args.skip_orig,
+        args.allow_applied_failures,
     )

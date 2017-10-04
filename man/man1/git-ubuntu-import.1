@@ -9,7 +9,7 @@ git-ubuntu import \- Import Launchpad publishing history to Git
 <user>] [\-\-dl-cache <dl_cache>] [\-\-no-fetch] [\-\-no-push]
 [\-\-no-clean] [\-d | \-\-directory <directory>] [\-\-fixup-devel]
 [\-\-active-series-only] [\-\-skip-applied] [\-\-skip-orig]
-[\-\-reimport] <package>
+[\-\-reimport] [\-\-allow-applied-failures] <package>
 .FI
 .SP
 .SH "DESCRIPTION"
@@ -196,6 +196,21 @@ reimport, ensure it is still current (in case new publishes have
 occurred) and forcibly \fBgit-push\fR the resulting repository to
 \fB<owner>\fR's remote repository.
 .RE
+.RE
+.PP
+\-\-allow-applied-failures
+.RS 4
+Do not treat a patch application as a hard failure when importing the
+patches-applied history\&.
+As \fBdpkg-source\fR(1)'s (or other tool's) behavior has evolved over
+time, it is possible that the version used by \fBgit ubuntu import\fR
+is not able to reproduce the patch application of a historical
+publication\&.
+By default, such a failure will stop the historical import for the
+patches-applied branch, to allow a \fBgit ubuntu\fR developer to
+investigate\&.
+After investigation, this flag can be used to indicate the importer is
+allowed to ignore such a failure\&.
 .RE
 .PP
 <package>
