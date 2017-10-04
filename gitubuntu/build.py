@@ -450,7 +450,7 @@ def main(
                 'pkg/ubuntu/devel',
             )
             if all('-v' not in arg for arg in rem_args):
-                rem_args.extend(['-v', oldubuntu_version,])
+                rem_args.append('-v%s' % oldubuntu_version)
             else:
                 logging.warning(
                     "-v specified manually, not passing -v%s automatically",
