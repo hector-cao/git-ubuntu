@@ -209,7 +209,6 @@ def main(
     changelog_entry = get_changelog_for_commit(
         repo=repo,
         tree_hash=unapplied_import_tree_hash,
-        publish_parent_commit=None,
         changelog_parent_commit=unapplied_changelog_parent_commit,
     )
 

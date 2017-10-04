@@ -420,7 +420,6 @@ def main(
 def get_changelog_for_commit(
     repo,
     tree_hash,
-    publish_parent_commit,
     changelog_parent_commit,
 ):
     """Extract changes to debian/changelog in this publish
@@ -431,10 +430,6 @@ def get_changelog_for_commit(
     if changelog_parent_commit is not None:
         cmd = ['diff-tree', '-p', changelog_parent_commit,
                tree_hash, '--', 'debian/changelog']
-        raw_clog_entry, _ = repo.git_run(cmd, decode=False)
-    elif publish_parent_commit is not None:
-        cmd = ['diff-tree', '-p', publish_parent_commit,
-                tree_hash, '--', 'debian/changelog']
         raw_clog_entry, _ = repo.git_run(cmd, decode=False)
 
     changelog_entry = b''
@@ -460,10 +455,14 @@ def get_changelog_for_commit(
         changelog_entry_found = True
     return changelog_entry
 
-def _commit_import(repo, spi, tree_hash, namespace,
-    publish_parent_commit,
-    changelog_parent_commit, upload_parent_commit,
-    unapplied_parent_commit
+def _commit_import(
+    repo,
+    spi,
+    tree_hash,
+    namespace,
+    changelog_parent_commit,
+    upload_parent_commit,
+    unapplied_parent_commit,
 ):
     """Commit a tree object into the repository with the specified
     parents
@@ -476,7 +475,6 @@ def _commit_import(repo, spi, tree_hash, namespace,
     Arguments:
     spi - A SourcePackageInformation instance for this publish
     tree_hash - SHA1 from git-dsc-commit --tree-only of this publish
-    publish_parent_commit = SHA1 of publishing parent
     changelog_parent_commit = SHA1 of changelog parent
     upload_parent_commit = SHA1 of upload parent
     unapplied_parent_commit = SHA1 of unapplied-patches import parent
@@ -502,7 +500,6 @@ def _commit_import(repo, spi, tree_hash, namespace,
     changelog_entry = get_changelog_for_commit(
         repo,
         tree_hash,
-        publish_parent_commit,
         changelog_parent_commit
     )
     msg = (b'Import %s version %b to %b\n\nImported using git-ubuntu import.' %
@@ -511,8 +508,7 @@ def _commit_import(repo, spi, tree_hash, namespace,
 
     parents = []
 
-    if publish_parent_commit is None and \
-        changelog_parent_commit is None and \
+    if changelog_parent_commit is None and \
         upload_parent_commit is None and \
         unapplied_parent_commit is None and \
         target_head_name in repo.local_branch_names:
@@ -521,9 +517,6 @@ def _commit_import(repo, spi, tree_hash, namespace,
     else:
         msg += b'\n'
 
-    if publish_parent_commit is not None:
-        parents.append(publish_parent_commit)
-        msg += b'\nPublish parent: %b' % publish_parent_commit.encode()
     if changelog_parent_commit is not None:
         parents.append(changelog_parent_commit)
         msg += b'\nChangelog parent: %b' % changelog_parent_commit.encode()
@@ -562,7 +555,6 @@ def commit_unapplied_patches_import(
     spi,
     import_tree_hash,
     namespace,
-    publish_parent_commit,
     changelog_parent_commit,
     upload_parent_commit,
 ):
@@ -571,7 +563,6 @@ def commit_unapplied_patches_import(
         spi,
         import_tree_hash,
         namespace,
-        publish_parent_commit,
         changelog_parent_commit,
         upload_parent_commit,
         # unapplied trees do not have a distinct unapplied parent
@@ -583,7 +574,6 @@ def commit_applied_patches_import(
     spi,
     import_tree_hash,
     namespace,
-    publish_parent_commit,
     changelog_parent_commit,
     unapplied_parent_commit
 ):
@@ -592,7 +582,6 @@ def commit_applied_patches_import(
         spi,
         import_tree_hash,
         namespace,
-        publish_parent_commit,
         changelog_parent_commit,
         # uploads will be unapplied trees currently, so applied trees
         # can not have them as direct parents
@@ -830,15 +819,11 @@ def parse_parentfile(parentfile, pkgname):
     The parent overrides file specifies parent-child relationship(s),
     where the importer may not be able to determine them automatically.
     The format of the file is:
-    <pkgname> <child version> <publish parent version> <changelog parent version>
+    <pkgname> <child version> <changelog parent version>
     with one override per line.
 
     <child version> is the published version to which this override
     applies.
-
-    The <publish parent version> is the prior version published in the
-    same series/pocket, or the immediately preceding series/pocket, if
-    this is the first publish in a series/pocket.
 
     The <changelog parent version> is the prior version in the
     child publish's debian/changelog.
@@ -856,7 +841,7 @@ def parse_parentfile(parentfile, pkgname):
                 if line.startswith('#'):
                     continue
                 m = re.match(
-                    r'(?P<pkgname>\S*)\s*(?P<childversion>\S*)\s*(?P<parent1version>\S*)\s*(?P<parent2version>\S*)',
+                    r'(?P<pkgname>\S*)\s*(?P<childversion>\S*)\s*(?P<parent2version>\S*)',
                     line
                     )
                 if m is None:
@@ -864,60 +849,14 @@ def parse_parentfile(parentfile, pkgname):
                 if m.group('pkgname') != pkgname:
                     continue
                 _PARENT_OVERRIDES[m.group('childversion')] = {
-                    'publish_parent':m.group('parent1version'),
-                    'changelog_parent':m.group('parent2version')
-                    }
+                    'changelog_parent': m.group('parent2version')
+                }
     except FileNotFoundError:
         pass
 
 def override_parents(repo, spi, namespace):
-    unapplied_publish_parent_commit = None
     unapplied_changelog_parent_commit = None
-    applied_publish_parent_commit = None
     applied_changelog_parent_commit = None
-
-    unapplied_publish_parent_tag = repo.get_import_tag(
-        _PARENT_OVERRIDES[spi.version]['publish_parent'],
-        namespace
-    )
-    applied_publish_parent_tag = repo.get_applied_tag(
-        _PARENT_OVERRIDES[spi.version]['publish_parent'],
-        namespace
-    )
-    if unapplied_publish_parent_tag is not None:
-        # sanity check that version from d/changelog of the
-        # tagged commit matches ours
-        parent_publish_version, _ = \
-            repo.get_changelog_versions_from_treeish(
-                str(unapplied_publish_parent_tag.peel().id),
-                                                    )
-        if parent_publish_version != _PARENT_OVERRIDES[spi.version]['publish_parent']:
-            logging.error('Found a tag corresponding to publish parent '
-                'override version %s, but d/changelog version (%s) '
-                'differs. Will orphan commit.',
-                _PARENT_OVERRIDES[spi.version]['publish_parent'],
-                parent_publish_version
-            )
-        else:
-            unapplied_publish_parent_commit = str(unapplied_publish_parent_tag.peel().id)
-            if applied_publish_parent_tag is not None:
-                applied_publish_parent_commit = str(applied_publish_parent_tag.peel().id)
-            logging.debug('Overriding publish parent (tag) to %s',
-                repo.tag_to_pretty_name(unapplied_publish_parent_tag)
-            )
-    else:
-        if _PARENT_OVERRIDES[spi.version]['publish_parent'] == '-':
-            logging.debug('Not setting publish parent as '
-                         'specified in override file.'
-                        )
-        else:
-            raise ParentOverrideError(
-                "Specified publish parent override (%s) for version (%s) "
-                "not found in tags. Unable to proceed." % (
-                    _PARENT_OVERRIDES[spi.version]['publish_parent'],
-                    spi.version
-                )
-            )
 
     unapplied_changelog_parent_tag = repo.get_import_tag(
         _PARENT_OVERRIDES[spi.version]['changelog_parent'],
@@ -964,9 +903,7 @@ def override_parents(repo, spi, namespace):
                 )
             )
     return (
-        unapplied_publish_parent_commit,
         unapplied_changelog_parent_commit,
-        applied_publish_parent_commit,
         applied_changelog_parent_commit,
     )
 
@@ -1154,7 +1091,6 @@ def import_unapplied_spi(repo, spi, namespace, skip_orig, ubuntu_sinfo):
 
     logging.debug('Tip version is %s', unapplied_tip_version)
 
-    unapplied_publish_parent_commit = None
     unapplied_changelog_parent_commit = None
     upload_parent_commit = None
     unapplied_parent_commit = None
@@ -1167,30 +1103,20 @@ def import_unapplied_spi(repo, spi, namespace, skip_orig, ubuntu_sinfo):
 
         try:
             (
-                unapplied_publish_parent_commit,
                 unapplied_changelog_parent_commit,
-                _,
                 _
             ) = override_parents(repo, spi, namespace)
         except ParentOverrideError as e:
             logging.error("%s" % e)
-            return 1
+            return
     else:
-        # Get parent from publishing history (which is the last
-        # published version in the corresponding series)
-        try:
-            unapplied_publish_parent_commit = str(unapplied_tip_head.peel().id)
-        except AttributeError:
-            try:
-                unapplied_publish_parent_head = repo.get_head_by_name(spi.parent_head_name(namespace))
-                unapplied_publish_parent_commit = str(unapplied_publish_parent_head.peel().id)
-            except AttributeError:
-                pass
-
         if version_compare(str(spi.version), unapplied_tip_version) <= 0:
-            logging.warn('Version to import (%s) is not after %s tip (%s)',
-                         spi.version, pretty_head_name, unapplied_tip_version
-                        )
+            logging.warn(
+                 "Version to import (%s) is not after %s tip (%s)",
+                 spi.version,
+                 pretty_head_name,
+                 unapplied_tip_version,
+            )
 
         # Walk changelog backwards until we find an imported version
         for version in import_tree_versions:
@@ -1207,60 +1133,51 @@ def import_unapplied_spi(repo, spi, namespace, skip_orig, ubuntu_sinfo):
                 # tree's debian/changelog, as it wasn't used
                 if (version not in _PARENT_OVERRIDES and
                     parent_changelog_version != version
-                   ):
-                    logging.error('Found a tag corresponding to '
-                                  'parent version %s, but d/changelog '
-                                  'version (%s) differs. Will '
-                                  'orphan commit.' % (
-                                  version,
-                                  parent_changelog_version
-                                  )
-                                 )
+                ):
+                    logging.error(
+                        "Found a tag corresponding to parent version "
+                        "%s, but d/changelog version (%s) differs. Will "
+                        "orphan commit.",
+                        version,
+                        parent_changelog_version,
+                    )
                 else:
                     unapplied_changelog_parent_commit = str(unapplied_changelog_parent_tag.peel().id)
-                    logging.debug('Changelog parent (tag) is %s',
+                    logging.debug("Changelog parent (tag) is %s",
                         repo.tag_to_pretty_name(unapplied_changelog_parent_tag)
-                                )
+                    )
                 break
-
-    # If the two parents are tree-identical, then favor publication
-    # history. This deals with copy-forwards between series and with
-    # syncs.
-    if repo.treeishs_identical(unapplied_publish_parent_commit, unapplied_changelog_parent_commit):
-        unapplied_changelog_parent_commit = None
 
     # check if the version to import has already been uploaded to
     # this head -- we leverage the above code to perform a 'dry-run'
-    # of the import tree, to obtain the (up to) two parents
+    # of the import tree, to obtain the changelog parent
     upload_tag = repo.get_upload_tag(spi.version, namespace)
     import_tag = repo.get_import_tag(spi.version, namespace)
-    if upload_tag and not import_tag:
+    if import_tag:
+        if str(import_tag.peel().tree.id) != unapplied_import_tree_hash:
+            logging.error(
+                "Found import tag %s, but the corresponding tree "
+                "does not match the published version. Will orphan commit.",
+                repo.tag_to_pretty_name(import_tag),
+            )
+            unapplied_changelog_parent_commit = None
+        else:
+            repo.update_head_to_commit(
+                spi.head_name(namespace),
+                str(import_tag.peel().id),
+            )
+            return
+    elif upload_tag:
         if str(upload_tag.peel().tree.id) != unapplied_import_tree_hash:
-            logging.warn('Found upload tag %s, '
-                         'but the corresponding tree '
-                         'does not match the published '
-                         'version. Will import %s as '
-                         'normal, ignoring the upload tag.',
-                         repo.tag_to_pretty_name(upload_tag),
-                         spi.version
-                        )
+            logging.warn(
+                "Found upload tag %s, but the corresponding tree "
+                "does not match the published version. Will import %s as "
+                "normal, ignoring the upload tag.",
+                repo.tag_to_pretty_name(upload_tag),
+                spi.version,
+            )
         else:
             upload_parent_commit = str(upload_tag.peel().id)
-            if unapplied_publish_parent_commit is not None:
-                try:
-                    repo.git_run(
-                        [
-                            'merge-base',
-                            '--is-ancestor',
-                            unapplied_publish_parent_commit,
-                            upload_parent_commit,
-                        ],
-                        verbose_on_failure=False,
-                    )
-                    unapplied_publish_parent_commit = None
-                except CalledProcessError as e:
-                    if e.returncode != 1:
-                        raise
 
             if unapplied_changelog_parent_commit is not None:
                 try:
@@ -1283,10 +1200,9 @@ def import_unapplied_spi(repo, spi, namespace, skip_orig, ubuntu_sinfo):
         spi,
         unapplied_import_tree_hash,
         namespace,
-        unapplied_publish_parent_commit,
         unapplied_changelog_parent_commit,
         upload_parent_commit,
-                                        )
+    )
 
     update_devel_branches(
         repo=repo,
@@ -1346,7 +1262,6 @@ def import_applied_spi(
 
     logging.debug('Tip version is %s', applied_tip_version)
 
-    applied_publish_parent_commit = None
     applied_changelog_parent_commit = None
 
     if spi.version in _PARENT_OVERRIDES:
@@ -1356,8 +1271,6 @@ def import_applied_spi(
 
         (
             _,
-            _,
-            applied_publish_parent_commit,
             applied_changelog_parent_commit,
         ) = override_parents(
             repo,
@@ -1365,17 +1278,6 @@ def import_applied_spi(
             namespace,
          )
     else:
-        # Get parent from publishing history (which is the last
-        # published version in the corresponding series)
-        try:
-            applied_publish_parent_commit = str(applied_tip_head.peel().id)
-        except AttributeError:
-            try:
-                applied_publish_parent_head = repo.get_head_by_name(spi.applied_parent_head_name(namespace))
-                applied_publish_parent_head_commit = str(applied_publish_parent_head.peel().id)
-            except AttributeError:
-                pass
-
         if version_compare(str(spi.version), applied_tip_version) <= 0:
             logging.warn('Version to import (%s) is not after %s tip (%s)',
                          spi.version, pretty_head_name, applied_tip_version
@@ -1412,11 +1314,26 @@ def import_applied_spi(
                                 )
                 break
 
-    # If the two parents are tree-identical, then favor publication
-    # history. This deals with copy-forwards between series and with
-    # syncs.
-    if repo.treeishs_identical(applied_publish_parent_commit, applied_changelog_parent_commit):
-        applied_changelog_parent_commit = None
+    applied_tag = repo.get_applied_tag(version, namespace)
+    if applied_tag:
+        # XXX: What should be checked here? The result of pushing all
+        # the patches? How to do it most non-destructively? (Might be
+        # able to use our new helper to get treeish after running a
+        # command, in this case, `quilt push -a`)
+        # if str(applied_tag.peel().tree.id) != applied_import_tree_hash:
+        #     logging.error(
+        #         "Found patches-applied import tag %s, but the "
+        #         "corresponding tree does not match the published "
+        #         "version. Will orphan commit.",
+        #        repo.tag_to_pretty_name(applied_tag),
+        #    )
+        #    applied_changelog_parent_commit = None
+        #else:
+        repo.update_head_to_commit(
+            spi.applied_head_name(namespace),
+            str(applied_tag.peel().id),
+        )
+        return
 
     # Assume no patches to apply
     applied_import_tree_hash = unapplied_import_tree_hash
@@ -1461,7 +1378,6 @@ def import_applied_spi(
         spi,
         applied_import_tree_hash,
         namespace,
-        applied_publish_parent_commit,
         applied_changelog_parent_commit,
         unapplied_parent_commit,
     )

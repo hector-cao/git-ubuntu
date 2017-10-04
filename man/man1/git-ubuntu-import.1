@@ -33,9 +33,6 @@ Import the orig tarballs for <publish> using "gbp import-orig
 --pristine-tar", unless they have already been imported and the imported
 tarballs are identical.
 .PP
-Find a <publish parent>: the most recent patches-unapplied import to the
-same series and pocket\&.
-.PP
 Find a <changelog parent>: the most recent changelog entry with a
 corresponding patches-unapplied import\&.
 .PP
@@ -43,8 +40,7 @@ Find a <upload parent>: a upload-tag in the repository for the same
 version as <publish> with git-tree-identical contents as <publish>\&.
 .PP
 Commit the git tree corresponding to a patches-unapplied extraction of
-<publish> using all of <publish parent>, <changelog parent> and <upload
-parent> as parents\&.
+<publish> using <changelog parent> and <upload parent> as parents\&.
 .PP
 If this is the first patches-unapplied import of a given version, create
 a tag in refs/tags/import/ pointing to the new commit\&.
@@ -62,9 +58,6 @@ For each <publish> in <distribution> since the most recent
 patches-applied import in the local repository\&:
 .RS 4
 .PP
-Find a <publish parent>: the most recent patches-applied import to the
-same series and pocket\&.
-.PP
 Find a <changelog parent>: the most recent changelog entry with a
 corresponding patches-applied import\&.
 .PP
@@ -72,8 +65,8 @@ Find a <unapplied parent>: the corresponding patches-unapplied import of
 <publish>'s version\&.
 .PP
 Commit each git tree corresponding to the application of the next quilt
-patch in <publish> using all of <publish parent>, <changelog parent> and
-<unapplied parent> as parent\&.
+patch in <publish> using <changelog parent> and <unapplied parent> as
+parents\&.
 As each quilt patch is applied, the <unapplied parent> becomes the
 result of the immediately prior patch's application\&.
 .PP
