@@ -64,7 +64,12 @@ parts:
       source: https://anonscm.debian.org/git/dpkg/dpkg.git
       source-type: git
       source-tag: '1.18.24'
-      configflags: [--prefix=/usr]
+      configflags:
+         - --prefix=/usr
+         - --sysconfdir=/etc
+         - --sbindir=/sbinn
+         - --localstatedir=/var
+         - --libexecdir=${exec_prefix/lib}
       build-packages:
         - pkg-config
         - libncursesw5-dev
