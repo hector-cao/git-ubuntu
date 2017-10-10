@@ -1092,6 +1092,35 @@ def _do_build_lxd_exitstack(
     return [os.path.join(os.pardir, f) for f in built_temp_contents]
 
 
+def fetch_orig(
+    orig_search_list,
+    changelog,
+):
+    unaliased_orig_search_list = expand_changelog_source_aliases(
+        orig_search_list,
+        changelog,
+    )
+    # Follow searches already attempted as a 'changelog' source alias
+    # may expand to a duplicate.
+    for entry in unique_everseen(unaliased_orig_search_list):
+        try:
+            mechanism_name = entry.mechanism.__name__
+        except AttributeError:
+            mechanism_name = entry.mechanism.func.__name__
+        tarballs = entry.mechanism(changelog, entry.source)
+        if tarballs is None:
+            logging.debug('%s(source=%s) failed',
+                mechanism_name,
+                entry.source,
+            )
+            continue  # search returned negative; try next search entry
+        logging.info('Successfully fetched%susing %s(source=%s)',
+            ':\n' + '\n'.join(tarballs) + '\n' if tarballs else ' ',
+            mechanism_name,
+            entry.source,
+        )
+        return tarballs
+
 def fetch_orig_and_build(
     orig_search_list,
     changelog,
