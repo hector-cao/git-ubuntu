@@ -1097,9 +1097,9 @@ class GitUbuntuRepository:
     ):
         '''Return the set of remote branches nearest to @commit_hash
 
-        This is the set of remote branch names that are currently on a found
-        commit where the found commit is the closest ancestor to the given
-        commit that has a remote branch pointing it.
+        This is a set of remote branch objects that are currently
+        pointing at a commit, where that commit is the nearest ancestor
+        to @commit_hash among the possible commits.
 
         If not such commit is found, an empty set is returned
 
