@@ -574,7 +574,7 @@ def derive_orig_search_list_from_args(args):
         OrigSearchListEntry(
             mechanism=fetch_orig_from_cache,
             source=source,
-            must_build=True,
+            must_build=False,
         ),
     ]
     if not args.no_pristine_tar:
@@ -584,7 +584,7 @@ def derive_orig_search_list_from_args(args):
                     repo=GitUbuntuRepository('.'),
                 ),
                 source=source,
-                must_build=True,
+                must_build=False,
             )
         )
     orig_search_list.extend([
@@ -596,12 +596,12 @@ def derive_orig_search_list_from_args(args):
                 dl_cache=args.dl_cache,
             ),
             source=source,
-            must_build=True,
+            must_build=False,
         ),
         OrigSearchListEntry(
             mechanism=fetch_orig_noop,
             source=[],
-            must_build=True,
+            must_build=False,
         ),
     ])
 
