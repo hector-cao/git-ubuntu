@@ -606,11 +606,6 @@ def derive_orig_search_list_from_args(
             source=source,
             must_build=False,
         ),
-        OrigSearchListEntry(
-            mechanism=fetch_orig_noop,
-            source=[],
-            must_build=False,
-        ),
     ])
 
     return orig_search_list
