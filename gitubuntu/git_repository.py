@@ -1520,8 +1520,8 @@ class GitUbuntuRepository:
             return tree_hash_str         # no replacement was needed
 
     @contextmanager
-    def temporary_worktree(self, commitish):
-        with tempfile.TemporaryDirectory() as tempdir:
+    def temporary_worktree(self, commitish, prefix=None):
+        with tempfile.TemporaryDirectory(prefix=prefix) as tempdir:
             self.git_run(['worktree', 'add', '--force', tempdir, commitish])
 
             oldcwd = os.getcwd()
