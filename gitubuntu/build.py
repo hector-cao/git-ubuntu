@@ -237,7 +237,7 @@ def fetch_orig_from_cache(changelog, source, dl_cache=None):
     )
     try:
         dsc = GitUbuntuDsc(cached_dsc_path)
-    except FileNotFoundError:
+    except (FileNotFoundError, NotADirectoryError):
         return None
     if dsc.verify() is None:
         logging.warn(
