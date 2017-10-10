@@ -123,6 +123,7 @@ def cli_main(args):
             orig_search_list,
             changelog,
             rem_args,
+            for_merge=args.for_merge,
             sign=args.sign,
             use_lxd=not args.no_lxd,
             keep_build_env=args.keep_build_env,

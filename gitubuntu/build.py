@@ -413,6 +413,7 @@ def main(
     search_list,
     changelog,
     rem_args,
+    for_merge,
     sign,
     use_lxd=True,
     keep_build_env=False,
@@ -426,6 +427,7 @@ def main(
     @param search_list: list of OrigSearchListEntry namedtuples
     @param changelog: gitubuntu.git_repository.Changelog object for source package to build
     @param rem_args: namespace object of remaining arguments to pass onto dpkg-buildpackage
+    @param for_merge: if True, the build is an Ubuntu merge
     @param sign: if True, sign the resulting changes file
     @param use_lxd: if True, use a LXD container to build the package
     @param keep_build_env: if True, do not purge the build environment
@@ -445,11 +447,9 @@ def main(
     try:
         repo = GitUbuntuRepository('.')
         pkg_remote_branch_string = derive_target_branch(repo, 'HEAD')
-        if len(pkg_remote_branch_string) == 0:
-            sys.exit(1)
 
         # Implies a merge
-        if 'debian' in pkg_remote_branch_string:
+        if 'debian' in pkg_remote_branch_string or for_merge:
             oldubuntu_version, _ = repo.get_changelog_versions_from_treeish(
                 'pkg/ubuntu/devel',
             )
@@ -641,6 +641,7 @@ def cli_main(args):
             orig_search_list,
             changelog,
             rem_args,
+            for_merge=args.for_merge,
             sign=args.sign,
             use_lxd=not args.no_lxd,
             keep_build_env=args.keep_build_env,
