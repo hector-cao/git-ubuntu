@@ -8,7 +8,10 @@ from subprocess import CalledProcessError
 import sys
 import gitubuntu.build
 from gitubuntu.cache import CACHE_PATH
-from gitubuntu.git_repository import Changelog
+from gitubuntu.git_repository import (
+    Changelog,
+    GitUbuntuRepository,
+)
 from gitubuntu.run import run
 
 def parse_args(subparsers=None, base_subparsers=None):
@@ -115,7 +118,13 @@ def cli_main(args):
         ]
     else:
         orig_search_list = gitubuntu.build.derive_orig_search_list_from_args(
-            args,
+            GitUbuntuRepository('.'),
+            args.for_merge,
+            args.no_pristine_tar,
+            args.pullfile,
+            args.retries,
+            args.retry_backoffs,
+            args.dl_cache,
         )
 
     if len(

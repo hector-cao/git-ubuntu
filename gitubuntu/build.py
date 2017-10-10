@@ -563,8 +563,16 @@ def parse_args(subparsers=None, base_subparsers=None):
     return 'build - %s' % kwargs['description']
 
 
-def derive_orig_search_list_from_args(args):
-    source = 'debian' if args.for_merge else 'ubuntu'
+def derive_orig_search_list_from_args(
+    repo,
+    for_merge,
+    no_pristine_tar,
+    pullfile=top_level_defaults.pullfile,
+    retries=top_level_defaults.retries,
+    retry_backoffs=top_level_defaults.retry_backoffs,
+    dl_cache=None,
+):
+    source = 'debian' if for_merge else 'ubuntu'
     orig_search_list = [
         OrigSearchListEntry(
             mechanism=fetch_orig_from_parent_dir,
@@ -577,11 +585,11 @@ def derive_orig_search_list_from_args(args):
             must_build=False,
         ),
     ]
-    if not args.no_pristine_tar:
+    if not no_pristine_tar:
         orig_search_list.append(
             OrigSearchListEntry(
                 mechanism=functools.partial(fetch_orig_from_pristine_tar,
-                    repo=GitUbuntuRepository('.'),
+                    repo=repo,
                 ),
                 source=source,
                 must_build=False,
@@ -590,10 +598,10 @@ def derive_orig_search_list_from_args(args):
     orig_search_list.extend([
         OrigSearchListEntry(
             mechanism=functools.partial(fetch_orig_from_launchpad,
-                pullfile=args.pullfile,
-                retries=args.retries,
-                retry_backoffs=args.retry_backoffs,
-                dl_cache=args.dl_cache,
+                pullfile=pullfile,
+                retries=retries,
+                retry_backoffs=retry_backoffs,
+                dl_cache=dl_cache,
             ),
             source=source,
             must_build=False,
@@ -633,7 +641,15 @@ def cli_main(args):
             ),
         ]
     else:
-        orig_search_list = derive_orig_search_list_from_args(args)
+        orig_search_list = derive_orig_search_list_from_args(
+            GitUbuntuRepository('.'),
+            args.for_merge,
+            args.no_pristine_tar,
+            args.pullfile,
+            args.retries,
+            args.retry_backoffs,
+            args.dl_cache,
+        )
 
     # See http://pad.ubuntu.com/KKB1kMR0JH for logic
     if len(
