@@ -1195,14 +1195,6 @@ def import_unapplied_spi(repo, spi, namespace, skip_orig, ubuntu_sinfo):
                 unapplied_publish_parent_commit = str(unapplied_publish_parent_head.peel().id)
             except AttributeError:
                 pass
-        finally:
-            try:
-                unapplied_publish_parent_tag = repo.nearest_import_tag(unapplied_publish_parent_commit, namespace)
-                logging.debug('Publishing parent (tag) is %s',
-                    repo.tag_to_pretty_name(unapplied_publish_parent_tag)
-                            )
-            except AttributeError:
-                pass
 
         if version_compare(str(spi.version), unapplied_tip_version) <= 0:
             logging.warn('Version to import (%s) is not after %s tip (%s)',
