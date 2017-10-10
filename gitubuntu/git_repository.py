@@ -1140,6 +1140,29 @@ class GitUbuntuRepository:
         return set()
 
 
+    def nearest_tag(
+        self,
+        commitish_string,
+        prefix,
+        max_commits=100,
+    ):
+        # 1) cache all patterned tag names by commit
+        pattern_tags_by_commit = collections.defaultdict(set)
+        for t in self.tags:
+            if t.name.startswith('refs/tags/' + prefix):
+                pattern_tags_by_commit[t.peel(pygit2.Commit).id].add(t)
+
+        commits = self.raw_repo.walk(
+            self.get_commitish(commitish_string).id,
+            pygit2.GIT_SORT_TOPOLOGICAL,
+        )
+        for commit in itertools.islice(commits, max_commits):
+            if commit.id not in pattern_tags_by_commit:
+                continue
+
+            return pattern_tags_by_commit[commit.id].pop()
+
+        return None
 
     @staticmethod
     def tag_to_pretty_name(tag):
