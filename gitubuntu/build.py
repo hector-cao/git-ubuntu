@@ -771,7 +771,7 @@ def do_build(
             raise RuntimeError("Failed to archive the repository") from e
 
         if use_lxd:
-            return do_build_lxd_exitstack(
+            built_files = do_build_lxd_exitstack(
                 changelog,
                 archive_tarball.name,
                 tarballs,
@@ -784,7 +784,7 @@ def do_build(
                 stack,
             )
         else:
-            return do_build_host_exitstack(
+            built_files = do_build_host_exitstack(
                 changelog,
                 archive_prefix,
                 archive_tarball.name,
@@ -793,6 +793,25 @@ def do_build(
                 keep_build_env,
                 stack,
             )
+
+        # Did we do a quiltify/changelogify fixup?
+        if commitish_tree_hash != tree_hash:
+            fixup_commit_hash = repo.commit_tree_hash(
+                tree_hash=tree_hash,
+                parents=[commitish],
+                log_message=b'Automatically generated git-ubuntu fixup.',
+            )
+            logging.info(
+"""We automatically generated fixup changes relative to
+%s as commit %s.
+If you would like to create a branch at that commit, run:
+\tgit checkout -b <branch name> %s""",
+                commitish,
+                fixup_commit_hash,
+                fixup_commit_hash,
+            )
+
+        return built_files
 
 def do_build_host_exitstack(
     changelog,
