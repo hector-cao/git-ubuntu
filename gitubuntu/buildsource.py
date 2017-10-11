@@ -128,6 +128,8 @@ def cli_main(args):
             keep_build_env=args.keep_build_env,
             lxd_profile=args.lxd_profile,
             lxd_image=args.lxd_image,
+            retries=args.retries,
+            retry_backoffs=args.retry_backoffs,
         )
     ) > 0:
         return 0
