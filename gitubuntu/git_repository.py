@@ -1522,7 +1522,16 @@ class GitUbuntuRepository:
     @contextmanager
     def temporary_worktree(self, commitish, prefix=None):
         with tempfile.TemporaryDirectory(prefix=prefix) as tempdir:
-            self.git_run(['worktree', 'add', '--force', tempdir, commitish])
+            self.git_run(
+                [
+                    'worktree',
+                    'add',
+                    '--detach',
+                    '--force',
+                    tempdir,
+                    commitish,
+                ]
+            )
 
             oldcwd = os.getcwd()
             os.chdir(tempdir)
