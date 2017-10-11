@@ -34,13 +34,8 @@ import uuid
 from gitubuntu.__main__ import top_level_defaults
 from gitubuntu.cache import CACHE_PATH
 from gitubuntu.dsc import GitUbuntuDsc
-from gitubuntu.git_repository import (
-    Changelog,
-    GitUbuntuRepository,
-    MultiplePristineTarFoundError,
-    PristineTarNotFoundError,
-)
 from gitubuntu.lint import derive_target_branch
+import gitubuntu.git_repository
 from gitubuntu.run import decode_binary, run, runq
 from gitubuntu.source_information import (
     GitUbuntuSourceInformation,
@@ -265,7 +260,7 @@ def fetch_orig_from_pristine_tar(changelog, source, repo):
             changelog.srcpkg,
             changelog.upstream_version,
         )
-    except MultiplePristineTarFoundError as e:
+    except gitubuntu.git_repository.MultiplePristineTarFoundError as e:
         logging.warning("%s. This is often because the orig "
             "tarball compression changed and it is not possible "
             "to determine which tarball to use automatically.", e
@@ -445,7 +440,7 @@ def main(
         return []
 
     try:
-        repo = GitUbuntuRepository('.')
+        repo = gitubuntu.git_repository.GitUbuntuRepository('.')
         pkg_remote_branch_string = derive_target_branch(repo, 'HEAD')
 
         # Implies a merge
@@ -618,7 +613,7 @@ def cli_main(args):
     else:
         rem_args = default_rem_args
 
-    changelog = Changelog.from_path('debian/changelog')
+    changelog = gitubuntu.git_repository.Changelog.from_path('debian/changelog')
 
     try:
         native = is_native_package(changelog)
@@ -637,7 +632,7 @@ def cli_main(args):
         ]
     else:
         orig_search_list = derive_orig_search_list_from_args(
-            GitUbuntuRepository('.'),
+            gitubuntu.git_repository.GitUbuntuRepository('.'),
             args.for_merge,
             args.no_pristine_tar,
             args.pullfile,
@@ -679,7 +674,7 @@ def derive_source_from_changelog(changelog):
 ])
 def test_derive_source_from_changelog(changelog_path, expected):
     assert derive_source_from_changelog(
-        Changelog.from_path(changelog_path)
+        gitubuntu.git_repository.Changelog.from_path(changelog_path)
     ) == expected
 
 def derive_codename_from_changelog(changelog):
@@ -693,11 +688,11 @@ def derive_codename_from_changelog(changelog):
 ])
 def test_derive_codename_from_changelog(changelog_path, expected):
     assert derive_codename_from_changelog(
-        Changelog.from_path(changelog_path)
+        gitubuntu.git_repository.Changelog.from_path(changelog_path)
     ) == expected
     with pytest.raises(ValueError):
         derive_codename_from_changelog(
-            Changelog.from_path(
+            gitubuntu.git_repository.Changelog.from_path(
                 'tests/changelogs/test_distribution_source_4',
             )
         )
