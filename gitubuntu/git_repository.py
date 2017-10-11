@@ -1504,7 +1504,8 @@ class GitUbuntuRepository:
             yield
 
             os.chdir(oldcwd)
-            self.git_run(['worktree', 'prune'])
+
+        self.git_run(['worktree', 'prune'])
 
     def tree_hash_after_command(self, commitish, cmd):
         with self.temporary_worktree(commitish):
