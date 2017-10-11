@@ -625,14 +625,38 @@ def do_change_lint(repo, commitish_string, pkg_remote_branch_string):
     # Don"t need most arguments here as we"re only grabbing some
     # data from launchpad about the active series
     ubuntu_source_information = GitUbuntuSourceInformation("ubuntu")
-    # 1) does changelog in new branch only have additions at the top
+    # 1) Are there upstream changes not stored in a quilt patch
+    try:
+        quiltify_needed = not repo.paths_are_identical(
+            commitish_string,
+            repo.maybe_quiltify_tree_hash(commitish_string),
+            'debian/patches',
+        )
+    except ValueError:
+        quiltify_needed = False
+    if quiltify_needed:
+        # 1a) if so, emit an error
+        error(
+            "Upstream changes exist that have not yet "
+            "been converted into a quilt patch."
+        )
+        ret = False
+    elif 'applied' in pkg_remote_branch_string:
+        # 1b) if not, emit a warning recommending if they are targetting
+        # a patches-applied branch
+        warning(
+            "All upstream changes are correctly tracked in quilt "
+            "patches, but changes are targetting a "
+            "patches-applied tree."
+        )
+    # 2) does changelog in new branch only have additions at the top
     # relative to target
     ret = _check_changelog_addition(
         repo,
         pkg_remote_branch_string,
         commitish_string,
     ) and ret
-    # 2) does versioning make sense?
+    # 3) does versioning make sense?
     if dist in ["devel", ubuntu_source_information.active_series_name_list[0]]:
         ret = _check_versioning(
             repo,
@@ -655,9 +679,9 @@ def do_change_lint(repo, commitish_string, pkg_remote_branch_string):
     else:
         error("Targetted distribution (%s) is not active", dist)
         ret = False
-    # 3) has update-maintainer been run?
+    # 4) has update-maintainer been run?
     ret = _check_update_maintainer(repo, commitish_string) and ret
-    # 4) does target branch match changelog?
+    # 5) does target branch match changelog?
     pkg_branch_series = pkg_remote_branch_string[len('pkg/'):].split('/')[1].split('-')[0]
     if dist != pkg_branch_series:
         error(
