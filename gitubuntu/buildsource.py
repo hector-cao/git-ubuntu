@@ -101,21 +101,6 @@ def cli_main(args):
     )
 
     try:
-        native = gitubuntu.build.is_native_package(changelog)
-    except gitubuntu.build.NativenessMismatchError as e:
-        logging.error("%s" % e)
-        return 1
-
-    if native:
-        # No orig tarball required
-        orig_search_list = [
-            gitubuntu.build.OrigSearchListEntry(
-                mechanism=gitubuntu.build.fetch_orig_noop,
-                source=[],
-                must_build=True,
-            ),
-        ]
-    else:
         orig_search_list = gitubuntu.build.derive_orig_search_list_from_args(
             gitubuntu.git_repository.GitUbuntuRepository('.'),
             args.for_merge,
@@ -125,6 +110,9 @@ def cli_main(args):
             args.retry_backoffs,
             args.dl_cache,
         )
+    except gitubuntu.build.NativenessMismatchError as e:
+        logging.error("%s" % e)
+        return 1
 
     if len(
         gitubuntu.build.main(

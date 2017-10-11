@@ -567,6 +567,20 @@ def derive_orig_search_list_from_args(
     retry_backoffs=top_level_defaults.retry_backoffs,
     dl_cache=None,
 ):
+    native = is_native_package(
+        gitubuntu.git_repository.Changelog.from_path('debian/changelog')
+    )
+
+    if native:
+        # No orig tarball required
+        return [
+            OrigSearchListEntry(
+                mechanism=fetch_orig_noop,
+                source=[],
+                must_build=True,
+            ),
+        ]
+
     source = 'debian' if for_merge else 'ubuntu'
     orig_search_list = [
         OrigSearchListEntry(
@@ -616,21 +630,6 @@ def cli_main(args):
     changelog = gitubuntu.git_repository.Changelog.from_path('debian/changelog')
 
     try:
-        native = is_native_package(changelog)
-    except NativenessMismatchError as e:
-        logging.error("%s" % e)
-        return 1
-
-    if native:
-        # No orig tarball required
-        orig_search_list = [
-            OrigSearchListEntry(
-                mechanism=fetch_orig_noop,
-                source=[],
-                must_build=True,
-            ),
-        ]
-    else:
         orig_search_list = derive_orig_search_list_from_args(
             gitubuntu.git_repository.GitUbuntuRepository('.'),
             args.for_merge,
@@ -640,6 +639,9 @@ def cli_main(args):
             args.retry_backoffs,
             args.dl_cache,
         )
+    except NativenessMismatchError as e:
+        logging.error("%s" % e)
+        return 1
 
     # See http://pad.ubuntu.com/KKB1kMR0JH for logic
     if len(
