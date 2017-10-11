@@ -760,7 +760,11 @@ def _do_build_host_exitstack(
     keep_build_env,
     stack,
 ):
-    commitish = 'HEAD'
+    repo = gitubuntu.git_repository.GitUbuntuRepository('.')
+    if gitubuntu.git_repository.is_3_0_quilt(repo):
+        treeish = repo.quiltify_and_changelogify_tree_hash('HEAD')
+    else:
+        treeish = 'HEAD'
 
     archive_tarball = stack.enter_context(
         tempfile.NamedTemporaryFile(
@@ -776,7 +780,7 @@ def _do_build_host_exitstack(
         'archive',
         '-o', archive_tarball.name,
         '--prefix=%s/' % archive_prefix,
-        commitish
+        treeish,
     ]
     try:
         run(cmd)
@@ -883,7 +887,11 @@ def _do_build_lxd_exitstack(
     except Exception as e:
         raise RuntimeError("LXD running?") from e
 
-    commitish = 'HEAD'
+    repo = gitubuntu.git_repository.GitUbuntuRepository('.')
+    if gitubuntu.git_repository.is_3_0_quilt(repo):
+        treeish = repo.quiltify_and_changelogify_tree_hash('HEAD')
+    else:
+        treeish = 'HEAD'
 
     archive_tarball = stack.enter_context(
         tempfile.NamedTemporaryFile(
@@ -895,7 +903,7 @@ def _do_build_lxd_exitstack(
         'archive',
         '-o', archive_tarball.name,
         '--prefix=%s-%s/' % (changelog.srcpkg, changelog.version),
-        commitish
+        treeish,
     ]
     try:
         run(cmd)

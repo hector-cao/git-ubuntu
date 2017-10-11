@@ -16,7 +16,9 @@ from subprocess import CalledProcessError
 import sys
 import tempfile
 import time
+import gitubuntu.lint
 from gitubuntu.__main__ import top_level_defaults
+import gitubuntu.build
 from gitubuntu.dsc import component_tarball_matches
 from gitubuntu.run import run, runq, decode_binary
 try:
@@ -408,6 +410,27 @@ def upstream_tag(version, namespace):
 def orphan_tag(version, namespace):
     return '%s/orphan/%s' % (namespace, git_dep14_tag(version))
 
+def is_dir_3_0_quilt(_dir=None):
+    _dir = _dir if _dir else '.'
+    try:
+        fmt, _ = run(['dpkg-source', '--print-format', _dir])
+        if '3.0 (quilt)' in fmt:
+            return True
+    except CalledProcessError as e:
+        try:
+            with open(os.path.join(_dir, 'debian/source/format'), 'r') as f:
+                for line in f:
+                     if re.match(r'3.0 (.*)', line):
+                         return True
+        # `man dpkg-source` indicates no d/s/format implies 1.0
+        except OSError:
+            pass
+
+    return False
+
+def is_3_0_quilt(repo, commitish='HEAD'):
+    with repo.temporary_worktree(commitish):
+       return is_dir_3_0_quilt()
 
 class GitUbuntuRepositoryFetchError(Exception):
     pass
@@ -1498,26 +1521,30 @@ class GitUbuntuRepository:
                 ['--work-tree', path, 'reset', 'HEAD', '--', '.git',],
                 env=index_env,
             )
+            self.git_run(
+                ['--work-tree', path, 'reset', 'HEAD', '--', '.pc',],
+                env=index_env,
+            )
             cp = self.git_run(
                 ['--work-tree', path, 'write-tree'],
                 env=index_env,
             )
-        tree_hash_str = decode_binary(cp.stdout).strip()
-        tree = self.raw_repo.get(tree_hash_str)
+            tree_hash_str = decode_binary(cp.stdout).strip()
+            tree = self.raw_repo.get(tree_hash_str)
 
-        # Add any empty directories that git did not import. Workaround for LP:
-        # #1687057.
-        replacement_oid = self._add_missing_tree_dirs(
-            repo=self.raw_repo,
-            top_path=path,
-            top_tree_object=tree,
-        )
-        if replacement_oid:
-            # Empty directories had to be added
-            return str(replacement_oid)  # return the replacement instead
-        else:
-            # No empty directories were added
-            return tree_hash_str         # no replacement was needed
+            # Add any empty directories that git did not import. Workaround for LP:
+            # #1687057.
+            replacement_oid = self._add_missing_tree_dirs(
+                repo=self.raw_repo,
+                top_path=path,
+                top_tree_object=tree,
+            )
+            if replacement_oid:
+                # Empty directories had to be added
+                return str(replacement_oid)  # return the replacement instead
+            else:
+                # No empty directories were added
+                return tree_hash_str         # no replacement was needed
 
     @contextmanager
     def temporary_worktree(self, commitish, prefix=None):
@@ -1557,3 +1584,425 @@ class GitUbuntuRepository:
             cp = run(["git", "write-tree"])
             tree_hash = decode_binary(cp.stdout).strip()
         return tree_hash
+
+    def tree_hash_subpath(self, treeish_string, path):
+        """Get the tree hash for path at a given treeish
+
+        Arguments:
+        @treeish_string: a string Git treeish
+        @path: a string path present in @treeish_string
+
+        Returns:
+        String hash of Git tree corresponding to @path in @treeish_string
+        """
+        tree_obj = self.raw_repo.revparse_single(treeish_string).peel(
+            pygit2.Tree
+        )
+        return str(tree_obj[path].id)
+
+    def paths_are_identical(self, treeish1_string, treeish2_string, path):
+        """Determine if a given path is the same in two treeishs
+
+        Arguments:
+        @treeish1_string: a string Git treeish
+        @treeish2_string: a string Git treeish
+        @path: a string path present in @treeish1_string and @treeish2_string
+
+        Returns:
+        True, if @path is the same in @treeish1_string and @treeish2_string
+        False, otherwise
+        """
+        return self.tree_hash_subpath(
+            treeish1_string,
+            path,
+        ) == self.tree_hash_subpath(
+            treeish2_string,
+            path,
+        )
+
+    @lru_cache()
+    def quilt_env(self, commit_hash):
+        with self.temporary_worktree(commit_hash):
+            combined_env = self.env.copy()
+            combined_env.update(
+                {
+                    'QUILT_PATCHES': 'debian/patches',
+                    'QUILT_NO_DIFF_INDEX': '1',
+                    'QUILT_NO_DIFF_TIMESTAMPS': '1',
+                    'EDITOR': 'true',
+                }
+            )
+            for path in [
+                os.path.join('debian', 'patches', 'debian.series'),
+                os.path.join('debian', 'patches', 'series'),
+            ]:
+                if os.path.exists(path):
+                    combined_env.update({'QUILT_SERIES': path,})
+                    break
+            else:
+                logging.debug(
+                    "Unable to find a series file in %s",
+                    commit_hash
+                )
+
+            return combined_env
+
+    def is_patches_applied(self, commit_hash, regenerated_pc_path):
+        # first see if quilt push -a would do anything to
+        # differentiate between applied an unapplied
+        with self.temporary_worktree(commit_hash):
+            try:
+                run(['quilt', 'push', '-a'], env=self.quilt_env(commit_hash))
+                # False if in an unapplied state, which is signified by
+                # successful push (rc=0)
+                return False
+            except CalledProcessError as e:
+                # non-zero return might be an error or it might mean no
+                # patches exist
+                if e.returncode == 1:
+                    # an error may occur if we need to recreate the .pc
+                    # first
+                    try:
+                        # the first quilt push may have created a .pc/
+                        shutil.rmtree('.pc')
+                        shutil.copytree(
+                            regenerated_pc_path,
+                            '.pc',
+                        )
+                    except FileNotFoundError:
+                        # if there was no .pc directory, then the first
+                        # quilt push failure was a real error
+                        raise e
+
+                    try:
+                        run(['quilt', 'push', '-a'], env=self.quilt_env(commit_hash))
+                        # False if in an unapplied state
+                        return False
+                    except CalledProcessError as e:
+                        # True if in a patches-applied state or
+                        # there are no patches to apply
+                        if e.returncode == 2:
+                            return True
+                        else:
+                            raise
+                # True if in a patches-applied state or there are
+                # no patches to apply
+                elif e.returncode == 2:
+                    return True
+                else:
+                    raise
+
+    def _maybe_quiltify_tree_hash(self, commit_hash):
+        """Determine if quiltify is needed and yield the quiltify'd tree hash
+
+        The imported patches-applied trees do not contain .pc
+        directories. To determine if an additional quilt patch is
+        necessary, we have to first regenerate the .pc directory, then
+        see if dpkg-source --commit generates a new quilt patch.
+
+        In order for dpkg-source --commit to function, we need to know
+        if the commit we are building is patches-unapplied or
+        patches-applied. In the latter case, we can build the commit
+        directly after copying the regenerated .pc directory. In the
+        former case, we do not want to copy the regenerated .pc
+        directory, as dpkg-source will do this for us, as it applies the
+        current patches. We determine if patches are applied or
+        unapplied by relying `quilt push -a`'s exit status at
+        @commit_hash.
+
+        This is a common method used by multiple callers.
+
+        Arguments:
+        @commit_hash: a string Git commit hash
+
+        Returns:
+        String tree hash of quiltify'ing @commit_hash.
+        If no quiltify is needed, the return value is @commit_hash's
+        tree hash
+        """
+        # we need the orig tarballs for quilt and dpkg-source
+        # but suppress any logging
+        logger = logging.getLogger()
+        oldLevel = logger.getEffectiveLevel()
+        logger.setLevel(logging.WARNING)
+        tarballs = gitubuntu.build.fetch_orig(
+            orig_search_list=gitubuntu.build.derive_orig_search_list_from_args(
+                self,
+                for_merge=False,
+                no_pristine_tar=False,
+            ),
+            changelog=Changelog.from_path('debian/changelog'),
+        )
+        logger.setLevel(oldLevel)
+        commit_tree_hash = str(
+            self.raw_repo.get(commit_hash).peel(pygit2.Tree).id
+        )
+        # the tarballs need to be in the parent directory from where we
+        # run dpkg-source
+        with tempfile.TemporaryDirectory() as tempdir:
+            # copy the generated tarballs
+            new_tarballs = []
+            for tarball in tarballs:
+                new_tarballs.append(shutil.copy(tarball, tempdir))
+            tarballs = new_tarballs
+
+            # create a nested temporary directory where we will recreate
+            # the .pc directory
+            with tempfile.TemporaryDirectory(prefix=tempdir+'/') as ttempdir:
+                oldcwd = os.getcwd()
+                os.chdir(ttempdir)
+
+                for tarball in tarballs:
+                    run(['tar', '-x', '--strip-components=1', '-f', tarball,])
+
+                # need the debia/patches
+                shutil.copytree(
+                    os.path.join(self.local_dir, 'debian',),
+                    'debian',
+                )
+
+                # generate the equivalent .pc directory
+                run(
+                    ['quilt', 'push', '-a'],
+                    env=self.quilt_env(commit_hash),
+                    rcs=[2],
+                )
+
+                regenerated_pc_path = os.path.join(tempdir, '.pc')
+                shutil.copytree(
+                    '.pc',
+                    regenerated_pc_path,
+                )
+
+                os.chdir(oldcwd)
+
+            patches_applied = self.is_patches_applied(
+                commit_hash,
+                regenerated_pc_path,
+            )
+
+            with self.temporary_worktree(commit_hash, prefix=tempdir+'/'):
+                # we only need to copy the generated .pc directory
+                # if we are building a patches-applied tree, which
+                # we determine by comparing our current tree hash to
+                # the generated tree hash.
+                if patches_applied:
+                    try:
+                        shutil.copytree(
+                            regenerated_pc_path,
+                            '.pc',
+                        )
+                    except FileNotFoundError:
+                        # it is possible no quilt patches exist yet
+                        pass
+
+                fixup_patch_path = os.path.join(
+                    'debian',
+                    'patches',
+                    'git-ubuntu-fixup.patch'
+                )
+
+                if os.path.exists(fixup_patch_path):
+                    raise ValueError(
+                        "A quilt patch with the name git-ubuntu-fixup.patch "
+                        "already exists in %s" % commit_hash
+                    )
+
+                run(
+                    [
+                        'dpkg-source',
+                        '--commit',
+                        '.',
+                        'git-ubuntu-fixup.patch',
+                    ],
+                    env=self.quilt_env(commit_hash),
+                )
+
+                # do not want the .pc directory in the resulting
+                # treeish
+                shutil.rmtree('.pc')
+
+                if os.path.exists(fixup_patch_path):
+                    # dpkg-source uses debian/changelog to generate some
+                    # fields. We do not know yet if the changelog has
+                    # been updated, so elide that section of comments.
+                    with open(fixup_patch_path, 'r+') as f:
+                        for line in f:
+                            if '---' in line:
+                                break
+                        text = """Description: git-ubuntu generated quilt fixup patch
+TODO: Put a short summary on the line above and replace this paragraph
+with a longer explanation of this change. Complete the meta-information
+with other relevant fields (see below for details).
+---\n"""
+                        for line in f:
+                            text += line
+                        f.seek(0)
+                        f.write(text)
+                        f.truncate()
+
+                    # If we are on a patches-unapplied tree, then we
+                    # need to reset ourselves back to @commit_hash with
+                    # our new patch.
+                    # In order for this to be buildable, we have to
+                    # reverse-apply our patch, to undo the git-commited
+                    # upstream changes.
+                    if not patches_applied:
+                        run(['git', 'add', '-f', 'debian/patches',])
+                        # if any patches add files that are untracked,
+                        # remove them
+                        run(['git', 'clean', '-f', '-d',])
+                        # reset all the other files to their status in
+                        # HEAD
+                        run(['git', 'checkout', commit_hash, '--', '*',])
+                        with open(fixup_patch_path, 'rb') as f:
+                            run(['patch', '-Rp1',], input=f.read())
+
+                    return self.dir_to_tree('.')
+                else:
+                    return commit_tree_hash
+
+    def maybe_quiltify_tree_hash(self, commitish_string):
+        """Determine if quiltify is needed and return the quiltify'd tree hash
+
+        See _maybe_quiltify_tree_hash for details.
+
+        Arguments:
+        @commitish_string: a string Git commitish
+
+        Returns:
+        String tree hash of quiltify'ing @commitish_string.
+        If no quiltify is needed, the return value is the tree hash of
+        @commitish_string.
+        """
+        commit_hash = str(
+            self.get_commitish(commitish_string).peel(pygit2.Commit).id
+        )
+        return self._maybe_quiltify_tree_hash(commit_hash)
+
+    def maybe_changelogify_tree_hash(self, commit_hash):
+        """Determine if changelogify is needed and yield the changelogify'd tree hash
+
+        Given a commit, we need to detect if the user has inserted a
+        changelog entry relative to a published version for the purpose
+        of test builds.
+
+        Arguments:
+        @commit_hash: a string Git commit hash
+
+        Returns:
+        String tree hash of changelogify'ing @commit_hash.
+        If no changelogify is needed, the return value is the tree hash of
+        @commit_hash.
+        """
+        commit_tree_hash = str(
+            self.raw_repo.get(commit_hash).peel(pygit2.Tree).id
+        )
+
+        # one of these are the "base" pkg that @commit_hash's changes
+        # are based on
+        remote_tag = self.nearest_tag(
+            commit_hash,
+            prefix='pkg/',
+        )
+        remote_branch = gitubuntu.lint.derive_target_branch(
+            self,
+            commit_hash,
+        )
+
+        assert remote_tag or remote_branch
+
+        if remote_tag:
+            if remote_branch:
+                try:
+                    self.git_run(
+                        [
+                            'merge-base',
+                            '--is-ancestor',
+                            remote_tag.name,
+                            remote_branch,
+                        ]
+                    )
+                    parent_ref = remote_branch
+                except CalledProcessError as e:
+                    if e.returncode == 1:
+                        parent_ref = remote_tag.name
+                    else:
+                        raise
+            else:
+                parent_ref = remote_tag.name
+        else:
+            parent_ref = remote_branch
+
+        # If there are any changes relative to parent_ref but there are
+        # not any changelog changes, insert a snapshot changelog entry,
+        # starting from parent_ref, and return the resulting tree hash.
+        if str(self.raw_repo.revparse_single(parent_ref).peel(
+            pygit2.Tree
+        ).id) != commit_tree_hash and self.paths_are_identical(
+            parent_ref,
+            commit_hash,
+            'debian/changelog',
+        ):
+            with self.temporary_worktree(commit_hash):
+                run(
+                    [
+                        'gbp',
+                        'dch',
+                        '--snapshot',
+                        '--ignore-branch',
+                        '--since=%s' % str(parent_ref),
+                    ]
+                )
+                return self.dir_to_tree('.')
+
+        # otherwise, return @commit_hash's tree hash
+        return commit_tree_hash
+
+    def quiltify_and_changelogify_tree_hash(self, commitish_string):
+        """Given a commitish, possibly quiltify and changelogify its tree
+
+        Definitions:
+            quiltify: generate a quilt patch from untracked upstream
+            changes
+            changelogify: generate a snapshot changelog entry if any
+            changes exist, and no new changelog entry yet exists
+
+        Arguments:
+        @commitish_string: string Git commitish
+
+        Returns:
+        string Git tree hash of quiltify-ing and changelogify-ing
+        @commitish_string, if needed
+        if neither quiltify or changelogify are needed, return
+        @commitish_string's tree hash
+        """
+        commit_hash = str(
+            self.get_commitish(commitish_string).peel(pygit2.Commit).id
+        )
+        quiltify_tree_hash = self._maybe_quiltify_tree_hash(commit_hash)
+        changelogify_tree_hash = self.maybe_changelogify_tree_hash(commit_hash)
+
+        quiltify_tree_obj = self.raw_repo.get(quiltify_tree_hash)
+        changelogify_tree_obj = self.raw_repo.get(changelogify_tree_hash)
+
+        # There are multiple ways to solve this problem, but the
+        # simplest is to use a TreeBuilder to merge the quiltify tree
+        # with the changelog from the changelogify tree
+        # top-level TreeBuilder
+        tb = self.raw_repo.TreeBuilder(quiltify_tree_obj)
+        te = tb.get('debian')
+        # TreeBuilder for debian/
+        dtb = self.raw_repo.TreeBuilder(self.raw_repo.get(te.id))
+        dtb.insert( # does not take kwargs
+            'changelog',                                   # name
+            changelogify_tree_obj['debian/changelog'].oid, # oid
+            pygit2.GIT_FILEMODE_BLOB,                      # attr
+        )
+        # insert can replace
+        tb.insert( # does not take kwargs
+            'debian',                 # name
+            dtb.write(),              # oid
+            pygit2.GIT_FILEMODE_TREE, # attr
+        )
+        return str(tb.write())
