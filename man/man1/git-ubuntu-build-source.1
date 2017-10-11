@@ -7,7 +7,8 @@ git-ubuntu build-source \- Build source packages
 .NF
 \fIgit ubuntu build-source\fR [\-\-dl-cache <dl_cache>] [\-\-sign]
 [\-\-for-merge] [\-\-no-pristine-tar] [\-\-no-lxd] [\-\-keep-build-env]
-[\-\-lxd-profile <profile>] [\-\-lxd-image <image>] [-- \&.\&.\&.]
+[\-\-lxd-profile <profile>] [\-\-lxd-image <image>]
+[\-\-commitish <commitish>] [-- \&.\&.\&.]
 .FI
 .SP
 .SH "DESCRIPTION"
@@ -81,6 +82,12 @@ automatically determine the image to use, for example if
 debian/changelog refers to "devel"\&.
 By default, the image is derived from the distribution and series
 targetted by debian/changelog of the source package to build\&.
+.RE
+.PP
+\-\-commitish <commitish>
+.RS 4
+The commitish to build in the Git repository\&.
+If not specified, HEAD will be built\&.
 .RE
 .PP
 \-\- \&.\&.\&.

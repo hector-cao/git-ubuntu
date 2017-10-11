@@ -43,6 +43,7 @@ _git_ubuntu ()
 	case "$subcommand,$cur" in
 		build,--*)
 			__gitcomp "
+				--commitish
 				--dl-cache
 				--for-merge
 				--keep-build-env
@@ -58,6 +59,7 @@ _git_ubuntu ()
 			;;
 		build-source,--*)
 			__gitcomp "
+				--commitish
 				--dl-cache
 				--for-merge
 				--keep-build-env

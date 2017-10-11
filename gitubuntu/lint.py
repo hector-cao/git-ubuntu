@@ -638,7 +638,8 @@ def do_change_lint(repo, commitish_string, pkg_remote_branch_string):
         # 1a) if so, emit an error
         error(
             "Upstream changes exist that have not yet "
-            "been converted into a quilt patch."
+            "been converted into a quilt patch. Consider using "
+            "`git ubuntu build` to generate a quilt patch."
         )
         ret = False
     elif 'applied' in pkg_remote_branch_string:

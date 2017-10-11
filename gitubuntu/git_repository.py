@@ -1728,6 +1728,7 @@ class GitUbuntuRepository:
         tarballs = gitubuntu.build.fetch_orig(
             orig_search_list=gitubuntu.build.derive_orig_search_list_from_args(
                 self,
+                commitish=commit_hash,
                 for_merge=False,
                 no_pristine_tar=False,
             ),

@@ -74,8 +74,16 @@ def parse_args(subparsers=None, base_subparsers=None):
         help="LXD image to use. If not specified, the image will be "
              "derived from distribution value of HEAD:debian/changelog.",
     )
-    parser.add_argument('rem_args', help=argparse.SUPPRESS,
-        nargs=argparse.REMAINDER
+    parser.add_argument(
+        '--commitish',
+        type=str,
+        help="Git commitish to build.",
+        default='HEAD',
+    )
+    parser.add_argument(
+        'rem_args',
+        help=argparse.SUPPRESS,
+        nargs=argparse.REMAINDER,
     )
     if not subparsers:
         return parser.parse_args()
@@ -96,13 +104,12 @@ def cli_main(args):
         if args.for_merge:
             args.rem_args += ['-sa']
 
-    changelog = gitubuntu.git_repository.Changelog.from_path(
-        'debian/changelog'
-    )
+    repo = gitubuntu.git_repository.GitUbuntuRepository('.')
 
     try:
         orig_search_list = gitubuntu.build.derive_orig_search_list_from_args(
-            gitubuntu.git_repository.GitUbuntuRepository('.'),
+            repo,
+            args.commitish,
             args.for_merge,
             args.no_pristine_tar,
             args.pullfile,
@@ -116,8 +123,9 @@ def cli_main(args):
 
     if len(
         gitubuntu.build.main(
+            repo,
+            args.commitish,
             orig_search_list,
-            changelog,
             rem_args,
             for_merge=args.for_merge,
             sign=args.sign,

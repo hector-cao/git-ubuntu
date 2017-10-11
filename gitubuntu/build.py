@@ -46,6 +46,8 @@ from gitubuntu.source_information import (
 try:
     pkg = 'python3-debian'
     from debian.debfile import PART_EXTS
+    pkg = 'python3-pygit2'
+    import pygit2
     pkg = 'python3-pytest'
     import pytest
 except ImportError:
@@ -405,8 +407,9 @@ def check_repository():
 
 
 def main(
+    repo,
+    commitish,
     search_list,
-    changelog,
     rem_args,
     for_merge,
     sign,
@@ -419,8 +422,9 @@ def main(
 ):
     """main entry point for build
 
+    @param repo: a gitubuntu.git_repository.GitUbuntuRepository object
+    @param commitish: string commitish to build
     @param search_list: list of OrigSearchListEntry namedtuples
-    @param changelog: gitubuntu.git_repository.Changelog object for source package to build
     @param rem_args: namespace object of remaining arguments to pass onto dpkg-buildpackage
     @param for_merge: if True, the build is an Ubuntu merge
     @param sign: if True, sign the resulting changes file
@@ -440,8 +444,7 @@ def main(
         return []
 
     try:
-        repo = gitubuntu.git_repository.GitUbuntuRepository('.')
-        pkg_remote_branch_string = derive_target_branch(repo, 'HEAD')
+        pkg_remote_branch_string = derive_target_branch(repo, commitish)
 
         # Implies a merge
         if 'debian' in pkg_remote_branch_string or for_merge:
@@ -457,8 +460,9 @@ def main(
                 )
 
         files = fetch_orig_and_build(
+            repo,
+            commitish,
             search_list,
-            changelog,
             rem_args,
             use_lxd,
             keep_build_env,
@@ -551,6 +555,12 @@ def parse_args(subparsers=None, base_subparsers=None):
         help="LXD image to use. If not specified, the image will be "
              "derived from distribution value of HEAD:debian/changelog.",
     )
+    parser.add_argument(
+        '--commitish',
+        type=str,
+        help="Git commitish to build.",
+        default='HEAD',
+    )
     parser.add_argument('rem_args', help=argparse.SUPPRESS,
                         nargs=argparse.REMAINDER)
     if not subparsers:
@@ -560,6 +570,7 @@ def parse_args(subparsers=None, base_subparsers=None):
 
 def derive_orig_search_list_from_args(
     repo,
+    commitish,
     for_merge,
     no_pristine_tar,
     pullfile=top_level_defaults.pullfile,
@@ -568,7 +579,7 @@ def derive_orig_search_list_from_args(
     dl_cache=None,
 ):
     native = is_native_package(
-        gitubuntu.git_repository.Changelog.from_path('debian/changelog')
+        repo.get_changelog_from_treeish(commitish)
     )
 
     if native:
@@ -627,11 +638,12 @@ def cli_main(args):
     else:
         rem_args = default_rem_args
 
-    changelog = gitubuntu.git_repository.Changelog.from_path('debian/changelog')
+    repo = gitubuntu.git_repository.GitUbuntuRepository('.')
 
     try:
         orig_search_list = derive_orig_search_list_from_args(
-            gitubuntu.git_repository.GitUbuntuRepository('.'),
+            repo,
+            args.commitish,
             args.for_merge,
             args.no_pristine_tar,
             args.pullfile,
@@ -646,8 +658,9 @@ def cli_main(args):
     # See http://pad.ubuntu.com/KKB1kMR0JH for logic
     if len(
         main(
+            repo,
+            args.commitish,
             orig_search_list,
-            changelog,
             rem_args,
             for_merge=args.for_merge,
             sign=args.sign,
@@ -715,7 +728,8 @@ def expand_changelog_source_aliases(orig_search_list, changelog):
 
 
 def do_build(
-    changelog,
+    repo,
+    commitish,
     tarballs,
     rem_args,
     use_lxd,
@@ -726,11 +740,14 @@ def do_build(
     retry_backoffs,
 ):
     with ExitStack() as stack:
-        repo = gitubuntu.git_repository.GitUbuntuRepository('.')
-        if gitubuntu.git_repository.is_3_0_quilt(repo):
-            treeish = repo.quiltify_and_changelogify_tree_hash('HEAD')
+        changelog = repo.get_changelog_from_treeish(commitish)
+
+        commitish_tree_hash = str(repo.get_commitish(commitish).peel(pygit2.Tree).id)
+
+        if gitubuntu.git_repository.is_3_0_quilt(repo, commitish):
+            tree_hash = repo.quiltify_and_changelogify_tree_hash(commitish)
         else:
-            treeish = 'HEAD'
+            tree_hash = commitish_tree_hash
 
         archive_tarball = stack.enter_context(
             tempfile.NamedTemporaryFile(
@@ -746,7 +763,7 @@ def do_build(
             'archive',
             '-o', archive_tarball.name,
             '--prefix=%s/' % archive_prefix,
-            treeish,
+            tree_hash,
         ]
         try:
             run(cmd)
@@ -1079,8 +1096,9 @@ def fetch_orig(
         return tarballs
 
 def fetch_orig_and_build(
+    repo,
+    commitish,
     orig_search_list,
-    changelog,
     rem_args=[],
     use_lxd=True,
     keep_build_env=False,
@@ -1089,6 +1107,7 @@ def fetch_orig_and_build(
     retries=top_level_defaults.retries,
     retry_backoffs=top_level_defaults.retry_backoffs,
 ):
+    changelog = repo.get_changelog_from_treeish(commitish)
     unaliased_orig_search_list = expand_changelog_source_aliases(
         orig_search_list,
         changelog,
@@ -1109,7 +1128,8 @@ def fetch_orig_and_build(
             continue  # search returned negative; try next search entry
         try:
             built_files = do_build(
-                changelog,
+                repo,
+                commitish,
                 tarballs,
                 rem_args,
                 use_lxd,
