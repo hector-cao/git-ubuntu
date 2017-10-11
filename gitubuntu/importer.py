@@ -1106,13 +1106,19 @@ def import_unapplied_spi(repo, spi, namespace, skip_orig, ubuntu_sinfo):
         spi.distribution.name.lower(),
     )
     if not skip_orig:
-        import_orig(
-            repo,
-            GitUbuntuDsc(spi.dsc_pathname),
-            namespace,
-            str(spi.version),
-            spi.distribution.name.lower(),
-        )
+        try:
+            import_orig(
+                repo,
+                GitUbuntuDsc(spi.dsc_pathname),
+                namespace,
+                str(spi.version),
+                spi.distribution.name.lower(),
+            )
+        except GitUbuntuImportOrigError as e:
+            logging.warning(
+                "Unable to pristine-tar import orig tarball for %s",
+                str(spi.version),
+            )
 
     unapplied_import_tree_hash = import_patches_unapplied_tree(
         repo,
