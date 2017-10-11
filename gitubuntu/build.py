@@ -725,70 +725,67 @@ def do_build(
     retries,
     retry_backoffs,
 ):
-    if use_lxd:
-        return do_build_lxd(
-            changelog,
-            tarballs,
-            rem_args,
-            keep_build_env,
-            lxd_profile,
-            lxd_image,
-            retries,
-            retry_backoffs,
-        )
-    else:
-        return do_build_host(
-            changelog,
-            tarballs,
-            rem_args,
-            keep_build_env,
-        )
-
-
-def do_build_host(changelog, tarballs, rem_args, keep_build_env):
     with ExitStack() as stack:
-        return _do_build_host_exitstack(
-            changelog,
-            tarballs,
-            rem_args,
-            keep_build_env,
-            stack,
-        )
+        repo = gitubuntu.git_repository.GitUbuntuRepository('.')
+        if gitubuntu.git_repository.is_3_0_quilt(repo):
+            treeish = repo.quiltify_and_changelogify_tree_hash('HEAD')
+        else:
+            treeish = 'HEAD'
 
-def _do_build_host_exitstack(
+        archive_tarball = stack.enter_context(
+            tempfile.NamedTemporaryFile(
+                suffix='.tar.gz',
+            )
+        )
+        archive_prefix = '%s-%s' % (
+            changelog.srcpkg,
+            changelog.version,
+        )
+        cmd = [
+            'git',
+            'archive',
+            '-o', archive_tarball.name,
+            '--prefix=%s/' % archive_prefix,
+            treeish,
+        ]
+        try:
+            run(cmd)
+        except Exception as e:
+            raise RuntimeError("Failed to archive the repository") from e
+
+        if use_lxd:
+            return do_build_lxd_exitstack(
+                changelog,
+                archive_tarball.name,
+                tarballs,
+                rem_args,
+                keep_build_env,
+                lxd_profile,
+                lxd_image,
+                retries,
+                retry_backoffs,
+                stack,
+            )
+        else:
+            return do_build_host_exitstack(
+                changelog,
+                archive_prefix,
+                archive_tarball.name,
+                tarballs,
+                rem_args,
+                keep_build_env,
+                stack,
+            )
+
+def do_build_host_exitstack(
     changelog,
+    archive_prefix,
+    archive_tarball_name,
     tarballs,
     rem_args,
     keep_build_env,
     stack,
 ):
-    repo = gitubuntu.git_repository.GitUbuntuRepository('.')
-    if gitubuntu.git_repository.is_3_0_quilt(repo):
-        treeish = repo.quiltify_and_changelogify_tree_hash('HEAD')
-    else:
-        treeish = 'HEAD'
-
-    archive_tarball = stack.enter_context(
-        tempfile.NamedTemporaryFile(
-            suffix='.tar.gz',
-        )
-    )
-    archive_prefix = '%s-%s' % (
-        changelog.srcpkg,
-        changelog.version,
-    )
-    cmd = [
-        'git',
-        'archive',
-        '-o', archive_tarball.name,
-        '--prefix=%s/' % archive_prefix,
-        treeish,
-    ]
-    try:
-        run(cmd)
-    except Exception as e:
-        raise RuntimeError("Failed to archive the repository") from e
-
     tempdir = tempfile.mkdtemp()
     if keep_build_env:
         logging.info(
@@ -803,7 +800,7 @@ def _do_build_host_exitstack(
         shutil.copy(tarball, tempdir)
 
     try:
-        run(['tar', 'zxCf', tempdir, archive_tarball.name,])
+        run(['tar', 'zxCf', tempdir, archive_tarball_name,])
     except Exception as e:
         raise RuntimeError(
             "Failed to untar archive tarball in temporary directory"
@@ -827,29 +824,6 @@ def _do_build_host_exitstack(
 
     return built_pardir_contents
 
-def do_build_lxd(
-    changelog,
-    tarballs,
-    rem_args,
-    keep_build_env,
-    profile,
-    image,
-    retries,
-    retry_backoffs,
-):
-    with ExitStack() as stack:
-        return _do_build_lxd_exitstack(
-            changelog,
-            tarballs,
-            rem_args,
-            keep_build_env,
-            profile,
-            image,
-            retries,
-            retry_backoffs,
-            stack,
-        )
-
 def get_cmd_in_origpath(cmd):
     return shutil.which(
         cmd,
@@ -872,8 +846,9 @@ def _run_in_lxd(container_name, args):
     cmd.extend(args)
     return run(cmd)
 
-def _do_build_lxd_exitstack(
+def do_build_lxd_exitstack(
     changelog,
+    archive_tarball_name,
     tarballs,
     rem_args,
     keep_build_env,
@@ -888,29 +863,6 @@ def _do_build_lxd_exitstack(
         run([lxc, 'list'])
     except Exception as e:
         raise RuntimeError("LXD running?") from e
-
-    repo = gitubuntu.git_repository.GitUbuntuRepository('.')
-    if gitubuntu.git_repository.is_3_0_quilt(repo):
-        treeish = repo.quiltify_and_changelogify_tree_hash('HEAD')
-    else:
-        treeish = 'HEAD'
-
-    archive_tarball = stack.enter_context(
-        tempfile.NamedTemporaryFile(
-            suffix='.tar.gz',
-        )
-    )
-    cmd = [
-        'git',
-        'archive',
-        '-o', archive_tarball.name,
-        '--prefix=%s-%s/' % (changelog.srcpkg, changelog.version),
-        treeish,
-    ]
-    try:
-        run(cmd)
-    except Exception as e:
-        raise RuntimeError("Failed to archive the repository") from e
 
     container_name = 'gu-build-%s' % uuid.uuid4()
 
@@ -987,7 +939,7 @@ def _do_build_lxd_exitstack(
             lxc,
             'file',
             'push',
-            archive_tarball.name,
+            archive_tarball_name,
             '%s/tmp/' % container_name,
         ])
     except Exception as e:
@@ -1018,7 +970,7 @@ def _do_build_lxd_exitstack(
             'tar',
             'zxCf',
             containertemp,
-            '/tmp/%s' % os.path.basename(archive_tarball.name),
+            '/tmp/%s' % os.path.basename(archive_tarball_name),
        ])
     except Exception as e:
         raise RuntimeError(
