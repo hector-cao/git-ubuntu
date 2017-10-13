@@ -1170,6 +1170,9 @@ def fetch_orig_and_build(
                 # Build failed, but the search list entry declares that
                 # this should not be fatal and so we try the next search
                 # entry
+                # First, remove any tarballs fetched with this mechanism
+                for tarball in tarballs:
+                    os.remove(tarball)
                 logging.debug(
                     "Ignoring failure to build using %s(source=%s)",
                     mechanism_name,
