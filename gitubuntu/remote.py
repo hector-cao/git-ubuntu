@@ -94,7 +94,7 @@ def do_add(repo, package, user, url=None, remote_name=None, no_fetch=False):
         remote_name = user
 
     if url:
-        repo.git_run(['remote', 'add', remote_name, url])
+        repo.add_remote_by_url(remote_name, url)
     else:
         repo.add_remote(
             pkgname=package,

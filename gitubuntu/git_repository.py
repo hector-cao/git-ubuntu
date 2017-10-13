@@ -759,6 +759,26 @@ class GitUbuntuRepository:
         # https://github.com/libgit2/pygit2/issues/671
         return any(remote.name == remote_name for remote in self.raw_repo.remotes)
 
+    def _add_remote_by_fetch_url(self, remote_name, fetch_url):
+        if not self._fetch_proto:
+            raise Exception('Cannot fetch using an object without a protocol')
+
+        logging.debug('Adding %s as remote %s', fetch_url, remote_name)
+
+        if not self.remote_exists(remote_name):
+            self.raw_repo.remotes.create(remote_name, fetch_url,
+                'refs/heads/*:refs/remotes/%s/*' % remote_name)
+            # grab unreachable tags (orphans)
+            self.raw_repo.remotes.add_fetch(remote_name,
+                'refs/tags/*:refs/tags/%s/*' % remote_name)
+            self.git_run(
+                [
+                     'config',
+                     'remote.%s.tagOpt' % remote_name,
+                     '--no-tags',
+                ]
+            )
+
     def _add_remote(self, remote_name, remote_url):
         if not self._fetch_proto:
             raise Exception('Cannot fetch using an object without a protocol')
@@ -791,6 +811,12 @@ class GitUbuntuRepository:
                       (repo_owner, pkgname))
 
         self._add_remote(remote_name, remote_url)
+
+    def add_remote_by_url(self, remote_name, fetch_url):
+        if not self._fetch_proto:
+            raise Exception('Cannot fetch using an object without a protocol')
+
+        self._add_remote_by_fetch_url(remote_name, fetch_url)
 
     def add_base_remotes(self, pkgname, repo_owner='usd-import-team'):
         self.add_remote(pkgname, repo_owner, 'pkg')
