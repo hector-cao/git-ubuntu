@@ -150,6 +150,7 @@ parts:
          - libsqlite3-dev
       stage:
          - -usr/bin/2to3*
+         - -usr/lib/python2.7/test
       # need it at runtime, but want to build it using the stage
       # packages
       after: [ubuntutools-python2]
@@ -161,6 +162,8 @@ parts:
       build-packages:
          - libssl-dev
          - libsqlite3-dev
+      stage:
+         - -usr/lib/python3.6/test
    ubuntutools-python2:
       plugin: python
       python-version: python2
