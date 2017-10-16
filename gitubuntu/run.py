@@ -29,10 +29,18 @@ def runq(*args, **kwargs):
     return run(*args, **kwargs)
 
 
-def run(args, env=None, check=True, shell=False,
+def run(
+    args,
+    env=None,
+    check=True,
+    shell=False,
     input=None,
-    stderr=subprocess.PIPE, stdout=subprocess.PIPE,
-    stdin=subprocess.DEVNULL, verbose_on_failure=True, rcs=[]
+    stderr=subprocess.PIPE,
+    stdout=subprocess.PIPE,
+    stdin=subprocess.DEVNULL,
+    verbose_on_failure=True,
+    rcs=[],
+    decode=True,
 ):
     if shell:
         if isinstance(args, str):
