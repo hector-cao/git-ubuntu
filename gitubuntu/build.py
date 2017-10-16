@@ -384,12 +384,12 @@ def fetch_orig_from_launchpad(changelog, source, pullfile, retries,
 
 def check_repository():
     try:
-        cp = run(['git', 'status', '--porcelain'])
+        stdout, _ = run(['git', 'status', '--porcelain'])
     except CalledProcessError:
         logging.error('Is the current directory a git repository?')
         return False
 
-    if len(cp.stdout) > 0:
+    if len(stdout) > 0:
         logging.warning(
             "Working tree is not clean. `git status` output follows."
         )
@@ -984,8 +984,7 @@ def do_build_lxd_exitstack(
         ) from e
 
     try:
-        cp = _run_in_lxd(container_name, ['mktemp' , '-d',])
-        containertemp = decode_binary(cp.stdout).strip()
+        containertemp, _ = _run_in_lxd(container_name, ['mktemp' , '-d',])
     except Exception as e:
         raise RuntimeError(
             "Failed to create temporary build directory in container"
@@ -1013,12 +1012,12 @@ def do_build_lxd_exitstack(
             "Failed to untar archive tarball in container"
         ) from e
 
-    cp = _run_in_lxd(container_name, ['ls', containertemp,])
+    stdout, _ = _run_in_lxd(container_name, ['ls', containertemp,])
     orig_temp_contents = set(
         filename_stripped
         for filename_stripped in (
             filename.strip() for filename in
-            decode_binary(cp.stdout).splitlines()
+            stdout.splitlines()
         )
         if filename_stripped
     )
@@ -1062,12 +1061,12 @@ def do_build_lxd_exitstack(
     except Exception as e:
         raise RuntimeError("dpkg-buildpackage failed in the container") from e
 
-    cp = _run_in_lxd(container_name, ['ls', containertemp])
+    stdout, _ = _run_in_lxd(container_name, ['ls', containertemp])
     new_temp_contents = set(
         filename_stripped
         for filename_stripped in (
             filename.strip() for filename in
-            decode_binary(cp.stdout).splitlines()
+            stdout.splitlines()
         )
         if filename_stripped
     )

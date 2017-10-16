@@ -151,23 +151,23 @@ class Changelog:
 
     @lru_cache()
     def _dpkg_parsechangelog(self, parse_params):
-        cp = run(
+        stdout, _ = run(
             'dpkg-parsechangelog -l- %s' % parse_params,
             input=self._contents,
             shell=True,
             verbose_on_failure=False,
         )
-        return decode_binary(cp.stdout).strip()
+        return stdout
 
     @lru_cache()
     def _shell(self, cmd):
-        cp = run(
+        stdout, _ = run(
             cmd,
             input=self._contents,
             shell=True,
             verbose_on_failure=False,
         )
-        return decode_binary(cp.stdout).strip()
+        return stdout
 
     @property
     def _shell_version(self):
@@ -488,11 +488,10 @@ class GitUbuntuRepository:
             self._lp_user = lp_user
         else:
             try:
-                cp = self.git_run(
+                self._lp_user, _ = self.git_run(
                     ['config', 'gitubuntu.lpuser'],
                     verbose_on_failure=False,
                 )
-                self._lp_user = decode_binary(cp.stdout).strip()
             except CalledProcessError:
                 logging.error("Unable to determine Launchpad user")
                 sys.exit(1)
@@ -577,8 +576,8 @@ class GitUbuntuRepository:
 
     def pristine_tar_list(self, dist, namespace='pkg'):
         with self.pristine_tar_branches(dist, namespace):
-            cp = run(['pristine-tar', 'list'])
-            return decode_binary(cp.stdout).strip().splitlines()
+            stdout, _ = run(['pristine-tar', 'list'])
+            return stdout.splitlines()
 
     def pristine_tar_extract(self, pkgname, version, dist=None, namespace='pkg'):
         '''Extract orig tarballs for a given package and upstream version
@@ -821,7 +820,7 @@ class GitUbuntuRepository:
             kwargs['stderr'] = None
         try:
             logging.debug("Fetching remote %s", remote_name)
-            cp = self.git_run(
+            self.git_run(
                 args=['fetch', remote_name],
                 env={'GIT_TERMINAL_PROMPT': '0',},
                 **kwargs
@@ -973,7 +972,8 @@ class GitUbuntuRepository:
 
         Note that the hash may still become ambiguous in the future.
         """
-        return self.git_run(['rev-parse', '--short', hash]).stdout.decode().strip()
+        stdout, _ = self.git_run(['rev-parse', '--short', hash])
+        return stdout
 
     def git_run(self, args, env=None, **kwargs):
         # Explicitly take a copy of self._env so the following update doesn't
@@ -1395,15 +1395,14 @@ class GitUbuntuRepository:
             fp.flush()
             commit_tree += ['-F', fp.name]
             try:
-                 cp = run(commit_tree, env=commit_env)
+                 stdout, _ = run(commit_tree, env=commit_env)
+                 return stdout
             except CalledProcessError:
                  _, t = tempfile.mkstemp()
                  shutil.copy(fp.name, t)
                  logging.exception("Unable to commit tree, saved"
                                    "temp commit message as %s", t)
                  sys.exit(1)
-
-        return decode_binary(cp.stdout).strip()
 
     @classmethod
     def _create_replacement_tree_builder(cls, repo, treeish, sub_path):
@@ -1525,11 +1524,10 @@ class GitUbuntuRepository:
                 ['--work-tree', path, 'reset', 'HEAD', '--', '.pc',],
                 env=index_env,
             )
-            cp = self.git_run(
+            tree_hash_str, _ = self.git_run(
                 ['--work-tree', path, 'write-tree'],
                 env=index_env,
             )
-            tree_hash_str = decode_binary(cp.stdout).strip()
             tree = self.raw_repo.get(tree_hash_str)
 
             # Add any empty directories that git did not import. Workaround for LP:
@@ -1581,9 +1579,8 @@ class GitUbuntuRepository:
                 raise
 
             run(["git", "add", "-f", ".",])
-            cp = run(["git", "write-tree"])
-            tree_hash = decode_binary(cp.stdout).strip()
-        return tree_hash
+            tree_hash, _ = run(["git", "write-tree"])
+            return tree_hash
 
     def tree_hash_subpath(self, treeish_string, path):
         """Get the tree hash for path at a given treeish

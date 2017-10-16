@@ -129,15 +129,16 @@ def do_tag(repo, tag_prefix, commitish, merge_base_id, onto, force):
 def do_reconstruct(repo, tag_prefix, commitish, merge_base_id, force):
     versions=()
     repo.checkout_commitish(merge_base_id)
-    cp = repo.git_run(
+    stdout, _ = repo.git_run(
         [
             'rev-list',
             '--ancestry-path',
             '--reverse',
             '%s..%s' % (merge_base_id, commitish),
-        ]
+        ],
+        decode=False,
     )
-    for commit in cp.stdout.split(b'\n'):
+    for commit in stdout.split(b'\n'):
         commit = decode_binary(commit).strip()
         # empty newline
         if len(commit) == 0:
@@ -153,14 +154,13 @@ def do_reconstruct(repo, tag_prefix, commitish, merge_base_id, force):
         args += [str(obj.id)]
         repo.git_run(args)
     try:
-        cp = repo.git_run(['diff', '--exit-code', commitish])
+        repo.git_run(['diff', '--exit-code', commitish])
     except:
         logging.error(
             "Resulting cleaned-up commit is not "
             "source-identical to %s",
             commitish
         )
-        logging.error(decode_binary(cp.stdout))
         raise ReconstructException("Failed to reconstruct commit.")
 
     old_head_version, _ = repo.get_changelog_versions_from_treeish(commitish)
@@ -237,14 +237,13 @@ def do_reconstruct_changelog(repo, onto, release, bug):
                         fp.write(' (LP: #%s)' % bug)
                     fp.write('. Remaining changes:\n')
                     # merge-changelogs is HEAD
-                    cp = repo.git_run(
+                    stdout, _ = repo.git_run(
                         ['rev-list', '--reverse', '%s..HEAD^' % onto,]
                     )
-                    for rev in decode_binary(cp.stdout).splitlines():
-                        cp = repo.git_run(
+                    for rev in stdout.splitlines():
+                        out, _ = repo.git_run(
                             ['log', '--pretty=%B', '-n', '1', rev,]
                         )
-                        out = decode_binary(cp.stdout)
                         look_for_marker = False
                         if '--CL--' in out:
                             look_for_marker = True
@@ -432,10 +431,10 @@ def main(
             return 1
         onto_obj = repo.get_commitish(onto)
 
-    cp = run(['git', 'status', '--porcelain'])
-    if len(cp.stdout) > 0:
+    stdout, _ = run(['git', 'status', '--porcelain'])
+    if len(stdout) > 0:
         logging.error('Working tree must be clean to continue:')
-        logging.error(decode_binary(cp.stdout))
+        logging.error(stdout)
         return 1
 
     merge_base_id = repo.raw_repo.merge_base(

@@ -425,11 +425,11 @@ def get_changelog_for_commit(
     if changelog_parent_commit is not None:
         cmd = ['diff-tree', '-p', changelog_parent_commit,
                tree_hash, '--', 'debian/changelog']
-        raw_clog_entry = repo.git_run(cmd).stdout
+        raw_clog_entry, _ = repo.git_run(cmd, decode=False)
     elif publish_parent_commit is not None:
         cmd = ['diff-tree', '-p', publish_parent_commit,
                 tree_hash, '--', 'debian/changelog']
-        raw_clog_entry = repo.git_run(cmd).stdout
+        raw_clog_entry, _ = repo.git_run(cmd, decode=False)
 
     changelog_entry = b''
     changelog_entry_found = False
@@ -755,10 +755,9 @@ def import_patches_applied_tree(repo, dsc_pathname):
         repo.git_run(
             ['--work-tree', extracted_dir, 'rm', '-r', '-f', '.pc']
         )
-        cp = repo.git_run(
+        import_tree_hash, _ = repo.git_run(
             ['--work-tree', extracted_dir, 'write-tree']
         )
-        import_tree_hash = decode_binary(cp.stdout).strip()
         yield (
             import_tree_hash,
             None,
@@ -772,11 +771,9 @@ def import_patches_applied_tree(repo, dsc_pathname):
         while True:
             try:
                 os.chdir(extracted_dir)
-                run(['quilt', 'push'], rcs=[2])
-                cp = run(['quilt', 'top'])
-                patch_name = decode_binary(cp.stdout).strip()
-                cp = run(['quilt', 'header'])
-                header = decode_binary(cp.stdout).strip()
+                run(['quilt', 'push'], verbose_on_failure=False,)
+                patch_name, _ = run(['quilt', 'top'])
+                header, _  = run(['quilt', 'header'])
                 patch_desc = None
                 for regex in (r'Subject:\s*(.*?)$',
                               r'Description:\s*(.*?)$'
@@ -805,8 +802,9 @@ def import_patches_applied_tree(repo, dsc_pathname):
                     '--',
                     '.pc',
                 ])
-                cp = repo.git_run(['--work-tree', extracted_dir, 'write-tree'])
-                import_tree_hash = decode_binary(cp.stdout).strip()
+                import_tree_hash, _ = repo.git_run(
+                    ['--work-tree', extracted_dir, 'write-tree']
+                )
 
                 yield (import_tree_hash, patch_name, patch_desc)
             except CalledProcessError as e:

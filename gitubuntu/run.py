@@ -54,34 +54,51 @@ def run(
     try:
         logging.debug("Executing: %s", pcmd)
         if input:
-            return subprocess.run(
+            cp = subprocess.run(
                 args, env=env, check=check, shell=shell,
                 input=input,
                 stdout=stdout, stderr=stderr)
         else:
-            return subprocess.run(
+            cp = subprocess.run(
                 args, env=env, check=check, shell=shell,
                 stdout=stdout, stderr=stderr, stdin=stdin)
+        ret = cp
     except subprocess.CalledProcessError as e:
         not_captured = "[Not captured]\n"
-        err = not_captured
         out = not_captured
-        if stderr is subprocess.PIPE:
-            err = e.stderr.decode(errors="replace")
+        err = not_captured
         if stdout is subprocess.PIPE:
-            out = e.stdout.decode(errors="replace")
-        if verbose_on_failure and e.returncode not in rcs:
-            logging.error("Command exited %d: %s", e.returncode, pcmd)
-            logging.error("stdout: %s",
-                out.rstrip().replace("\n", "\n  "))
-            logging.error("stderr: %s",
-                err.rstrip().replace("\n", "\n  "))
-        raise e
+            out = e.stdout.decode(errors='replace')
+        if stderr is subprocess.PIPE:
+            err = e.stderr.decode(errors='replace')
+        if e.returncode not in rcs:
+            if verbose_on_failure:
+                logging.error("Command exited %d: %s", e.returncode, pcmd)
+                logging.error(
+                    "stdout: %s",
+                    out.replace("\n", "\n  "),
+                )
+                logging.error(
+                    "stderr: %s",
+                    err.replace("\n", "\n  "),
+                )
+            raise e
+        ret = e
+        pass
 
+    if decode:
+        out = decode_binary(ret.stdout)
+        err = decode_binary(ret.stderr)
+        return (
+            out if out is None else out.strip(),
+            err if err is None else err.strip(),
+        )
+    else:
+        return (ret.stdout, ret.stderr)
 
 def decode_binary(binary, verbose=True):
     try:
-        return binary.decode('utf-8')
+        return binary if binary is None else binary.decode('utf-8')
     except UnicodeDecodeError as e:
         if verbose:
             logging.warning("Failed to decode blob: %s", e)
