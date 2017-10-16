@@ -39,9 +39,10 @@ def run(
     stdout=subprocess.PIPE,
     stdin=subprocess.DEVNULL,
     verbose_on_failure=True,
-    rcs=[],
+    rcs=None,
     decode=True,
 ):
+    rcs = rcs or []
     if shell:
         if isinstance(args, str):
             pcmd = quoted_cmd(["sh", '-c', args])
