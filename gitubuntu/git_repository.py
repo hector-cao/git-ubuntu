@@ -537,16 +537,20 @@ class GitUbuntuRepository:
                     pygit2.GIT_BRANCH_REMOTE,
                 ).peel(pygit2.Commit),
         )
-        yield
-        if local_pt_branch:
-            self.raw_repo.lookup_branch('pristine-tar').rename(pt_branch)
-        else:
-            self.raw_repo.lookup_branch('pristine-tar').delete()
-        if old_pt_branch_commit:
-            self.raw_repo.create_branch(
-                'pristine-tar',
-                old_pt_branch_commit,
-            )
+        try:
+            yield
+        except:
+            raise
+        finally:
+            if local_pt_branch:
+                self.raw_repo.lookup_branch('pristine-tar').rename(pt_branch)
+            else:
+                self.raw_repo.lookup_branch('pristine-tar').delete()
+            if old_pt_branch_commit:
+                self.raw_repo.create_branch(
+                    'pristine-tar',
+                    old_pt_branch_commit,
+                )
 
     def pristine_tar_list(self, dist, namespace='pkg'):
         with self.pristine_tar_branches(dist, namespace):
@@ -1501,9 +1505,12 @@ class GitUbuntuRepository:
             oldcwd = os.getcwd()
             os.chdir(tempdir)
 
-            yield
-
-            os.chdir(oldcwd)
+            try:
+                yield
+            except:
+                raise
+            finally:
+                os.chdir(oldcwd)
 
         self.git_run(['worktree', 'prune'])
 
