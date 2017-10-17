@@ -133,6 +133,9 @@ def main(
     @package: string name of source package
     @url: the string URL of the remote to add
     @lp_user: string user to authenticate to Launchpad as
+    @directory: directory containing git repository to modify
+    @remote_name: name of remote
+    @no_fetch: do not fetch remote after modifying it
     @proto: string protocol to use (one of 'http', 'https', 'git')
 
     If package is None, it will be derived from HEAD's debian/changelog.
