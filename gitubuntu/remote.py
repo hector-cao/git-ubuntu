@@ -41,7 +41,10 @@ def parse_args(subparsers=None, base_subparsers=None):
     add_parser.add_argument(
         'user',
         type=str,
-        help="Launchpad user to add as a remote.",
+        help="Launchpad user to add as a remote. If 'debian', parse "
+             "pkg/ubuntu/devel:debian/control for either "
+             "X-Debian-Vcs-Git or Vcs-Git. If found, add it as a remote "
+             "named 'debian'.",
     )
     add_parser.add_argument(
         'url',
@@ -100,6 +103,68 @@ def cli_main(args):
         args.no_fetch,
         args.proto,
     )
+
+def do_add_debian(repo, package, no_fetch=False):
+    """add a Debian remote to a repository
+
+    Parses debian/control in pkg/ubuntu/devel, and uses the value of:
+    1) X-Debian-Vcs-Git
+    or
+    2) Vcs-Git, only if there is no X-Debian-Vcs-Git
+
+    as the URL for a remote named Debian.
+
+    @repo: GitUbuntuRepository to modify
+    @package: source package name (XXX: is this derive-able from @repo?)
+    @no_fetch: if True, do not fetch the remote after adding it
+    """
+    remote_name = 'debian'
+
+    control_file = None
+    try:
+        control_file = repo.extract_file_from_treeish(
+            treeish_string='pkg/ubuntu/devel',
+            filename='debian/control',
+        )
+        control_file.seek(0)
+        x_debian_vcs_git = None
+        vcs_git = None
+        for line in control_file:
+            line = decode_binary(line)
+            if line.startswith('X-Debian-Vcs-Git:'):
+                _, x_debian_vcs_git = line.split(':', 1)
+                x_debian_vcs_git = x_debian_vcs_git.strip()
+                break
+            if line.startswith('Vcs-Git:'):
+                _, vcs_git = line.split(':', 1)
+                vcs_git = vcs_git.strip()
+
+        if not x_debian_vcs_git and not vcs_git:
+            logging.error(
+                "Unable to find any Vcs metadata in "
+                "pkg/ubuntu/devel:debian/control."
+            )
+            return 1
+
+        url = x_debian_vcs_git if x_debian_vcs_git else vcs_git
+        repo.add_remote_by_url(remote_name, url)
+    finally:
+        if control_file:
+            control_file.close()
+
+    if not no_fetch:
+        try:
+            repo.fetch_remote(remote_name, verbose=True)
+        except GitUbuntuRepositoryFetchError:
+            pass
+
+    logging.debug(
+        "added remote '%s' -> %s",
+        remote_name,
+        repo.raw_repo.remotes[remote_name].url,
+    )
+
+    return 0
 
 def do_add(repo, package, user, url=None, remote_name=None, no_fetch=False):
     """add a remote to a repository
@@ -210,7 +275,10 @@ def main(
             return 1
 
     if subcommand == 'add':
-        return do_add(repo, package, user, url, remote_name, no_fetch)
+        if user == 'debian':
+            return do_add_debian(repo, package, no_fetch)
+        else:
+            return do_add(repo, package, user, url, remote_name, no_fetch)
 
     return 1
 
