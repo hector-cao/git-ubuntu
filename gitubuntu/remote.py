@@ -25,18 +25,25 @@ def parse_args(subparsers=None, base_subparsers=None):
         parser.set_defaults(func=cli_main)
     else:
         parser = argparse.ArgumentParser(**kwargs)
-    parser.add_argument(
-        'subsubcommand',
-        help="add - Add a launchpad user's repository as a remote",
-        metavar='add',
-        choices=['add',],
+    known_subcommands = {
+        'add': 'Add a launchpad user\'s repository as a remote',
+    }
+    subsubparsers = parser.add_subparsers(
+        dest='subsubcommand',
+        help='',
+        # this will look off until more than one subcommand exists
+        metavar='%s' % '|'.join(sorted(known_subcommands.keys())),
     )
-    parser.add_argument(
+    add_parser = subsubparsers.add_parser(
+        'add',
+        help=known_subcommands['add']
+    )
+    add_parser.add_argument(
         'user',
         type=str,
         help="Launchpad user to add as a remote.",
     )
-    parser.add_argument(
+    add_parser.add_argument(
         'url',
         type=str,
         help="Specify URL to add as a remote. If not specified, a URL is "
@@ -44,29 +51,29 @@ def parse_args(subparsers=None, base_subparsers=None):
         default=None,
         nargs='?',
     )
-    parser.add_argument(
+    add_parser.add_argument(
         '--directory',
         type=str,
         help="Local git directory to modify. If not specified, the "
              "current directory is assumed.",
     )
-    parser.add_argument(
+    add_parser.add_argument(
         '-l', '--lp-user',
         type=str,
         help=argparse.SUPPRESS
     )
-    parser.add_argument(
+    add_parser.add_argument(
         '-r',  '--remote-name',
         type=str,
         help="Specify remote name. If not specified the remote will be "
              "named after the user argument.",
     )
-    parser.add_argument(
+    add_parser.add_argument(
         '--no-fetch',
         action='store_true',
         help="Do not fetch the remote after adding",
     )
-    parser.add_argument(
+    add_parser.add_argument(
         '--package',
         type=str,
         help="Specify the source package rather than automatically "
