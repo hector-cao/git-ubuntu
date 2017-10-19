@@ -4,8 +4,13 @@ import logging
 import os
 import sys
 import tempfile
+from gitubuntu.build import derive_source_from_changelog
 from gitubuntu.dsc import GitUbuntuDsc
-from gitubuntu.git_repository import GitUbuntuRepository, git_dep14_tag
+from gitubuntu.git_repository import (
+    Changelog,
+    GitUbuntuRepository,
+    git_dep14_tag,
+)
 from gitubuntu.run import run, runq
 from gitubuntu.version import VERSION
 from gitubuntu.importer import (
@@ -17,7 +22,6 @@ from gitubuntu.importer import (
     import_patches_unapplied_tree,
     import_patches_applied_tree,
 )
-from gitubuntu.source_information import derive_source_from_series
 from gitubuntu.versioning import version_compare
 try:
     pkg = 'python3-pygit2'
@@ -156,10 +160,9 @@ def main(
                 )
             break
 
-    distribution = repo.get_changelog_distribution_from_treeish(
-        unapplied_import_tree_hash
+    dist = derive_source_from_changelog(
+        Changelog.from_treeish(repo, unapplied_import_tree_hash),
     )
-    dist = derive_source_from_series(distribution)
     import_dsc(
         repo=repo,
         dsc=dsc,
