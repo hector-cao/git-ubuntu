@@ -648,9 +648,36 @@ def derive_source_from_changelog(changelog):
     series = changelog.distribution.split('-')[0]
     return derive_source_from_series(series)
 
+@pytest.mark.parametrize('changelog_path, expected', [
+    ('tests/changelogs/test_distribution_source_1', 'ubuntu'),
+    ('tests/changelogs/test_distribution_source_2', 'ubuntu'),
+    ('tests/changelogs/test_distribution_source_3', 'debian'),
+    ('tests/changelogs/test_distribution_source_4', 'ubuntu'),
+])
+def test_derive_source_from_changelog(changelog_path, expected):
+    assert derive_source_from_changelog(
+        Changelog.from_path(changelog_path)
+    ) == expected
+
 def derive_codename_from_changelog(changelog):
     series = changelog.distribution.split('-')[0]
     return derive_codename_from_series(series)
+
+@pytest.mark.parametrize('changelog_path, expected', [
+    ('tests/changelogs/test_distribution_source_1', 'xenial'),
+    ('tests/changelogs/test_distribution_source_2', 'zesty'),
+    ('tests/changelogs/test_distribution_source_3', 'sid'),
+])
+def test_derive_codename_from_changelog(changelog_path, expected):
+    assert derive_codename_from_changelog(
+        Changelog.from_path(changelog_path)
+    ) == expected
+    with pytest.raises(ValueError):
+        derive_codename_from_changelog(
+            Changelog.from_path(
+                'tests/changelogs/test_distribution_source_4',
+            )
+        )
 
 def expand_changelog_source_aliases(orig_search_list, changelog):
     """Replace 'changelog' sources by reading debian/changelog
