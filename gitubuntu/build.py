@@ -889,13 +889,13 @@ def _do_build_lxd_exitstack(
             "Unable to determine distribution and series from changelog."
         )
         raise
-    devel_series = GitUbuntuSourceInformation(
-        dist_name=source
-    ).current_series_name
     cmd = [lxc, 'launch', '-e']
     if profile:
         cmd.extend(['-p', profile])
     if source == 'ubuntu':
+        devel_series = GitUbuntuSourceInformation(
+            dist_name=source
+        ).current_series_name
         if series == 'devel' or series == devel_series:
             cmd.extend(['ubuntu-daily:%s' % devel_series,])
         else:
