@@ -54,6 +54,8 @@ def launchpad_login_auth():
 
 
 def derive_source_from_series(series):
+    if series == 'devel':
+        return 'ubuntu'
     if _ddi.valid(codename=series):
         return 'debian'
     if _udi.valid(codename=series):
