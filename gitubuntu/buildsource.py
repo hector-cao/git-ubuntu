@@ -68,6 +68,12 @@ def parse_args(subparsers=None, base_subparsers=None):
         help="LXD profile to use. If not specified, the default profile "
             "is used.",
     )
+    parser.add_argument(
+        '--lxd-image',
+        type=str,
+        help="LXD image to use. If not specified, the image will be "
+             "derived from distribution value of HEAD:debian/changelog.",
+    )
     parser.add_argument('rem_args', help=argparse.SUPPRESS,
         nargs=argparse.REMAINDER
     )
@@ -121,6 +127,7 @@ def cli_main(args):
             use_lxd=not args.no_lxd,
             keep_build_env=args.keep_build_env,
             lxd_profile=args.lxd_profile,
+            lxd_image=args.lxd_image,
         )
     ) > 0:
         return 0

@@ -417,6 +417,7 @@ def main(
     use_lxd=True,
     keep_build_env=False,
     lxd_profile=None,
+    lxd_image=None,
     retries=top_level_defaults.retries,
     retry_backoffs=top_level_defaults.retry_backoffs,
 ):
@@ -431,6 +432,8 @@ def main(
     after building
     @param lxd_profile: string LXD profile to use, if @use_lxd is True.
     If None, the default profile is used.
+    @param lxd_image: string LXD image to use, if @use_lxd is True.
+    If None, the image will be derived from HEAD:debian/changelog
     @param retries: integer number of download retries to attempt
     @param retry_backoffs: list of backoff durations to use between retries
 
@@ -465,6 +468,7 @@ def main(
             use_lxd,
             keep_build_env,
             lxd_profile,
+            lxd_image,
             retries,
             retry_backoffs,
         )
@@ -545,6 +549,12 @@ def parse_args(subparsers=None, base_subparsers=None):
         type=str,
         help="LXD profile to use. If not specified, the default profile "
             "is used.",
+    )
+    parser.add_argument(
+        '--lxd-image',
+        type=str,
+        help="LXD image to use. If not specified, the image will be "
+             "derived from distribution value of HEAD:debian/changelog.",
     )
     parser.add_argument('rem_args', help=argparse.SUPPRESS,
                         nargs=argparse.REMAINDER)
@@ -635,6 +645,7 @@ def cli_main(args):
             use_lxd=not args.no_lxd,
             keep_build_env=args.keep_build_env,
             lxd_profile=args.lxd_profile,
+            lxd_image=args.lxd_image,
             retries=args.retries,
             retry_backoffs=args.retry_backoffs,
         )
@@ -701,6 +712,7 @@ def do_build(
     use_lxd,
     keep_build_env,
     lxd_profile,
+    lxd_image,
     retries,
     retry_backoffs,
 ):
@@ -711,6 +723,7 @@ def do_build(
             rem_args,
             keep_build_env,
             lxd_profile,
+            lxd_image,
             retries,
             retry_backoffs,
         )
@@ -807,6 +820,7 @@ def do_build_lxd(
     rem_args,
     keep_build_env,
     profile,
+    image,
     retries,
     retry_backoffs,
 ):
@@ -817,6 +831,7 @@ def do_build_lxd(
             rem_args,
             keep_build_env,
             profile,
+            image,
             retries,
             retry_backoffs,
             stack,
@@ -850,6 +865,7 @@ def _do_build_lxd_exitstack(
     rem_args,
     keep_build_env,
     profile,
+    image,
     retries,
     retry_backoffs,
     stack,
@@ -881,27 +897,31 @@ def _do_build_lxd_exitstack(
 
     container_name = 'gu-build-%s' % uuid.uuid4()
 
-    try:
-        source = derive_source_from_changelog(changelog)
-        series = derive_codename_from_changelog(changelog)
-    except ValueError:
-        logging.error(
-            "Unable to determine distribution and series from changelog."
-        )
-        raise
     cmd = [lxc, 'launch', '-e']
     if profile:
         cmd.extend(['-p', profile])
-    if source == 'ubuntu':
-        devel_series = GitUbuntuSourceInformation(
-            dist_name=source
-        ).current_series_name
-        if series == 'devel' or series == devel_series:
-            cmd.extend(['ubuntu-daily:%s' % devel_series,])
-        else:
-            cmd.extend(['ubuntu:%s' % series,])
+    if image:
+        cmd.extend([image,])
     else:
-        cmd.extend(['images:debian/%s' % series,])
+        try:
+            source = derive_source_from_changelog(changelog)
+            series = derive_codename_from_changelog(changelog)
+        except ValueError:
+            logging.error(
+                "Unable to determine distribution and series from changelog, "
+                "please pass --lxd-image to specify what image to use."
+            )
+            raise
+        if source == 'ubuntu':
+            devel_series = GitUbuntuSourceInformation(
+                dist_name=source
+            ).current_series_name
+            if series == 'devel' or series == devel_series:
+                cmd.extend(['ubuntu-daily:%s' % devel_series,])
+            else:
+                cmd.extend(['ubuntu:%s' % series,])
+        else:
+            cmd.extend(['images:debian/%s' % series,])
     cmd.extend([container_name,])
     try:
         run(cmd)
@@ -1067,6 +1087,7 @@ def fetch_orig_and_build(
     use_lxd=True,
     keep_build_env=False,
     lxd_profile=None,
+    lxd_image=None,
     retries=top_level_defaults.retries,
     retry_backoffs=top_level_defaults.retry_backoffs,
 ):
@@ -1096,6 +1117,7 @@ def fetch_orig_and_build(
                 use_lxd,
                 keep_build_env,
                 lxd_profile,
+                lxd_image,
                 retries,
                 retry_backoffs,
             )
