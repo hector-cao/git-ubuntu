@@ -645,10 +645,12 @@ def cli_main(args):
 
 
 def derive_source_from_changelog(changelog):
-    return derive_source_from_series(changelog.distribution)
+    series = changelog.distribution.split('-')[0]
+    return derive_source_from_series(series)
 
 def derive_codename_from_changelog(changelog):
-    return derive_codename_from_series(changelog.distribution)
+    series = changelog.distribution.split('-')[0]
+    return derive_codename_from_series(series)
 
 def expand_changelog_source_aliases(orig_search_list, changelog):
     """Replace 'changelog' sources by reading debian/changelog
