@@ -852,8 +852,14 @@ def _do_build_lxd_exitstack(
 
     container_name = 'gu-build-%s' % uuid.uuid4()
 
-    source = derive_source_from_changelog(changelog)
-    series = derive_codename_from_changelog(changelog)
+    try:
+        source = derive_source_from_changelog(changelog)
+        series = derive_codename_from_changelog(changelog)
+    except ValueError:
+        logging.error(
+            "Unable to determine distribution and series from changelog."
+        )
+        raise
     devel_series = GitUbuntuSourceInformation(
         dist_name=source
     ).current_series_name
