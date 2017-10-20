@@ -877,8 +877,35 @@ def _lxc_abspath():
 def _cleanup_lxd(container_name):
     run([_lxc_abspath(), 'stop', '--force', container_name])
 
-def _run_in_lxd(container_name, args):
+def _run_in_lxd(container_name, args, user=None):
     cmd = [_lxc_abspath(), 'exec', container_name, '--',]
+    # user == None means run as root
+    if user:
+        try:
+            _run_in_lxd(
+                container_name,
+                [
+                    'grep',
+                    '-q',
+                    user,
+                    '/etc/passwd',
+                ],
+                user=None,
+            )
+        except CalledProcessError as e:
+            if e.returncode == 1:
+                _run_in_lxd(
+                    container_name,
+                    [
+                        'adduser',
+                        user,
+                        '--disabled-password',
+                        '--gecos=""',
+                    ],
+                )
+            else:
+                raise
+        cmd.extend(['sudo', '-s', '-H', '-u', user,])
     cmd.extend(args)
     return run(cmd)
 
@@ -955,6 +982,7 @@ def do_build_lxd_exitstack(
                 '-y',
                 'devscripts',
                 'equivs',
+                'sudo',
             ])
             break
         except Exception as e:
@@ -984,7 +1012,11 @@ def do_build_lxd_exitstack(
         ) from e
 
     try:
-        containertemp, _ = _run_in_lxd(container_name, ['mktemp' , '-d',])
+        containertemp, _ = _run_in_lxd(
+            container_name,
+            ['mktemp' , '-d',],
+            user='ubuntu',
+        )
     except Exception as e:
         raise RuntimeError(
             "Failed to create temporary build directory in container"
@@ -1001,18 +1033,26 @@ def do_build_lxd_exitstack(
     logging.info("Copied build files to %s", container_name)
 
     try:
-       _run_in_lxd(container_name, [
-            'tar',
-            'zxCf',
-            containertemp,
-            '/tmp/%s' % os.path.basename(archive_tarball_name),
-       ])
+       _run_in_lxd(
+            container_name,
+            [
+                'tar',
+                'zxCf',
+                containertemp,
+                '/tmp/%s' % os.path.basename(archive_tarball_name),
+            ],
+            user='ubuntu',
+       )
     except Exception as e:
         raise RuntimeError(
             "Failed to untar archive tarball in container"
         ) from e
 
-    stdout, _ = _run_in_lxd(container_name, ['ls', containertemp,])
+    stdout, _ = _run_in_lxd(
+        container_name,
+        ['ls', containertemp,],
+        user='ubuntu',
+    )
     orig_temp_contents = set(
         filename_stripped
         for filename_stripped in (
@@ -1037,11 +1077,14 @@ def do_build_lxd_exitstack(
         #    ),
         # except that Trusty does not support apt-get build-dep with a
         # local dir.
-        _run_in_lxd(container_name, [
-            'sh',
-            '-c',
-            'cd %s && (export DEBIAN_FRONTEND=noninteractive; mk-build-deps -i -t "apt-get -y -o DPkg::options::=\'--force-confdef\' -o DPkg::options::=\'--force-confold\' -o Debug::pkgProblemResolver=yes --no-install-recommends" -r debian/control)' % container_path,
-        ])
+        _run_in_lxd(
+            container_name,
+            [
+                'sh',
+                '-c',
+                'cd %s && (export DEBIAN_FRONTEND=noninteractive; mk-build-deps -i -t "apt-get -y -o DPkg::options::=\'--force-confdef\' -o DPkg::options::=\'--force-confold\' -o Debug::pkgProblemResolver=yes --no-install-recommends" -r debian/control)' % container_path,
+            ],
+        )
     except Exception as e:
         raise RuntimeError(
             "Failed to install build dependencies in container"
@@ -1050,18 +1093,26 @@ def do_build_lxd_exitstack(
     logging.info("Running dpkg-buildpackage in %s", container_name)
 
     try:
-        _run_in_lxd(container_name, [
-            'sh',
-            '-c',
-            'cd %s && dpkg-buildpackage %s' % (
-                container_path,
-                ' '.join(rem_args),
-            ),
-        ])
+        _run_in_lxd(
+            container_name,
+            [
+                'sh',
+                '-c',
+                'cd %s && dpkg-buildpackage %s' % (
+                    container_path,
+                    ' '.join(rem_args),
+                ),
+            ],
+            user='ubuntu',
+        )
     except Exception as e:
         raise RuntimeError("dpkg-buildpackage failed in the container") from e
 
-    stdout, _ = _run_in_lxd(container_name, ['ls', containertemp])
+    stdout, _ = _run_in_lxd(
+        container_name,
+        ['ls', containertemp],
+        user='ubuntu',
+    )
     new_temp_contents = set(
         filename_stripped
         for filename_stripped in (
