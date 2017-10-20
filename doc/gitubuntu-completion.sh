@@ -47,6 +47,7 @@ _git_ubuntu ()
 				--for-merge
 				--keep-build-env
 				--lxd-profile
+				--lxd-image
 				--no-lxd
 				--no-pristine-tar
 				--sign
@@ -61,6 +62,7 @@ _git_ubuntu ()
 				--for-merge
 				--keep-build-env
 				--lxd-profile
+				--lxd-image
 				--no-lxd
 				--no-pristine-tar
 				--sign

@@ -7,7 +7,7 @@ git-ubuntu build \- Build packages
 .NF
 \fIgit ubuntu build\fR [\-\-dl-cache <dl_cache>] [\-\-sign]
 [\-\-for-merge] [\-\-no-pristine-tar] [\-\-no-lxd] [\-\-keep-build-env]
-[\-\-lxd-profile <profile>] [-- \&.\&.\&.]
+[\-\-lxd-profile <profile>] [\-\-lxd-image <image>] [-- \&.\&.\&.]
 .FI
 .SP
 .SH "DESCRIPTION"
@@ -69,6 +69,16 @@ directory is removed)\&.
 The LXD profile to use for the build containers\&.
 This might be necessary to support a proxy, for example\&.
 The default LXD profile is used unless this option is specified\&.
+.RE
+.PP
+\-\-lxd-image <image>
+.RS 4
+The LXD image to use for the build containers\&.
+This should only be necessary if \fBgit-ubuntu\fR is unable to
+automatically determine the image to use, for example if
+debian/changelog refers to "devel"\&.
+By default, the image is derived from the distribution and series
+targetted by debian/changelog of the source package to build\&.
 .RE
 .PP
 \-\- \&.\&.\&.
