@@ -155,7 +155,7 @@ parts:
       # packages
       after: [ubuntutools-python2]
    python3:
-      source: http://www.python.org/ftp/python/3.6.2/Python-3.6.2.tar.xz
+      source: http://www.python.org/ftp/python/3.6.3/Python-3.6.3.tar.xz
       source-type: tar
       plugin: autotools
       configflags: [--prefix=/usr]
