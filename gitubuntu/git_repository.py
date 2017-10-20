@@ -746,13 +746,17 @@ class GitUbuntuRepository:
             # grab unreachable tags (orphans)
             self.raw_repo.remotes.add_fetch(remote_name,
                 'refs/tags/*:refs/tags/%s/*' % remote_name)
-            self.raw_repo.remotes.set_push_url(remote_name,
-                'ssh://%s@%s' % (self.lp_user, remote_url))
-            self.git_run(['config',
-                          'remote.%s.tagOpt' % remote_name,
-                          '--no-tags'
-                         ]
-                        )
+            self.raw_repo.remotes.set_push_url(
+                remote_name,
+                'ssh://%s@%s' % (self.lp_user, remote_url),
+            )
+            self.git_run(
+                [
+                     'config',
+                     'remote.%s.tagOpt' % remote_name,
+                     '--no-tags',
+                ]
+            )
 
     def add_remote(self, pkgname, repo_owner, remote_name):
         if not self._fetch_proto:
