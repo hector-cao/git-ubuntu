@@ -30,7 +30,6 @@ import sys
 import tempfile
 import time
 import traceback
-import uuid
 from gitubuntu.__main__ import top_level_defaults
 from gitubuntu.cache import CACHE_PATH
 from gitubuntu.dsc import GitUbuntuDsc
@@ -46,6 +45,8 @@ from gitubuntu.source_information import (
 try:
     pkg = 'python3-debian'
     from debian.debfile import PART_EXTS
+    pkg = 'python3-petname'
+    import petname
     pkg = 'python3-pygit2'
     import pygit2
     pkg = 'python3-pytest'
@@ -927,7 +928,7 @@ def do_build_lxd_exitstack(
     except Exception as e:
         raise RuntimeError("LXD running?") from e
 
-    container_name = 'gu-build-%s' % uuid.uuid4()
+    container_name = petname.Generate(2, '-')
 
     cmd = [lxc, 'launch', '-e']
     if profile:
