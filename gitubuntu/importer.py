@@ -1242,11 +1242,15 @@ def import_unapplied_spi(repo, spi, namespace, skip_orig, ubuntu_sinfo):
             upload_parent_commit = str(upload_tag.peel().id)
             if unapplied_publish_parent_commit is not None:
                 try:
-                    repo.git_run(['merge-base', '--is-ancestor',
-                                  unapplied_publish_parent_commit,
-                                  upload_parent_commit
-                                 ]
-                                )
+                    repo.git_run(
+                        [
+                            'merge-base',
+                            '--is-ancestor',
+                            unapplied_publish_parent_commit,
+                            upload_parent_commit,
+                        ],
+                        verbose_on_failure=False,
+                    )
                     unapplied_publish_parent_commit = None
                 except CalledProcessError as e:
                     if e.returncode != 1:
@@ -1254,11 +1258,15 @@ def import_unapplied_spi(repo, spi, namespace, skip_orig, ubuntu_sinfo):
 
             if unapplied_changelog_parent_commit is not None:
                 try:
-                    repo.git_run(['merge-base', '--is-ancestor',
-                                  unapplied_changelog_parent_commit,
-                                  upload_parent_commit
-                                 ]
-                                )
+                    repo.git_run(
+                        [
+                            'merge-base',
+                            '--is-ancestor',
+                            unapplied_changelog_parent_commit,
+                            upload_parent_commit,
+                        ],
+                        verbose_on_failure=False,
+                    )
                     unapplied_changelog_parent_commit = None
                 except CalledProcessError as e:
                     if e.returncode != 1:

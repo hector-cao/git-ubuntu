@@ -1919,7 +1919,8 @@ with other relevant fields (see below for details).
                             '--is-ancestor',
                             remote_tag.name,
                             remote_branch,
-                        ]
+                        ],
+                        verbose_on_failure=False,
                     )
                     parent_ref = remote_branch
                 except CalledProcessError as e:
