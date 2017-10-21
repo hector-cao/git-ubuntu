@@ -878,7 +878,7 @@ def _lxc_abspath():
 def _cleanup_lxd(container_name):
     run([_lxc_abspath(), 'stop', '--force', container_name])
 
-def _run_in_lxd(container_name, args, user=None):
+def _run_in_lxd(container_name, args, user=None, **kwargs):
     cmd = [_lxc_abspath(), 'exec', container_name, '--',]
     # user == None means run as root
     if user:
@@ -892,6 +892,7 @@ def _run_in_lxd(container_name, args, user=None):
                     '/etc/passwd',
                 ],
                 user=None,
+                verbose_on_failure=False,
             )
         except CalledProcessError as e:
             if e.returncode == 1:
@@ -908,7 +909,7 @@ def _run_in_lxd(container_name, args, user=None):
                 raise
         cmd.extend(['sudo', '-s', '-H', '-u', user,])
     cmd.extend(args)
-    return run(cmd)
+    return run(cmd, **kwargs)
 
 def do_build_lxd_exitstack(
     changelog,
