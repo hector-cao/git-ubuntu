@@ -24,7 +24,7 @@ TopLevelDefaults = namedtuple(
 )
 top_level_defaults = TopLevelDefaults(
     verbose=False,
-    retries=3,
+    retries=5,
     retry_backoffs = [2 ** i for i in range(3)],
     proto='https',
     parentfile=pkg_resources.resource_filename(
