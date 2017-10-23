@@ -1013,20 +1013,9 @@ def do_build_lxd_exitstack(
             "Failed to push archive tarball to ephemeral build container"
         ) from e
 
-    try:
-        containertemp, _ = _run_in_lxd(
-            container_name,
-            ['mktemp' , '-d',],
-            user='ubuntu',
-        )
-    except Exception as e:
-        raise RuntimeError(
-            "Failed to create temporary build directory in container"
-        ) from e
-
     cmd = [lxc, 'file', 'push']
     cmd.extend(tarballs)
-    cmd.extend(['%s%s/' % (container_name, containertemp),])
+    cmd.extend(['%s/tmp/' % container_name,])
     try:
         run(cmd)
     except Exception as e:
@@ -1040,7 +1029,7 @@ def do_build_lxd_exitstack(
             [
                 'tar',
                 'zxCf',
-                containertemp,
+                '/tmp',
                 '/tmp/%s' % os.path.basename(archive_tarball_name),
             ],
             user='ubuntu',
@@ -1052,7 +1041,7 @@ def do_build_lxd_exitstack(
 
     stdout, _ = _run_in_lxd(
         container_name,
-        ['ls', containertemp,],
+        ['ls', '/tmp',],
         user='ubuntu',
     )
     orig_temp_contents = set(
@@ -1064,8 +1053,7 @@ def do_build_lxd_exitstack(
         if filename_stripped
     )
 
-    container_path = '%s/%s-%s' % (
-        containertemp,
+    container_path = '/tmp/%s-%s' % (
         changelog.srcpkg,
         changelog.version,
     )
@@ -1112,7 +1100,7 @@ def do_build_lxd_exitstack(
 
     stdout, _ = _run_in_lxd(
         container_name,
-        ['ls', containertemp],
+        ['ls', '/tmp',],
         user='ubuntu',
     )
     new_temp_contents = set(
@@ -1127,7 +1115,7 @@ def do_build_lxd_exitstack(
     built_temp_contents = new_temp_contents - orig_temp_contents
     cmd = [lxc, 'file', 'pull']
     cmd.extend([
-            '%s%s' % (container_name, os.path.join(containertemp, f))
+            '%s%s' % (container_name, os.path.join('/tmp', f))
             for f in built_temp_contents
         ]
     )
