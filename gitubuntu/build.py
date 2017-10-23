@@ -971,9 +971,6 @@ def do_build_lxd_exitstack(
             "manually stopped with:\n\tlxc stop --force %s",
             container_name,
         )
-    # wait for the LXD container to have networking, which always takes
-    # a bit of time
-    time.sleep(10)
 
     for i in range(retries+1):
         try:
