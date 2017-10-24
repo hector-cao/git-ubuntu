@@ -25,6 +25,10 @@ apps:
       environment:
          LD_LIBRARY_PATH: "$SNAP/usr/lib/man-db:$SNAP/lib/x86_64-linux-gnu:$SNAP/usr/lib/x86_64-linux-gnu"
          PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
+   reconstruct-changelog:
+      command: wrappers/git-reconstruct-changelog
+   merge-changelogs:
+      command: wrappers/git-merge-changelogs
 
 parts:
    gbp:
