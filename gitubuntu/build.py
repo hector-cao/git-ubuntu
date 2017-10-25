@@ -873,12 +873,16 @@ def get_cmd_in_origpath(cmd):
 @functools.lru_cache()
 def _gpg_abspath():
     orig_gpg = get_cmd_in_origpath('gpg')
-    return orig_gpg if orig_gpg else 'gpg'
+    if orig_gpg:
+        return orig_gpg
+    raise RuntimeError("Unable to find a gpg binary, is it installed?")
 
 @functools.lru_cache()
 def _lxc_abspath():
     orig_lxc = get_cmd_in_origpath('lxc')
-    return orig_lxc if orig_lxc else 'lxc'
+    if orig_lxc:
+        return orig_lxc
+    raise RuntimeError("Unable to find a lxc binary, is it installed?")
 
 def _cleanup_lxd(container_name):
     run([_lxc_abspath(), 'stop', '--force', container_name])
