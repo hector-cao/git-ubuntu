@@ -482,7 +482,7 @@ def main(
             changes_file = changes_files.pop()
             try:
                 logging.info("Signing changes file %s", changes_file)
-                run(['debsign', changes_file,])
+                run(['debsign', '-p%s' % _gpg_abspath(), changes_file,])
             except CalledProcessError as e:
                 raise RuntimeError(
                     "Failed to sign changes file %s" % changes_file
@@ -869,6 +869,11 @@ def get_cmd_in_origpath(cmd):
             os.getenv('PATH', os.defpath),
         ),
     )
+
+@functools.lru_cache()
+def _gpg_abspath():
+    orig_gpg = get_cmd_in_origpath('gpg')
+    return orig_gpg if orig_gpg else 'gpg'
 
 @functools.lru_cache()
 def _lxc_abspath():
