@@ -922,20 +922,11 @@ def _update_devel_branches(
         '%s/ubuntu/%s-devel' % (namespace, spi.series.name.lower()),
         '%s/ubuntu/devel' % namespace
                       ):
-        try:
-            devel_head_hash = repo.head_to_commit(devel_head)
-            devel_head_version, _ = repo.get_changelog_versions_from_treeish(devel_head_hash)
-        except AttributeError:
-            devel_head_version = None
-        if version_compare(spi.version, devel_head_version) <= 0:
-            return
         logging.debug("Updating %s to %s" % (devel_head,
                                              spi.head_name(namespace)))
-        repo.merge_commit_to_devel_head(
-            namespace,
+        repo.update_head_to_commit(
             devel_head,
             repo.head_to_commit(spi.head_name(namespace)),
-            environment_spi=spi,
         )
 
 
