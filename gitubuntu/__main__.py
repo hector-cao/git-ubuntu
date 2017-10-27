@@ -25,7 +25,7 @@ TopLevelDefaults = namedtuple(
 top_level_defaults = TopLevelDefaults(
     verbose=False,
     retries=5,
-    retry_backoffs = [2 ** i for i in range(3)],
+    retry_backoffs = [2 ** i for i in range(5)],
     proto='https',
     parentfile=pkg_resources.resource_filename(
         'gitubuntu',
