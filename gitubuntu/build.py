@@ -974,13 +974,8 @@ def do_build_lxd_exitstack(
             )
             raise
         if source == 'ubuntu':
-            devel_series = GitUbuntuSourceInformation(
-                dist_name=source
-            ).current_series_name
-            if series == 'devel' or series == devel_series:
-                cmd.extend(['ubuntu-daily:%s' % devel_series,])
-            else:
-                cmd.extend(['ubuntu:%s' % series,])
+            # devel is properly handled for the daily remote
+            cmd.extend(['ubuntu-daily:%s' % series,])
         else:
             cmd.extend(['images:debian/%s' % series,])
     cmd.extend([container_name,])
