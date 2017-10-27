@@ -811,6 +811,7 @@ txaws
 txlongpoll
 txzookeeper
 tzdata
+ubuntu-advantage-tools
 ubuntu-cloudimage-keyring
 ubuntu-font-family-sources
 ubuntu-keyring
