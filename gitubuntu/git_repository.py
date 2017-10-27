@@ -1635,13 +1635,23 @@ class GitUbuntuRepository:
         True, if @path is the same in @treeish1_string and @treeish2_string
         False, otherwise
         """
-        return self.tree_hash_subpath(
-            treeish1_string,
-            path,
-        ) == self.tree_hash_subpath(
-            treeish2_string,
-            path,
-        )
+        try:
+            subpath_tree_hash1 = self.tree_hash_subpath(
+                treeish1_string,
+                path,
+            )
+        except KeyError:
+            # if the path does not exist in treeish
+            subpath_tree_hash1 = None
+        try:
+            subpath_tree_hash2 = self.tree_hash_subpath(
+                treeish2_string,
+                path,
+            )
+        except KeyError:
+            subpath_tree_hash2 = None
+
+        return subpath_tree_hash1 == subpath_tree_hash2
 
     @lru_cache()
     def quilt_env(self, commit_hash):
