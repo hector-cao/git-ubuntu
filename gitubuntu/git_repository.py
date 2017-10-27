@@ -1755,7 +1755,10 @@ class GitUbuntuRepository:
                 for_merge=False,
                 no_pristine_tar=False,
             ),
-            changelog=Changelog.from_path('debian/changelog'),
+            changelog=Changelog.from_treeish(
+                self.raw_repo,
+                self.raw_repo.get(commit_hash)
+            ),
         )
         logger.setLevel(oldLevel)
         commit_tree_hash = str(
