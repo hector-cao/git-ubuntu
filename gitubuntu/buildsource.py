@@ -107,6 +107,15 @@ def cli_main(args):
     repo = gitubuntu.git_repository.GitUbuntuRepository('.')
 
     try:
+        repo.get_commitish(args.commitish)
+    except:
+        logging.error(
+            "%s is not a defined object in this git repository.",
+            args.commitish,
+        )
+        return 1
+
+    try:
         orig_search_list = gitubuntu.build.derive_orig_search_list_from_args(
             repo,
             args.commitish,

@@ -383,11 +383,20 @@ def fetch_orig_from_launchpad(changelog, source, pullfile, retries,
     return None
 
 
-def check_repository():
+def check_repository(repo, commitish):
     try:
         stdout, _ = run(['git', 'status', '--porcelain'])
     except CalledProcessError:
         logging.error('Is the current directory a git repository?')
+        return False
+
+    try:
+        repo.get_commitish(commitish)
+    except:
+        logging.error(
+            "%s is not a defined object in this git repository.",
+            commitish,
+        )
         return False
 
     if len(stdout) > 0:
@@ -441,7 +450,7 @@ def main(
 
     Returns the list of paths to built files, if any.
     """
-    if not check_repository():
+    if not check_repository(repo, commitish):
         return []
 
     try:
@@ -640,6 +649,15 @@ def cli_main(args):
         rem_args = default_rem_args
 
     repo = gitubuntu.git_repository.GitUbuntuRepository('.')
+
+    try:
+        repo.get_commitish(args.commitish)
+    except:
+        logging.error(
+            "%s is not a defined object in this git repository.",
+            args.commitish,
+        )
+        return 1
 
     try:
         orig_search_list = derive_orig_search_list_from_args(
