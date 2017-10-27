@@ -70,6 +70,7 @@ def main():
             'submit': 'gitubuntu.submit',
             'lint': 'gitubuntu.lint',
             'review': 'gitubuntu.review',
+            'export-orig': 'gitubuntu.exportorig',
         }
 
         help_subcommands = {
@@ -88,6 +89,7 @@ def main():
             'clone',
             'build',
             'build-source',
+            'export-orig',
             'queue',
             'remote',
             'submit',
