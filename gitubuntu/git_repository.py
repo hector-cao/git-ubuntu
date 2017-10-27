@@ -1743,6 +1743,12 @@ class GitUbuntuRepository:
         If no quiltify is needed, the return value is @commit_hash's
         tree hash
         """
+        commit_tree_hash = str(
+            self.raw_repo.get(commit_hash).peel(pygit2.Tree).id
+        )
+        if not is_3_0_quilt(self, commit_hash):
+            return commit_tree_hash
+        # the tarballs need to be in the parent directory from where we
         # we need the orig tarballs for quilt and dpkg-source
         # but suppress any logging
         logger = logging.getLogger()
@@ -1761,10 +1767,6 @@ class GitUbuntuRepository:
             ),
         )
         logger.setLevel(oldLevel)
-        commit_tree_hash = str(
-            self.raw_repo.get(commit_hash).peel(pygit2.Tree).id
-        )
-        # the tarballs need to be in the parent directory from where we
         # run dpkg-source
         with tempfile.TemporaryDirectory() as tempdir:
             # copy the generated tarballs
