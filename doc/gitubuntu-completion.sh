@@ -86,7 +86,6 @@ _git_ubuntu ()
                                 --allow-applied-failures
 				-d --directory
 				--dl-cache
-				--fixup-devel
 				-o --lp-owner
 				-l --lp-user
 				--no-clean

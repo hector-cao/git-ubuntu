@@ -137,7 +137,6 @@ def main(
     no_clean,
     no_fetch,
     no_push,
-    fixup_devel,
     active_series_only,
     skip_orig,
     skip_applied,
@@ -161,7 +160,6 @@ def main(
     @no_fetch: if True, do not fetch the target repository before
     importing
     @no_push: if True, do not push to the target repository
-    @fixup_devel: if True, attempt to fixup the devel branches
     @active_series_only: if True, only import active series
     @skip_orig: if True, do not attempt to use gbp to import orig
     tarballs
@@ -332,7 +330,6 @@ def main(
         ubuntu_sinfo=ubuntu_sinfo,
         active_series_only=active_series_only,
         workdir=workdir,
-        fixup_devel=fixup_devel,
         skip_orig=skip_orig,
         allow_applied_failures=allow_applied_failures,
     )
@@ -354,7 +351,6 @@ def main(
             ubuntu_sinfo=ubuntu_sinfo,
             active_series_only=active_series_only,
             workdir=workdir,
-            fixup_devel=fixup_devel,
             skip_orig=skip_orig,
             allow_applied_failures=allow_applied_failures,
         )
@@ -912,77 +908,43 @@ def _update_devel_branches(
     namespace,
     pkgname,
     ubuntu_sinfo,
-    spi=None,
+    spi,
 ):
-    if spi:
-        # we do not maintain -devel pointers for debian
-        if str(spi.distribution.name.lower()) != "ubuntu":
+    # spi previously had a default argument value of None, but the
+    # functionality has since been dropped. Let's ensure that no caller
+    # depending on this functionality remains.
+    assert spi
+
+    # we do not maintain -devel pointers for debian
+    if str(spi.distribution.name.lower()) != "ubuntu":
+        return
+    for devel_head in (
+        '%s/ubuntu/%s-devel' % (namespace, spi.series.name.lower()),
+        '%s/ubuntu/devel' % namespace
+                      ):
+        try:
+            devel_head_hash = repo.head_to_commit(devel_head)
+            devel_head_version, _ = repo.get_changelog_versions_from_treeish(devel_head_hash)
+        except AttributeError:
+            devel_head_version = None
+        if version_compare(spi.version, devel_head_version) <= 0:
             return
-        for devel_head in (
-            '%s/ubuntu/%s-devel' % (namespace, spi.series.name.lower()),
-            '%s/ubuntu/devel' % namespace
-                          ):
-            try:
-                devel_head_hash = repo.head_to_commit(devel_head)
-                devel_head_version, _ = repo.get_changelog_versions_from_treeish(devel_head_hash)
-            except AttributeError:
-                devel_head_version = None
-            if version_compare(spi.version, devel_head_version) <= 0:
-                return
-            logging.debug("Updating %s to %s" % (devel_head,
-                                                 spi.head_name(namespace)))
-            repo.merge_commit_to_devel_head(
-                namespace,
-                devel_head,
-                repo.head_to_commit(spi.head_name(namespace)),
-                environment_spi=spi,
-            )
-    else:
-        ubuntu_head_versions = repo.get_heads_and_versions(
-            'ubuntu',
+        logging.debug("Updating %s to %s" % (devel_head,
+                                             spi.head_name(namespace)))
+        repo.merge_commit_to_devel_head(
             namespace,
+            devel_head,
+            repo.head_to_commit(spi.head_name(namespace)),
+            environment_spi=spi,
         )
-        devel_hash = None
-        devel_name = None
-        for rel in ubuntu_sinfo.active_series_name_list:
-            series_devel_hash = None
-            series_devel_name = None
-            series_devel_version = None
-            # Find highest version publish in these pockets
-            for suff in ("-proposed", "-updates", "-security", ""):
-                name = "%s/ubuntu/%s%s" % (namespace, rel, suff)
-                if name in ubuntu_head_versions and version_compare(
-                    ubuntu_head_versions[name]['version'],
-                    series_devel_version
-                ) > 0:
-                    series_devel_name = name
-                    series_devel_version = ubuntu_head_versions[name]['version']
-                    series_devel_hash = str(ubuntu_head_versions[name]['head'].peel().id)
-            if series_devel_hash:
-                if not devel_hash:
-                    devel_hash = series_devel_hash
-                    devel_name = series_devel_name
-                logging.debug("Updating %s/ubuntu/%s-devel branch to '%s' (%s)",
-                              namespace, rel, series_devel_name, series_devel_hash)
-                repo.merge_commit_to_devel_head(namespace,
-                    "%s/ubuntu/%s-devel" % (namespace, rel), series_devel_hash)
-        if devel_hash is None:
-            logging.warn("Package '%s' does not appear to have been published "
-                         "in Ubuntu.  No %s/ubuntu/devel branch created.",
-                         pkgname, namespace)
-        else:
-            logging.debug("Setting %s/ubuntu/devel branch to '%s' (%s)",
-                          namespace, devel_name, devel_hash)
-            repo.merge_commit_to_devel_head(
-                namespace, "%s/ubuntu/devel" % namespace, devel_hash
-            )
+
 
 def update_devel_branches(
     repo,
     namespace,
     pkgname,
     ubuntu_sinfo,
-    spi=None,
+    spi,
 ):
     _update_devel_branches(
         repo=repo,
@@ -997,7 +959,7 @@ def update_applied_devel_branches(
     namespace,
     pkgname,
     ubuntu_sinfo,
-    spi=None,
+    spi,
 ):
     _update_devel_branches(
         repo=repo,
@@ -1401,7 +1363,6 @@ def import_publishes(
     ubuntu_sinfo,
     active_series_only,
     workdir,
-    fixup_devel,
     skip_orig,
     allow_applied_failures,
 ):
@@ -1441,15 +1402,6 @@ def import_publishes(
                     spi=srcpkg_information,
                     namespace=_namespace,
                     ubuntu_sinfo=ubuntu_sinfo,
-                )
-            # Do not push upstream
-            if fixup_devel and distname == "ubuntu":
-                update_devel_branches(
-                    repo=repo,
-                    namespace=namespace,
-                    pkgname=pkgname,
-                    ubuntu_sinfo=ubuntu_sinfo,
-                    spi=None,
                 )
         except NoPublicationHistoryException:
             logging.warning("No publication history found for %s in %s.",
@@ -1512,8 +1464,6 @@ def parse_args(subparsers=None, base_subparsers=None):
                              'Will create the local repository if needed.',
                         default=argparse.SUPPRESS
                        )
-    parser.add_argument('--fixup-devel', action='store_true',
-                        help=argparse.SUPPRESS)
     parser.add_argument('--active-series-only', action='store_true',
                         help='Do an import of only active Ubuntu series '
                              'history, implies --no-push.')
@@ -1562,7 +1512,6 @@ def cli_main(args):
         no_clean=no_clean,
         no_fetch=args.no_fetch,
         no_push=no_push,
-        fixup_devel=args.fixup_devel,
         active_series_only=args.active_series_only,
         skip_orig=args.skip_orig,
         skip_applied=args.skip_applied,

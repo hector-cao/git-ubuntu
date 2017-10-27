@@ -7,7 +7,7 @@ git-ubuntu import \- Import Launchpad publishing history to Git
 .NF
 \fIgit ubuntu import\fR [\-o | --lp-owner <owner>] [\-l | \-\-lp-user
 <user>] [\-\-dl-cache <dl_cache>] [\-\-no-fetch] [\-\-no-push]
-[\-\-no-clean] [\-d | \-\-directory <directory>] [\-\-fixup-devel]
+[\-\-no-clean] [\-d | \-\-directory <directory>]
 [\-\-active-series-only] [\-\-skip-applied] [\-\-skip-orig]
 [\-\-reimport] [\-\-allow-applied-failures] <package>
 .FI
@@ -127,15 +127,6 @@ Do not delete local directory used for the import upon completion.
 The local directory to perform the import in\&.
 Implies --no-clean\&.
 If not specified, use a temporary directory\&.
-.RE
-.PP
-\-\-fixup-devel
-.RS 4
-Always update the ubuntu/<series>-devel branches, even if no imports
-have occurred.
-This option is only intended for \fBgit-ubuntu\fR(1) developers and is
-used to fixup an import when a prior import does not correctly update
-the devel branches\&.
 .RE
 .PP
 \-\-active-series-only
