@@ -569,7 +569,7 @@ def parse_args(subparsers=None, base_subparsers=None):
              "derived from distribution value of HEAD:debian/changelog.",
     )
     parser.add_argument(
-        '--commitish',
+        '--commit',
         type=str,
         help="Git commitish to build.",
         default='HEAD',
@@ -654,18 +654,18 @@ def cli_main(args):
     repo = gitubuntu.git_repository.GitUbuntuRepository('.')
 
     try:
-        repo.get_commitish(args.commitish)
+        repo.get_commitish(args.commit)
     except:
         logging.error(
             "%s is not a defined object in this git repository.",
-            args.commitish,
+            args.commit,
         )
         return 1
 
     try:
         orig_search_list = derive_orig_search_list_from_args(
             repo,
-            args.commitish,
+            args.commit,
             args.for_merge,
             args.no_pristine_tar,
             args.pullfile,
@@ -681,7 +681,7 @@ def cli_main(args):
     if len(
         main(
             repo,
-            args.commitish,
+            args.commit,
             orig_search_list,
             rem_args,
             for_merge=args.for_merge,

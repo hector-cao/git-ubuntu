@@ -50,7 +50,7 @@ def parse_args(subparsers=None, base_subparsers=None):
 
     )
     parser.add_argument(
-        '--commitish',
+        '--commit',
         type=str,
         help="Git commitish to export tarballs for.",
         default='HEAD',
@@ -101,23 +101,23 @@ def cli_main(args):
     repo = gitubuntu.git_repository.GitUbuntuRepository('.')
 
     try:
-        repo.get_commitish(args.commitish)
+        repo.get_commitish(args.commit)
     except:
         logging.error(
             "%s is not a defined object in this git repository.",
-            args.commitish,
+            args.commit,
         )
         return 1
 
     orig_search_list = gitubuntu.build.derive_orig_search_list_from_args(
         repo,
-        commitish=args.commitish,
+        commitish=args.commit,
         for_merge=args.for_merge,
         no_pristine_tar=args.no_pristine_tar,
         dl_cache=args.dl_cache,
     )
 
-    tarballs = main(repo, args.commitish, orig_search_list)
+    tarballs = main(repo, args.commit, orig_search_list)
 
     if len(tarballs) > 0:
         return 0
