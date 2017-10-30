@@ -6,7 +6,7 @@ from subprocess import CalledProcessError
 import sys
 import tempfile
 import unittest.mock
-from gitubuntu.git_repository import GitUbuntuRepository, git_dep14_tag
+import gitubuntu.git_repository
 from gitubuntu.logging import warning, error, fatal
 from gitubuntu.run import run, decode_binary
 from gitubuntu.source_information import GitUbuntuSourceInformation
@@ -204,7 +204,7 @@ def parse_args(subparsers=None, base_subparsers=None):
     return "lint - %s" % kwargs["description"]
 
 def cli_main(args):
-    repo = GitUbuntuRepository(args.directory)
+    repo = gitubuntu.git_repository.GitUbuntuRepository(args.directory)
     return do_lint(
         repo,
         args.commitish,
@@ -541,7 +541,9 @@ def do_merge_lint(repo, namespace, commitish_string, old, new_base):
         check_commit_id=True,
     ) and ret
     old_ubuntu_version, _ = repo.get_changelog_versions_from_treeish(old)
-    old_ubuntu_tag_version = git_dep14_tag(old_ubuntu_version)
+    old_ubuntu_tag_version = gitubuntu.git_repository.git_dep14_tag(
+        old_ubuntu_version
+    )
     import_tag = "pkg/import/%s" % old_ubuntu_tag_version
 
     # 2) does reconstruct tag exist?
@@ -722,7 +724,7 @@ def do_lint(
 ):
     """Entry point for lint subcommand
 
-    @repo: GitUbuntuRepository containing @commitish to lint
+    @repo: gitubuntu.git_repository.GitUbuntuRepository containing @commitish to lint
     @commitish: commitish to lint
     @target_branch: branch to target commitish's changes to. Typically a
     remote branch in pkg/.

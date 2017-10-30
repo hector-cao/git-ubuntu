@@ -25,3 +25,5 @@
 
  * Where appropriate, consider making constants scoped within a method or
    function a keyword parameter with a default instead.
+
+ * Subcommand modules must be leaves. No cycles in the import graphs.

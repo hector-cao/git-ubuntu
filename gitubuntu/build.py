@@ -33,7 +33,7 @@ import traceback
 from gitubuntu.__main__ import top_level_defaults
 from gitubuntu.cache import CACHE_PATH
 from gitubuntu.dsc import GitUbuntuDsc
-from gitubuntu.lint import derive_target_branch
+import gitubuntu.lint
 import gitubuntu.git_repository
 from gitubuntu.run import decode_binary, run, runq
 from gitubuntu.source_information import (
@@ -454,7 +454,10 @@ def main(
         return []
 
     try:
-        pkg_remote_branch_string = derive_target_branch(repo, commitish)
+        pkg_remote_branch_string = gitubuntu.lint.derive_target_branch(
+            repo,
+            commitish,
+        )
 
         # Implies a merge
         if 'debian' in pkg_remote_branch_string or for_merge:
