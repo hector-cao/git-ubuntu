@@ -14,6 +14,7 @@ from gitubuntu.builder import (
 
 @pytest.fixture
 def repo():
+    """A empty pygit2 repository fixture in a temporary directory"""
     with tempfile.TemporaryDirectory() as tmp_dir:
         yield pygit2.init_repository(tmp_dir)
 
