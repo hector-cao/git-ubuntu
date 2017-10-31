@@ -75,7 +75,7 @@ def parse_args(subparsers=None, base_subparsers=None):
              "derived from distribution value of HEAD:debian/changelog.",
     )
     parser.add_argument(
-        '--commitish',
+        '--commit',
         type=str,
         help="Git commitish to build.",
         default='HEAD',
