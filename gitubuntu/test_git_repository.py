@@ -40,6 +40,14 @@ def repo():
         })
     }),
 
+    # Symlink to subdirectory
+    lambda b: Tree({
+        'debian': Tree({
+            'changelog': Link('sub/changelog'),
+            'sub': Tree({'changelog': b}),
+        })
+    }),
+
     # debian/ itself is a symlink to a different directory
     lambda b: Tree({
         'pkg': Tree({'changelog': b}),
