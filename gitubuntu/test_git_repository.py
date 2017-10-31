@@ -19,6 +19,16 @@ def repo():
 
 
 @pytest.mark.parametrize('tree_func', [
+    # The tree_func parameter is a function that accepts a mock Blob that is to
+    # represent the changelog blob itself and returns a mock Tree with the mock
+    # Blob embedded somewhere within it. The test function can then ensure that
+    # follow_symlinks_to_blob can correctly find the changelog Blob given the
+    # Tree.
+
+    # Of course this is only expected to work if, after checking out the Tree,
+    # "cat debian/changelog" would work. But this allows us to test the various
+    # permutations of symlink following in Trees that _are_ valid.
+
     # Simple case
     lambda b: Tree({
         'debian': Tree({'changelog': b}),
@@ -58,5 +68,5 @@ def test_follow_symlinks_to_blob(repo, tree_func):
     blob = Blob(b'')
     blob_id = blob.write(repo)
     tree = repo.get(tree_func(blob).write(repo))
-    result_blob = follow_symlinks_to_blob( repo, tree, 'debian/changelog')
+    result_blob = follow_symlinks_to_blob(repo, tree, 'debian/changelog')
     assert result_blob.id == blob_id
