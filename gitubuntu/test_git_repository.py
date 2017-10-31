@@ -19,16 +19,32 @@ def repo():
 
 
 @pytest.mark.parametrize('tree_func', [
+    # Simple case
     lambda b: Tree({
         'debian': Tree({'changelog': b}),
     }),
+
+    # Symlink in debian/
     lambda b: Tree({
-        'debian':
-                Tree({
+        'debian': Tree({
                     'changelog.real': b,
                     'changelog': Link('changelog.real'),
                 }),
     }),
+
+    # Symlink to parent directory
+    lambda b: Tree({
+        'changelog': b,
+        'debian': Tree({
+            'changelog': Link('../changelog'),
+        })
+    }),
+
+    # debian/ itself is a symlink to a different directory
+    lambda b: Tree({
+        'pkg': Tree({'changelog': b}),
+        'debian': Link('pkg'),
+    })
 ])
 def test_follow_symlinks_to_blob(repo, tree_func):
     blob = Blob(b'')
