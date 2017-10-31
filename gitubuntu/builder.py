@@ -54,8 +54,17 @@ class ExecutableBlob(Blob):
     GIT_TREE_ATTR = pygit2.GIT_FILEMODE_BLOB_EXECUTABLE
 
 
-class Link(NamedMixin):
+class Link(NamedMixin, WriteMixin):
     GIT_TREE_ATTR = pygit2.GIT_FILEMODE_LINK
+
+    def __init__(self, target):
+        self.target = target
+
+    def walk(self, parent=None):
+        yield parent, self
+
+    def _obj_to_oid(self, repo, record):
+        return repo.create_blob(self.target)
 
 
 class Tree(NamedMixin, WriteMixin):
@@ -141,6 +150,8 @@ def replace_placeholders_maybe(top):
 
     Returns top"""
 
+    # XXX is this function still needed?
+
     if isinstance(top, PlaceHolder):
         replace_placeholders(top)
 
@@ -165,6 +176,11 @@ class TestObjectCreation(unittest.TestCase):
         tree_entry = self.repo.get(tree_ref)['foo']
         assert self.repo.get(tree_entry.id).data == b'bar'
         assert tree_entry.filemode == pygit2.GIT_FILEMODE_BLOB_EXECUTABLE
+
+    def testLinkTreeCreation(self):
+        tree_ref = Tree({'foo': Link(b'bar')}).write(self.repo)
+        tree_entry = self.repo.get(tree_ref)['foo']
+        assert tree_entry.filemode == pygit2.GIT_FILEMODE_LINK
 
     def testCommitCreation(self):
         tree = Tree({'foo': Blob(b'bar')})
