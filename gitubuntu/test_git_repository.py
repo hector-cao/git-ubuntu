@@ -54,8 +54,8 @@ def repo():
     # Symlink to subdirectory
     lambda b: Tree({
         'debian': Tree({
-            'changelog': Link('sub/changelog'),
-            'sub': Tree({'changelog': b}),
+            'changelog': Link('subdirectory/changelog'),
+            'subdirectory': Tree({'changelog': b}),
         })
     }),
 
@@ -71,3 +71,15 @@ def test_follow_symlinks_to_blob(repo, tree_func):
     tree = repo.get(tree_func(blob).write(repo))
     result_blob = follow_symlinks_to_blob(repo, tree, 'debian/changelog')
     assert result_blob.id == blob_id
+
+
+@pytest.mark.parametrize('tree', [
+    Tree({}),
+    Tree({'debian': Tree({})}),
+    Tree({'debian': Tree({'changelog': Link('other')})}),
+    Tree({'debian': Tree({'changelog': Link('../other')})}),
+])
+def test_follow_symlinks_to_blob_not_found(repo, tree):
+    pygit2_tree = repo.get(tree.write(repo))
+    with pytest.raises(KeyError):
+        follow_symlinks_to_blob(repo, pygit2_tree, 'debian/changelog')
