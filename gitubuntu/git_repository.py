@@ -75,7 +75,7 @@ def _follow_symlinks_to_blob(repo, top_tree_object, search_path,
         # following
         target_tail = [decode_binary(repo.get(entry.id).data)]
         if tail is not None:
-            target_tail.extend(tail)
+            target_tail.append(tail)
         search_path = posixpath.normpath(
             posixpath.join(_rel_path, *target_tail)
         )
