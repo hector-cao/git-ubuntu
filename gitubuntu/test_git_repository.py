@@ -12,41 +12,27 @@ from gitubuntu.builder import (
 )
 
 
-class TestFollowSymlinksToBlob(unittest.TestCase):
-    def setUp(self):
-        self.git_dir = tempfile.TemporaryDirectory()
-        self.repo = pygit2.init_repository(self.git_dir.name)
-        self.blob = Blob(b'')
-        self.blob_id = self.blob.write(self.repo)
+@pytest.fixture
+def repo():
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        yield pygit2.init_repository(tmp_dir)
 
-    def tearDown(self):
-        self.repo = None
-        self.git_dir.cleanup()
 
-    def _assert_changelog_blob(self, tree):
-        result_blob = follow_symlinks_to_blob(
-            self.repo,
-            tree,
-            'debian/changelog',
-        )
-        assert result_blob.id == self.blob_id
-
-    def _test_tree(self, tree):
-        self._assert_changelog_blob(self.repo.get(tree.write(self.repo)))
-
-    def testBasicCase(self):
-        self._test_tree(
-            Tree({
-                'debian': Tree({'changelog': self.blob}),
-            })
-        )
-
-    def testChangelogIsSymlink(self):
-        self._test_tree(
-            Tree({'debian':
+@pytest.mark.parametrize('tree_func', [
+    lambda b: Tree({
+        'debian': Tree({'changelog': b}),
+    }),
+    lambda b: Tree({
+        'debian':
                 Tree({
-                    'changelog.real': self.blob,
+                    'changelog.real': b,
                     'changelog': Link('changelog.real'),
                 }),
-            })
-        )
+    }),
+])
+def test_follow_symlinks_to_blob(repo, tree_func):
+    blob = Blob(b'')
+    blob_id = blob.write(repo)
+    tree = repo.get(tree_func(blob).write(repo))
+    result_blob = follow_symlinks_to_blob( repo, tree, 'debian/changelog')
+    assert result_blob.id == blob_id
