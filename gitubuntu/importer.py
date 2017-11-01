@@ -393,7 +393,7 @@ def main(
 
         repo.git_run([
             'push', '--atomic', 'pkg',
-            'refs/heads/%s/*:refs/heads/*' % namespace,
+            '+refs/heads/%s/*:refs/heads/*' % namespace,
             'refs/tags/%s/*:refs/tags/*' % namespace,
         ])
         # update our reference
