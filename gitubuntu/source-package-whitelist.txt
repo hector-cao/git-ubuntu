@@ -435,11 +435,7 @@ libxml-security-java
 libxml-xpath-perl
 libxmu
 libyaml
-#linux
 linux-atm
-#linux-base
-#linux-firmware
-#linux-meta
 lm-sensors
 lockfile-progs
 logcheck
@@ -454,9 +450,6 @@ ltrace
 lua5.2
 lua-lpeg
 lvm2
-#lxc
-#lxcfs
-#lxd
 lz4
 lzo2
 m2300w
