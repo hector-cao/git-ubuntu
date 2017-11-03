@@ -90,7 +90,7 @@ def parse_args(subparsers=None, base_subparsers=None):
     return "build-source - %s" % kwargs['description']
 
 def cli_main(args):
-    default_rem_args = ['-S', '-i', '-I', '-us', '-uc']
+    default_rem_args = set(['-S', '-i', '-I', '-us', '-uc'])
     if len(args.rem_args) != 0:
         logging.warning(
             "Appending specified flags (%s) to `dpkg-buildpackage %s`. "
@@ -98,54 +98,7 @@ def cli_main(args):
             ' '.join(args.rem_args[1:]),
             ' '.join(default_rem_args),
         )
-        rem_args = list(set(args.rem_args[1:]).union(set(default_rem_args)))
-    else:
-        rem_args = default_rem_args
-        if args.for_merge:
-            args.rem_args += ['-sa']
-
-    repo = gitubuntu.git_repository.GitUbuntuRepository('.')
-
-    try:
-        repo.get_commitish(args.commit)
-    except:
-        logging.error(
-            "%s is not a defined object in this git repository.",
-            args.commit,
-        )
-        return 1
-
-    try:
-        orig_search_list = gitubuntu.build.derive_orig_search_list_from_args(
-            repo,
-            args.commit,
-            args.for_merge,
-            args.no_pristine_tar,
-            args.pullfile,
-            args.retries,
-            args.retry_backoffs,
-            args.dl_cache,
-        )
-    except gitubuntu.build.NativenessMismatchError as e:
-        logging.error("%s" % e)
-        return 1
-
-    if len(
-        gitubuntu.build.main(
-            repo,
-            args.commit,
-            orig_search_list,
-            rem_args,
-            for_merge=args.for_merge,
-            sign=args.sign,
-            use_lxd=not args.no_lxd,
-            keep_build_env=args.keep_build_env,
-            lxd_profile=args.lxd_profile,
-            lxd_image=args.lxd_image,
-            retries=args.retries,
-            retry_backoffs=args.retry_backoffs,
-        )
-    ) > 0:
-        return 0
-    else:
-        return 1
+    return gitubuntu.build.cli_main(
+        args=args,
+        default_rem_args=default_rem_args,
+    )

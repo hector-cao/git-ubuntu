@@ -435,7 +435,7 @@ def main(
     @param repo: a gitubuntu.git_repository.GitUbuntuRepository object
     @param commitish: string commitish to build
     @param search_list: list of OrigSearchListEntry namedtuples
-    @param rem_args: namespace object of remaining arguments to pass onto dpkg-buildpackage
+    @param rem_args: set of remaining arguments to pass onto dpkg-buildpackage
     @param for_merge: if True, the build is an Ubuntu merge
     @param sign: if True, sign the resulting changes file
     @param use_lxd: if True, use a LXD container to build the package
@@ -465,7 +465,7 @@ def main(
                 'pkg/ubuntu/devel',
             )
             if all('-v' not in arg for arg in rem_args):
-                rem_args.append('-v%s' % oldubuntu_version)
+                rem_args.add('-v%s' % oldubuntu_version)
             else:
                 logging.warning(
                     "-v specified manually, not passing -v%s automatically",
@@ -644,12 +644,17 @@ def derive_orig_search_list_from_args(
     return orig_search_list
 
 
-def cli_main(args):
-    default_rem_args = ['-i', '-I', '-us', '-uc']
+def cli_main(args, default_rem_args=None):
+    if default_rem_args is None:
+        default_rem_args = set(['-i', '-I', '-us', '-uc'])
+
     if len(args.rem_args) > 0:
-        rem_args = list(set(args.rem_args[1:]).union(set(default_rem_args)))
+        rem_args = set(args.rem_args[1:]).union(default_rem_args)
     else:
         rem_args = default_rem_args
+
+    if args.for_merge:
+        rem_args = rem_args.add('-sa')
 
     repo = gitubuntu.git_repository.GitUbuntuRepository('.')
 
@@ -869,7 +874,7 @@ def do_build_host_exitstack(
     os.chdir(os.path.join(tempdir, archive_prefix))
 
     old_pardir_contents = set(os.listdir(os.pardir))
-    run(['dpkg-buildpackage'] + rem_args)
+    run(['dpkg-buildpackage'] + list(rem_args))
     new_pardir_contents = set(os.listdir(os.pardir))
     temp_pardir_contents = new_pardir_contents - old_pardir_contents
     built_pardir_contents = []
@@ -1180,7 +1185,7 @@ def fetch_orig_and_build(
     repo,
     commitish,
     orig_search_list,
-    rem_args=[],
+    rem_args=None,
     use_lxd=True,
     keep_build_env=False,
     lxd_profile=None,
@@ -1188,6 +1193,9 @@ def fetch_orig_and_build(
     retries=top_level_defaults.retries,
     retry_backoffs=top_level_defaults.retry_backoffs,
 ):
+    if not rem_args:
+        rem_args = set()
+
     changelog = repo.get_changelog_from_treeish(commitish)
     unaliased_orig_search_list = expand_changelog_source_aliases(
         orig_search_list,
