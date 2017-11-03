@@ -87,11 +87,9 @@ def run(
         pass
 
     if decode:
-        out = decode_binary(ret.stdout)
-        err = decode_binary(ret.stderr)
         return (
-            out if out is None else out.strip(),
-            err if err is None else err.strip(),
+            decode_binary(ret.stdout),
+            decode_binary(ret.stderr),
         )
     else:
         return (ret.stdout, ret.stderr)

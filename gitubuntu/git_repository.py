@@ -157,7 +157,7 @@ class Changelog:
             shell=True,
             verbose_on_failure=False,
         )
-        return stdout
+        return stdout.strip()
 
     @lru_cache()
     def _shell(self, cmd):
@@ -167,7 +167,7 @@ class Changelog:
             shell=True,
             verbose_on_failure=False,
         )
-        return stdout
+        return stdout.strip()
 
     @property
     def _shell_version(self):
@@ -492,6 +492,7 @@ class GitUbuntuRepository:
                     ['config', 'gitubuntu.lpuser'],
                     verbose_on_failure=False,
                 )
+                self._lp_user = self._lp_user.strip()
             except CalledProcessError:
                 logging.error("Unable to determine Launchpad user")
                 sys.exit(1)
@@ -577,7 +578,7 @@ class GitUbuntuRepository:
     def pristine_tar_list(self, dist, namespace='pkg'):
         with self.pristine_tar_branches(dist, namespace):
             stdout, _ = run(['pristine-tar', 'list'])
-            return stdout.splitlines()
+            return stdout.strip().splitlines()
 
     def pristine_tar_extract(self, pkgname, version, dist=None, namespace='pkg'):
         '''Extract orig tarballs for a given package and upstream version
@@ -999,7 +1000,7 @@ class GitUbuntuRepository:
         Note that the hash may still become ambiguous in the future.
         """
         stdout, _ = self.git_run(['rev-parse', '--short', hash])
-        return stdout
+        return stdout.strip()
 
     def git_run(self, args, env=None, **kwargs):
         # Explicitly take a copy of self._env so the following update doesn't
@@ -1422,7 +1423,7 @@ class GitUbuntuRepository:
             commit_tree += ['-F', fp.name]
             try:
                  stdout, _ = run(commit_tree, env=commit_env)
-                 return stdout
+                 return stdout.strip()
             except CalledProcessError:
                  _, t = tempfile.mkstemp()
                  shutil.copy(fp.name, t)
@@ -1554,6 +1555,7 @@ class GitUbuntuRepository:
                 ['--work-tree', path, 'write-tree'],
                 env=index_env,
             )
+            tree_hash_str = tree_hash_str.strip()
             tree = self.raw_repo.get(tree_hash_str)
 
             # Add any empty directories that git did not import. Workaround for LP:
@@ -1606,7 +1608,7 @@ class GitUbuntuRepository:
 
             run(["git", "add", "-f", ".",])
             tree_hash, _ = run(["git", "write-tree"])
-            return tree_hash
+            return tree_hash.strip()
 
     def tree_hash_subpath(self, treeish_string, path):
         """Get the tree hash for path at a given treeish

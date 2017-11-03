@@ -750,7 +750,7 @@ def import_patches_applied_tree(repo, dsc_pathname):
             ['--work-tree', extracted_dir, 'write-tree']
         )
         yield (
-            import_tree_hash,
+            import_tree_hash.strip(),
             None,
             'Remove .pc directory from source package',
         )
@@ -764,7 +764,9 @@ def import_patches_applied_tree(repo, dsc_pathname):
                 os.chdir(extracted_dir)
                 run(['quilt', 'push'], verbose_on_failure=False,)
                 patch_name, _ = run(['quilt', 'top'])
+                patch_name = patch_name.strip()
                 header, _  = run(['quilt', 'header'])
+                header = header.strip()
                 patch_desc = None
                 for regex in (r'Subject:\s*(.*?)$',
                               r'Description:\s*(.*?)$'
@@ -797,7 +799,7 @@ def import_patches_applied_tree(repo, dsc_pathname):
                     ['--work-tree', extracted_dir, 'write-tree']
                 )
 
-                yield (import_tree_hash, patch_name, patch_desc)
+                yield (import_tree_hash.strip(), patch_name, patch_desc)
             except CalledProcessError as e:
                 # quilt returns 2 when done pushing
                 if e.returncode != 2:
