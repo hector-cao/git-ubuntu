@@ -349,7 +349,8 @@ class GitUbuntuSourceInformation(object):
         if self._active_series_list is None:
             self._active_series_list = sorted(
                 [r for r in self.dist.series if r.active],
-                key=lambda s: float(s.version), reverse=True
+                key=lambda s: float(s.version),
+                reverse=True,
             )
         return self._active_series_list
 
@@ -360,9 +361,12 @@ class GitUbuntuSourceInformation(object):
         # return a list of released series objects sorted with newest first.
         if self._stable_series_list is None:
             self._stable_series_list = sorted(
-                [r for r in self.dist.series if r.active and
-                 r.status in ('Current Stable Release', 'Supported')],
-                key=lambda s: float(s.version), reverse=True
+                [
+                    r for r in self.dist.series if r.active and
+                    r.status in ('Current Stable Release', 'Supported')
+                ],
+                key=lambda s: float(s.version),
+                reverse=True,
             )
         return self._stable_series_list
 
