@@ -654,7 +654,7 @@ def cli_main(args, default_rem_args=None):
         rem_args = default_rem_args
 
     if args.for_merge:
-        rem_args = rem_args.add('-sa')
+        rem_args.add('-sa')
 
     repo = gitubuntu.git_repository.GitUbuntuRepository('.')
 
