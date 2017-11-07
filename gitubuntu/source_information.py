@@ -290,6 +290,7 @@ class NoPublicationHistoryException(Exception):
 
 # An abstraction of an information source about source packages
 class GitUbuntuSourceInformation(object):
+    _all_series_list = None
     _active_series_list = None
     _stable_series_list = None
     _current_series = None
@@ -371,6 +372,19 @@ class GitUbuntuSourceInformation(object):
         return self._stable_series_list
 
     @property
+    def all_series(self):
+        if self.dist_name.startswith('ppa:'):
+            return []
+        # return a list of all series objects sorted with newest first
+        if self._all_series_list is None:
+            self._all_series_list = sorted(
+                self.dist.series,
+                key=lambda s: float(s.version),
+                reverse=True,
+            )
+        return self._all_series_list
+
+    @property
     def current_series_name(self):
         if not self.current_series:
              return None
@@ -383,6 +397,10 @@ class GitUbuntuSourceInformation(object):
     @property
     def stable_series_name_list(self):
         return [r.name for r in self.stable_series]
+
+    @property
+    def all_series_name_list(self):
+        return [r.name for r in self.all_series]
 
     def get_corrected_spi(self, srcpkg, workdir=None):
        try:
