@@ -345,7 +345,7 @@ class GitUbuntuSourceInformation(object):
     def active_series(self):
         if self.dist_name.startswith('ppa:'):
             return []
-        # return a list of series names sorted with newest first.
+        # return a list of series objects sorted with newest first.
         if self._active_series_list is None:
             self._active_series_list = sorted(
                 [r for r in self.dist.series if r.active],
@@ -357,7 +357,7 @@ class GitUbuntuSourceInformation(object):
     def stable_series(self):
         if self.dist_name.startswith('ppa:'):
             return []
-        # return a list of released series names sorted with newest first.
+        # return a list of released series objects sorted with newest first.
         if self._stable_series_list is None:
             self._stable_series_list = sorted(
                 [r for r in self.dist.series if r.active and
