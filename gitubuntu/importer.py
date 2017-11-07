@@ -355,6 +355,13 @@ def main(
             allow_applied_failures=allow_applied_failures,
         )
 
+    update_devel_branches(
+        repo=repo,
+        namespace=namespace,
+        pkgname=pkgname,
+        ubuntu_sinfo=ubuntu_sinfo,
+    )
+
     os.chdir(oldcwd)
 
     repo.garbage_collect()
@@ -905,62 +912,111 @@ def override_parents(repo, spi, namespace):
         applied_changelog_parent_commit,
     )
 
-def _update_devel_branches(
-    repo,
-    namespace,
-    pkgname,
-    ubuntu_sinfo,
-    spi,
-):
-    # spi previously had a default argument value of None, but the
-    # functionality has since been dropped. Let's ensure that no caller
-    # depending on this functionality remains.
-    assert spi
-
-    # we do not maintain -devel pointers for debian
-    if str(spi.distribution.name.lower()) != "ubuntu":
-        return
-    for devel_head in (
-        '%s/ubuntu/%s-devel' % (namespace, spi.series.name.lower()),
-        '%s/ubuntu/devel' % namespace
-                      ):
-        logging.debug("Updating %s to %s" % (devel_head,
-                                             spi.head_name(namespace)))
-        repo.update_head_to_commit(
-            devel_head,
-            repo.head_to_commit(spi.head_name(namespace)),
-        )
-
-
 def update_devel_branches(
     repo,
     namespace,
     pkgname,
     ubuntu_sinfo,
-    spi,
 ):
-    _update_devel_branches(
-        repo=repo,
-        namespace=namespace,
-        pkgname=pkgname,
-        ubuntu_sinfo=ubuntu_sinfo,
-        spi=spi,
-    )
+    """update_devel_branches - move the 'meta' -devel branches to the
+    latest publication in each series
 
-def update_applied_devel_branches(
-    repo,
-    namespace,
-    pkgname,
-    ubuntu_sinfo,
-    spi,
-):
-    _update_devel_branches(
-        repo=repo,
-        namespace='%s/applied' % namespace,
-        pkgname=pkgname,
-        ubuntu_sinfo=ubuntu_sinfo,
-        spi=spi,
-    )
+    For all known series in @ubuntu_sinfo, update the
+    ubuntu/series-devel branch to the latest version in the series'
+    pocket branches.
+
+    Update the ubuntu/devel branch to the latest ubuntu/series-devel
+    branch.
+
+    Do this for both the unapplied and applied branches.
+
+    Arguments:
+    repo - gitubuntu.git_repository.GitUbuntuRepository object
+    pkgname - string source package name
+    namespace - string namespace under which the relevant branch refs
+    can be found
+    ubuntu_sinfo - GitUbuntuSourceInformation object for the ubuntu
+    archive
+    """
+
+    for applied_prefix in ('', 'applied/',):
+        head_versions = repo.get_heads_and_versions(
+            '%subuntu' % applied_prefix,
+            namespace=namespace,
+        )
+        devel_hash = None
+        devel_name = None
+        devel_branch_name = '%s/%subuntu/devel' % (
+            namespace,
+            applied_prefix,
+        )
+
+        for series_name in ubuntu_sinfo.all_series_name_list:
+            series_devel_hash = None
+            series_devel_name = None
+            series_devel_version = None
+            # Find highest version publish in these pockets, favoring this
+            # order of pockets
+            for suff in ['-proposed', '-updates', '-security', '']:
+                name = "%s/%subuntu/%s%s" % (
+                    namespace,
+                    applied_prefix,
+                    series_name,
+                    suff,
+                )
+                if name in head_versions and version_compare(
+                    head_versions[name]['version'],
+                    series_devel_version
+                ) > 0:
+                    series_devel_name = name
+                    series_devel_version = head_versions[name]['version']
+                    series_devel_hash = str(
+                        head_versions[name]['head'].peel().id
+                    )
+            if series_devel_hash:
+                series_devel_branch_name = '%s/%subuntu/%s-devel' % (
+                    namespace,
+                    applied_prefix,
+                    series_name,
+                )
+                logging.debug(
+                    "Setting %s branch to '%s' (%s)",
+                    series_devel_branch_name,
+                    series_devel_name,
+                    series_devel_hash,
+                )
+                repo.update_head_to_commit(
+                    series_devel_branch_name,
+                    series_devel_hash,
+                )
+
+                # the first series devel pointer we find is the most recent
+                # XXX: if a source package was published, but no longer is,
+                # do we want to have a ubuntu-devel pointer? This was the
+                # old behavior, but we need to decide on the semantics of
+                # the devel branch (most recent or development release)
+                if not devel_hash:
+                    devel_name = series_devel_name
+                    devel_hash = series_devel_hash
+
+        if devel_hash is None:
+            logging.warn(
+                "Source package '%s' does not appear to have been published "
+                "in Ubuntu. No %s branch created.",
+                pkgname,
+                devel_branch_name,
+            )
+        else:
+            logging.debug(
+                "Setting %s branch to '%s' (%s)",
+                devel_branch_name,
+                devel_name,
+                devel_hash,
+            )
+            repo.update_head_to_commit(
+                "%s/%subuntu/devel" % (namespace, applied_prefix),
+                devel_hash,
+            )
 
 # imports a package based upon source package information
 def import_unapplied_spi(repo, spi, namespace, skip_orig, ubuntu_sinfo):
@@ -1159,14 +1215,6 @@ def import_unapplied_spi(repo, spi, namespace, skip_orig, ubuntu_sinfo):
         upload_parent_commit,
     )
 
-    update_devel_branches(
-        repo=repo,
-        namespace=namespace,
-        pkgname=spi.name,
-        ubuntu_sinfo=ubuntu_sinfo,
-        spi=spi,
-    )
-
 def import_applied_spi(
     repo,
     spi,
@@ -1335,14 +1383,6 @@ def import_applied_spi(
         namespace,
         applied_changelog_parent_commit,
         unapplied_parent_commit,
-    )
-
-    update_applied_devel_branches(
-        repo=repo,
-        pkgname=spi.name,
-        namespace=namespace,
-        ubuntu_sinfo=ubuntu_sinfo,
-        spi=spi,
     )
 
 def import_publishes(
