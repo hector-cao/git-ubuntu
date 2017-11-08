@@ -194,7 +194,8 @@ class Changelog:
         if self._changelog:
             try:
                 ret = str(self._changelog.versions[0]).strip()
-                if ret != self._shell_version:
+                shell_version = self._shell_version
+                if shell_version != 'unknown' and ret != shell_version:
                     raise ChangelogError(
                         'Old (%s) and new (%s) changelog values do not agree' %
                         (self._shell_version, ret)
@@ -291,9 +292,10 @@ class Changelog:
     def all_versions(self):
         if self._changelog:
             ret = [str(v).strip() for v in self._changelog.versions]
+            shell_all_versions = self._shell_all_versions
             error_values = list()
-            for (old, new) in zip(self._shell_all_versions, ret):
-                if old != new:
+            for (old, new) in zip(shell_all_versions, ret):
+                if old != 'unknown' and old != new:
                     error_values.append((old, new))
             if error_values:
                 error_values_msg = [
@@ -352,10 +354,19 @@ class Changelog:
     ('tests/changelogs/test_versions_1', ['1.0', None]),
     ('tests/changelogs/test_versions_2', ['2.0', '1.0']),
     ('tests/changelogs/test_versions_3', ['4.0', '3.0']),
+    ('tests/changelogs/test_versions_unknown', ['ss-970814-1', None]),
 ])
 def test_changelog_versions(changelog_path, expected):
     test_changelog = Changelog.from_path(changelog_path)
     assert [test_changelog.version, test_changelog.previous_version] == expected
+
+
+@pytest.mark.parametrize('changelog_path, expected', [
+    ('tests/changelogs/test_versions_unknown', ['ss-970814-1',]),
+])
+def test_changelog_all_versions(changelog_path, expected):
+    test_changelog = Changelog.from_path(changelog_path)
+    assert test_changelog.all_versions == expected
 
 
 def test_changelog_distribution():
