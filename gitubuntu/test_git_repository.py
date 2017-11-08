@@ -13,7 +13,7 @@ from gitubuntu.repo_builder import (
 
 
 @pytest.fixture
-def repo():
+def pygit2_repo():
     """A empty pygit2 repository fixture in a temporary directory"""
     with tempfile.TemporaryDirectory() as tmp_dir:
         yield pygit2.init_repository(tmp_dir)
@@ -65,12 +65,12 @@ def repo():
         'debian': Symlink('pkg'),
     })
 ])
-def test_follow_symlinks_to_blob(repo, tree_func):
+def test_follow_symlinks_to_blob(pygit2_repo, tree_func):
     blob = Blob(b'')
-    blob_id = blob.write(repo)
-    tree = repo.get(tree_func(blob).write(repo))
+    blob_id = blob.write(pygit2_repo)
+    tree = pygit2_repo.get(tree_func(blob).write(pygit2_repo))
     result_blob = target.follow_symlinks_to_blob(
-        repo,
+        pygit2_repo,
         tree,
         'debian/changelog',
     )
@@ -83,7 +83,11 @@ def test_follow_symlinks_to_blob(repo, tree_func):
     Tree({'debian': Tree({'changelog': Symlink('other')})}),
     Tree({'debian': Tree({'changelog': Symlink('../other')})}),
 ])
-def test_follow_symlinks_to_blob_not_found(repo, tree):
-    pygit2_tree = repo.get(tree.write(repo))
+def test_follow_symlinks_to_blob_not_found(pygit2_repo, tree):
+    pygit2_tree = pygit2_repo.get(tree.write(pygit2_repo))
     with pytest.raises(KeyError):
-        target.follow_symlinks_to_blob(repo, pygit2_tree, 'debian/changelog')
+        target.follow_symlinks_to_blob(
+            pygit2_repo,
+            pygit2_tree,
+            'debian/changelog',
+        )
