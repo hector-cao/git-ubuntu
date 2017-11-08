@@ -4,7 +4,7 @@ import unittest
 import pygit2
 import pytest
 
-from gitubuntu.git_repository import follow_symlinks_to_blob
+import gitubuntu.git_repository as target
 from gitubuntu.repo_builder import (
     Blob,
     Symlink,
@@ -69,7 +69,11 @@ def test_follow_symlinks_to_blob(repo, tree_func):
     blob = Blob(b'')
     blob_id = blob.write(repo)
     tree = repo.get(tree_func(blob).write(repo))
-    result_blob = follow_symlinks_to_blob(repo, tree, 'debian/changelog')
+    result_blob = target.follow_symlinks_to_blob(
+        repo,
+        tree,
+        'debian/changelog',
+    )
     assert result_blob.id == blob_id
 
 
@@ -82,4 +86,4 @@ def test_follow_symlinks_to_blob(repo, tree_func):
 def test_follow_symlinks_to_blob_not_found(repo, tree):
     pygit2_tree = repo.get(tree.write(repo))
     with pytest.raises(KeyError):
-        follow_symlinks_to_blob(repo, pygit2_tree, 'debian/changelog')
+        target.follow_symlinks_to_blob(repo, pygit2_tree, 'debian/changelog')
