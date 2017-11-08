@@ -291,10 +291,17 @@ class Changelog:
     def all_versions(self):
         if self._changelog:
             ret = [str(v).strip() for v in self._changelog.versions]
-            if ret != self._shell_all_versions:
+            error_values = list()
+            for (old, new) in zip(self._shell_all_versions, ret):
+                if old != new:
+                    error_values.append((old, new))
+            if error_values:
+                error_values_msg = [
+                    '%s != %s' % (old, new) for (old, new) in error_values
+                ]
                 raise ChangelogError(
-                    'Old (%s) and new (%s) changelog values do not agree' %
-                    (self._shell_all_versions, ret)
+                    'Old and new changelog values do not agree: %s' %
+                    ', '.join(error_values_msg),
                 )
             return ret
         return self._shell_all_versions
