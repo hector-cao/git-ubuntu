@@ -778,18 +778,33 @@ class GitUbuntuRepository:
         # https://github.com/libgit2/pygit2/issues/671
         return any(remote.name == remote_name for remote in self.raw_repo.remotes)
 
-    def _add_remote_by_fetch_url(self, remote_name, fetch_url):
+    def _add_remote_by_fetch_url(
+        self,
+        remote_name,
+        fetch_url,
+        push_url=None
+    ):
         if not self._fetch_proto:
             raise Exception('Cannot fetch using an object without a protocol')
 
         logging.debug('Adding %s as remote %s', fetch_url, remote_name)
 
         if not self.remote_exists(remote_name):
-            self.raw_repo.remotes.create(remote_name, fetch_url,
-                'refs/heads/*:refs/remotes/%s/*' % remote_name)
+            self.raw_repo.remotes.create(
+                remote_name,
+                fetch_url,
+                'refs/heads/*:refs/remotes/%s/*' % remote_name
+            )
             # grab unreachable tags (orphans)
-            self.raw_repo.remotes.add_fetch(remote_name,
-                'refs/tags/*:refs/tags/%s/*' % remote_name)
+            self.raw_repo.remotes.add_fetch(
+                remote_name,
+                'refs/tags/*:refs/tags/%s/*' % remote_name,
+            )
+            if push_url:
+                self.raw_repo.remotes.set_push_url(
+                    remote_name,
+                    push_url,
+                )
             self.git_run(
                 [
                      'config',
@@ -802,26 +817,9 @@ class GitUbuntuRepository:
         if not self._fetch_proto:
             raise Exception('Cannot fetch using an object without a protocol')
         fetch_url = '%s://%s' % (self._fetch_proto, remote_url)
+        push_url = 'ssh://%s@%s' % (self.lp_user, remote_url)
 
-        logging.debug('Adding %s as remote %s', fetch_url, remote_name)
-
-        if not self.remote_exists(remote_name):
-            self.raw_repo.remotes.create(remote_name, fetch_url,
-                'refs/heads/*:refs/remotes/%s/*' % remote_name)
-            # grab unreachable tags (orphans)
-            self.raw_repo.remotes.add_fetch(remote_name,
-                'refs/tags/*:refs/tags/%s/*' % remote_name)
-            self.raw_repo.remotes.set_push_url(
-                remote_name,
-                'ssh://%s@%s' % (self.lp_user, remote_url),
-            )
-            self.git_run(
-                [
-                     'config',
-                     'remote.%s.tagOpt' % remote_name,
-                     '--no-tags',
-                ]
-            )
+        self._add_remote_by_fetch_url(remote_name, fetch_url, push_url)
 
     def add_remote(self, pkgname, repo_owner, remote_name):
         if not self._fetch_proto:
