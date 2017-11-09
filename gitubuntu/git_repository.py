@@ -793,12 +793,12 @@ class GitUbuntuRepository:
             self.raw_repo.remotes.create(
                 remote_name,
                 fetch_url,
-                'refs/heads/*:refs/remotes/%s/*' % remote_name
+                '+refs/heads/*:refs/remotes/%s/*' % remote_name,
             )
             # grab unreachable tags (orphans)
             self.raw_repo.remotes.add_fetch(
                 remote_name,
-                'refs/tags/*:refs/tags/%s/*' % remote_name,
+                '+refs/tags/*:refs/tags/%s/*' % remote_name,
             )
             if push_url:
                 self.raw_repo.remotes.set_push_url(
