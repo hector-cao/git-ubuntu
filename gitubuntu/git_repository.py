@@ -1326,48 +1326,6 @@ class GitUbuntuRepository:
         # self.checkout_tree(self.get_commitish(commitish))
         self.git_run(['reset', '--hard', commitish])
 
-    # given a branch name and a commit hash will create a merge of the
-    # branch's HEAD and the commit hash and then move the branch HEAD to
-    # that merge commit (used for the -devel branches)
-    def merge_commit_to_devel_head(self, namespace, head_name, commit_hash,
-                                   environment_spi=None):
-        try:
-            commit_obj = self.raw_repo.get(commit_hash)
-        except:
-            logging.error('%s is not a defined object in this '
-                          'git repository. Cannot merge to %s' %
-                          (commit_hash, head_name))
-            sys.exit(1)
-        try:
-            parents = []
-            old_head_hash = str(self.raw_repo.lookup_branch(head_name).peel().id)
-            parents.append(old_head_hash)
-            parents.append(commit_hash)
-
-            old_devel_version, _ = self.get_changelog_versions_from_treeish(old_head_hash)
-            new_devel_version, _ = self.get_changelog_versions_from_treeish(commit_hash)
-
-            # We want the commit hashes to be reproducible, regardless
-            # of the namespace we are in for the importer run
-            pretty_head_name = head_name[len(namespace)+1:]
-            msg = b'Update %b from %b to %b\n\n' % (
-                pretty_head_name.encode(), old_devel_version.encode(),
-                new_devel_version.encode())
-            msg += b'Prior %b commit: %b\n' % (
-                pretty_head_name.encode(), old_head_hash.encode())
-            msg += b'New %b commit: %b\n' % (
-                pretty_head_name.encode(), commit_hash.encode())
-
-            new_commit_hash = self.commit_tree_hash(str(commit_obj.tree_id),
-                                                    parents,
-                                                    msg,
-                                                    environment_spi)
-            self.raw_repo.lookup_branch(head_name).set_target(new_commit_hash)
-        except AttributeError:
-            self.raw_repo.create_branch(head_name,
-                self.raw_repo.get(commit_hash)
-            )
-
     def update_head_to_commit(self, head_name, commit_hash):
         try:
             self.raw_repo.lookup_branch(head_name).set_target(commit_hash)
