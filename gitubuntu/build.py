@@ -198,9 +198,9 @@ def _symlink_paths_into_parent_dir(paths):
     unwind_unlink_paths = []
     for path in paths:
         try:
-            old_path = _symlink_into_parent_dir(path)
-            if old_path is not None:
-                unwind_unlink_paths.append(old_path)
+            new_path = _symlink_into_parent_dir(path)
+            if new_path is not None:
+                unwind_unlink_paths.append(new_path)
         except:
             for path in unwind_unlink_paths:
                 os.unlink(path)
