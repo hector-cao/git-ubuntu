@@ -243,7 +243,9 @@ def fetch_orig_from_cache(changelog, source, dl_cache=None):
         )
         return None # XXX decide - see docstring
 
-    return dsc.all_tarball_paths
+    orig_paths = dsc.all_tarball_paths
+    _symlink_paths_into_parent_dir(orig_paths)
+    return orig_paths
 
 
 def fetch_orig_from_pristine_tar(changelog, source, repo):
