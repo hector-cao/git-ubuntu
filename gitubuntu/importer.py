@@ -947,13 +947,12 @@ def _devel_branch_updates(
         # order of pockets
         for suff in ['-proposed', '-updates', '-security', '']:
             name = "%subuntu/%s%s" % (ref_prefix, series_name, suff)
-            if name in head_versions and version_compare(
-                head_versions[name]['version'],
-                series_devel_version
-            ) > 0:
-                series_devel_name = name
-                series_devel_version = head_versions[name]['version']
-                series_devel_hash = str(head_versions[name]['head'].peel().id)
+            if name in head_versions:
+                head_commit, head_version = head_versions[name]
+                if version_compare(head_version, series_devel_version) > 0:
+                    series_devel_name = name
+                    series_devel_version = head_version
+                    series_devel_hash = head_commit
         if series_devel_hash:
             series_devel_branch_name = '%subuntu/%s-devel' % (
                 ref_prefix,
@@ -1000,10 +999,13 @@ def update_devel_branches(
     archive
     """
     for applied_prefix in ['', 'applied/']:
-        head_versions = repo.get_heads_and_versions(
-            '%subuntu' % applied_prefix,
-            namespace=namespace,
-        )
+        head_versions = {
+            ref: (str(target['head'].peel().id), target['version'])
+            for ref, target in repo.get_heads_and_versions(
+                    '%subuntu' % applied_prefix,
+                    namespace=namespace,
+                ).items()
+        }
         for ref, commit in _devel_branch_updates(
             ref_prefix=('%s/%s' % (namespace, applied_prefix)),
             head_versions=head_versions,
