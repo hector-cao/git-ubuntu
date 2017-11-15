@@ -912,6 +912,67 @@ def override_parents(repo, spi, namespace):
         applied_changelog_parent_commit,
     )
 
+def _devel_branch_updates(
+    ref_prefix,
+    head_versions,
+    series_name_list,
+):
+    """Calculate devel branch pointer commits.
+
+    For all series in series_name_list, yield a (ref_name, hash_string) pair
+    of where the devel pointer for that series should point.
+
+    Also yield a further generic 'ubuntu/devel' ref_name with its target.
+
+    :param: ref_prefix: what to stick on the front of all refs yielded and to
+        look for in head_versions
+
+    :param: head_versions: a dictionary
+        {ref_name: (hash_string, version_string)} describing which package
+        version each ref is currently on.
+
+    :param: series_name_list: a list of strings of series names to consider
+        with most recent series first.
+    """
+
+    devel_hash = None
+    devel_name = None
+    devel_branch_name = ref_prefix + 'ubuntu/devel'
+
+    for series_name in series_name_list:
+        series_devel_hash = None
+        series_devel_name = None
+        series_devel_version = None
+        # Find highest version publish in these pockets, favoring this
+        # order of pockets
+        for suff in ['-proposed', '-updates', '-security', '']:
+            name = "%subuntu/%s%s" % (ref_prefix, series_name, suff)
+            if name in head_versions and version_compare(
+                head_versions[name]['version'],
+                series_devel_version
+            ) > 0:
+                series_devel_name = name
+                series_devel_version = head_versions[name]['version']
+                series_devel_hash = str(head_versions[name]['head'].peel().id)
+        if series_devel_hash:
+            series_devel_branch_name = '%subuntu/%s-devel' % (
+                ref_prefix,
+                series_name,
+            )
+            yield series_devel_branch_name, series_devel_hash
+
+            # the first series devel pointer we find is the most recent
+            # XXX: if a source package was published, but no longer is,
+            # do we want to have a ubuntu-devel pointer? This was the
+            # old behavior, but we need to decide on the semantics of
+            # the devel branch (most recent or development release)
+            if not devel_hash:
+                devel_name = series_devel_name
+                devel_hash = series_devel_hash
+
+    yield ref_prefix + 'ubuntu/devel', devel_hash
+
+
 def update_devel_branches(
     repo,
     namespace,
@@ -938,85 +999,31 @@ def update_devel_branches(
     ubuntu_sinfo - GitUbuntuSourceInformation object for the ubuntu
     archive
     """
-
-    for applied_prefix in ('', 'applied/',):
+    for applied_prefix in ['', 'applied/']:
         head_versions = repo.get_heads_and_versions(
             '%subuntu' % applied_prefix,
             namespace=namespace,
         )
-        devel_hash = None
-        devel_name = None
-        devel_branch_name = '%s/%subuntu/devel' % (
-            namespace,
-            applied_prefix,
-        )
-
-        for series_name in ubuntu_sinfo.all_series_name_list:
-            series_devel_hash = None
-            series_devel_name = None
-            series_devel_version = None
-            # Find highest version publish in these pockets, favoring this
-            # order of pockets
-            for suff in ['-proposed', '-updates', '-security', '']:
-                name = "%s/%subuntu/%s%s" % (
-                    namespace,
-                    applied_prefix,
-                    series_name,
-                    suff,
+        for ref, commit in _devel_branch_updates(
+            ref_prefix=('%s/%s' % (namespace, applied_prefix)),
+            head_versions=head_versions,
+            series_name_list=ubuntu_sinfo.all_series_name_list,
+        ):
+            if commit is None:
+                logging.warn(
+                    "Source package '%s' does not appear to have been published "
+                    "in Ubuntu. No %s created.",
+                    pkgname,
+                    ref,
                 )
-                if name in head_versions and version_compare(
-                    head_versions[name]['version'],
-                    series_devel_version
-                ) > 0:
-                    series_devel_name = name
-                    series_devel_version = head_versions[name]['version']
-                    series_devel_hash = str(
-                        head_versions[name]['head'].peel().id
-                    )
-            if series_devel_hash:
-                series_devel_branch_name = '%s/%subuntu/%s-devel' % (
-                    namespace,
-                    applied_prefix,
-                    series_name,
-                )
+            else:
                 logging.debug(
-                    "Setting %s branch to '%s' (%s)",
-                    series_devel_branch_name,
-                    series_devel_name,
-                    series_devel_hash,
+                    "Setting %s to '%s'",
+                    ref,
+                    commit,
                 )
-                repo.update_head_to_commit(
-                    series_devel_branch_name,
-                    series_devel_hash,
-                )
+                repo.update_head_to_commit(ref, commit)
 
-                # the first series devel pointer we find is the most recent
-                # XXX: if a source package was published, but no longer is,
-                # do we want to have a ubuntu-devel pointer? This was the
-                # old behavior, but we need to decide on the semantics of
-                # the devel branch (most recent or development release)
-                if not devel_hash:
-                    devel_name = series_devel_name
-                    devel_hash = series_devel_hash
-
-        if devel_hash is None:
-            logging.warn(
-                "Source package '%s' does not appear to have been published "
-                "in Ubuntu. No %s branch created.",
-                pkgname,
-                devel_branch_name,
-            )
-        else:
-            logging.debug(
-                "Setting %s branch to '%s' (%s)",
-                devel_branch_name,
-                devel_name,
-                devel_hash,
-            )
-            repo.update_head_to_commit(
-                "%s/%subuntu/devel" % (namespace, applied_prefix),
-                devel_hash,
-            )
 
 # imports a package based upon source package information
 def import_unapplied_spi(repo, spi, namespace, skip_orig, ubuntu_sinfo):
