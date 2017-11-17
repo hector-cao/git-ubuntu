@@ -4,6 +4,7 @@
 import collections
 from contextlib import contextmanager
 from copy import copy
+import enum
 from functools import lru_cache
 import itertools
 import logging
@@ -100,6 +101,231 @@ def follow_symlinks_to_blob(repo, treeish_object, path):
         top_tree_object=treeish_object.peel(pygit2.Tree),
         search_path=posixpath.normpath(path),
     )
+
+
+class RenameableDir:
+    """An on-disk directory that can be renamed and traversed recursively.
+
+    This is a thin wrapper around a filesystem path string (and must be
+    instantiated with one). Methods and attributes are modeled around a
+    py.path, but we do not use py.path as we don't really need its
+    functionality and it would add another dependency. This interface allows
+    for filesystem operations to be easily faked with a FakeRenameableDir for
+    testing consumers of this class.
+
+    One wart around renaming and py.path is that once renamed a py.path object
+    becomes useless as it no longer validly refers to an on-disk path. Instead
+    of supporting a rename method, this wrapper instead provides a basename
+    setter which handles the rename and replacement wrapped string object
+    transparently. This moves complexity away from the class consumer, allowing
+    the consumer to be tested more easily.
+    """
+    def __init__(self, path):
+        """Create a new RenameableDir instance.
+
+        :param str path: the on-disk directory to wrap, which must exist.
+        """
+        assert os.path.exists(path)
+        self._path = path
+
+    @property
+    def basename(self):
+        """The name of the directory itself."""
+        return os.path.basename(self._path)
+
+    @basename.setter
+    def basename(self, new_basename):
+        """Rename this directory."""
+        renamed_path = os.path.join(os.path.dirname(self._path), new_basename)
+        os.rename(self._path, renamed_path)
+        self._path = renamed_path
+
+    def listdir(self, fil):
+        """Return subdirectory objects.
+
+        :param fil: a function that, given a basename, returns a boolean
+            indicating whether or not the corresponding object should be
+            returned in the results.
+        """
+        return [
+            RenameableDir(os.path.join(self._path, p))
+            for p in os.listdir(self._path)
+            if fil(p)
+        ]
+
+    @property
+    def recursive(self):
+        """Indicate if this object can contain subdirectory objects.
+
+        An object representing a file will return False. An object representing
+        a directory will return True, even if it is empty.
+
+        Symlinks return False even if they point to a directory.
+
+        :rtype: bool
+        """
+        st = os.stat(self._path, follow_symlinks=False)
+        return stat.S_ISDIR(st.st_mode)
+
+    def __str__(self):
+        return str(self._path)
+
+    def __repr__(self):
+        return 'RenameableDir(%r)' % str(self)
+
+    def __hash__(self):
+        # https://stackoverflow.com/q/2909106/478206
+        return hash((
+            type(self),
+            self._path
+        ))
+
+    def __eq__(self, other):
+        return hash(self) == hash(other)
+
+
+class FakeRenameableDir:
+    """A fake RenameDir that retains its structure in memory.
+
+    This is useful for testing consumers of a RenameableDir.
+
+    In addition, renames are recorded and those records passed up to parent
+    FakeRenameableDir objects so that the order of renames that occur can be
+    checked later.
+    """
+    def __init__(self, basename, subdirs):
+        """Create a new RenameableDir instance.
+
+        :param str basename: the basename of this instance.
+        :param subdirs: FakeRenameableDir objects contained within this one.
+            For non-recursive objects (such as those intended to represent
+            files), use None.
+        :type subdirs: list(FakeRenameableDir)
+        """
+        self._basename = basename
+        self._subdirs = subdirs
+
+        if self._subdirs:
+            for subdir in self._subdirs:
+                subdir._parent = self
+
+        self._parent = None
+        self._rename_record = []
+
+    @property
+    def basename(self):
+        return self._basename
+
+    @basename.setter
+    def basename(self, new_basename):
+        self._record_rename(self)
+        self._basename = new_basename
+
+    def _record_rename(self, obj):
+        self._rename_record.append(obj)
+        if self._parent:
+            self._parent._record_rename(obj)
+
+    def listdir(self, fil):
+        return (subdir for subdir in self._subdirs if fil(subdir.basename))
+
+    @property
+    def recursive(self):
+        return self._subdirs is not None
+
+    def __hash__(self):
+        # https://stackoverflow.com/q/2909106/478206
+        return hash((
+            type(self),
+            self.basename,
+            None if self._subdirs is None else tuple(self._subdirs),
+        ))
+
+    def __eq__(self, other):
+        return hash(self) == hash(other)
+
+    def __repr__(self):
+        return 'FakeRenameableDir(%r, %r)' % (self.basename, self._subdirs)
+
+
+_dot_git_match = re.compile(r'^\.+git$').search
+_EscapeDirection = enum.Enum('EscapeDirection', ['ESCAPE', 'UNESCAPE'])
+
+
+def _escape_unescape_dot_git(path, direction):
+    """Escape or unescape .git entries in a directory recursively.
+
+    :param RenameableDir path: top of directory tree to escape or unescape.
+    :param _EscapeDirection direction: whether to escape or unescape.
+
+    Escaping rules:
+        .git -> ..git
+        ..git -> ...git
+        ...git -> ....git
+        etc.
+
+        All these escaping rules apply all of the time, regardless of whether
+        or not .git exists. Only names matching '.git' with zero or more '.'
+        prepended are touched.
+
+    This allows any directory tree to be losslessly stored in git, since git
+    does not permit entries named '.git'.
+
+    Unescaping is the inverse of escaping. Before unescaping, an entry called
+    '.git' must not exist. If it does, RuntimeError is raised, and the
+    directory is left in an undefined (probably partially unescaped) state.
+    """
+    # When escaping, we have to rename ..git to ...git before renaming .git to
+    # ..git in order to make room, and the reverse for unescaping. If we do the
+    # renames ordered by length of name, we can meet this requirement.
+    # Escaping: order by longest first; unescaping: order by shortest first.
+    sorted_subpaths_to_rename = sorted(
+        path.listdir(fil=_dot_git_match),
+        key=lambda p: len(p.basename),
+        reverse=direction is _EscapeDirection.ESCAPE,
+    )
+    for entry in sorted_subpaths_to_rename:
+        if direction is _EscapeDirection.ESCAPE:
+            # Add a leading '.'
+            entry.basename = '.' + entry.basename
+        else:
+            assert direction is _EscapeDirection.UNESCAPE
+            if entry.basename == '.git':
+                raise RuntimeError(
+                    "%s exists but is invalid when unescaping" % entry,
+                )
+            # Drop the leading '.'
+            assert entry.basename[0] == '.'
+            entry.basename = entry.basename[1:]
+        if entry.recursive:
+            _escape_unescape_dot_git(entry, direction=direction)
+
+
+def escape_dot_git(path):
+    """Apply .git escaping to a filesystem path.
+
+    :param str path: path to filesystem to change
+    """
+    return _escape_unescape_dot_git(
+        path=RenameableDir(path),
+        direction=_EscapeDirection.ESCAPE,
+    )
+
+
+def unescape_dot_git(path):
+    """Unapply .git escaping to a filesystem path.
+
+    :param str path: path to filesystem to change
+
+    Any entry (including recursively) called '.git' in path is an error and
+    will raise a RuntimeError. If an exception is raised, path may be left in a
+    partially unescaped state.
+    """
+    return _escape_unescape_dot_git(
+        path=RenameableDir(path),
+        direction=_EscapeDirection.UNESCAPE,
+    )
+
 
 class ChangelogError(Exception):
     pass

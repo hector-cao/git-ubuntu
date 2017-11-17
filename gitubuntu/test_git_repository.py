@@ -1,5 +1,9 @@
+import copy
+import itertools
+import os
 import tempfile
 import unittest
+import unittest.mock
 
 import pygit2
 import pytest
@@ -98,3 +102,251 @@ def test_follow_symlinks_to_blob_not_found(pygit2_repo, tree):
             pygit2_tree,
             'debian/changelog',
         )
+
+
+def test_renameable_dir_basename(tmpdir):
+    p = tmpdir.join('foo')
+    p.ensure()
+    rd = target.RenameableDir(str(p))
+    assert rd.basename == 'foo'
+
+
+def test_renameable_dir_basename_setter(tmpdir):
+    p = tmpdir.join('foo')
+    p.ensure()
+    rd = target.RenameableDir(str(p))
+    rd.basename = 'bar'
+    assert rd.basename == 'bar'
+    assert tmpdir.join('bar').check()
+
+
+def test_dot_git_match(tmpdir):
+    for name in ['.git', 'git', '..git', 'other']:
+        tmpdir.join(name).ensure()
+
+    result = set(
+        x.basename
+        for x in tmpdir.listdir(
+            fil=lambda x: target._dot_git_match(str(x.basename))
+        )
+    )
+    assert result == set(['.git', '..git'])
+
+
+def test_renameable_dir_listdir(tmpdir):
+    for name in ['.git', 'git', '..git', 'other']:
+        tmpdir.join(name).ensure()
+    rd = target.RenameableDir(str(tmpdir))
+    result = set(rd.listdir(target._dot_git_match))
+    assert result == set([
+        target.RenameableDir(os.path.join(str(tmpdir), '.git')),
+        target.RenameableDir(os.path.join(str(tmpdir), '..git')),
+    ])
+
+
+def test_renamable_dir_recursive(tmpdir):
+    a = tmpdir.join('foo')
+    a.ensure_dir()
+    b = tmpdir.join('bar')
+    b.ensure()
+    assert target.RenameableDir(str(a)).recursive
+    assert not target.RenameableDir(str(b)).recursive
+
+
+def test_renameable_dir_str(tmpdir):
+    p = tmpdir.join('foo')
+    p.ensure()
+    rd = target.RenameableDir(str(p))
+    assert str(rd) == os.path.join(str(tmpdir), 'foo')
+
+
+def test_renameable_dir_repr(tmpdir):
+    p = tmpdir.join('foo')
+    p.ensure()
+    rd = target.RenameableDir(str(p))
+    assert repr(rd) == ("RenameableDir('%s/foo')" % str(tmpdir))
+
+
+def test_renameable_dir_hash_eq(tmpdir):
+    p1a = tmpdir.join('foo')
+    p1b = tmpdir.join('foo')
+    p2 = tmpdir.join('bar')
+
+    p1a.ensure()
+    p2.ensure()
+
+    rd1a = target.RenameableDir(str(p1a))
+    rd1b = target.RenameableDir(str(p1b))
+    rd2 = target.RenameableDir(str(p2))
+
+    assert rd1a == rd1b
+    assert rd1a != rd2
+
+
+def test_fake_renameable_dir_basename():
+    path = target.FakeRenameableDir('foo', None)
+    assert path.basename == 'foo'
+
+
+def test_fake_renameable_dir_basename_setter():
+    path = target.FakeRenameableDir('foo', None)
+    path.basename = 'bar'
+    assert path.basename == 'bar'
+
+
+def test_fake_renameable_dir_listdir():
+    path = target.FakeRenameableDir(None, [
+        target.FakeRenameableDir('.git', None),
+        target.FakeRenameableDir('git', None),
+        target.FakeRenameableDir('..git', None),
+        target.FakeRenameableDir('other', None),
+    ])
+    result = set(x.basename for x in path.listdir(fil=target._dot_git_match))
+    assert result == set(['.git', '..git'])
+
+
+def test_fake_renameable_dir_recursive():
+    assert target.FakeRenameableDir(['foo'], []).recursive
+    assert not target.FakeRenameableDir(['foo'], None).recursive
+
+
+def test_fake_renameable_dir_hash_eq():
+    variations = [
+        target.FakeRenameableDir(None, None),
+        target.FakeRenameableDir(None, []),
+        target.FakeRenameableDir('foo', []),
+        target.FakeRenameableDir(None, [
+            target.FakeRenameableDir('foo', None)]
+        ),
+        target.FakeRenameableDir(None, [
+            target.FakeRenameableDir('foo', [
+                target.FakeRenameableDir('bar', None)
+            ]),
+        ]),
+    ]
+    for a, b in itertools.product(variations, variations):
+        if a is b:
+            assert a == b
+        else:
+            assert a != b
+
+
+def test_fake_renameable_dir_repr():
+    rd = target.FakeRenameableDir('foo', [target.FakeRenameableDir('bar', [])])
+    assert (
+        repr(rd) == "FakeRenameableDir('foo', [FakeRenameableDir('bar', [])])"
+    )
+
+
+@pytest.mark.parametrize('initial,expected', [
+    # Empty directory remains unchanged
+    (
+        target.FakeRenameableDir(None, []),
+        target.FakeRenameableDir(None, []),
+    ),
+    # Basic .git -> ..git escape
+    (
+        target.FakeRenameableDir(
+            None,
+            [target.FakeRenameableDir('.git', None)],
+        ),
+        target.FakeRenameableDir(
+            None,
+            [target.FakeRenameableDir('..git', None)],
+        ),
+    ),
+    # .git and ..git both exist
+    (
+        target.FakeRenameableDir(
+            None,
+            [
+                target.FakeRenameableDir(
+                    '.git',
+                    [target.FakeRenameableDir('.git', None)],
+                )
+            ],
+        ),
+        target.FakeRenameableDir(
+            None,
+            [
+                target.FakeRenameableDir(
+                    '..git',
+                    [target.FakeRenameableDir('..git', None)],
+                )
+            ],
+        ),
+    ),
+    # git remains unchanged
+    (
+        target.FakeRenameableDir(
+            None,
+            [target.FakeRenameableDir('git', None)],
+        ),
+        target.FakeRenameableDir(
+            None,
+            [target.FakeRenameableDir('git', None)],
+        ),
+    ),
+    # .git contains a .git
+    (
+        target.FakeRenameableDir(
+            None,
+            [
+                target.FakeRenameableDir('.git', None),
+                target.FakeRenameableDir('..git', None),
+            ],
+        ),
+        target.FakeRenameableDir(
+            None,
+            [
+                target.FakeRenameableDir('..git', None),
+                target.FakeRenameableDir('...git', None),
+            ],
+        ),
+    ),
+])
+def test_escape_dot_git(initial, expected):
+    state = copy.deepcopy(initial)
+    # Once escaped, we should get to what was expected
+    target._escape_unescape_dot_git(state, target._EscapeDirection.ESCAPE)
+    assert state == expected
+    # Once unescaped, we should get back to where we started since the escaping
+    # mechanism is lossless.
+    target._escape_unescape_dot_git(state, target._EscapeDirection.UNESCAPE)
+    assert state == initial
+
+
+def test_unescape_dot_git_raises():
+    """Test that unescaping something with '.git' raises an exception."""
+    with pytest.raises(RuntimeError):
+        target._escape_unescape_dot_git(
+            target.FakeRenameableDir(
+                None,
+                [target.FakeRenameableDir('.git', None)],
+            ),
+            direction=target._EscapeDirection.UNESCAPE,
+        )
+
+
+@pytest.mark.parametrize('direction', [
+    target._EscapeDirection.ESCAPE,
+    target._EscapeDirection.UNESCAPE,
+])
+def test_escape_dot_git_ordering(direction):
+    """Test that renames happen in the correct order.
+
+    ...git -> ....git must happen before ..git -> ...git to avoid a collision,
+    and vice versa in the unescape case.
+    """
+    # Avoid '.git' as it isn't valid in the reverse direction
+    inner2 = target.FakeRenameableDir('..git', None)
+    inner3 = target.FakeRenameableDir('...git', None)
+    inputs = [inner2, inner3]
+    if direction is target._EscapeDirection.ESCAPE:
+        expected_order = [inner3, inner2]
+    else:
+        expected_order = [inner2, inner3]
+    for given_order in [inputs, reversed(inputs)]:
+        top = target.FakeRenameableDir(None, given_order)
+        target._escape_unescape_dot_git(top, direction)
+        assert all(x is y for x, y in zip(top._rename_record, expected_order))
