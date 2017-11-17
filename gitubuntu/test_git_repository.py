@@ -13,6 +13,13 @@ from gitubuntu.repo_builder import (
 
 
 @pytest.fixture
+def repo():
+    """A empty GitUbuntuRepository repository fixture"""
+    with tempfile.TemporaryDirectory() as path:
+        yield target.GitUbuntuRepository(path)
+
+
+@pytest.fixture
 def pygit2_repo():
     """A empty pygit2 repository fixture in a temporary directory"""
     with tempfile.TemporaryDirectory() as tmp_dir:
