@@ -115,7 +115,7 @@ def dsc_to_tree_hash(repo, dsc_path):
                 "dpkg-source -x"
             )
 
-        return repo.dir_to_tree(extracted_dir)
+        return repo.dir_to_tree(extracted_dir, escape=True)
 
 
 def cleanup(no_clean, local_dir):

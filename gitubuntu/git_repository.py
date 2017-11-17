@@ -1738,7 +1738,27 @@ class GitUbuntuRepository:
         else:
             return tree_builder.write()  # create replacement tree object
 
-    def dir_to_tree(self, path):
+    def dir_to_tree(self, path, escape=False):
+        """Create a git tree object from the given filesystem path
+
+        :param path: path to filesystem directory to be the root of the tree
+        :param escape: if True, escape using escape_dot_git() first. This
+                       mutates the provided filesystem tree.
+
+        escape should be used when the directory being moved into git is
+        directly from a source package, since the source package may contain
+        files or directories named '.git' and these cannot otherwise be
+        represented in a git tree object.
+
+        escape should not be used if the directory has already been escaped
+        previously. For example: if escape was previously used to move into a
+        git tree object, and that git tree object has been extracted to a
+        working directory for manipulation without unescaping, then escape
+        should not be used again to move that result back into a git tree
+        object.
+        """
+        if escape:
+            escape_dot_git(path)
         # git expects the index file to not exist (in order to create a fresh
         # one), so create a temporary directory to put it in so we have a name
         # we can use safely.
