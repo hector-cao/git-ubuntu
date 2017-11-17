@@ -511,8 +511,7 @@ class GitUbuntuRepository:
                 )
                 self._lp_user = self._lp_user.strip()
             except CalledProcessError:
-                logging.error("Unable to determine Launchpad user")
-                sys.exit(1)
+                self._lp_user = None
 
         if fetch_proto is None:
             fetch_proto = top_level_defaults.proto
@@ -815,6 +814,8 @@ class GitUbuntuRepository:
     def _add_remote(self, remote_name, remote_url):
         if not self._fetch_proto:
             raise Exception('Cannot fetch using an object without a protocol')
+        if not self._lp_user:
+            raise RuntimeError("Cannot add remote without knowing lp_user")
         fetch_url = '%s://%s' % (self._fetch_proto, remote_url)
         push_url = 'ssh://%s@%s' % (self.lp_user, remote_url)
 
@@ -840,6 +841,8 @@ class GitUbuntuRepository:
     def add_lpuser_remote(self, pkgname):
         if not self._fetch_proto:
             raise Exception('Cannot add a fetch using an object without a protocol')
+        if not self._lp_user:
+            raise RuntimeError("Cannot add remote without knowing lp_user")
         remote_url = ('git.launchpad.net/~%s/ubuntu/+source/%s' %
                       (self.lp_user, pkgname))
 
@@ -911,6 +914,8 @@ class GitUbuntuRepository:
     def fetch_lpuser_remote(self, verbose=False):
         if not self._fetch_proto:
             raise Exception('Cannot fetch using an object without a protocol')
+        if not self._lp_user:
+            raise RuntimeError("Cannot fetch without knowing lp_user")
         self.fetch_remote(remote_name=self.lp_user, verbose=verbose)
 
     def copy_base_references(self, namespace):
@@ -1001,6 +1006,8 @@ class GitUbuntuRepository:
 
     @property
     def lp_user(self):
+        if not self._lp_user:
+            raise RuntimeError("lp_user is not set")
         return self._lp_user
 
     def get_commitish(self, commitish):
