@@ -1326,7 +1326,7 @@ def import_applied_spi(
                                 )
                 break
 
-    applied_tag = repo.get_applied_tag(version, namespace)
+    applied_tag = repo.get_applied_tag(spi.version, namespace)
     if applied_tag:
         # XXX: What should be checked here? The result of pushing all
         # the patches? How to do it most non-destructively? (Might be
