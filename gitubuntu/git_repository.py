@@ -1935,7 +1935,7 @@ class GitUbuntuRepository:
         return subpath_tree_hash1 == subpath_tree_hash2
 
     @lru_cache()
-    def quilt_env(self, commit_hash):
+    def quilt_env(self, treeish):
         """Return a suitable environment for running quilt.
 
         This varies depending on the supplied commit since both
@@ -1945,21 +1945,37 @@ class GitUbuntuRepository:
         The returned environment includes all necessary environment by
         combining self.env with the needed quilt-specific environment.
 
+        :param pygit.Object treeish: object that peels to the pygit2.Tree on
+            which quilt will operate.
+        :rtype: dict
+        :returns: an environment suitable for running quilt.
+        """
+        env = self.env.copy()
+        env.update(quilt_env(self.raw_repo, treeish))
+        return env
+
+    def quilt_env_from_commit_hash(self, commit_hash):
+        """Return a suitable environment for running quilt.
+
+        This is a thin wrapper around quilt_env() that works with a commit_hash
+        string instead of directly with a treeish object.
+
         :param str commit_hash: the hash of the commit on which quilt will
             operate, in hex.
         :rtype: dict
         :returns: an environment suitable for running quilt.
         """
-        env = self.env.copy()
-        env.update(quilt_env(self.raw_repo, self.raw_repo.get(commit_hash)))
-        return env
+        return self.quilt_env(self.raw_repo.get(commit_hash))
 
     def is_patches_applied(self, commit_hash, regenerated_pc_path):
         # first see if quilt push -a would do anything to
         # differentiate between applied an unapplied
         with self.temporary_worktree(commit_hash):
             try:
-                run(['quilt', 'push', '-a'], env=self.quilt_env(commit_hash))
+                run(
+                    ['quilt', 'push', '-a'],
+                    env=self.quilt_env_from_commit_hash(commit_hash),
+                )
                 # False if in an unapplied state, which is signified by
                 # successful push (rc=0)
                 return False
@@ -1982,7 +1998,10 @@ class GitUbuntuRepository:
                         raise e
 
                     try:
-                        run(['quilt', 'push', '-a'], env=self.quilt_env(commit_hash))
+                        run(
+                            ['quilt', 'push', '-a'],
+                            env=self.quilt_env_from_commit_hash(commit_hash),
+                        )
                         # False if in an unapplied state
                         return False
                     except CalledProcessError as e:
@@ -2077,7 +2096,7 @@ class GitUbuntuRepository:
                 # generate the equivalent .pc directory
                 run(
                     ['quilt', 'push', '-a'],
-                    env=self.quilt_env(commit_hash),
+                    env=self.quilt_env_from_commit_hash(commit_hash),
                     rcs=[2],
                 )
 
@@ -2128,7 +2147,7 @@ class GitUbuntuRepository:
                         '.',
                         'git-ubuntu-fixup.patch',
                     ],
-                    env=self.quilt_env(commit_hash),
+                    env=self.quilt_env_from_commit_hash(commit_hash),
                 )
 
                 # do not want the .pc directory in the resulting
