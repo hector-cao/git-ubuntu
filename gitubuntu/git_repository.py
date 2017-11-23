@@ -679,6 +679,59 @@ class GitUbuntuRepositoryFetchError(Exception):
     pass
 
 
+def determine_quilt_series_path(pygit2_repo, treeish_obj):
+    """Find the active quilt series file path in use.
+
+    Look in the given tree for the Debian patch series file that is active
+    according to the search algorithm described in dpkg-source(1). If none are
+    found, return the default series path (again from dpkg-source(1)).
+
+    :param pygit2.Repo pygit2_repo: repository to look in.
+    :param pygit2.Object treeish_obj: object that peels to a pygit2.Tree.
+    :returns: relative path to series file.
+    :rtype: str
+    """
+    for series_name in ['debian.series', 'series']:
+        try:
+            series_path = posixpath.join('debian/patches', series_name)
+            blob = follow_symlinks_to_blob(
+                repo=pygit2_repo,
+                treeish_object=treeish_obj,
+                path=series_path,
+            )
+        except KeyError:
+            continue  # try the next path using our search list
+        return series_path  # series file blob found at this path
+
+    logging.debug("Unable to find a series file in %r", treeish_obj)
+    return 'debian/patches/series'  # default when no series file found
+
+
+def quilt_env(pygit2_repo, treeish):
+    """Find the appropriate quilt environment to use.
+
+    Return the canonical environment that should be used when calling quilt.
+    Since the series file doesn't necessarily always have the same name, a
+    source tree is examined to determine the name and set QUILT_SERIES
+    appropriately.
+
+    This does not integrate any other environment variables. Only environment
+    variables that influence quilt are returned.
+
+    :param pygit2.Repo pygit2_repo: repository to look in.
+    :param pygit2.Object treeish: object that peels to a pygit2.Tree.
+    :returns: quilt-specific environment settings
+    :rtype: dict
+    """
+    return {
+        'QUILT_PATCHES': 'debian/patches',
+        'QUILT_SERIES': determine_quilt_series_path(pygit2_repo, treeish),
+        'QUILT_NO_DIFF_INDEX': '1',
+        'QUILT_NO_DIFF_TIMESTAMPS': '1',
+        'EDITOR': 'true',
+    }
+
+
 class GitUbuntuRepository:
     """A class for interacting with an importer git repository
 
@@ -1883,30 +1936,23 @@ class GitUbuntuRepository:
 
     @lru_cache()
     def quilt_env(self, commit_hash):
-        with self.temporary_worktree(commit_hash):
-            combined_env = self.env.copy()
-            combined_env.update(
-                {
-                    'QUILT_PATCHES': 'debian/patches',
-                    'QUILT_NO_DIFF_INDEX': '1',
-                    'QUILT_NO_DIFF_TIMESTAMPS': '1',
-                    'EDITOR': 'true',
-                }
-            )
-            for path in [
-                os.path.join('debian', 'patches', 'debian.series'),
-                os.path.join('debian', 'patches', 'series'),
-            ]:
-                if os.path.exists(path):
-                    combined_env.update({'QUILT_SERIES': path,})
-                    break
-            else:
-                logging.debug(
-                    "Unable to find a series file in %s",
-                    commit_hash
-                )
+        """Return a suitable environment for running quilt.
 
-            return combined_env
+        This varies depending on the supplied commit since both
+        debian/patches/series and debian/patches/debian.series may be valid.
+        See dpkg-source(1) for details.
+
+        The returned environment includes all necessary environment by
+        combining self.env with the needed quilt-specific environment.
+
+        :param str commit_hash: the hash of the commit on which quilt will
+            operate, in hex.
+        :rtype: dict
+        :returns: an environment suitable for running quilt.
+        """
+        env = self.env.copy()
+        env.update(quilt_env(self.raw_repo, self.raw_repo.get(commit_hash)))
+        return env
 
     def is_patches_applied(self, commit_hash, regenerated_pc_path):
         # first see if quilt push -a would do anything to
