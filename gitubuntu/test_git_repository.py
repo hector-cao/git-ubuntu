@@ -367,3 +367,96 @@ def test_git_escape_dir_to_tree(repo, tmpdir):
     tmpdir.mkdir('.git')
     tree_hash = repo.dir_to_tree(str(tmpdir), escape=True)
     assert tree_hash == str(Tree({'..git': Tree({})}).write(repo.raw_repo))
+
+
+@pytest.mark.parametrize('tree_data,expected_path', [
+    # Empty tree -> default
+    (Tree({}), 'debian/patches/series'),
+
+    # Empty debian/patches directory -> default
+    (Tree({'debian': Tree({'patches': Tree({})})}), 'debian/patches/series'),
+
+    # Only debian/patches/series -> that one
+    (
+        Tree({'debian': Tree({'patches': Tree({'series': Blob(b'')})})}),
+        'debian/patches/series',
+    ),
+
+    # Only debian/patches/debian.series -> that one
+    (
+        Tree({'debian': Tree({'patches': Tree({
+            'debian.series': Blob(b'')
+        })})}),
+        'debian/patches/debian.series',
+    ),
+
+    # Both -> debian.series
+    (
+        Tree({'debian': Tree({'patches': Tree({
+            'debian.series': Blob(b''),
+            'series': Blob(b''),
+        })})}),
+        'debian/patches/debian.series',
+    ),
+])
+def test_determine_quilt_series_path(pygit2_repo, tree_data, expected_path):
+    tree_obj = pygit2_repo.get(tree_data.write(pygit2_repo))
+    path = target.determine_quilt_series_path(pygit2_repo, tree_obj)
+    assert path == expected_path
+
+
+def test_quilt_env(pygit2_repo):
+    tree_builder = Tree({'debian':
+        Tree({'patches': Tree({'debian.series': Blob(b'')})})
+    })
+    tree_obj = pygit2_repo.get(tree_builder.write(pygit2_repo))
+    env = target.quilt_env(pygit2_repo, tree_obj)
+    assert env == {
+        'EDITOR': 'true',
+        'QUILT_NO_DIFF_INDEX': '1',
+        'QUILT_NO_DIFF_TIMESTAMPS': '1',
+        'QUILT_PATCHES': 'debian/patches',
+        'QUILT_SERIES': 'debian/patches/debian.series',
+    }
+
+
+def test_repo_quilt_env(repo):
+    tree_builder = Tree({'debian':
+        Tree({'patches': Tree({'debian.series': Blob(b'')})})
+    })
+    tree_obj = repo.raw_repo.get(tree_builder.write(repo.raw_repo))
+    env = repo.quilt_env(tree_obj)
+    expected_inside = {
+        'EDITOR': 'true',
+        'QUILT_NO_DIFF_INDEX': '1',
+        'QUILT_NO_DIFF_TIMESTAMPS': '1',
+        'QUILT_PATCHES': 'debian/patches',
+        'QUILT_SERIES': 'debian/patches/debian.series',
+    }
+    for k, v in expected_inside.items():
+        assert env[k] == v
+
+    # In addition to the settings above, check that
+    # GitUbuntuRepository.quilt_env has correctly merged in the usual
+    # environment. Testing that a few keys that we expect to be set are set
+    # should suffice.
+    expected_other_keys = ['HOME', 'GIT_DIR', 'GIT_WORK_TREE']
+    for k in expected_other_keys:
+        assert env[k]
+
+
+def test_repo_quilt_env_from_treeish_str(repo):
+    tree_builder = Tree({'debian':
+        Tree({'patches': Tree({'debian.series': Blob(b'')})})
+    })
+    tree_obj = repo.raw_repo.get(tree_builder.write(repo.raw_repo))
+    env = repo.quilt_env_from_treeish_str(str(tree_obj.id))
+    expected_inside = {
+        'EDITOR': 'true',
+        'QUILT_NO_DIFF_INDEX': '1',
+        'QUILT_NO_DIFF_TIMESTAMPS': '1',
+        'QUILT_PATCHES': 'debian/patches',
+        'QUILT_SERIES': 'debian/patches/debian.series',
+    }
+    for k, v in expected_inside.items():
+        assert env[k] == v
