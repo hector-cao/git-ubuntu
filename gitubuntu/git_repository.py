@@ -1954,18 +1954,18 @@ class GitUbuntuRepository:
         env.update(quilt_env(self.raw_repo, treeish))
         return env
 
-    def quilt_env_from_commit_hash(self, commit_hash):
+    def quilt_env_from_treeish_str(self, treeish_str):
         """Return a suitable environment for running quilt.
 
-        This is a thin wrapper around quilt_env() that works with a commit_hash
+        This is a thin wrapper around quilt_env() that works with a treeish hex
         string instead of directly with a treeish object.
 
-        :param str commit_hash: the hash of the commit on which quilt will
+        :param str treeish_str: the hash of the tree on which quilt will
             operate, in hex.
         :rtype: dict
         :returns: an environment suitable for running quilt.
         """
-        return self.quilt_env(self.raw_repo.get(commit_hash))
+        return self.quilt_env(self.raw_repo.get(treeish_str))
 
     def is_patches_applied(self, commit_hash, regenerated_pc_path):
         # first see if quilt push -a would do anything to
@@ -1974,7 +1974,7 @@ class GitUbuntuRepository:
             try:
                 run(
                     ['quilt', 'push', '-a'],
-                    env=self.quilt_env_from_commit_hash(commit_hash),
+                    env=self.quilt_env_from_treeish_str(commit_hash),
                 )
                 # False if in an unapplied state, which is signified by
                 # successful push (rc=0)
@@ -2000,7 +2000,7 @@ class GitUbuntuRepository:
                     try:
                         run(
                             ['quilt', 'push', '-a'],
-                            env=self.quilt_env_from_commit_hash(commit_hash),
+                            env=self.quilt_env_from_treeish_str(commit_hash),
                         )
                         # False if in an unapplied state
                         return False
@@ -2096,7 +2096,7 @@ class GitUbuntuRepository:
                 # generate the equivalent .pc directory
                 run(
                     ['quilt', 'push', '-a'],
-                    env=self.quilt_env_from_commit_hash(commit_hash),
+                    env=self.quilt_env_from_treeish_str(commit_hash),
                     rcs=[2],
                 )
 
@@ -2147,7 +2147,7 @@ class GitUbuntuRepository:
                         '.',
                         'git-ubuntu-fixup.patch',
                     ],
-                    env=self.quilt_env_from_commit_hash(commit_hash),
+                    env=self.quilt_env_from_treeish_str(commit_hash),
                 )
 
                 # do not want the .pc directory in the resulting
