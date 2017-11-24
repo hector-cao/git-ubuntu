@@ -36,6 +36,7 @@ from subprocess import CalledProcessError
 import sys
 import tempfile
 import time
+import traceback
 from gitubuntu.__main__ import top_level_defaults
 from gitubuntu.cache import CACHE_PATH
 from gitubuntu.dsc import (
@@ -1489,6 +1490,7 @@ def import_publishes(
                 raise GitUbuntuImportError(msg) from e
             else:
                 logging.error(msg)
+                logging.error(traceback.format_exc())
         else:
             history_found = True
 
