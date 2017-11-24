@@ -746,16 +746,29 @@ def import_patches_applied_tree(repo, dsc_pathname):
         raise SourceExtractionException("Failed to find an extracted "
                                         "directory from dpkg-source -x")
 
-    if os.path.isdir(os.path.join(extracted_dir, '.pc')):
-        repo.git_run(
-            ['--work-tree', extracted_dir, 'add', '-f', '-A']
-        )
+    repo.git_run(
+        ['--work-tree', extracted_dir, 'add', '-f', '-A']
+    )
+
+    # If .pc exists then we remove it in a separate commit so that it doesn't
+    # interfere with our upcoming quilt patch applications.
+    has_dot_pc = os.path.isdir(os.path.join(extracted_dir, '.pc'))
+    if has_dot_pc:
         repo.git_run(
             ['--work-tree', extracted_dir, 'rm', '-r', '-f', '.pc']
         )
-        import_tree_hash, _ = repo.git_run(
-            ['--work-tree', extracted_dir, 'write-tree']
-        )
+
+    # In all cases we need the tree object in order to determine the correct
+    # quilt environment later. import_tree_hash will be updated to always be
+    # the hex hash string of the tree object before quilt push was applied.
+    import_tree_hash_ws, _ = repo.git_run(
+        ['--work-tree', extracted_dir, 'write-tree']
+    )
+    import_tree_hash = import_tree_hash_ws.strip()
+
+    # If .pc did exist, then we yield its tree object hash string in order for
+    # the caller to create a separate commit for it.
+    if has_dot_pc:
         yield (
             import_tree_hash.strip(),
             None,
@@ -769,10 +782,20 @@ def import_patches_applied_tree(repo, dsc_pathname):
         while True:
             try:
                 os.chdir(extracted_dir)
-                run(['quilt', 'push'], verbose_on_failure=False,)
-                patch_name, _ = run(['quilt', 'top'])
+                run(
+                    ['quilt', 'push'],
+                    env=repo.quilt_env_from_treeish_str(import_tree_hash),
+                    verbose_on_failure=False,
+                )
+                patch_name, _ = run(
+                    ['quilt', 'top'],
+                    env=repo.quilt_env_from_treeish_str(import_tree_hash),
+                )
                 patch_name = patch_name.strip()
-                header, _  = run(['quilt', 'header'])
+                header, _  = run(
+                    ['quilt', 'header'],
+                    env=repo.quilt_env_from_treeish_str(import_tree_hash),
+                )
                 header = header.strip()
                 patch_desc = None
                 for regex in (r'Subject:\s*(.*?)$',
@@ -802,11 +825,16 @@ def import_patches_applied_tree(repo, dsc_pathname):
                     '--',
                     '.pc',
                 ])
-                import_tree_hash, _ = repo.git_run(
+
+                # Update import_tree_hash both in order to be able to yield it
+                # but also to make it available to determine the quilt
+                # environment in the next iteration of this loop.
+                import_tree_hash_ws, _ = repo.git_run(
                     ['--work-tree', extracted_dir, 'write-tree']
                 )
+                import_tree_hash = import_tree_hash_ws.strip()
 
-                yield (import_tree_hash.strip(), patch_name, patch_desc)
+                yield (import_tree_hash, patch_name, patch_desc)
             except CalledProcessError as e:
                 # quilt returns 2 when done pushing
                 if e.returncode != 2:
