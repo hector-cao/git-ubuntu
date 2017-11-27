@@ -202,7 +202,7 @@ def write_timestamps(timestamps):
 
     This method is symmetrical to read_timestamps.
     """
-    new_log = os.path.join(LOG_PATH, '.new')
+    new_log = LOG_PATH + '.new'
     with open(new_log, 'w+') as log_file:
         log_file.write(
             'debian time %f\n' %
