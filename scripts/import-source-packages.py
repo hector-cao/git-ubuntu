@@ -184,7 +184,7 @@ def read_timestamps():
                     timestamps[dist_name][log_type] = float(value)
         return {
             dist: Timestamp(**dict_form)
-            for dist, dict_form in timestamps
+            for dist, dict_form in timestamps.items()
         }
     except IOError:
         _start = time.time() - (24 * 60 * 60)
