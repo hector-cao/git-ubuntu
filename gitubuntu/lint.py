@@ -206,11 +206,11 @@ def parse_args(subparsers=None, base_subparsers=None):
 def cli_main(args):
     repo = gitubuntu.git_repository.GitUbuntuRepository(args.directory)
     return do_lint(
-        repo,
-        args.commitish,
-        args.lint_namespace,
-        args.target_branch,
-        args.verbose,
+        repo=repo,
+        commitish=args.commitish,
+        target_branch=args.target_branch,
+        lint_namespace=args.lint_namespace,
+        verbose=args.verbose,
     )
 
 def _check_commitish_exists(repo, commitish):
