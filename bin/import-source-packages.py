@@ -45,20 +45,15 @@ LOG_PATH = os.path.join(tempfile.gettempdir(), 'import-source-packages-log')
 
 def import_new_published_sources(
     num_workers,
-    whitelist,
-    blacklist,
-    phasing_main,
-    phasing_universe,
+    pkgnames_to_import,
     dry_run,
 ):
     """Import all new publishes since a prior execution
 
     Arguments:
     num_workers - integer number of worker processes to use
-    whitelist - a list of of packages to always import
-    blacklist - a list of packages to never import
-    phasing_main - a integer percentage of all packages in main to import
-    phasing_universe - a integer percentage of all packages in universe to import
+    pkgnames_to_import - list of source package names that should be
+    considered for import, if publish records are found
     dry_run - a boolean to indicate a dry-run operation
 
     Returns:
@@ -118,14 +113,7 @@ def import_new_published_sources(
                 # a publish timestamp before the last run
                 if spphr.date_published.timestamp() < timestamp.time:
                     break
-                if scriptutils.should_import_srcpkg(
-                    spphr.source_package_name,
-                    spphr.component_name,
-                    whitelist,
-                    blacklist,
-                    phasing_main,
-                    phasing_universe,
-                ):
+                if spphr.source_package_name in pkgnames_to_import:
                     dist_filtered_pkgnames.add(spphr.source_package_name)
 
         if not dist_filtered_pkgnames:
@@ -145,7 +133,6 @@ def import_new_published_sources(
                 time=dist_newest_spphr.date_published.timestamp(),
                 link=str(dist_newest_spphr),
             )
-
 
     ret = scriptutils.pool_map_import_srcpkg(
         num_workers=num_workers,
@@ -273,13 +260,21 @@ def main(
     mail_imported_srcpkgs = set()
     mail_failed_srcpkgs = set()
 
-    while True:
-        imported_srcpkgs, failed_srcpkgs = import_new_published_sources(
-            num_workers,
+    try:
+        pkgnames_to_import = scriptutils.srcpkgs_to_import_list(
             whitelist,
             blacklist,
             phasing_main,
             phasing_universe,
+        )
+    except RuntimeError as e:
+        print("%s" % e)
+        sys.exit(1)
+
+    while True:
+        imported_srcpkgs, failed_srcpkgs = import_new_published_sources(
+            num_workers,
+            pkgnames_to_import,
             dry_run,
         )
         print("Imported %d source packages" % len(imported_srcpkgs))
