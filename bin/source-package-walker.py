@@ -9,15 +9,8 @@
 # Report on successful and failed imports
 
 import argparse
-import bz2
-import itertools
-import gzip
-import lzma
 import os
 import sys
-import urllib.request
-
-from debian.deb822 import Sources
 
 # We expect to be running from a git repository in master for this
 # script, because the snap's python code is not exposed except within
@@ -34,25 +27,20 @@ sys.path.insert(
 )
 
 import gitubuntu.scriptutils as scriptutils
-from gitubuntu.source_information import GitUbuntuSourceInformation
+
 
 def import_all_published_sources(
     num_workers,
-    whitelist,
-    blacklist,
-    phasing_main,
-    phasing_universe,
+    pkgnames_to_import,
     dry_run,
     reimport,
 ):
-    """Import all publishes satisfying a {white,black}list and phasing
+    """Import all publishes for a list of source package names
 
     Arguments:
     num_workers - integer number of worker processes to use
-    whitelist - a list of of packages to always import
-    blacklist - a list of packages to never import
-    phasing_main - a integer percentage of all packages in main to import
-    phasing_universe - a integer percentage of all packages in universe to import
+    pkgnames_to_import - list of source package names that should be
+    considered for import
     dry_run - a boolean to indicate a dry-run operation
     reimport - a boolean to indicate source packages should be reimported
 
@@ -61,64 +49,7 @@ def import_all_published_sources(
     successfully imported source packages, the second containing the
     names of all source packages that failed to import.
     """
-    serieses = GitUbuntuSourceInformation('ubuntu').active_series_name_list
-    components = ['main', 'universe']
-    pocket_suffixes = ['-proposed', '-updates', '-security', '']
-    compressions = {
-        '.xz': lzma.open,
-        '.bz2': bz2.open,
-        '.gz': gzip.open,
-    }
-
-    base_sources_url = (
-        'http://archive.ubuntu.com/ubuntu/dists/%s%s/%s/source/Sources'
-    )
-    pkgnames = set()
-    for component in components:
-        for series, pocket_suffix in itertools.product(
-            serieses,
-            pocket_suffixes,
-        ):
-            url = base_sources_url % (
-                series,
-                pocket_suffix,
-                component,
-            )
-            for compression, opener in compressions.items():
-                try:
-                    with urllib.request.urlopen(
-                        url + compression
-                    ) as source_url_file:
-                        with opener(source_url_file, mode='r') as sources:
-                            for src in Sources.iter_paragraphs(
-                                sources,
-                                use_apt_pkg=False,
-                            ):
-                                pkgname = src['Package']
-                                if scriptutils.should_import_srcpkg(
-                                    pkgname,
-                                    component,
-                                    whitelist,
-                                    blacklist,
-                                    phasing_main,
-                                    phasing_universe,
-                                ):
-                                    pkgnames.add(pkgname)
-                        break
-                except urllib.error.HTTPError:
-                    pass
-            else:
-                print(
-                    "Unable to find any Sources file for component=%s, "
-                    "series=%s, pocket=%s" % (
-                        component,
-                        series,
-                        pocket_suffix,
-                    )
-                )
-                sys.exit(1)
-
-    if not pkgnames:
+    if not pkgnames_to_import:
         print("No relevant publishes found")
         return [], []
 
@@ -126,7 +57,7 @@ def import_all_published_sources(
         num_workers=num_workers,
         dry_run=dry_run,
         reimport=reimport,
-        pkgnames=pkgnames,
+        pkgnames=pkgnames_to_import,
     )
 
 def main(
@@ -186,12 +117,20 @@ def main(
     except (FileNotFoundError, IOError):
         blacklist = list()
 
+    try:
+        pkgnames_to_import = scriptutils.srcpkgs_to_import_list(
+            whitelist,
+            blacklist,
+            phasing_main,
+            phasing_universe,
+        )
+    except RuntimeError as e:
+        print("%s" % e)
+        sys.exit(1)
+
     imported_srcpkgs, failed_srcpkgs = import_all_published_sources(
         num_workers,
-        whitelist,
-        blacklist,
-        phasing_main,
-        phasing_universe,
+        pkgnames_to_import,
         dry_run,
         reimport,
     )

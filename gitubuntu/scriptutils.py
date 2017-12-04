@@ -1,12 +1,17 @@
+import bz2
 from collections import namedtuple
 import functools
+import gzip
 import hashlib
+import itertools
+import lzma
 import multiprocessing
 import os
 import sys
 import subprocess
 import time
 
+import debian.deb822
 import pkg_resources
 
 # We expect to be running from a git repository in master for this
@@ -23,7 +28,9 @@ sys.path.insert(
     )
 )
 
+import gitubuntu.apt_repo
 from gitubuntu.run import run
+from gitubuntu.source_information import GitUbuntuSourceInformation
 
 Defaults = namedtuple(
     'Defaults',
@@ -56,6 +63,7 @@ DEFAULTS = Defaults(
     reimport=False,
 )
 
+UBUNTU_SOURCES_ROOT = 'http://archive.ubuntu.com/ubuntu'
 
 def should_import_srcpkg(
     pkgname,
@@ -102,6 +110,102 @@ def should_import_srcpkg(
     # skip partner and multiverse for now
     return False
 
+def _iter_source_paragraphs(
+    base_url,
+    series,
+    component,
+    pocket_suffix,
+):
+    """Helper generator of Sources file contents
+
+    Arguments:
+    base_url: a string URL of the top-level apt repository to search,
+    e.g. 'http://archive.ubuntu.com/ubuntu'
+    series: a string name of a series, e.g., 'xenial'
+    component: string name of a component, e.g., 'main'
+    pocket_suffix: a string pocket suffix, e.g., '-updates'
+
+    Returns:
+    A generator that yields a debian.Deb822 object for each paragraph in
+    satisfying the specified constraints.
+    """
+    release = gitubuntu.apt_repo.Release.from_base_url(
+        base_url=base_url,
+        suite=series + pocket_suffix,
+    )
+
+    compressions = {
+        '.xz': lzma.decompress,
+        '.bz2': bz2.decompress,
+        '.gz': gzip.decompress,
+    }
+
+    file_prefix = '%s/source/Sources' % component
+    for compression, decompresser in compressions.items():
+        if release.has_file(file_prefix + compression):
+            return debian.deb822.Sources.iter_paragraphs(
+                decompresser(
+                    release.get_file_bytes(file_prefix + compression)
+                ),
+                use_apt_pkg=False,
+            )
+    else:
+        raise RuntimeError(
+            "Unable to find any Sources file for component=%s, "
+            "series=%s, pocket=%s" % (
+                component,
+                series,
+                pocket_suffix,
+            )
+        )
+
+def srcpkgs_to_import_list(
+    whitelist,
+    blacklist,
+    phasing_main,
+    phasing_universe,
+):
+    """Obtain a list of source package names satisfying some criteria
+
+    Arguments:
+    whitelist - a list of of packages to always import
+    blacklist - a list of packages to never import
+    phasing_main - a integer percentage of all packages in main to import
+    phasing_universe - a integer percentage of all packages in universe to import
+
+    Returns:
+    A list of source package names that should be imported, which can be
+    empty.
+
+    Raises:
+    RuntimeError if any active component/series/pocket URL is not found
+    """
+
+    pkgnames_to_import = set()
+
+    for series in GitUbuntuSourceInformation(
+        'ubuntu'
+    ).active_series_name_list:
+        for pocket_suffix in ['-proposed', '-updates', '-security', '']:
+            for component in ['main', 'universe']:
+                for src in _iter_source_paragraphs(
+                    base_url=UBUNTU_SOURCES_ROOT,
+                    series=series,
+                    component=component,
+                    pocket_suffix=pocket_suffix,
+                ):
+                    pkgname = src['Package']
+                    if should_import_srcpkg(
+                        pkgname=pkgname,
+                        component=component,
+                        whitelist=whitelist,
+                        blacklist=blacklist,
+                        phasing_main=phasing_main,
+                        phasing_universe=phasing_universe,
+                    ):
+                        pkgnames_to_import.add(pkgname)
+
+    return pkgnames_to_import
 
 def import_srcpkg(pkgname, dry_run, reimport):
     """Invoke git ubuntu import on @pkgname
