@@ -1200,9 +1200,16 @@ def import_unapplied_spi(
                  unapplied_tip_version,
             )
 
-        # Walk changelog backwards until we find an imported version
+        # Walk changelog backwards until we find an imported or orphaned
+        # version, preferring imported versions
         for version in import_tree_versions:
-            unapplied_changelog_parent_tag = repo.get_import_tag(version, namespace)
+            unapplied_changelog_parent_tag = repo.get_import_tag(
+                version,
+                namespace,
+            ) or repo.get_orphan_tag(
+                version,
+                namespace,
+            )
             if unapplied_changelog_parent_tag is not None:
                 # sanity check that version from d/changelog of the
                 # tagged parent matches ours
@@ -1235,6 +1242,7 @@ def import_unapplied_spi(
     # of the import tree, to obtain the changelog parent
     upload_tag = repo.get_upload_tag(spi.version, namespace)
     import_tag = repo.get_import_tag(spi.version, namespace)
+    orphan_tag = repo.get_orphan_tag(spi.version, namespace)
     if import_tag:
         if str(import_tag.peel().tree.id) != unapplied_import_tree_hash:
             logging.error(
@@ -1247,6 +1255,21 @@ def import_unapplied_spi(
             repo.update_head_to_commit(
                 spi.head_name(namespace),
                 str(import_tag.peel().id),
+            )
+            return
+    elif orphan_tag:
+        if str(orphan_tag.peel().tree.id) != unapplied_import_tree_hash:
+            raise Exception(
+                "Found orphan tag %s, but the corresponding tree "
+                "does not match the published version. We cannot "
+                "currently support multiple orphan tags for the same "
+                "published version and will now exit.",
+                repo.tag_to_pretty_name(orphan_tag),
+            )
+        else:
+            repo.update_head_to_commit(
+                spi.head_name(namespace),
+                str(orphan_tag.peel().id),
             )
             return
     elif upload_tag:

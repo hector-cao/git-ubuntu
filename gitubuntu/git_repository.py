@@ -1597,6 +1597,9 @@ class GitUbuntuRepository:
     def get_upstream_tag(self, version, namespace):
         return self.get_tag_reference(upstream_tag(version, namespace))
 
+    def get_orphan_tag(self, version, namespace):
+        return self.get_tag_reference(orphan_tag(version, namespace))
+
     def nearest_remote_branches(self, commit_hash, prefix=None,
         max_commits=100
     ):
