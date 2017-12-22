@@ -804,8 +804,6 @@ class GitUbuntuRepository:
             self.git_run(['checkout', '--orphan', 'master'])
 
     def ensure_importer_branches_exist(self, prefix):
-        self.create_orphan_branch('%s/importer/ubuntu/dsc' % prefix, 'Initial DSC branch.')
-        self.create_orphan_branch('%s/importer/debian/dsc' % prefix, 'Initial DSC branch.')
         self.create_orphan_branch('do-not-push', 'Initial upstream branch.')
         self.create_orphan_branch('%s/importer/ubuntu/pristine-tar' % prefix,
                                   'Initial Ubuntu pristine-tar branch.'
