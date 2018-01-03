@@ -63,7 +63,7 @@ def should_import_srcpkg(
     phasing_main,
     phasing_universe,
 ):
-    """should_import_srcpkg - indicate if a given source package should be imported
+    """indicate if a given source package should be imported
 
     The phasing is implemented similarly to update-manager. If the
     md5sum of the source package name is less than the (appropriate
@@ -102,7 +102,7 @@ def should_import_srcpkg(
 
 
 def import_srcpkg(pkgname, dry_run):
-    """import_srcpkg - Invoke git ubuntu import on @pkgname
+    """Invoke git ubuntu import on @pkgname
 
     Arguments:
     pkgname - string name of a source package
@@ -145,7 +145,7 @@ def setup_git_config(
     name='Ubuntu Git Importer',
     email='usd-importer-announce@lists.canonical.com',
 ):
-    """setup_git_config - Ensure global required Git configuration values are set
+    """Ensure global required Git configuration values are set
 
     Arguments:
     name - string name to set as user.name in Git config
@@ -165,8 +165,7 @@ def pool_map_import_srcpkg(
     dry_run,
     pkgnames,
 ):
-    """pool_map_import_srcpkg - Use a multiprocessing.Pool to parallel
-    import source packages
+    """Use a multiprocessing.Pool to parallel import source packages
 
     Arguments:
     num_workers - integer number of worker processes to use

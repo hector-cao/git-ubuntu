@@ -51,7 +51,7 @@ def import_new_published_sources(
     phasing_universe,
     dry_run,
 ):
-    """import_new_published_source - Import all new publishes since a prior execution
+    """Import all new publishes since a prior execution
 
     Arguments:
     num_workers - integer number of worker processes to use
@@ -158,7 +158,7 @@ def import_new_published_sources(
     return ret
 
 def read_timestamps():
-    """read_timestamps - Read saved timestamp values from LOG_PATH
+    """Read saved timestamp values from LOG_PATH
 
     If the log file is not readable (e.g., does not exist), the
     timestamps will be set to 24 hours before now.
@@ -194,7 +194,7 @@ def read_timestamps():
         )
 
 def write_timestamps(timestamps):
-    """write_timestamps - Write timestamp values to LOG_PATH
+    """Write timestamp values to LOG_PATH
 
     Arguments:
     timestamps - a dictionary with 'debian' and 'ubuntu' keys, each of which is
@@ -230,7 +230,7 @@ def main(
     phasing_universe=scriptutils.DEFAULTS.phasing_universe,
     dry_run=scriptutils.DEFAULTS.dry_run,
 ):
-    """main - Main entry point to the script
+    """Main entry point to the script
 
     Arguments:
     num_workers - integer number of worker threads to use
@@ -320,7 +320,7 @@ def main(
             time.sleep(sleep_interval_minutes * 60)
 
 def cli_main():
-    """cli_main - CLI entry point to script
+    """CLI entry point to script
     """
     parser = argparse.ArgumentParser(
         description='Script to import all source packages with phasing',

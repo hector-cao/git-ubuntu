@@ -45,8 +45,7 @@ def import_all_published_sources(
     phasing_universe,
     dry_run,
 ):
-    """import_all_published_sources - Import all publishes satisfying a
-    {white,black}list and phasing
+    """Import all publishes satisfying a {white,black}list and phasing
 
     Arguments:
     num_workers - integer number of worker processes to use
@@ -138,7 +137,7 @@ def main(
     dry_run=scriptutils.DEFAULTS.dry_run,
     use_whitelist=scriptutils.DEFAULTS.use_whitelist,
 ):
-    """main - Main entry point to the script
+    """Main entry point to the script
 
     Arguments:
     num_workers - integer number of worker threads to use
@@ -206,7 +205,7 @@ def main(
     )
 
 def cli_main():
-    """cli_main - CLI entry point to script
+    """CLI entry point to script
     """
     parser = argparse.ArgumentParser(
         description='Script to import all source packages with phasing',

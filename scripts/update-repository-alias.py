@@ -27,7 +27,7 @@ sys.path.insert(
 from gitubuntu.source_information import launchpad_login_auth
 
 def update_git_repository(package, dry_run, unset):
-    """update_git_repository - set the default Git Repository on Launchpad for a source package
+    """Set the default Git Repository on Launchpad for a source package
 
     Arguments:
     package - string name of a source package
@@ -93,7 +93,7 @@ def main(
     unset=False,
     use_whitelist=scriptutils.DEFAULTS.use_whitelist,
 ):
-    """main - Main entry point to the script
+    """Main entry point to the script
 
     Set the default Git Repository target on Launchpad for all source
     packages imported to usd-import-team to the usd-import-team
@@ -196,7 +196,7 @@ def main(
         )
 
 def cli_main():
-    """cli_main - main entry point for CLI
+    """main entry point for CLI
     """
     parser = argparse.ArgumentParser(
         description='Update the default Git repository for imported source packages',
