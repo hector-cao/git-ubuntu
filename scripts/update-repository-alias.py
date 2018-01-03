@@ -162,22 +162,22 @@ def main(
     filtered_pkgnames = set()
     for pkgname in main_packages:
         if scriptutils.should_import_srcpkg(
-            pkgname,
-            'main',
-            whitelist,
-            blacklist,
-            phasing_main,
-            phasing_universe,
+            pkgname=pkgname,
+            component='main',
+            whitelist=whitelist,
+            blacklist=blacklist,
+            phasing_main=phasing_main,
+            phasing_universe=phasing_universe,
         ):
             filtered_pkgnames.add(pkgname)
     for pkgname in universe_packages:
         if scriptutils.should_import_srcpkg(
-            pkgname,
-            'universe',
-            whitelist,
-            blacklist,
-            phasing_main,
-            phasing_universe,
+            pkgname=pkgname,
+            component='universe',
+            whitelist=whitelist,
+            blacklist=blacklist,
+            phasing_main=phasing_main,
+            phasing_universe=phasing_universe,
         ):
             filtered_pkgnames.add(pkgname)
 
