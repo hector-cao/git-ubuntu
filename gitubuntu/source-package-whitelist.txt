@@ -806,6 +806,7 @@ txzookeeper
 tzdata
 ubuntu-advantage-tools
 ubuntu-cloudimage-keyring
+ubuntu-fan
 ubuntu-font-family-sources
 ubuntu-keyring
 ubuntu-meta
