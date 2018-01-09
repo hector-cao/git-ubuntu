@@ -995,9 +995,9 @@ def do_build_lxd_exitstack(
 
     for i in range(retries+1):
         try:
-            _run_in_lxd(container_name, ['apt', 'update',])
+            _run_in_lxd(container_name, ['apt-get', 'update',])
             _run_in_lxd(container_name, [
-                'apt',
+                'apt-get',
                 'install',
                 '-y',
                 'devscripts',
@@ -1007,7 +1007,7 @@ def do_build_lxd_exitstack(
             break
         except Exception as e:
             logging.error(
-                "Failed to run apt in ephemeral build container "
+                "Failed to run apt-get in ephemeral build container "
                 "(attempt %d/%d)",
                 i+1, retries+1,
             )
@@ -1015,7 +1015,7 @@ def do_build_lxd_exitstack(
                 time.sleep(retry_backoffs[i])
     else:
         raise RuntimeError(
-            "Failed to run apt in ephemeral build container"
+            "Failed to run apt-get in ephemeral build container"
         )
 
     try:
