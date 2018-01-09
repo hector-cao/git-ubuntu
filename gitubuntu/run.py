@@ -125,5 +125,19 @@ def _lxc_abspath():
 
 def run_lxc(args, env=None, **kwargs):
     cmd = [_lxc_abspath()] + args
+    # lxd assumes that if SNAP is set in the environment, that it is
+    # running as a snap. That is not necessarily true when git-ubuntu is
+    # the snapped application. So unset SNAP before we exec.
+    # LP: #1741949
+    # This can be dropped if https://github.com/lxc/lxd/issues/4183 is
+    # resolved.
+    if env:
+        env_unset_SNAP = env.copy()
+    else:
+        env_unset_SNAP = os.environ.copy()
+    try:
+        del env_unset_SNAP['SNAP']
+    except KeyError:
+        pass
 
-    return run(cmd, env=env, **kwargs)
+    return run(cmd, env=env_unset_SNAP, **kwargs)
