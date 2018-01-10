@@ -141,3 +141,41 @@ def run_lxc(args, env=None, **kwargs):
         pass
 
     return run(cmd, env=env_unset_SNAP, **kwargs)
+
+def run_quilt(args, env=None, **kwargs):
+    """execute quilt without reading any configuration files
+
+    Params:
+    args: A list of string arguments to pass to quilt.
+    env: A namespace object to use as the environment. If not specified,
+    the calling environment is inherited.
+    kwargs: passed directly to run().
+
+    Returns:
+    A tuple of stdout, stderr from the quilt process.
+    Raises a subprocess.CalledProcessError exception on error.
+    """
+    cmd = ['quilt', '--quiltrc', '-'] + args
+    return run(cmd, env=env, **kwargs)
+
+def run_gbp(args, env=None, **kwargs):
+    """execute gbp without reading any configuration files
+
+    Params:
+    args: A list of string arguments to pass to gbp.
+    env: A namespace object to use as the environment. If not specified,
+    the calling environment is inherited.
+    kwargs: passed directly to run().
+
+    Returns:
+    A tuple of stdout, stderr from the gbp process.
+    Raises a subprocess.CalledProcessError exception on error.
+    """
+    cmd = ['gbp'] + args
+    if env:
+        env_no_gbp_conf = env.copy()
+    else:
+        env_no_gbp_conf = os.environ.copy()
+    env_no_gbp_conf['GBP_CONF_FILES'] = '/dev/null'
+
+    return run(cmd, env=env_no_gbp_conf, **kwargs)

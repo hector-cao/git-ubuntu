@@ -21,7 +21,13 @@ import gitubuntu.lint
 from gitubuntu.__main__ import top_level_defaults
 import gitubuntu.build
 from gitubuntu.dsc import component_tarball_matches
-from gitubuntu.run import run, runq, decode_binary
+from gitubuntu.run import (
+   decode_binary,
+   run,
+   runq,
+   run_gbp,
+   run_quilt,
+)
 try:
     pkg = 'python3-debian'
     import debian.changelog
@@ -916,7 +922,7 @@ class GitUbuntuRepository:
             tarballs.append(
                 os.path.join(os.path.pardir, potential_main_tarballs[0])
             )
-            cmd = ['gbp', 'buildpackage', '--git-builder=/bin/true',
+            args = ['buildpackage', '--git-builder=/bin/true',
                    '--git-pristine-tar', '--git-ignore-branch',
                    '--git-upstream-tag=%s/upstream/%s/%%(version)s%s' %
                    (namespace, dist, ext)]
@@ -933,11 +939,11 @@ class GitUbuntuRepository:
             tarballs.extend(map(lambda x : os.path.join(os.path.pardir, x),
                 list(potential_component_tarballs.values()))
             )
-            cmd.extend(map(lambda x : '--git-component=%s' % x,
+            args.extend(map(lambda x : '--git-component=%s' % x,
                 list(potential_component_tarballs.keys()))
             )
             with self.pristine_tar_branches(dist, namespace):
-                run(cmd)
+                run_gbp(args, env=self.env)
             return tarballs
 
         raise PristineTarNotFoundError(
@@ -1970,8 +1976,8 @@ class GitUbuntuRepository:
         # differentiate between applied an unapplied
         with self.temporary_worktree(commit_hash):
             try:
-                run(
-                    ['quilt', 'push', '-a'],
+                run_quilt(
+                    ['push', '-a'],
                     env=self.quilt_env_from_treeish_str(commit_hash),
                 )
                 # False if in an unapplied state, which is signified by
@@ -1996,8 +2002,8 @@ class GitUbuntuRepository:
                         raise e
 
                     try:
-                        run(
-                            ['quilt', 'push', '-a'],
+                        run_quilt(
+                            ['push', '-a'],
                             env=self.quilt_env_from_treeish_str(commit_hash),
                         )
                         # False if in an unapplied state
@@ -2092,8 +2098,8 @@ class GitUbuntuRepository:
                 )
 
                 # generate the equivalent .pc directory
-                run(
-                    ['quilt', 'push', '-a'],
+                run_quilt(
+                    ['push', '-a'],
                     env=self.quilt_env_from_treeish_str(commit_hash),
                     rcs=[2],
                 )
@@ -2276,14 +2282,14 @@ with other relevant fields (see below for details).
             'debian/changelog',
         ):
             with self.temporary_worktree(commit_hash):
-                run(
+                run_gbp(
                     [
-                        'gbp',
                         'dch',
                         '--snapshot',
                         '--ignore-branch',
                         '--since=%s' % str(parent_ref),
-                    ]
+                    ],
+                    env=self.env,
                 )
                 return self.dir_to_tree('.')
 

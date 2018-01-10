@@ -53,7 +53,13 @@ from gitubuntu.git_repository import (
     PristineTarError,
     is_dir_3_0_quilt,
 )
-from gitubuntu.run import decode_binary, run, runq
+from gitubuntu.run import (
+    decode_binary,
+    run,
+    runq,
+    run_gbp,
+    run_quilt,
+)
 from gitubuntu.source_information import (
     GitUbuntuSourceInformation,
     NoPublicationHistoryException,
@@ -696,17 +702,17 @@ def import_orig(repo, dsc, namespace, version, dist):
             ext = os.path.splitext(dsc.orig_tarball_path)[1]
 
             # make this non-fatal if upstream already exist as tagged?
-            cmd = ['gbp', 'import-orig', '--no-merge',
+            args = ['import-orig', '--no-merge',
                  '--upstream-branch', 'do-not-push',
                  '--pristine-tar', '--no-interactive',
                  '--no-symlink-orig',
                  '--upstream-tag=%s/upstream/%s/%%(version)s%s' %
                      (namespace, dist, ext)]
-            cmd.extend(map(lambda x: '--component=%s' % x,
+            args.extend(map(lambda x: '--component=%s' % x,
                 list(orig_component_paths.keys()))
             )
-            cmd.extend([orig_tarball_path,])
-            run(cmd, env=repo.env)
+            args.extend([orig_tarball_path,])
+            run_gbp(args, env=repo.env)
     except CalledProcessError as e:
         raise GitUbuntuImportOrigError(
             'Unable to import tarballs: %s' % orig_paths
@@ -793,18 +799,18 @@ def import_patches_applied_tree(repo, dsc_pathname):
         while True:
             try:
                 os.chdir(extracted_dir)
-                run(
-                    ['quilt', 'push'],
+                run_quilt(
+                    ['push'],
                     env=repo.quilt_env_from_treeish_str(import_tree_hash),
                     verbose_on_failure=False,
                 )
-                patch_name, _ = run(
-                    ['quilt', 'top'],
+                patch_name, _ = run_quilt(
+                    ['top'],
                     env=repo.quilt_env_from_treeish_str(import_tree_hash),
                 )
                 patch_name = patch_name.strip()
-                header, _  = run(
-                    ['quilt', 'header'],
+                header, _  = run_quilt(
+                    ['header'],
                     env=repo.quilt_env_from_treeish_str(import_tree_hash),
                 )
                 header = header.strip()
