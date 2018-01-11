@@ -82,6 +82,7 @@ cloud-initramfs-tools
 cloud-utils
 cluster-glue
 cobbler-enlist
+collectd
 command-not-found
 commons-io
 commons-vfs
