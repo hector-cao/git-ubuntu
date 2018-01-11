@@ -172,14 +172,19 @@ def pool_map_import_srcpkg(
     dry_run - a boolean to indicate a dry-run operation
     pkgnames - a list of string names of source packages
     """
-    with multiprocessing.Pool(processes=num_workers) as pool:
-        results = pool.map(
-            functools.partial(
-                import_srcpkg,
-                dry_run=dry_run,
-            ),
-            pkgnames,
-        )
+    map_args = [
+        functools.partial(
+            import_srcpkg,
+            dry_run=dry_run,
+        ),
+        pkgnames,
+    ]
+
+    if num_workers:
+        with multiprocessing.Pool(processes=num_workers) as pool:
+            results = pool.map(*map_args)
+    else:
+        results = map(*map_args)
 
     return (
         [pkg for pkg, success in results if success],
