@@ -621,7 +621,7 @@ def import_dsc(repo, dsc, namespace, version, dist):
         # Anything to commit? (this will be 0 if, for instance, the
         # same dsc is being imported again)
         runq(['git', 'diff', '--exit-code', 'HEAD'], env=repo.env)
-    except:
+    except CalledProcessError:
         repo.git_run(['commit', '-m', 'DSC file for %s' % version])
 
     repo.clean_repository_state()
