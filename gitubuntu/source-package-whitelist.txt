@@ -76,6 +76,7 @@ checksecurity
 cheetah
 cherrypy3
 chkrootkit
+chrony
 clamav
 cloud-init
 cloud-initramfs-tools
