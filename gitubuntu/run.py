@@ -1,3 +1,4 @@
+import functools
 import logging
 import os
 import shutil
@@ -113,3 +114,16 @@ def get_cmd_in_origpath(cmd):
             os.getenv('PATH', os.defpath),
         ),
     )
+
+@functools.lru_cache()
+def _lxc_abspath():
+    orig_lxc = get_cmd_in_origpath('lxc')
+    if orig_lxc:
+        return orig_lxc
+    raise RuntimeError("Unable to find a lxc binary, is it installed?")
+
+
+def run_lxc(args, env=None, **kwargs):
+    cmd = [_lxc_abspath()] + args
+
+    return run(cmd, env=env, **kwargs)
