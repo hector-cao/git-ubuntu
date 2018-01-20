@@ -1,4 +1,6 @@
 import logging
+import os
+import shutil
 import subprocess
 
 
@@ -102,3 +104,12 @@ def decode_binary(binary, verbose=True):
             logging.warning("Failed to decode blob: %s", e)
             logging.warning("blob=%s", binary.decode(errors='replace'))
         return binary.decode('utf-8', errors='replace')
+
+def get_cmd_in_origpath(cmd):
+    return shutil.which(
+        cmd,
+        path=os.getenv(
+            'ORIG_PATH',
+            os.getenv('PATH', os.defpath),
+        ),
+    )

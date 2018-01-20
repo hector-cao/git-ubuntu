@@ -35,7 +35,12 @@ from gitubuntu.cache import CACHE_PATH
 from gitubuntu.dsc import GitUbuntuDsc
 import gitubuntu.lint
 import gitubuntu.git_repository
-from gitubuntu.run import decode_binary, run, runq
+from gitubuntu.run import (
+    decode_binary,
+    get_cmd_in_origpath,
+    run,
+    runq,
+)
 from gitubuntu.source_information import (
     GitUbuntuSourceInformation,
     NoPublicationHistoryException,
@@ -888,15 +893,6 @@ def do_build_host_exitstack(
         built_pardir_contents.append(os.path.join(os.pardir, f))
 
     return built_pardir_contents
-
-def get_cmd_in_origpath(cmd):
-    return shutil.which(
-        cmd,
-        path=os.getenv(
-            'ORIG_PATH',
-            os.getenv('PATH', os.defpath),
-        ),
-    )
 
 @functools.lru_cache()
 def _gpg_abspath():
