@@ -125,7 +125,6 @@ def main(
                     repo=repo,
                     spi=srcpkg_information,
                     namespace=namespace,
-                    ubuntu_sinfo=source_information,
                     skip_orig=skip_orig,
                 )
             except DownloadError:
@@ -159,7 +158,6 @@ def main(
                     repo=repo,
                     spi=srcpkg_information,
                     namespace=namespace,
-                    ubuntu_sinfo=source_information,
                     allow_applied_failures=allow_applied_failures,
                 )
             except DownloadError:

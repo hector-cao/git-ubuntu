@@ -1057,7 +1057,7 @@ def update_devel_branches(
 
 
 # imports a package based upon source package information
-def import_unapplied_spi(repo, spi, namespace, skip_orig, ubuntu_sinfo):
+def import_unapplied_spi(repo, spi, namespace, skip_orig):
     """Imports a source package from Launchpad into the git
     repository
 
@@ -1257,7 +1257,6 @@ def import_applied_spi(
     repo,
     spi,
     namespace,
-    ubuntu_sinfo,
     allow_applied_failures
 ):
     """Imports a source package from Launchpad into the git
@@ -1472,7 +1471,6 @@ def import_publishes(
                     repo=repo,
                     spi=srcpkg_information,
                     namespace=_namespace,
-                    ubuntu_sinfo=ubuntu_sinfo,
                 )
         except NoPublicationHistoryException:
             logging.warning("No publication history found for %s in %s.",
