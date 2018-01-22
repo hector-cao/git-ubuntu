@@ -35,7 +35,13 @@ from gitubuntu.cache import CACHE_PATH
 from gitubuntu.dsc import GitUbuntuDsc
 import gitubuntu.lint
 import gitubuntu.git_repository
-from gitubuntu.run import decode_binary, run, runq
+from gitubuntu.run import (
+    decode_binary,
+    get_cmd_in_origpath,
+    run,
+    runq,
+    run_lxc,
+)
 from gitubuntu.source_information import (
     GitUbuntuSourceInformation,
     NoPublicationHistoryException,
@@ -889,15 +895,6 @@ def do_build_host_exitstack(
 
     return built_pardir_contents
 
-def get_cmd_in_origpath(cmd):
-    return shutil.which(
-        cmd,
-        path=os.getenv(
-            'ORIG_PATH',
-            os.getenv('PATH', os.defpath),
-        ),
-    )
-
 @functools.lru_cache()
 def _gpg_abspath():
     orig_gpg = get_cmd_in_origpath('gpg')
@@ -905,18 +902,11 @@ def _gpg_abspath():
         return orig_gpg
     raise RuntimeError("Unable to find a gpg binary, is it installed?")
 
-@functools.lru_cache()
-def _lxc_abspath():
-    orig_lxc = get_cmd_in_origpath('lxc')
-    if orig_lxc:
-        return orig_lxc
-    raise RuntimeError("Unable to find a lxc binary, is it installed?")
-
 def _cleanup_lxd(container_name):
-    run([_lxc_abspath(), 'stop', '--force', container_name])
+    run_lxc(['stop', '--force', container_name])
 
 def _run_in_lxd(container_name, args, user=None, **kwargs):
-    cmd = [_lxc_abspath(), 'exec', container_name, '--',]
+    _args = ['exec', container_name, '--',]
     # user == None means run as root
     if user:
         try:
@@ -944,9 +934,9 @@ def _run_in_lxd(container_name, args, user=None, **kwargs):
                 )
             else:
                 raise
-        cmd.extend(['sudo', '-s', '-H', '-u', user,])
-    cmd.extend(args)
-    return run(cmd, **kwargs)
+        _args.extend(['sudo', '-s', '-H', '-u', user,])
+    _args.extend(args)
+    return run_lxc(_args, **kwargs)
 
 def do_build_lxd_exitstack(
     changelog,
@@ -960,19 +950,18 @@ def do_build_lxd_exitstack(
     retry_backoffs,
     stack,
 ):
-    lxc = _lxc_abspath()
     try:
-        run([lxc, 'list'])
+        run_lxc(['list'])
     except Exception as e:
         raise RuntimeError("LXD running?") from e
 
     container_name = petname.Generate(2, '-')
 
-    cmd = [lxc, 'launch', '-e']
+    args = ['launch', '-e']
     if profile:
-        cmd.extend(['-p', profile])
+        args.extend(['-p', profile])
     if image:
-        cmd.extend([image,])
+        args.extend([image,])
     else:
         try:
             source = derive_source_from_changelog(changelog)
@@ -985,12 +974,12 @@ def do_build_lxd_exitstack(
             raise
         if source == 'ubuntu':
             # devel is properly handled for the daily remote
-            cmd.extend(['ubuntu-daily:%s' % series,])
+            args.extend(['ubuntu-daily:%s' % series,])
         else:
-            cmd.extend(['images:debian/%s' % series,])
-    cmd.extend([container_name,])
+            args.extend(['images:debian/%s' % series,])
+    args.extend([container_name,])
     try:
-        run(cmd)
+        run_lxc(args)
     except Exception as e:
         raise RuntimeError("Failed to launch ephemeral build container") from e
 
@@ -1030,23 +1019,24 @@ def do_build_lxd_exitstack(
         )
 
     try:
-        run([
-            lxc,
-            'file',
-            'push',
-            archive_tarball_name,
-            '%s/tmp/' % container_name,
-        ])
+        run_lxc(
+            [
+                'file',
+                'push',
+                archive_tarball_name,
+                '%s/tmp/' % container_name,
+            ],
+        )
     except Exception as e:
         raise RuntimeError(
             "Failed to push archive tarball to ephemeral build container"
         ) from e
 
-    cmd = [lxc, 'file', 'push']
-    cmd.extend(tarballs)
-    cmd.extend(['%s/tmp/' % container_name,])
+    args = ['file', 'push']
+    args.extend(tarballs)
+    args.extend(['%s/tmp/' % container_name,])
     try:
-        run(cmd)
+        run_lxc(args)
     except Exception as e:
         raise RuntimeError("Failed to push orig tarballs to container") from e
 
@@ -1142,14 +1132,14 @@ def do_build_lxd_exitstack(
     )
 
     built_temp_contents = new_temp_contents - orig_temp_contents
-    cmd = [lxc, 'file', 'pull']
-    cmd.extend([
+    args = ['file', 'pull']
+    args.extend([
             '%s%s' % (container_name, os.path.join('/tmp', f))
             for f in built_temp_contents
         ]
     )
-    cmd.extend([os.pardir,])
-    run(cmd)
+    args.extend([os.pardir,])
+    run_lxc(args)
 
     return [os.path.join(os.pardir, f) for f in built_temp_contents]
 

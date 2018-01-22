@@ -1,4 +1,7 @@
+import functools
 import logging
+import os
+import shutil
 import subprocess
 
 
@@ -102,3 +105,39 @@ def decode_binary(binary, verbose=True):
             logging.warning("Failed to decode blob: %s", e)
             logging.warning("blob=%s", binary.decode(errors='replace'))
         return binary.decode('utf-8', errors='replace')
+
+def get_cmd_in_origpath(cmd):
+    return shutil.which(
+        cmd,
+        path=os.getenv(
+            'ORIG_PATH',
+            os.getenv('PATH', os.defpath),
+        ),
+    )
+
+@functools.lru_cache()
+def _lxc_abspath():
+    orig_lxc = get_cmd_in_origpath('lxc')
+    if orig_lxc:
+        return orig_lxc
+    raise RuntimeError("Unable to find a lxc binary, is it installed?")
+
+
+def run_lxc(args, env=None, **kwargs):
+    cmd = [_lxc_abspath()] + args
+    # lxd assumes that if SNAP is set in the environment, that it is
+    # running as a snap. That is not necessarily true when git-ubuntu is
+    # the snapped application. So unset SNAP before we exec.
+    # LP: #1741949
+    # This can be dropped if https://github.com/lxc/lxd/issues/4183 is
+    # resolved.
+    if env:
+        env_unset_SNAP = env.copy()
+    else:
+        env_unset_SNAP = os.environ.copy()
+    try:
+        del env_unset_SNAP['SNAP']
+    except KeyError:
+        pass
+
+    return run(cmd, env=env_unset_SNAP, **kwargs)
