@@ -14,20 +14,10 @@ from gitubuntu.repo_builder import (
     Symlink,
     Tree,
 )
-
-
-@pytest.fixture
-def repo():
-    """A empty GitUbuntuRepository repository fixture"""
-    with tempfile.TemporaryDirectory() as path:
-        yield target.GitUbuntuRepository(path)
-
-
-@pytest.fixture
-def pygit2_repo():
-    """A empty pygit2 repository fixture in a temporary directory"""
-    with tempfile.TemporaryDirectory() as tmp_dir:
-        yield pygit2.init_repository(tmp_dir)
+from gitubuntu.test_fixtures import (
+    repo,
+    pygit2_repo,
+)
 
 
 @pytest.mark.parametrize('tree_func', [
