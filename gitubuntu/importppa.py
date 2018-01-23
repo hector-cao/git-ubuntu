@@ -8,26 +8,15 @@ import sys
 from gitubuntu.cache import CACHE_PATH
 from gitubuntu.git_repository import (
     GitUbuntuRepository,
-    GitUbuntuRepositoryFetchError,
 )
 from gitubuntu.importer import (
-    cleanup,
     parse_parentfile,
-    _PARENT_OVERRIDES,
-    import_orig,
-    import_dsc,
-    get_changelog_for_commit,
     import_unapplied_spi,
     import_applied_spi,
-    import_patches_unapplied_tree,
-    import_patches_applied_tree,
 )
 from gitubuntu.source_information import (
     GitUbuntuSourceInformation,
     NoPublicationHistoryException,
-    SourceExtractionException,
-    launchpad_login_auth,
-    GitUbuntuSourceInformation,
 )
 from gitubuntu.version import VERSION
 try:
