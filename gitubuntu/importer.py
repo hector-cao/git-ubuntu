@@ -601,7 +601,16 @@ def import_dsc(repo, dsc, namespace, version, dist):
     """
 
     # Add DSC file to the appropriate branch
-    runq(['git', 'checkout', '%s/importer/%s/dsc' % (namespace, dist)], env=repo.env)
+    dsc_branch_name = '%s/importer/%s/dsc' % (namespace, dist)
+    dsc_ref_name = 'refs/heads/%s' % dsc_branch_name
+    try:
+        repo.raw_repo.lookup_reference(dsc_ref_name)
+    except KeyError:
+        runq(['git', 'checkout', '--orphan', dsc_branch_name], env=repo.env)
+        runq(['git', 'reset', '--hard'], env=repo.env)
+    else:
+        runq(['git', 'checkout', dsc_branch_name], env=repo.env)
+
     # It is possible the same-named DSC is published multiple times
     # with different contents, e.g. on epoch bumps
     local_dir = os.path.join(repo.local_dir, version)
@@ -612,7 +621,7 @@ def import_dsc(repo, dsc, namespace, version, dist):
         # Anything to commit? (this will be 0 if, for instance, the
         # same dsc is being imported again)
         runq(['git', 'diff', '--exit-code', 'HEAD'], env=repo.env)
-    except:
+    except CalledProcessError:
         repo.git_run(['commit', '-m', 'DSC file for %s' % version])
 
     repo.clean_repository_state()
