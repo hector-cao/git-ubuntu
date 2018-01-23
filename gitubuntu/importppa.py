@@ -99,7 +99,7 @@ def main(
 
     os.makedirs(workdir, exist_ok=True)
 
-    parse_parentfile(pkgname, parentfile)
+    parent_overrides = parse_parentfile(pkgname, parentfile)
 
     history_found = False
     try:
@@ -115,6 +115,7 @@ def main(
                     spi=srcpkg_information,
                     namespace=namespace,
                     skip_orig=skip_orig,
+                    parent_overrides=parent_overrides,
                 )
             except DownloadError:
                 # it is non-fatal for a PPA to not have files for older
@@ -148,6 +149,7 @@ def main(
                     spi=srcpkg_information,
                     namespace=namespace,
                     allow_applied_failures=allow_applied_failures,
+                    parent_overrides=parent_overrides,
                 )
             except DownloadError:
                 # it is non-fatal for a PPA to not have files for older

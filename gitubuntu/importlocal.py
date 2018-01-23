@@ -15,7 +15,6 @@ from gitubuntu.run import run, runq
 from gitubuntu.version import VERSION
 from gitubuntu.importer import (
     parse_parentfile,
-    _PARENT_OVERRIDES,
     import_orig,
     import_dsc,
     get_changelog_for_commit,
@@ -84,7 +83,7 @@ def main(
 
     repo.clean_repository_state()
 
-    parse_parentfile(parentfile, pkgname)
+    parent_overrides = parse_parentfile(parentfile, pkgname)
 
     unapplied_import_tree_hash = import_patches_unapplied_tree(repo, dsc_path)
 
@@ -137,7 +136,7 @@ def main(
             # if the parent was imported via a parent override
             # itself, assume it is valid without checking its
             # tree's debian/changelog, as it wasn't used
-            if (version not in _PARENT_OVERRIDES and
+            if (version not in parent_overrides and
                 parent_changelog_version != version
             ):
                 logging.error('Found a tag corresponding to '

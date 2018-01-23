@@ -317,8 +317,7 @@ def main(
 
     os.makedirs(workdir, exist_ok=True)
 
-    # now sets a global _PARENT_OVERRIDES
-    parse_parentfile(parentfile, pkgname)
+    parent_overrides = parse_parentfile(parentfile, pkgname)
 
     only_debian, history_found = import_publishes(
         repo=repo,
@@ -333,6 +332,7 @@ def main(
         workdir=workdir,
         skip_orig=skip_orig,
         allow_applied_failures=allow_applied_failures,
+        parent_overrides=parent_overrides,
     )
 
     if not history_found:
@@ -354,6 +354,7 @@ def main(
             workdir=workdir,
             skip_orig=skip_orig,
             allow_applied_failures=allow_applied_failures,
+            parent_overrides=parent_overrides,
         )
 
     update_devel_branches(
@@ -855,7 +856,6 @@ def import_patches_applied_tree(repo, dsc_pathname):
         shutil.rmtree(extract_dir)
         repo.clean_repository_state()
 
-_PARENT_OVERRIDES = None
 def parse_parentfile(parentfile, pkgname):
     """Extract parent overrides from a file
 
@@ -871,13 +871,13 @@ def parse_parentfile(parentfile, pkgname):
     The <changelog parent version> is the prior version in the
     child publish's debian/changelog.
 
-    Keyword Arguments:
-    parentfile -- Path to parent overrides file
+    :param str parentfile: path to parent overrides file
+    :param str pkgname: source package name on which to filter
+    :rtype: dict
+    :returns: dictionary keyed by version string of dictionaries keyed by
+        'changelog_parent' of strings of changelog parent versions.
     """
-    global _PARENT_OVERRIDES
-    if _PARENT_OVERRIDES:
-        return
-    _PARENT_OVERRIDES = dict()
+    parent_overrides = dict()
     try:
         with open(parentfile) as f:
             for line in f:
@@ -891,22 +891,30 @@ def parse_parentfile(parentfile, pkgname):
                     continue
                 if m.group('pkgname') != pkgname:
                     continue
-                _PARENT_OVERRIDES[m.group('childversion')] = {
+                parent_overrides[m.group('childversion')] = {
                     'changelog_parent': m.group('parent2version')
                 }
     except FileNotFoundError:
         pass
 
-def override_parents(repo, spi, namespace):
+    return parent_overrides
+
+def override_parents(parent_overrides, repo, spi, namespace):
+    """
+    returns: (unapplied, applied) where both elements of the tuple are commit
+        hash strings of the changelog parent to use, incorporating any defined
+        overrides.
+    rtype: tuple(str, str)
+    """
     unapplied_changelog_parent_commit = None
     applied_changelog_parent_commit = None
 
     unapplied_changelog_parent_tag = repo.get_import_tag(
-        _PARENT_OVERRIDES[spi.version]['changelog_parent'],
+        parent_overrides[spi.version]['changelog_parent'],
         namespace
     )
     applied_changelog_parent_tag = repo.get_applied_tag(
-        _PARENT_OVERRIDES[spi.version]['changelog_parent'],
+        parent_overrides[spi.version]['changelog_parent'],
         namespace
     )
     if unapplied_changelog_parent_tag is not None:
@@ -915,13 +923,13 @@ def override_parents(repo, spi, namespace):
         parent_changelog_version, _ = repo.get_changelog_versions_from_treeish(
             str(unapplied_changelog_parent_tag.peel().id),
         )
-        if parent_changelog_version != _PARENT_OVERRIDES[spi.version]['changelog_parent']:
+        if parent_changelog_version != parent_overrides[spi.version]['changelog_parent']:
             logging.error('Found a tag corresponding to '
                           'changelog parent override '
                           'version %s, but d/changelog '
                           'version (%s) differs. Will '
                           'orphan commit.' % (
-                          _PARENT_OVERRIDES[spi.version]['changelog_parent'],
+                          parent_overrides[spi.version]['changelog_parent'],
                           parent_changelog_version
                           )
                          )
@@ -933,7 +941,7 @@ def override_parents(repo, spi, namespace):
                 repo.tag_to_pretty_name(unapplied_changelog_parent_tag)
             )
     else:
-        if _PARENT_OVERRIDES[spi.version]['changelog_parent'] == '-':
+        if parent_overrides[spi.version]['changelog_parent'] == '-':
             logging.debug('Not setting changelog parent as specified '
                 'in override file.'
             )
@@ -941,7 +949,7 @@ def override_parents(repo, spi, namespace):
             raise ParentOverrideError(
                 "Specified changelog parent override (%s) for version "
                 "(%s) not found in tags. Unable to proceed." % (
-                    _PARENT_OVERRIDES[spi.version]['changelog_parent'],
+                    parent_overrides[spi.version]['changelog_parent'],
                     spi.version,
                 )
             )
@@ -1066,7 +1074,13 @@ def update_devel_branches(
 
 
 # imports a package based upon source package information
-def import_unapplied_spi(repo, spi, namespace, skip_orig):
+def import_unapplied_spi(
+    repo,
+    spi,
+    namespace,
+    skip_orig,
+    parent_overrides,
+):
     """Imports a source package from Launchpad into the git
     repository
 
@@ -1127,7 +1141,7 @@ def import_unapplied_spi(repo, spi, namespace, skip_orig):
     )
 
     # sanity check on spph and d/changelog agreeing on the latest version
-    if spi.version not in _PARENT_OVERRIDES:
+    if spi.version not in parent_overrides:
         assert spi.version == changelog_version, (
             'source pkg version: {} != changelog version: {}'.format(
                 spi.version, changelog_version))
@@ -1153,7 +1167,7 @@ def import_unapplied_spi(repo, spi, namespace, skip_orig):
     upload_parent_commit = None
     unapplied_parent_commit = None
 
-    if spi.version in _PARENT_OVERRIDES:
+    if spi.version in parent_overrides:
         logging.debug(
             '%s is specified in the parent override file.',
             spi.version
@@ -1163,7 +1177,7 @@ def import_unapplied_spi(repo, spi, namespace, skip_orig):
             (
                 unapplied_changelog_parent_commit,
                 _
-            ) = override_parents(repo, spi, namespace)
+            ) = override_parents(parent_overrides, repo, spi, namespace)
         except ParentOverrideError as e:
             logging.error("%s" % e)
             return
@@ -1189,7 +1203,7 @@ def import_unapplied_spi(repo, spi, namespace, skip_orig):
                 # if the parent was imported via a parent override
                 # itself, assume it is valid without checking its
                 # tree's debian/changelog, as it wasn't used
-                if (version not in _PARENT_OVERRIDES and
+                if (version not in parent_overrides and
                     parent_changelog_version != version
                 ):
                     logging.error(
@@ -1266,7 +1280,8 @@ def import_applied_spi(
     repo,
     spi,
     namespace,
-    allow_applied_failures
+    allow_applied_failures,
+    parent_overrides,
 ):
     """Imports a source package from Launchpad into the git
     repository
@@ -1313,7 +1328,7 @@ def import_applied_spi(
 
     applied_changelog_parent_commit = None
 
-    if spi.version in _PARENT_OVERRIDES:
+    if spi.version in parent_overrides:
         logging.debug('%s is specified in the parent override file.' %
                      spi.version
                     )
@@ -1322,6 +1337,7 @@ def import_applied_spi(
             _,
             applied_changelog_parent_commit,
         ) = override_parents(
+            parent_overrides,
             repo,
             spi,
             namespace,
@@ -1345,7 +1361,7 @@ def import_applied_spi(
                 # if the parent was imported via a parent override
                 # itself, assume it is valid without checking its
                 # tree's debian/changelog, as it wasn't used
-                if (version not in _PARENT_OVERRIDES and
+                if (version not in parent_overrides and
                     parent_changelog_version != version
                    ):
                     logging.error('Found a tag corresponding to '
@@ -1444,6 +1460,7 @@ def import_publishes(
     workdir,
     skip_orig,
     allow_applied_failures,
+    parent_overrides,
 ):
     history_found = False
     only_debian = False
@@ -1480,6 +1497,7 @@ def import_publishes(
                     repo=repo,
                     spi=srcpkg_information,
                     namespace=_namespace,
+                    parent_overrides=parent_overrides,
                 )
         except NoPublicationHistoryException:
             logging.warning("No publication history found for %s in %s.",
