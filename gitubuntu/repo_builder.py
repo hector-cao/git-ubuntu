@@ -42,6 +42,13 @@ __all__ = [
 # hashes or something?
 
 
+DEFAULT_SIGNATURE = pygit2.Signature(
+    name='Test Builder',
+    email='test@example.com',
+    time=0,  # don't default to current time for hash reproducibility
+)
+
+
 class NamedMixin:
     def __init__(self, name=None):
         self.name = name
@@ -176,8 +183,8 @@ class Commit(NamedMixin, WriteMixin):
     def _obj_to_oid(self, repo, record=None):
         return repo.create_commit(
             None,
-            pygit2.Signature(name='Test Builder', email='test@example.com'),
-            pygit2.Signature(name='Test Builder', email='test@example.com'),
+            DEFAULT_SIGNATURE,
+            DEFAULT_SIGNATURE,
             'Test commit',
             self.tree.write(repo),
             [],
