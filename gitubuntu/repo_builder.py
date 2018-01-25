@@ -173,9 +173,10 @@ class Tree(NamedMixin, WriteMixin):
 
 
 class Commit(NamedMixin, WriteMixin):
-    def __init__(self, tree, **kwargs):
+    def __init__(self, tree, message=None, **kwargs):
         super().__init__(**kwargs)
         self.tree = tree
+        self.message = 'Test commit' if message is None else message
 
     def walk(self, parent=None):
         yield parent, self
@@ -185,7 +186,7 @@ class Commit(NamedMixin, WriteMixin):
             None,
             DEFAULT_SIGNATURE,
             DEFAULT_SIGNATURE,
-            'Test commit',
+            self.message,
             self.tree.write(repo),
             [],
         )
@@ -230,6 +231,11 @@ class TestObjectCreation(unittest.TestCase):
         commit_ref = Commit(tree).write(self.repo)
         commit = self.repo.get(commit_ref)
         assert commit.tree_id == tree_ref
+
+    def testCommitMessage(self):
+        ref = Commit(Tree({}), message='foo').write(self.repo)
+        commit = self.repo.get(ref)
+        assert commit.message == 'foo'
 
     def testNameSearch(self):
         inner_tree = Tree({'foo': Blob(b'bar', name='blob')}, name='inner')
