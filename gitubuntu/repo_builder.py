@@ -1,3 +1,4 @@
+import binascii
 import functools
 import tempfile
 import unittest
@@ -5,12 +6,28 @@ import unittest
 import pygit2
 import pytest
 
+import gitubuntu.importer
+from gitubuntu.test_fixtures import (
+    repo,
+    pygit2_repo,
+)
+
+# Only for tests; can move to repo_builder_test when the move is done
+import gitubuntu.git_repository
+from gitubuntu.source_builder import Source
+
 
 """Build test git repositories as data structures
 
 Represent a git repository as a data structure, nesting using Tree objects as
 required. Name objects in a flat namespace using the name keyword object to
 these constructors.
+
+Use a SourceTree object to get something that behaves like a Tree but is
+actually the exact source of a full, unpacked source package described using
+source_builder.Source. As source_builder.Source is slow, however, using a Tree
+directly is preferred when the behaviour under test does not need a complete
+source tree.
 
 Reference the same object with a Placeholder giving the name of the target to
 its constructor. This allows a build in a single data structure instead of
@@ -29,6 +46,7 @@ __all__ = [
     'Blob',
     'Commit',
     'ExecutableBlob',
+    'SourceTree',
     'Symlink',
     'Placeholder',
     'Tree',
@@ -165,6 +183,25 @@ class Tree(NamedMixin, WriteMixin):
         return tree_builder.write()
 
 
+class SourceTree(NamedMixin, WriteMixin):
+    def __init__(self, source, **kwargs):
+        """Construct a git tree representation of a source_builder.Source
+
+        :param source_tree.SourceBuilder source: the source whose git tree this
+            object will represent
+        """
+        super().__init__(**kwargs)
+        self.source = source
+
+    def walk(self, parent=None):
+        yield parent, self
+
+    def _obj_to_oid(self, repo, record):
+        with self.source as dsc_path:
+            oid_str = gitubuntu.importer.dsc_to_tree_hash(repo, dsc_path)
+        return pygit2.Oid(binascii.unhexlify(oid_str))
+
+
 class Commit(NamedMixin, WriteMixin):
     def __init__(self, tree, **kwargs):
         super().__init__(**kwargs)
@@ -234,6 +271,16 @@ class TestObjectCreation(unittest.TestCase):
         assert isinstance(commit['blob'], Blob)
         with pytest.raises(KeyError):
             commit['absent']
+
+
+def test_source_tree(pygit2_repo):
+    commit_str = Commit(SourceTree(Source())).write(pygit2_repo)
+    commit = pygit2_repo.get(commit_str)
+    assert gitubuntu.git_repository.follow_symlinks_to_blob(
+        repo=pygit2_repo,
+        treeish_object=commit,
+        path='debian/changelog',
+    )
 
 
 @pytest.mark.parametrize('cls', [
