@@ -17,6 +17,11 @@ its constructor. This allows a build in a single data structure instead of
 having to use multiple statements to grab references to other parts of the same
 structure.
 
+Use a Commit object to represent a git commit (constructed with a Tree object
+to represent the git tree contained within it), and a CommitGraph object to
+contain and create multiple commits as needed, including ones that reference
+each other using Placeholder objects.
+
 Write any object (including any children as necessary) using the write method,
 which takes a single pygit2.Repository parameter. This returns the pygit2.Oid
 of the top level written object.
@@ -28,6 +33,7 @@ Objects must be treated as immutable. The result of mutating an object after it 
 __all__ = [
     'Blob',
     'Commit',
+    'CommitGraph',
     'ExecutableBlob',
     'Symlink',
     'Placeholder',
@@ -160,6 +166,13 @@ class Commit(NamedMixin, WriteMixin):
         self.parents = parents or []
         self.message = 'Test commit' if message is None else message
 
+    def replace(self, old, new):
+        for i, parent in enumerate(self.parents):
+            if parent is old:
+                self.parents[i] = new
+                return
+        raise KeyError("Cannot find %r in parents" % old)
+
     def walk(self, parent=None):
         for commit_parent in self.parents:
             yield from commit_parent.walk(parent=self)
@@ -175,6 +188,38 @@ class Commit(NamedMixin, WriteMixin):
             self.tree.write(repo),
             [parent.write(repo, record=record) for parent in self.parents],
         )
+
+
+class CommitGraph:
+    """Represent a graph of commits
+
+    We keep the commits as a list, but understand that they may relate to each
+    other using parenting relationships. This is affectively a commit container
+    that exists for the convenience of writing them to a git repository at
+    once.
+    """
+    def __init__(self, commit_list):
+        """Construct a CommitGraph instance
+
+        :param list(Commit) commit_list: the commits this CommitGraph should
+            contain. These may be related to each other with parenting
+            relationships, but do not have to be.
+        """
+        self.commit_list = commit_list
+        replace_placeholders(self)
+
+    def write(self, repo, record=None):
+        record = record or dict()
+        written_commits = [
+            commit.write(repo=repo, record=record)
+            for commit
+            in self.commit_list
+        ]
+        return written_commits[0]
+
+    def walk(self):
+        for commit in self.commit_list:
+            yield from commit.walk(parent=self)
 
 
 def find_node(top, name):
@@ -258,6 +303,15 @@ class TestObjectCreation(unittest.TestCase):
         with pytest.raises(KeyError):
             find_node(commit, 'absent')
 
+    def testCommitGraph(self):
+        graph = CommitGraph([
+            Commit(Tree({}), parents=[Placeholder('parent')]),
+            Commit(Tree({}), name='parent'),
+        ])
+        child_ref = graph.write(self.repo)
+        child = self.repo.get(child_ref)
+        assert child.parent_ids == [graph.commit_list[1].write(self.repo)]
+
 
 @pytest.mark.parametrize('cls', [
     functools.partial(Blob, b'qux'),
@@ -271,3 +325,12 @@ def test_placeholder(cls):
     assert top.entries['foo'] is not top.entries['bar']
     replace_placeholders(top)
     assert top.entries['foo'] is top.entries['bar']
+
+def test_commit_graph_placeholder():
+    empty_tree = Tree({})
+    graph = CommitGraph([
+        Commit(empty_tree, message='top', name='top'),
+        Commit(empty_tree, message='child', parents=[Placeholder('top')]),
+    ])
+    replace_placeholders(graph)
+    assert graph.commit_list[1].parents[0] is graph.commit_list[0]
