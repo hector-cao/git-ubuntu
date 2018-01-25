@@ -173,9 +173,10 @@ class Tree(NamedMixin, WriteMixin):
 
 
 class Commit(NamedMixin, WriteMixin):
-    def __init__(self, tree, message=None, **kwargs):
+    def __init__(self, tree, parents=None, message=None, **kwargs):
         super().__init__(**kwargs)
         self.tree = tree
+        self.parents = parents or []
         self.message = 'Test commit' if message is None else message
 
     def _obj_to_oid(self, repo, record=None):
@@ -185,7 +186,7 @@ class Commit(NamedMixin, WriteMixin):
             DEFAULT_SIGNATURE,
             self.message,
             self.tree.write(repo),
-            [],
+            [parent.write(repo, record=record) for parent in self.parents],
         )
 
     def __getitem__(self, k):
@@ -233,6 +234,26 @@ class TestObjectCreation(unittest.TestCase):
         ref = Commit(Tree({}), message='foo').write(self.repo)
         commit = self.repo.get(ref)
         assert commit.message == 'foo'
+
+    def testCommitParents(self):
+        tree = Tree({})
+        top = Commit(tree, message='top')
+        top_ref = top.write(self.repo)
+        child_a = Commit(tree, parents=[top], message='child_a')
+        child_a_ref = child_a.write(self.repo)
+        child_b = Commit(tree, parents=[top], message='child_b')
+        child_b_ref = child_b.write(self.repo)
+        merge = Commit(tree, parents=[child_a, child_b], message='merge')
+        merge_ref = merge.write(self.repo)
+
+        merge_commit = self.repo.get(merge_ref)
+        assert merge_commit.parent_ids == [child_a_ref, child_b_ref]
+
+        child_a_commit = self.repo.get(child_a_ref)
+        assert child_a_commit.parent_ids == [top_ref]
+
+        top_commit = self.repo.get(top_ref)
+        assert top_commit.parent_ids == []
 
     def testNameSearch(self):
         inner_tree = Tree({'foo': Blob(b'bar', name='blob')}, name='inner')
