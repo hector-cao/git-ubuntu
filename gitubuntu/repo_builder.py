@@ -178,9 +178,6 @@ class Commit(NamedMixin, WriteMixin):
         self.tree = tree
         self.message = 'Test commit' if message is None else message
 
-    def walk(self, parent=None):
-        yield parent, self
-
     def _obj_to_oid(self, repo, record=None):
         return repo.create_commit(
             None,
