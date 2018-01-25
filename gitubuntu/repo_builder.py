@@ -129,25 +129,6 @@ class Tree(NamedMixin, WriteMixin):
         super().__init__(**kwargs)
         self.entries = entries
 
-    def __getitem__(self, k):
-        if k == self.name:
-            return self
-
-        # XXX inefficient
-        for entry in self.entries.values():
-            if isinstance(entry, Placeholder):
-                # As an exception, Placeholders don't have names so cannot be
-                # located using this method.
-                continue
-            if entry.name == k:
-                return entry
-            elif isinstance(entry, type(self)):
-                try:
-                    return entry[k]
-                except KeyError:
-                    pass
-        raise KeyError('Object named %r not found' % k)
-
     def replace(self, old, new):
         # XXX inefficient
         for name, entry in self.entries.items():
@@ -179,6 +160,12 @@ class Commit(NamedMixin, WriteMixin):
         self.parents = parents or []
         self.message = 'Test commit' if message is None else message
 
+    def walk(self, parent=None):
+        for commit_parent in self.parents:
+            yield from commit_parent.walk(parent=self)
+        yield from self.tree.walk(parent=self)
+        yield parent, self
+
     def _obj_to_oid(self, repo, record=None):
         return repo.create_commit(
             None,
@@ -189,14 +176,19 @@ class Commit(NamedMixin, WriteMixin):
             [parent.write(repo, record=record) for parent in self.parents],
         )
 
-    def __getitem__(self, k):
-        return self if self.name == k else self.tree[k]
+
+def find_node(top, name):
+    for parent, obj in top.walk():
+        if isinstance(obj, NamedMixin):
+            if obj.name == name:
+                return obj
+    raise KeyError("Object named %r not found" % name)
 
 
 def replace_placeholders(top):
     for parent, obj in top.walk():
         if isinstance(obj, Placeholder):
-            parent.replace(obj, top[obj.target_name])
+            parent.replace(obj, find_node(top, obj.target_name))
 
 
 class TestObjectCreation(unittest.TestCase):
@@ -259,12 +251,12 @@ class TestObjectCreation(unittest.TestCase):
         inner_tree = Tree({'foo': Blob(b'bar', name='blob')}, name='inner')
         outer_tree = Tree({'baz': inner_tree}, name='outer')
         commit = Commit(outer_tree, name='commit')
-        assert commit['commit'] is commit
-        assert commit['inner'] is inner_tree
-        assert commit['outer'] is outer_tree
-        assert isinstance(commit['blob'], Blob)
+        assert find_node(commit, 'commit') is commit
+        assert find_node(commit, 'inner') is inner_tree
+        assert find_node(commit, 'outer') is outer_tree
+        assert isinstance(find_node(commit, 'blob'), Blob)
         with pytest.raises(KeyError):
-            commit['absent']
+            find_node(commit, 'absent')
 
 
 @pytest.mark.parametrize('cls', [
