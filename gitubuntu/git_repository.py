@@ -143,6 +143,36 @@ def _derive_git_cli_env(pygit2_repo, initial_env=None, update_env=None):
     return env
 
 
+def git_run(pygit2_repo, args, initial_env=None, update_env=None, **kwargs):
+    """Run the git CLI with the provided arguments
+
+    :param pygit2.Repository: the repository on which to act
+    :param list(str) args: arguments to the git CLI
+    :param dict initial_env: the environment to use
+    :param dict update_env: additional environment variables and overrides
+    :param dict **kwargs: further arguments to pass through to
+        gitubuntu.run.run()
+    :raises subprocess.CalledProcessError: if git exits non-zero
+    :rtype: (str, str)
+    :returns: stdout and stderr strings containing the subprocess output
+
+    If initial_env is not set, it defaults to the current process' environment.
+
+    The GIT_DIR and GIT_WORK_TREE environment variables are set
+    automatically based on the repository's existing location and settings.
+
+    If update_env is set, then the environment to be used is updated with env
+    before the call to git is made. This can override GIT_DIR,
+    GIT_WORK_TREE, and anything else.
+    """
+    env = _derive_git_cli_env(
+        pygit2_repo=pygit2_repo,
+        initial_env=initial_env,
+        update_env=update_env,
+    )
+    return run(['git'] + list(args), env=env, **kwargs)
+
+
 class RenameableDir:
     """An on-disk directory that can be renamed and traversed recursively.
 
@@ -1389,12 +1419,13 @@ class GitUbuntuRepository:
         before the call to git is made. This can override GIT_DIR,
         GIT_WORK_TREE, and anything else.
         """
-        combined_env = _derive_git_cli_env(
+        return git_run(
             pygit2_repo=self.raw_repo,
+            args=args,
             initial_env=self._initial_env,
             update_env=env,
+            **kwargs,
         )
-        return run(['git'] + args, env=combined_env, **kwargs)
 
     def garbage_collect(self):
         self.git_run(['gc'])
