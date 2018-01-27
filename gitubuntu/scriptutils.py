@@ -64,6 +64,7 @@ DEFAULTS = Defaults(
 )
 
 UBUNTU_SOURCES_ROOT = 'http://archive.ubuntu.com/ubuntu'
+DEBIAN_SOURCES_ROOT = 'http://cdn-fastly.deb.debian.org/debian'
 
 def should_import_srcpkg(
     pkgname,
@@ -173,6 +174,9 @@ def srcpkgs_to_import_list(
     phasing_main - a integer percentage of all packages in main to import
     phasing_universe - a integer percentage of all packages in universe to import
 
+    Packages only published in Debian are treated like universe
+    packages.
+
     Returns:
     A list of source package names that should be imported, which can be
     empty.
@@ -181,6 +185,7 @@ def srcpkgs_to_import_list(
     RuntimeError if any active component/series/pocket URL is not found
     """
 
+    all_ubuntu_pkgnames = set()
     pkgnames_to_import = set()
 
     for series in GitUbuntuSourceInformation(
@@ -195,6 +200,7 @@ def srcpkgs_to_import_list(
                     pocket_suffix=pocket_suffix,
                 ):
                     pkgname = src['Package']
+                    all_ubuntu_pkgnames.add(pkgname)
                     if should_import_srcpkg(
                         pkgname=pkgname,
                         component=component,
@@ -204,6 +210,29 @@ def srcpkgs_to_import_list(
                         phasing_universe=phasing_universe,
                     ):
                         pkgnames_to_import.add(pkgname)
+
+    # find source packages only published in Debian and treat them like
+    # they are in Universe
+    for series in GitUbuntuSourceInformation(
+        'debian'
+    ).active_series_name_list:
+        for src in _iter_source_paragraphs(
+            base_url=DEBIAN_SOURCES_ROOT,
+            series=series,
+            component='main',
+            pocket_suffix='',
+        ):
+            pkgname = src['Package']
+            if pkgname not in all_ubuntu_pkgnames:
+                if should_import_srcpkg(
+                    pkgname=pkgname,
+                    component='universe',
+                    whitelist=whitelist,
+                    blacklist=blacklist,
+                    phasing_main=phasing_main,
+                    phasing_universe=phasing_universe,
+                ):
+                    pkgnames_to_import.add(pkgname)
 
     return pkgnames_to_import
 
