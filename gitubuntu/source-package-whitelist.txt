@@ -733,6 +733,7 @@ ruby-shadow
 run-one
 samba
 samba4
+sanlock
 screen
 seabios
 sed
