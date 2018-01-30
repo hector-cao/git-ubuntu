@@ -38,9 +38,8 @@ parts:
    gbp:
       plugin: python
       python-version: python3
-      source: https://github.com/nacc/git-buildpackage.git
-      source-type: git
-      source-branch: master-fix-tilde # want to use a tagged release once available
+      source: https://github.com/agx/git-buildpackage/archive/debian/0.9.6.tar.gz
+      source-type: tar
       requirements: requirements.txt
       stage:
          - -usr/bin/py*
