@@ -1,0 +1,20 @@
+#!/snap/core/current/bin/bash
+
+python3 -m pylint --ignored-modules=pygit2 -E $SNAP/lib/python3.6/site-packages/gitubuntu/
+PYLINT_RC=$?
+
+if [ $PYLINT_RC == 0 ]; then
+	echo "pylint passed!"
+fi
+
+TMPFILE=$(mktemp)
+COVERAGE_FILE=$TMPFILE python3 -m pytest -p no:cacheprovider --cov=gitubuntu $SNAP/lib/python3.6/site-packages/gitubuntu/*
+PYTEST_RC=$?
+unlink $TMPFILE
+
+if [ $PYTEST_RC == 0 ]; then
+	echo "pytest passed!"
+fi
+
+[[ $PYLINT_RC == 0 && $PYTEST_RC == 0 ]]
+

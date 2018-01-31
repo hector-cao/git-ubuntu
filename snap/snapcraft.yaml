@@ -33,6 +33,11 @@ apps:
       command: wrappers/git-merge-changelogs
       environment:
          PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
+   self-test:
+      command: wrappers/git-ubuntu-self-test
+      environment:
+         PYTHONPATH: "$SNAP/lib/python3.6/site-packages"
+         PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
 
 parts:
    gbp:
@@ -251,6 +256,18 @@ parts:
          - -usr/bin/xzgrep
          - -usr/bin/xzless
          - -usr/bin/xzmore
+   pylint:
+      plugin: python
+      python-version: python3
+      source: https://github.com/PyCQA/pylint/archive/pylint-1.7.2.tar.gz
+      source-type: tar
+      stage:
+         - -usr/bin/py*
+         - -usr/bin/2to3*
+         - -usr/share/*python*
+         - -usr/lib/python3.5
+         - -usr/lib/python3.6
+      after: [python3]
    git-ubuntu:
       plugin: python
       python-version: python3
