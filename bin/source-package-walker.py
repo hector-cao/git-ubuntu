@@ -17,8 +17,6 @@ import os
 import sys
 import urllib.request
 
-import scriptutils
-
 from debian.deb822 import Sources
 
 # We expect to be running from a git repository in master for this
@@ -35,6 +33,7 @@ sys.path.insert(
     )
 )
 
+import gitubuntu.scriptutils as scriptutils
 from gitubuntu.source_information import GitUbuntuSourceInformation
 
 def import_all_published_sources(

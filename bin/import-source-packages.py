@@ -33,9 +33,9 @@ sys.path.insert(
     )
 )
 
-from gitubuntu.source_information import launchpad_login
 from gitubuntu.run import run
-import scriptutils
+import gitubuntu.scriptutils as scriptutils
+from gitubuntu.source_information import launchpad_login
 
 # The 'time' attribute is the publication date, as a timestamp, of the SPPHR
 # corresponding to the URL stored in the 'link' attribute.

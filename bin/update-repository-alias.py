@@ -8,8 +8,6 @@ import os
 import sys
 import urllib
 
-import scriptutils
-
 # We expect to be running from a git repository in master for this
 # script, because the snap's python code is not exposed except within
 # the snap
@@ -24,6 +22,7 @@ sys.path.insert(
     )
 )
 
+import gitubuntu.scriptutils as scriptutils
 from gitubuntu.source_information import launchpad_login_auth
 
 def update_git_repository(package, dry_run, unset):
