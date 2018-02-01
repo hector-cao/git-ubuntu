@@ -38,6 +38,21 @@ apps:
       environment:
          PYTHONPATH: "$SNAP/lib/python3.6/site-packages"
          PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
+   import-source-packages:
+      command: bin/import-source-packages.py
+      environment:
+         PYTHONPATH: "$SNAP/lib/python3.6/site-packages"
+         PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
+   source-package-walker:
+      command: bin/source-package-walker.py
+      environment:
+         PYTHONPATH: "$SNAP/lib/python3.6/site-packages"
+         PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
+   update-repository-alias:
+      command: bin/update-repository-alias.py
+      environment:
+         PYTHONPATH: "$SNAP/lib/python3.6/site-packages"
+         PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
 
 parts:
    gbp:
@@ -185,6 +200,11 @@ parts:
       build-packages:
          - libssl-dev
          - libsqlite3-dev
+         - libbz2-dev
+         - liblzma-dev
+         - libdb-dev
+         - libgdbm-dev
+         - libreadline-dev
       stage:
          - -usr/lib/python3.6/test
    ubuntutools-python2:
@@ -325,3 +345,6 @@ parts:
       organize:
          git-reconstruct-changelog: bin/git-reconstruct-changelog
          git-merge-changelogs: bin/git-merge-changelogs
+         import-source-packages.py: bin/import-source-packages.py
+         source-package-walker.py: bin/source-package-walker.py
+         update-repository-alias.py: bin/update-repository-alias.py
