@@ -20,5 +20,6 @@ setup(name='gitubuntu',
         'keyrings.alt==2.2',
         'lazr.restfulclient==0.13.5',
         'pytest==3.1.3',
+        'pytest-cov==2.5.1',
     ]
 )
