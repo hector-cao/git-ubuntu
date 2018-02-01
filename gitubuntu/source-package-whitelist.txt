@@ -427,6 +427,7 @@ libusbx
 libutempter
 libuuid-perl
 libvirt
+libvirt-php
 libvirt-python
 libvpd
 libx11
@@ -575,6 +576,7 @@ php7.2
 php-defaults
 php-json
 php-pear
+php-pecl-http
 pinentry
 pkg-php-tools
 plymouth
@@ -705,6 +707,7 @@ readline5
 readline6
 redhat-cluster
 redhat-cluster-suite
+remctl
 rename
 requests
 resolvconf
@@ -737,6 +740,7 @@ run-one
 samba
 samba4
 sanlock
+sassphp
 screen
 seabios
 sed
@@ -796,6 +800,7 @@ texinfo
 tftp-hpa
 tgt
 tickcount
+tideways
 time
 tinycdb
 tmux
@@ -836,6 +841,7 @@ ustr
 util-linux
 uucp
 uvtool
+uwsgi-plugin-php
 vblade
 vblade-persist
 vcversioner
@@ -854,6 +860,7 @@ websockify
 wget
 whois
 whoopsie-daisy
+wikidiff2
 wireless-regdb
 wireless-tools
 wpa
@@ -862,6 +869,7 @@ wss4j
 xapian-bindings
 xapian-core
 xauth
+xdebug
 xdg-user-dirs
 xen
 xfsprogs
@@ -875,6 +883,7 @@ xz-utils
 yaboot
 yajl
 yui3
+zeroc-ice
 zerofree
 zlib
 zope.interface
