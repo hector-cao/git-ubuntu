@@ -842,6 +842,7 @@ util-linux
 uucp
 uvtool
 uwsgi-plugin-php
+vagrant
 vblade
 vblade-persist
 vcversioner
