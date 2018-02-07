@@ -1335,6 +1335,26 @@ class GitUbuntuRepository:
         return stdout.strip()
 
     def git_run(self, args, env=None, **kwargs):
+        """Run the git CLI with the provided arguments
+
+        :param list(str) args: arguments to the git CLI
+        :param dict env: additional environment variables to use
+        :param dict **kwargs: further arguments to pass through to
+            gitubuntu.run.run()
+        :raises subprocess.CalledProcessError: if git exits non-zero
+        :rtype: (str, str)
+        :returns: stdout and stderr strings containing the subprocess output
+
+        The environment used is based on the Python process' environment at the
+        time this class instance was constructed.
+
+        The GIT_DIR and GIT_WORK_TREE environment variables are set
+        automatically based on the repository's existing location and settings.
+
+        If env is set, then the environment to be used is updated with env
+        before the call to git is made. This can override GIT_DIR,
+        GIT_WORK_TREE, and anything else.
+        """
         # Explicitly take a copy of self.env so the following update doesn't
         # accidentally update the main instance env dictionary in-place
         combined_env = dict(self.env)
