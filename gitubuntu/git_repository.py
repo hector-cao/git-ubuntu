@@ -1389,11 +1389,11 @@ class GitUbuntuRepository:
         before the call to git is made. This can override GIT_DIR,
         GIT_WORK_TREE, and anything else.
         """
-        # Explicitly take a copy of self.env so the following update doesn't
-        # accidentally update the main instance env dictionary in-place
-        combined_env = dict(self.env)
-        if env is not None:
-            combined_env.update(env)
+        combined_env = _derive_git_cli_env(
+            pygit2_repo=self.raw_repo,
+            initial_env=self._initial_env,
+            update_env=env,
+        )
         return run(['git'] + args, env=combined_env, **kwargs)
 
     def garbage_collect(self):
