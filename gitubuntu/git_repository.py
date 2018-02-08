@@ -109,6 +109,40 @@ def follow_symlinks_to_blob(repo, treeish_object, path):
     )
 
 
+def _derive_git_cli_env(pygit2_repo, initial_env=None, update_env=None):
+    """Calculate the environment to be used in a call to the git CLI
+
+    :param pygit2.Repository pygit2_repo: the repository for which to calculate
+        the environment
+    :param dict initial_env: the environment to start with
+    :param dict update_env: additional environment setings with which to
+        override the result
+    :rtype: dict
+    :returns: a dictionary representing the environment with which to call the
+        git CLI
+
+    This function encapsulates the setting of the GIT_DIR and GIT_WORK_TREE
+    environment variables. The provided pygit2.Repository instance is used to
+    determine these values. initial_env, if provided, specifies the initial
+    environment to use instead of defaulting to the process' current
+    environment. update_env allows extra environment variables to be added as
+    well as the override of any variables set by this function, including
+    GIT_DIR and GIT_WORK_TREE.
+    """
+    if initial_env is None:
+        env = os.environ.copy()
+    else:
+        env = initial_env.copy()
+
+    env['GIT_DIR'] = pygit2_repo.path
+    env['GIT_WORK_TREE'] = pygit2_repo.workdir
+
+    if update_env:
+        env.update(update_env)
+
+    return env
+
+
 class RenameableDir:
     """An on-disk directory that can be renamed and traversed recursively.
 
@@ -1248,10 +1282,10 @@ class GitUbuntuRepository:
         the paths associated with self.raw_repo, neither of which should change
         in the lifetime of this class instance.
         """
-        env = self._initial_env.copy()
-        env['GIT_DIR'] = self.raw_repo.path
-        env['GIT_WORK_TREE'] = self.raw_repo.workdir
-        return env
+        return _derive_git_cli_env(
+            self.raw_repo,
+            initial_env=self._initial_env
+        )
 
     @property
     def local_dir(self):
