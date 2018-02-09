@@ -16,7 +16,7 @@ def dsc_path_to_tree(repo, dsc_path):
     :param str dsc_path: path to dsc file
     :rtype: pygit2.Tree
     """
-    tree_hash = importer.dsc_to_tree_hash(repo, dsc_path)
+    tree_hash = importer.dsc_to_tree_hash(repo.raw_repo, dsc_path)
     return repo.raw_repo.get(tree_hash)
 
 
@@ -27,7 +27,7 @@ def test_source_is_created():
 
 def test_source_create_with_version(repo):
     with target.Source(target.SourceSpec(version=3)) as f:
-        tree_hash = importer.dsc_to_tree_hash(repo, f)
+        tree_hash = importer.dsc_to_tree_hash(repo.raw_repo, f)
         changelog = repo.get_changelog_from_treeish(tree_hash)
         assert changelog.version == '3'
 

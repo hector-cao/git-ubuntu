@@ -196,7 +196,7 @@ def _commit_upload(repo, upload, parent_commit):
 
         # Import the source package into a git tree object
         tree_hash = gitubuntu.importer.dsc_to_tree_hash(
-            repo,
+            repo.raw_repo,
             os.path.join(tmpdir, download_key['dsc']),
         )
 

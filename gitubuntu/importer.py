@@ -90,10 +90,10 @@ class ParentOverrideError(GitUbuntuImportError):
     pass
 
 
-def dsc_to_tree_hash(repo, dsc_path):
+def dsc_to_tree_hash(pygit2_repo, dsc_path):
     '''Convert a dsc file into a git tree in the given repo
 
-    repo: GitUbuntuRepository object
+    pygit2_repo: pygit2.Repository object
     dsc_path: string path to dsc file
 
     Returns: tree hash as a hex string
@@ -122,7 +122,11 @@ def dsc_to_tree_hash(repo, dsc_path):
                 "dpkg-source -x"
             )
 
-        return repo.dir_to_tree(repo.raw_repo, extracted_dir, escape=True)
+        return GitUbuntuRepository.dir_to_tree(
+            pygit2_repo,
+            extracted_dir,
+            escape=True,
+        )
 
 
 def cleanup(no_clean, local_dir):
@@ -730,7 +734,7 @@ def import_patches_unapplied_tree(repo, dsc_pathname):
     dsc_pathname - A string path to a DSC file
     """
 
-    import_tree_hash = dsc_to_tree_hash(repo, dsc_pathname)
+    import_tree_hash = dsc_to_tree_hash(repo.raw_repo, dsc_pathname)
     repo.clean_repository_state()
 
     return import_tree_hash
