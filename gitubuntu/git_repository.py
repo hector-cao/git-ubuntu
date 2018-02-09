@@ -109,7 +109,13 @@ def follow_symlinks_to_blob(repo, treeish_object, path):
     )
 
 
-def _derive_git_cli_env(pygit2_repo, initial_env=None, update_env=None):
+def _derive_git_cli_env(
+    pygit2_repo,
+    initial_env=None,
+    update_env=None,
+    work_tree_path=None,
+    index_path=None,
+):
     """Calculate the environment to be used in a call to the git CLI
 
     :param pygit2.Repository pygit2_repo: the repository for which to calculate
@@ -117,17 +123,22 @@ def _derive_git_cli_env(pygit2_repo, initial_env=None, update_env=None):
     :param dict initial_env: the environment to start with
     :param dict update_env: additional environment setings with which to
         override the result
+    :param str work_tree_path: in the case of an alternate work tree being
+        used, specify this here and GIT_WORK_TREE will be set to it instead of
+        the default being taken from the work tree used by pygit2_repo
+    :param str index_path: if an alternate index is being used, specify it here
+        and GIT_INDEX_FILE will be set accordingly.
     :rtype: dict
     :returns: a dictionary representing the environment with which to call the
         git CLI
 
-    This function encapsulates the setting of the GIT_DIR and GIT_WORK_TREE
-    environment variables. The provided pygit2.Repository instance is used to
-    determine these values. initial_env, if provided, specifies the initial
-    environment to use instead of defaulting to the process' current
-    environment. update_env allows extra environment variables to be added as
-    well as the override of any variables set by this function, including
-    GIT_DIR and GIT_WORK_TREE.
+    This function encapsulates the setting of the GIT_DIR, GIT_WORK_TREE and
+    GIT_INDEX_FILE environment variables as necessary. The provided
+    pygit2.Repository instance is used to determine these values. initial_env,
+    if provided, specifies the initial environment to use instead of defaulting
+    to the process' current environment. update_env allows extra environment
+    variables to be added as well as the override of any variables set by this
+    function, including GIT_DIR, GIT_WORK_TREE and GIT_INDEX_FILE.
     """
     if initial_env is None:
         env = os.environ.copy()
@@ -135,7 +146,14 @@ def _derive_git_cli_env(pygit2_repo, initial_env=None, update_env=None):
         env = initial_env.copy()
 
     env['GIT_DIR'] = pygit2_repo.path
-    env['GIT_WORK_TREE'] = pygit2_repo.workdir
+
+    if work_tree_path is None:
+        env['GIT_WORK_TREE'] = pygit2_repo.workdir
+    else:
+        env['GIT_WORK_TREE'] = work_tree_path
+
+    if index_path is not None:
+        env['GIT_INDEX_FILE'] = index_path
 
     if update_env:
         env.update(update_env)
@@ -143,7 +161,15 @@ def _derive_git_cli_env(pygit2_repo, initial_env=None, update_env=None):
     return env
 
 
-def git_run(pygit2_repo, args, initial_env=None, update_env=None, **kwargs):
+def git_run(
+    pygit2_repo,
+    args,
+    initial_env=None,
+    update_env=None,
+    work_tree_path=None,
+    index_path=None,
+    **kwargs
+):
     """Run the git CLI with the provided arguments
 
     :param pygit2.Repository: the repository on which to act
@@ -158,17 +184,20 @@ def git_run(pygit2_repo, args, initial_env=None, update_env=None, **kwargs):
 
     If initial_env is not set, it defaults to the current process' environment.
 
-    The GIT_DIR and GIT_WORK_TREE environment variables are set
-    automatically based on the repository's existing location and settings.
+    The GIT_DIR, GIT_WORK_TREE and GIT_INDEX_FILE environment variables are set
+    automatically as necessary based on the repository's existing location and
+    settings.
 
     If update_env is set, then the environment to be used is updated with env
     before the call to git is made. This can override GIT_DIR,
-    GIT_WORK_TREE, and anything else.
+    GIT_WORK_TREE, GIT_INDEX_FILE and anything else.
     """
     env = _derive_git_cli_env(
         pygit2_repo=pygit2_repo,
         initial_env=initial_env,
         update_env=update_env,
+        work_tree_path=work_tree_path,
+        index_path=index_path,
     )
     return run(['git'] + list(args), env=env, **kwargs)
 
