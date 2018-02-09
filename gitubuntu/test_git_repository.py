@@ -342,21 +342,31 @@ def test_escape_dot_git_ordering(direction):
         assert all(x is y for x, y in zip(top._rename_record, expected_order))
 
 
-def test_empty_dir_to_tree(repo, tmpdir):
-    tree_hash = repo.dir_to_tree(str(tmpdir))
-    assert tree_hash == str(Tree({}).write(repo.raw_repo))
+def test_empty_dir_to_tree(pygit2_repo, tmpdir):
+    tree_hash = target.GitUbuntuRepository.dir_to_tree(
+        pygit2_repo,
+        str(tmpdir),
+    )
+    assert tree_hash == str(Tree({}).write(pygit2_repo))
 
 
-def test_onefile_dir_to_tree(repo, tmpdir):
+def test_onefile_dir_to_tree(pygit2_repo, tmpdir):
     tmpdir.join('foo').write('bar')
-    tree_hash = repo.dir_to_tree(str(tmpdir))
-    assert tree_hash == str(Tree({'foo': Blob(b'bar')}).write(repo.raw_repo))
+    tree_hash = target.GitUbuntuRepository.dir_to_tree(
+        pygit2_repo,
+        str(tmpdir),
+    )
+    assert tree_hash == str(Tree({'foo': Blob(b'bar')}).write(pygit2_repo))
 
 
-def test_git_escape_dir_to_tree(repo, tmpdir):
+def test_git_escape_dir_to_tree(pygit2_repo, tmpdir):
     tmpdir.mkdir('.git')
-    tree_hash = repo.dir_to_tree(str(tmpdir), escape=True)
-    assert tree_hash == str(Tree({'..git': Tree({})}).write(repo.raw_repo))
+    tree_hash = target.GitUbuntuRepository.dir_to_tree(
+        pygit2_repo,
+        str(tmpdir),
+        escape=True,
+    )
+    assert tree_hash == str(Tree({'..git': Tree({})}).write(pygit2_repo))
 
 
 @pytest.mark.parametrize('tree_data,expected_path', [

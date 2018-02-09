@@ -1936,9 +1936,13 @@ class GitUbuntuRepository:
         else:
             return tree_builder.write()  # create replacement tree object
 
-    def dir_to_tree(self, path, escape=False):
+    @classmethod
+    def dir_to_tree(cls, pygit2_repo, path, escape=False):
         """Create a git tree object from the given filesystem path
 
+        :param pygit2.Repository pygit2_repo: the repository on which to
+            operate. If you have a GitUbuntuRepository instance, you can use
+            its raw_repo property.
         :param path: path to filesystem directory to be the root of the tree
         :param escape: if True, escape using escape_dot_git() first. This
                        mutates the provided filesystem tree.
@@ -1964,7 +1968,7 @@ class GitUbuntuRepository:
             index_path = os.path.join(index_dir, 'index')
             def indexed_git_run(*args):
                 return git_run(
-                    pygit2_repo=self.raw_repo,
+                    pygit2_repo=pygit2_repo,
                     args=args,
                     work_tree_path=path,
                     index_path=index_path,
@@ -1974,12 +1978,12 @@ class GitUbuntuRepository:
             indexed_git_run('reset', 'HEAD', '--', '.pc')
             tree_hash_str, _ = indexed_git_run('write-tree')
             tree_hash_str = tree_hash_str.strip()
-            tree = self.raw_repo.get(tree_hash_str)
+            tree = pygit2_repo.get(tree_hash_str)
 
             # Add any empty directories that git did not import. Workaround for LP:
             # #1687057.
-            replacement_oid = self._add_missing_tree_dirs(
-                repo=self.raw_repo,
+            replacement_oid = cls._add_missing_tree_dirs(
+                repo=pygit2_repo,
                 top_path=path,
                 top_tree_object=tree,
             )
@@ -2329,7 +2333,7 @@ with other relevant fields (see below for details).
                         with open(fixup_patch_path, 'rb') as f:
                             run(['patch', '-Rp1',], input=f.read())
 
-                    return self.dir_to_tree('.')
+                    return self.dir_to_tree(self.raw_repo, '.')
                 else:
                     return commit_tree_hash
 
@@ -2426,7 +2430,7 @@ with other relevant fields (see below for details).
                     ],
                     env=self.env,
                 )
-                return self.dir_to_tree('.')
+                return self.dir_to_tree(self.raw_repo, '.')
 
         # otherwise, return @commit_hash's tree hash
         return commit_tree_hash
