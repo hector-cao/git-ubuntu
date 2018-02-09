@@ -1962,23 +1962,17 @@ class GitUbuntuRepository:
         # we can use safely.
         with tempfile.TemporaryDirectory() as index_dir:
             index_path = os.path.join(index_dir, 'index')
-            index_env = {'GIT_INDEX_FILE': index_path}
-            self.git_run(
-                ['--work-tree', path, 'add', '-f', '-A'],
-                env=index_env,
-            )
-            self.git_run(
-                ['--work-tree', path, 'reset', 'HEAD', '--', '.git',],
-                env=index_env,
-            )
-            self.git_run(
-                ['--work-tree', path, 'reset', 'HEAD', '--', '.pc',],
-                env=index_env,
-            )
-            tree_hash_str, _ = self.git_run(
-                ['--work-tree', path, 'write-tree'],
-                env=index_env,
-            )
+            def indexed_git_run(*args):
+                return git_run(
+                    pygit2_repo=self.raw_repo,
+                    args=args,
+                    work_tree_path=path,
+                    index_path=index_path,
+                )
+            indexed_git_run('add', '-f', '-A')
+            indexed_git_run('reset', 'HEAD', '--', '.git')
+            indexed_git_run('reset', 'HEAD', '--', '.pc')
+            tree_hash_str, _ = indexed_git_run('write-tree')
             tree_hash_str = tree_hash_str.strip()
             tree = self.raw_repo.get(tree_hash_str)
 
