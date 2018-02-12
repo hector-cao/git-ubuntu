@@ -32,6 +32,13 @@ def test_source_create_with_version(repo):
         assert changelog.version == '3'
 
 
+def test_source_create_with_versions(repo):
+    with target.Source(target.SourceSpec(changelog_versions=[3, 4])) as f:
+        tree_hash = importer.dsc_to_tree_hash(repo.raw_repo, f)
+        changelog = repo.get_changelog_from_treeish(tree_hash)
+        assert changelog.all_versions == ['3', '4']
+
+
 @pytest.mark.parametrize('native,expected', [
     (True, b"3.0 (native)\n"),
     (False, b"3.0 (quilt)\n"),

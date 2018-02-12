@@ -65,6 +65,7 @@ class SourceSpec:
     version = '1'
     native = True
     has_patches = False
+    changelog_versions = None
 
     def __init__(self, **kwargs):
         """Instantiate a new SourceSpec class instance
@@ -72,6 +73,10 @@ class SourceSpec:
         :param str version: the Debian package version string
         :param bool native: True for a native package, False for non-native
         :param bool has_patches: if this package should have quilt patches
+        :param list(str) changelog_versions: if specified, version is ignored,
+            and the changelog is generated with this list of versions instead.
+            changelog_versions[0] is taken to be the version string of the
+            package itself.
 
         Keyword arguments to the constructor map directly to class instances
         properties. Properties may be manipulated after construction.
@@ -120,7 +125,12 @@ class SourceFiles:
 
         :rtype: str
         """
-        return CHANGELOG_TEMPLATE.format(version=self.spec.version)
+        versions = self.spec.changelog_versions or [self.spec.version]
+
+        return "\n".join(
+            CHANGELOG_TEMPLATE.format(version=version)
+            for version in versions
+        )
 
     @property
     def source_format(self):
