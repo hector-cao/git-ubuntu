@@ -460,3 +460,14 @@ def test_repo_quilt_env_from_treeish_str(repo):
     }
     for k, v in expected_inside.items():
         assert env[k] == v
+
+
+def test_repo_derive_env_change(repo):
+    # Changing the dictionary of a GitUbuntuRepository instance env attribute
+    # must not have any effect on the env itself. While this may stretch a
+    # little further than a normal instance property, it's worth enforcing this
+    # as this particular attribute is at particular risk due to how it tends to
+    # be used.
+    e1 = repo.env
+    e1[unittest.mock.sentinel.k] = unittest.mock.sentinel.v
+    assert unittest.mock.sentinel.k not in repo.env

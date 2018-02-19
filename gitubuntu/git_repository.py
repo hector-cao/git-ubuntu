@@ -1331,7 +1331,11 @@ class GitUbuntuRepository:
 
     @property
     def env(self):
-        return self._derive_env()
+        # Return a copy of the cached _derive_env method result so that the
+        # caller cannot inadvertently modify our cached answer. Unfortunately
+        # this leaks the lru_cache-ness of the _derive_env method to this
+        # property getter, but this seems better than nothing.
+        return dict(self._derive_env())
 
     @lru_cache()
     def _derive_env(self):
