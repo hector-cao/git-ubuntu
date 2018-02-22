@@ -241,16 +241,13 @@ class Source:
             )
             tarfile.open(str(top.join(orig_basename)), 'w:gz').close()
         subprocess.check_call(
-            ['dpkg-buildpackage', '-us', '-uc', '-S', '-nc', '-d'],
-            cwd=str(tree),
+            ['dpkg-source', '--build', tree.basename],
+            cwd=str(top),
         )
 
         for entry in top.listdir():
             if entry.basename.endswith('.dsc'):
                 self.dsc_path = str(entry)
-            elif entry.basename.endswith('.changes'):
-                self.changes_path = str(entry)
 
         assert self.dsc_path is not None
-        assert self.changes_path is not None
         return self.dsc_path
