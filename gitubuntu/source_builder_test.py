@@ -26,14 +26,14 @@ def test_source_is_created():
 
 
 def test_source_create_with_version(repo):
-    with target.Source(target.SourceSpec(version=3)) as f:
+    with target.Source(target.SourceSpec(version='3')) as f:
         tree_hash = importer.dsc_to_tree_hash(repo.raw_repo, f)
         changelog = repo.get_changelog_from_treeish(tree_hash)
         assert changelog.version == '3'
 
 
 def test_source_create_with_versions(repo):
-    with target.Source(target.SourceSpec(changelog_versions=[3, 4])) as f:
+    with target.Source(target.SourceSpec(changelog_versions=['3', '4'])) as f:
         tree_hash = importer.dsc_to_tree_hash(repo.raw_repo, f)
         changelog = repo.get_changelog_from_treeish(tree_hash)
         assert changelog.all_versions == ['3', '4']
