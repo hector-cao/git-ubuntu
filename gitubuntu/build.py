@@ -48,6 +48,7 @@ from gitubuntu.source_information import (
     derive_source_from_series,
     derive_codename_from_series,
 )
+from gitubuntu.test_util import get_test_changelog
 try:
     pkg = 'python3-debian'
     from debian.debfile import PART_EXTS
@@ -716,35 +717,33 @@ def derive_source_from_changelog(changelog):
     series = changelog.distribution.split('-')[0]
     return derive_source_from_series(series)
 
-@pytest.mark.parametrize('changelog_path, expected', [
-    ('tests/changelogs/test_distribution_source_1', 'ubuntu'),
-    ('tests/changelogs/test_distribution_source_2', 'ubuntu'),
-    ('tests/changelogs/test_distribution_source_3', 'debian'),
-    ('tests/changelogs/test_distribution_source_4', 'ubuntu'),
+@pytest.mark.parametrize('changelog_name, expected', [
+    ('test_distribution_source_1', 'ubuntu'),
+    ('test_distribution_source_2', 'ubuntu'),
+    ('test_distribution_source_3', 'debian'),
+    ('test_distribution_source_4', 'ubuntu'),
 ])
-def test_derive_source_from_changelog(changelog_path, expected):
+def test_derive_source_from_changelog(changelog_name, expected):
     assert derive_source_from_changelog(
-        gitubuntu.git_repository.Changelog.from_path(changelog_path)
+        get_test_changelog(changelog_name),
     ) == expected
 
 def derive_codename_from_changelog(changelog):
     series = changelog.distribution.split('-')[0]
     return derive_codename_from_series(series)
 
-@pytest.mark.parametrize('changelog_path, expected', [
-    ('tests/changelogs/test_distribution_source_1', 'xenial'),
-    ('tests/changelogs/test_distribution_source_2', 'zesty'),
-    ('tests/changelogs/test_distribution_source_3', 'sid'),
+@pytest.mark.parametrize('changelog_name, expected', [
+    ('test_distribution_source_1', 'xenial'),
+    ('test_distribution_source_2', 'zesty'),
+    ('test_distribution_source_3', 'sid'),
 ])
-def test_derive_codename_from_changelog(changelog_path, expected):
+def test_derive_codename_from_changelog(changelog_name, expected):
     assert derive_codename_from_changelog(
-        gitubuntu.git_repository.Changelog.from_path(changelog_path)
+        get_test_changelog(changelog_name),
     ) == expected
     with pytest.raises(ValueError):
         derive_codename_from_changelog(
-            gitubuntu.git_repository.Changelog.from_path(
-                'tests/changelogs/test_distribution_source_4',
-            )
+            get_test_changelog('test_distribution_source_4'),
         )
 
 def expand_changelog_source_aliases(orig_search_list, changelog):

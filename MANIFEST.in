@@ -1,2 +1,3 @@
 include gitubuntu/*.txt
 include gitubuntu/hooks/*
+graft gitubuntu/changelog_tests
