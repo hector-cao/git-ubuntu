@@ -20,16 +20,33 @@ def dsc_path_to_tree(repo, dsc_path):
     return repo.raw_repo.get(tree_hash)
 
 
+def get_spec_changelog_version(repo, **kwargs):
+    """Find the version of a source created with given SourceSpec arguments
+
+    Create a SourceSpec with the given arguments, construct a Source from that
+    spec using the source builder, and then extract and return the changelog
+    version string from the debian/changelog file created within that source.
+
+    :param GitUbuntuRepository: repository to create it in
+    :param **kwargs: arguments to pass to the SourceSpec constructor
+    :rtype: str
+    :returns: the changelog version string found in debian/changelog
+    """
+    spec = target.SourceSpec(**kwargs)
+    with target.Source(spec) as dsc_path:
+        tree_hash = importer.dsc_to_tree_hash(repo.raw_repo, dsc_path)
+        changelog = repo.get_changelog_from_treeish(tree_hash)
+        return changelog.version
+
+
 def test_source_is_created():
     with target.Source() as f:
         assert os.path.exists(f)
 
 
 def test_source_create_with_version(repo):
-    with target.Source(target.SourceSpec(version='3')) as f:
-        tree_hash = importer.dsc_to_tree_hash(repo.raw_repo, f)
-        changelog = repo.get_changelog_from_treeish(tree_hash)
-        assert changelog.version == '3'
+    version = get_spec_changelog_version(repo, version='3')
+    assert version == '3'
 
 
 def test_source_create_with_versions(repo):
@@ -73,25 +90,6 @@ def test_source_quilt_with_patches(repo):
                 top,
                 'debian/patches/%s' % basename,
             )
-
-
-def get_spec_changelog_version(repo, **kwargs):
-    """Find the version of a source created with given SourceSpec arguments
-
-    Create a SourceSpec with the given arguments, construct a Source from that
-    spec using the source builder, and then extract and return the changelog
-    version string from the debian/changelog file created within that source.
-
-    :param GitUbuntuRepository: repository to create it in
-    :param **kwargs: arguments to pass to the SourceSpec constructor
-    :rtype: str
-    :returns: the changelog version string found in debian/changelog
-    """
-    spec = target.SourceSpec(**kwargs)
-    with target.Source(spec) as dsc_path:
-        tree_hash = importer.dsc_to_tree_hash(repo.raw_repo, dsc_path)
-        changelog = repo.get_changelog_from_treeish(tree_hash)
-        return changelog.version
 
 
 def test_source_version_native_default(repo):
