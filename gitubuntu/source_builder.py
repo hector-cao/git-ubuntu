@@ -84,6 +84,14 @@ class SourceSpec:
         for k, v in kwargs.items():
             setattr(self, k, v)
 
+        # If the version was not explicitly set, toggle the default for
+        # non-native packages
+        if 'version' not in kwargs and not self.native:
+            self.version = '1-1'
+
+        if not self.native and '-' not in self.version:
+            raise ValueError("Version must have a '-' in a non-native package")
+
 
 class SourceFiles:
     """Representation of a Debian source package in terms of its files
@@ -236,8 +244,9 @@ class Source:
             for basename, content in patches.items():
                 patch_path.join(basename).write(content)
         if not self.spec.native:
+            orig_version, _ = self.spec.version.rsplit('-', maxsplit=1)
             orig_basename = (
-                'source-builder-package_%s.orig.tar.gz' % self.spec.version
+                'source-builder-package_%s.orig.tar.gz' % orig_version
             )
             tarfile.open(str(top.join(orig_basename)), 'w:gz').close()
         subprocess.check_call(
