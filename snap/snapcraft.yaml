@@ -67,9 +67,14 @@ parts:
         - libio-pty-perl
    dpkg:
       plugin: autotools
-      source: https://anonscm.debian.org/git/dpkg/dpkg.git
-      source-type: git
-      source-tag: '1.18.24'
+      # generated with
+      # git clone https://anonscm.debian.org/git/dpkg/dpkg.git -b 1.18.24
+      # cd dpkg
+      # autoreconf -f -i
+      # ./configure
+      # make dist
+      source: https://people.canonical.com/~nacc/dpkg-1.18.24.tar.xz
+      source-type: tar
       configflags:
          - --prefix=/usr
          - --sysconfdir=/etc
@@ -92,9 +97,12 @@ parts:
       after: [xz-utils]
    xdelta:
       plugin: autotools
-      source: https://anonscm.debian.org/git/users/lamont/xdelta.git
-      source-type: git
-      source-tag: 'v1.1.3-9'
+      # generated with
+      # git clone https://anonscm.debian.org/git/users/lamont/xdelta.git -b v1.1.3-9
+      # cd xdelta
+      # git archive --prefix xdelta-$(git describe)/ -o ../xdelta-$(git describe).tar.gz HEAD
+      source: https://people.canonical.com/~nacc/xdelta-v1.1.3-9.tar.gz
+      source-type: tar
       build-packages:
          - libtool-bin
          - libglib2.0-dev
@@ -115,9 +123,13 @@ parts:
          make install
    pristine-tar:
       plugin: make
-      source: https://anonscm.debian.org/cgit/collab-maint/pristine-tar.git
-      source-type: git
-      source-tag: '1.41'
+      # generated with
+      # git clone https://anonscm.debian.org/cgit/collab-maint/pristine-tar.git -b 1.41
+      # cd pristine-tar
+      # # git describe can't be used due to upstream tag issue
+      # git archive --prefix pristine-tar-1.41/ -o ../pristine-tar-1.41.tar.gz HEAD
+      source: https://people.canonical.com/~nacc/pristine-tar-1.41.tar.gz
+      source-type: tar
       prepare: |
          perl Makefile.PL PREFIX=/usr
       after: [git, tar, xdelta3]
@@ -173,9 +185,11 @@ parts:
    ubuntutools-python2:
       plugin: python
       python-version: python2
-      source: https://git.launchpad.net/ubuntu-dev-tools
-      source-type: git
-      source-tag: '0.161'
+      # generated with
+      # git clone https://git.launchpad.net/ubuntu-dev-tools -b 0.161
+      # cd ubuntu-dev-tools
+      # git archive --prefix ubuntu-dev-tools-$(git describe)/ -o ../ubuntu-dev-tools-$(git describe).tar.gz HEAD
+      source: https://people.canonical.com/~nacc/ubuntu-dev-tools-0.161.tar.gz
       stage:
          - -usr/bin/py*
          - -usr/bin/2to3*
@@ -185,9 +199,11 @@ parts:
    ubuntutools-python3:
       plugin: python
       python-version: python3
-      source: https://git.launchpad.net/ubuntu-dev-tools
-      source-type: git
-      source-tag: '0.161'
+      # generated with
+      # git clone https://git.launchpad.net/ubuntu-dev-tools -b 0.161
+      # cd ubuntu-dev-tools
+      # git archive --prefix ubuntu-dev-tools-$(git describe)/ -o ../ubuntu-dev-tools-$(git describe).tar.gz HEAD
+      source: https://people.canonical.com/~nacc/ubuntu-dev-tools-0.161.tar.gz
       stage:
          - -usr/bin/py*
          - -usr/bin/2to3*
@@ -200,8 +216,12 @@ parts:
    distro-info:
       plugin: python
       python-version: python3
-      source: https://anonscm.debian.org/git/collab-maint/distro-info.git
-      source-tag: 'debian/0.17'
+      # generated with
+      # git clone https://anonscm.debian.org/git/collab-maint/distro-info.git -b debian/0.17
+      # cd distro-info
+      # #can't use git describe because of the upstream tag names
+      # git archive --prefix distro-info-0.17/ -o ../distro-info-0.17.tar.gz HEAD
+      source: https://people.canonical.com/~nacc/distro-info-0.17.tar.gz
       source-subdir: python
       stage:
          - -usr/bin/py*
