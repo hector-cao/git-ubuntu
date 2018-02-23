@@ -73,3 +73,57 @@ def test_source_quilt_with_patches(repo):
                 top,
                 'debian/patches/%s' % basename,
             )
+
+
+def get_spec_changelog_version(repo, **kwargs):
+    """Find the version of a source created with given SourceSpec arguments
+
+    Create a SourceSpec with the given arguments, construct a Source from that
+    spec using the source builder, and then extract and return the changelog
+    version string from the debian/changelog file created within that source.
+
+    :param GitUbuntuRepository: repository to create it in
+    :param **kwargs: arguments to pass to the SourceSpec constructor
+    :rtype: str
+    :returns: the changelog version string found in debian/changelog
+    """
+    spec = target.SourceSpec(**kwargs)
+    with target.Source(spec) as dsc_path:
+        tree_hash = importer.dsc_to_tree_hash(repo.raw_repo, dsc_path)
+        changelog = repo.get_changelog_from_treeish(tree_hash)
+        return changelog.version
+
+
+def test_source_version_native_default(repo):
+    # The default version string for a native package should not have a '-' in
+    # it.
+    version = get_spec_changelog_version(repo, native=True)
+    assert '-' not in version
+
+
+def test_source_version_non_native_default(repo):
+    # The default version string for a non-native package should have a '-' in
+    # it.
+    version = get_spec_changelog_version(repo, native=False)
+    assert '-' in version
+
+
+def test_source_version_native_specific(repo):
+    # We should be able to create a native package with a native-looking
+    # version string.
+    version = get_spec_changelog_version(repo, native=True, version='1.0')
+    assert version == '1.0'
+
+
+def test_source_version_non_native_specific(repo):
+    # We should be able to create a non-native package with a non-native
+    # -looking version string.
+    version = get_spec_changelog_version(repo, native=False, version='1.0-1')
+    assert version == '1.0-1'
+
+
+def test_source_non_native_version_no_hyphen_raises(repo):
+    # Creating a non-native package with a native-looking version string should
+    # fail.
+    with pytest.raises(ValueError):
+        get_spec_changelog_version(repo, native=False, version='1')
