@@ -257,6 +257,57 @@ parts:
       stage-packages:
          - distro-info
       after: [python3]
+   libgpg-error:
+      plugin: autotools
+      source: https://gnupg.org/ftp/gcrypt/libgpg-error/libgpg-error-1.27.tar.bz2
+      source-type: tar
+      configflags: [--prefix=/usr]
+      stage:
+         - -usr/share/info
+   libgcrypt:
+      plugin: autotools
+      source: https://gnupg.org/ftp/gcrypt/libgcrypt/libgcrypt-1.8.1.tar.bz2
+      source-type: tar
+      configflags: [--prefix=/usr]
+      stage:
+         - -usr/share/info
+   libassuan:
+      plugin: autotools
+      source: https://gnupg.org/ftp/gcrypt/libassuan/libassuan-2.5.1.tar.bz2
+      source-type: tar
+      configflags: [--prefix=/usr]
+      after: [libgpg-error]
+      stage:
+         - -usr/share/info
+   libksba:
+      plugin: autotools
+      source: https://gnupg.org/ftp/gcrypt/libksba/libksba-1.3.5.tar.bz2
+      source-type: tar
+      configflags: [--prefix=/usr]
+      stage:
+         - -usr/share/info
+   npth:
+      plugin:  autotools
+      source: https://gnupg.org/ftp/gcrypt/npth/npth-1.5.tar.bz2
+      source-type: tar
+      configflags: [--prefix=/usr]
+      stage:
+         - -usr/share/info
+   gnupg2:
+      plugin: autotools
+      source: https://gnupg.org/ftp/gcrypt/gnupg/gnupg-2.2.4.tar.bz2
+      source-type: tar
+      configflags:
+         - --prefix=/usr
+         - --enable-gpg2-is-gpg
+      after:
+         - libgpg-error
+         - libgcrypt
+         - libassuan
+         - libksba
+         - npth
+      stage:
+         - -usr/share/info
    devscripts:
       plugin: nil
       stage-packages:
@@ -310,6 +361,14 @@ parts:
          - -lib/python3.6/site-packages/oauth*
          - -lib/python3.6/site-packages/launchpadlib*
          - -usr/lib/python3.6
+         - -usr/bin/gpg-error*
+         - -usr/share/aclocal/gpg-error.m4
+         - -usr/bin/dumpsexp
+         - -usr/bin/hmac256
+         - -usr/bin/libgcrypt-config
+         - -usr/bin/mpicalc
+         - -usr/include/gcrypt.h
+         - -usr/share/aclocal/libgcrypt.m4
       prime:
          - -usr/share/doc
       install: |
