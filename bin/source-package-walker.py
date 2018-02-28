@@ -225,7 +225,7 @@ def cli_main():
         action='store_false',
         dest='use_whitelist',
         help="Do not process packages in the whitelist",
-        default=not scriptutils.DEFAULTS.use_whitelist,
+        default=scriptutils.DEFAULTS.use_whitelist,
     )
     parser.add_argument(
         '--whitelist',
