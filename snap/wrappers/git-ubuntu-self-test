@@ -8,7 +8,7 @@ if [ $PYLINT_RC == 0 ]; then
 fi
 
 TMPFILE=$(mktemp)
-COVERAGE_FILE=$TMPFILE python3 -m pytest -p no:cacheprovider --cov=gitubuntu $SNAP/lib/python3.6/site-packages/gitubuntu/*
+COVERAGE_FILE=$TMPFILE python3 -m pytest -p no:cacheprovider --cov=$SNAP/lib/python3.6/site-packages/gitubuntu $SNAP/lib/python3.6/site-packages/gitubuntu/*
 PYTEST_RC=$?
 unlink $TMPFILE
 
