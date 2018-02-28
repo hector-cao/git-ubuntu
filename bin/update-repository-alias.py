@@ -138,47 +138,16 @@ def main(
     except (FileNotFoundError, IOError):
         blacklist = list()
 
-    main_packages = list()
-    with urllib.request.urlopen(
-        'http://archive.ubuntu.com/ubuntu/dists/devel/main/source/Sources.xz'
-    ) as source_url_file:
-        with lzma.open(source_url_file, mode='rt') as main_sources:
-            for line in main_sources:
-                if line.startswith('Package:'):
-                    _, pkgname = line.split(':')
-                    main_packages.append(pkgname.strip())
-
-    universe_packages = list()
-    with urllib.request.urlopen(
-        'http://archive.ubuntu.com/ubuntu/dists/devel/universe/source/Sources.xz'
-    ) as source_url_file:
-        with lzma.open(source_url_file, mode='rt') as universe_sources:
-            for line in universe_sources:
-                if line.startswith('Package:'):
-                    _, pkgname = line.split(':')
-                    universe_packages.append(pkgname.strip())
-
-    filtered_pkgnames = set()
-    for pkgname in main_packages:
-        if scriptutils.should_import_srcpkg(
-            pkgname=pkgname,
-            component='main',
-            whitelist=whitelist,
-            blacklist=blacklist,
-            phasing_main=phasing_main,
-            phasing_universe=phasing_universe,
-        ):
-            filtered_pkgnames.add(pkgname)
-    for pkgname in universe_packages:
-        if scriptutils.should_import_srcpkg(
-            pkgname=pkgname,
-            component='universe',
-            whitelist=whitelist,
-            blacklist=blacklist,
-            phasing_main=phasing_main,
-            phasing_universe=phasing_universe,
-        ):
-            filtered_pkgnames.add(pkgname)
+    try:
+        filtered_pkgnames = scriptutils.srcpkgs_to_import_list(
+            whitelist,
+            blacklist,
+            phasing_main,
+            phasing_universe,
+        )
+    except RuntimeError as e:
+        print("%s" % e)
+        sys.exit(1)
 
     if not filtered_pkgnames:
         print("No relevant publishes found")
@@ -211,7 +180,7 @@ def cli_main():
         action='store_false',
         dest='use_whitelist',
         help="Do not process packages in the whitelist",
-        default=not scriptutils.DEFAULTS.use_whitelist,
+        default=scriptutils.DEFAULTS.use_whitelist,
     )
     parser.add_argument(
         '--whitelist',
