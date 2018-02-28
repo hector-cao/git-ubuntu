@@ -43,6 +43,7 @@ def import_all_published_sources(
     phasing_main,
     phasing_universe,
     dry_run,
+    reimport,
 ):
     """Import all publishes satisfying a {white,black}list and phasing
 
@@ -53,6 +54,7 @@ def import_all_published_sources(
     phasing_main - a integer percentage of all packages in main to import
     phasing_universe - a integer percentage of all packages in universe to import
     dry_run - a boolean to indicate a dry-run operation
+    reimport - a boolean to indicate source packages should be reimported
 
     Returns:
     A tuple of two lists, the first containing the names of all
@@ -123,6 +125,7 @@ def import_all_published_sources(
     return scriptutils.pool_map_import_srcpkg(
         num_workers=num_workers,
         dry_run=dry_run,
+        reimport=reimport,
         pkgnames=pkgnames,
     )
 
@@ -134,6 +137,7 @@ def main(
     phasing_universe=scriptutils.DEFAULTS.phasing_universe,
     dry_run=scriptutils.DEFAULTS.dry_run,
     use_whitelist=scriptutils.DEFAULTS.use_whitelist,
+    reimport=scriptutils.DEFAULTS.reimport,
 ):
     """Main entry point to the script
 
@@ -150,6 +154,7 @@ def main(
     dry_run - a boolean to indicate a dry-run operation
     use_whitelist - a boolean to control whether the whitelist data is
     used
+    reimport - a boolean to indicate source packages should be reimported
 
     use_whitelist exists because during the rampup of imports, we want
     to import the whitelist packages and the phased packages. But after
@@ -188,6 +193,7 @@ def main(
         phasing_main,
         phasing_universe,
         dry_run,
+        reimport,
     )
     print(
         "Imported %d source packages:\n%s" % (
@@ -251,6 +257,12 @@ def cli_main():
         help="Simulate operation but do not actually do anything",
         default=scriptutils.DEFAULTS.dry_run,
     )
+    parser.add_argument(
+        '--reimport',
+        action='store_true',
+        help="Reimport source packages",
+        default=scriptutils.DEFAULTS.reimport,
+    )
 
     args = parser.parse_args()
 
@@ -262,6 +274,7 @@ def cli_main():
         phasing_universe=args.phasing_universe,
         dry_run=args.dry_run,
         use_whitelist=args.use_whitelist,
+        reimport=args.reimport,
     )
 
 if __name__ == '__main__':

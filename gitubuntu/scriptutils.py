@@ -35,6 +35,7 @@ Defaults = namedtuple(
         'phasing_main',
         'dry_run',
         'use_whitelist',
+        'reimport',
     ],
 )
 
@@ -52,6 +53,7 @@ DEFAULTS = Defaults(
     phasing_main=1,
     dry_run=False,
     use_whitelist=True,
+    reimport=False,
 )
 
 
@@ -101,12 +103,13 @@ def should_import_srcpkg(
     return False
 
 
-def import_srcpkg(pkgname, dry_run):
+def import_srcpkg(pkgname, dry_run, reimport):
     """Invoke git ubuntu import on @pkgname
 
     Arguments:
     pkgname - string name of a source package
     dry_run - a boolean to indicate a dry-run operation
+    reimport - a boolean to indicate a reimport operation
 
     Returns:
     A tuple of a string and a boolean, where the boolean is the success
@@ -123,8 +126,10 @@ def import_srcpkg(pkgname, dry_run):
             'import',
             '-l',
             'usd-importer-bot',
-            pkgname,
         ]
+        if reimport:
+           cmd.append('--reimport')
+        cmd.append(pkgname)
         try:
             print(' '.join(cmd))
             if not dry_run:
@@ -163,6 +168,7 @@ def setup_git_config(
 def pool_map_import_srcpkg(
     num_workers,
     dry_run,
+    reimport,
     pkgnames,
 ):
     """Use a multiprocessing.Pool to parallel import source packages
@@ -170,12 +176,14 @@ def pool_map_import_srcpkg(
     Arguments:
     num_workers - integer number of worker processes to use
     dry_run - a boolean to indicate a dry-run operation
+    reimport- a boolean to indicate a reimport operation
     pkgnames - a list of string names of source packages
     """
     map_args = [
         functools.partial(
             import_srcpkg,
             dry_run=dry_run,
+            reimport=reimport,
         ),
         pkgnames,
     ]

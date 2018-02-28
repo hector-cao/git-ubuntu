@@ -150,6 +150,7 @@ def import_new_published_sources(
     ret = scriptutils.pool_map_import_srcpkg(
         num_workers=num_workers,
         dry_run=dry_run,
+        reimport=False,
         pkgnames=filtered_pkgnames,
     )
 
