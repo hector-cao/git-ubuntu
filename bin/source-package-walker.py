@@ -88,7 +88,6 @@ def import_all_published_sources(
                         url + compression
                     ) as source_url_file:
                         with opener(source_url_file, mode='r') as sources:
-                            print(url + compression)
                             for src in Sources.iter_paragraphs(
                                 sources,
                                 use_apt_pkg=False,
