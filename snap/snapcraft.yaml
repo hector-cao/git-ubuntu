@@ -407,3 +407,14 @@ parts:
          import-source-packages.py: bin/import-source-packages.py
          source-package-walker.py: bin/source-package-walker.py
          update-repository-alias.py: bin/update-repository-alias.py
+   # Short-term workaround for the archive keyrings in older releases
+   # not being updated. Once the keyring packages are SRU'd, this can be
+   # dropped. LP: #1752656
+   debian-archive-keyring:
+      plugin: dump
+      source: http://archive.ubuntu.com/ubuntu/pool/universe/d/debian-archive-keyring/debian-archive-keyring_2017.7ubuntu1_all.deb
+      source-type: deb
+   ubuntu-keyring:
+      plugin: dump
+      source: http://archive.ubuntu.com/ubuntu/pool/main/u/ubuntu-keyring/ubuntu-keyring_2018.02.28_all.deb
+      source-type: deb
