@@ -179,6 +179,13 @@ class Release:
             'http://archive.ubuntu.com/ubuntu'
         :param str suite: the name of the suite. Examples: 'bionic',
             'trusty-proposed'.
+        :param list(str) trusted_keyring_paths: filesystem paths to gpg
+            keyrings to trust. If the data has been signed by a key in
+            one of these keyrings and the signature is valid, the data
+            is immediately treated as verified, regardless of key
+            signatures or trust paths. Defaults to
+            DEFAULT_TRUSTED_KEYRING_PATHS defined elsewhere in this
+            module.
         :rtype Release
         :raises SignatureValidationError: if a repository is found with a bad
             signature.
