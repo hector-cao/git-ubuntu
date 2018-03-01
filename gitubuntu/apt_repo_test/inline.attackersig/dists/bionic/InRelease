@@ -1,0 +1,21 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA256
+
+This file is signed by an attacker and this should be detected before it is
+attempted to be parsed.
+-----BEGIN PGP SIGNATURE-----
+
+iQIcBAEBCAAGBQJakCMwAAoJEJlDah6F2Cb5Ge4P/RAIRPYmOhS9I1w3g4F53Y2y
+odmaXqjDG8Gam9h2ez6e3vkFUE0OUogE9Ng5o+RW7NP4cQ21Oei0KHExVCFCCHxY
+6tjw5eCvVzxiWKkvTqr1IidvafSKZpVCPxDPSUCpoSMHiPD2zes6rX2BENJr13pY
+7JCIlBfX+ZOqUgI7jGWEmPdBf3oQzRuJO2Nltty0eRv1eMbzoZu2eOsrbhy1N1I+
+kfrc+VSvaZmIGhtwWI3pkdW2XbXSzBryle+esofCde3dW6YReQcE8A48X+6PWt29
+U0kHSLYHntu4rJ4Jwk0r6EGKtjcTj9fpOO2K0/KnlnYzKk0lnFDxIstITmcnFz9j
+rf0ShXMfLeuoT9F9LCZKCl4178ZcBqjEFAzVjEKGN4QvQf9RM7cHHz+A2++Iu5al
+JiznirUkuR3Ifz+WSRHU9rZV9voV3PSQDJbRvqmZhMFmMSRp50dRpoDcQP9BS2V5
+m8ysVDxNIqn1u8Hkb2Mm8tJ4P3/ITM+slJpKPFQG7nOWmFtZ1AoKEemx3xRiAvRr
+PabXk7+1HrX2oOwlRSxq2cRpLfujfTqy7UFj7Qu2gRlqnAKMVhlo/EIQ7knFFMge
+Gqb13eDHit6f70g4+cTscRFM0XnqLpghiSFZ+cn/0ZttWipYpsNzjwbl+YvTndpb
+3x/kZz2pCtlgrYzzGtJF
+=PZMr
+-----END PGP SIGNATURE-----

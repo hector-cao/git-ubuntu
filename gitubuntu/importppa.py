@@ -8,26 +8,15 @@ import sys
 from gitubuntu.cache import CACHE_PATH
 from gitubuntu.git_repository import (
     GitUbuntuRepository,
-    GitUbuntuRepositoryFetchError,
 )
 from gitubuntu.importer import (
-    cleanup,
     parse_parentfile,
-    _PARENT_OVERRIDES,
-    import_orig,
-    import_dsc,
-    get_changelog_for_commit,
     import_unapplied_spi,
     import_applied_spi,
-    import_patches_unapplied_tree,
-    import_patches_applied_tree,
 )
 from gitubuntu.source_information import (
     GitUbuntuSourceInformation,
     NoPublicationHistoryException,
-    SourceExtractionException,
-    launchpad_login_auth,
-    GitUbuntuSourceInformation,
 )
 from gitubuntu.version import VERSION
 try:
@@ -44,16 +33,15 @@ def main(
     ppa,
     pkgname,
     directory,
-    owner,
     user,
     pullfile,
     parentfile,
-    no_clean,
     dl_cache,
     proto,
     retries,
     retry_backoffs,
     skip_orig,
+    allow_applied_failures,
 ):
     if re.match(r'ppa:\w+', ppa) is None:
         logging.error(
@@ -70,8 +58,6 @@ def main(
     if not directory:
         logging.info('Using git repository at %s', repo.local_dir)
     repo.ensure_importer_branches_exist(namespace)
-
-    atexit.register(cleanup, no_clean, repo.local_dir)
 
     source_information = GitUbuntuSourceInformation(
         ppa,
@@ -113,7 +99,7 @@ def main(
 
     os.makedirs(workdir, exist_ok=True)
 
-    parse_parentfile(pkgname, parentfile)
+    parent_overrides = parse_parentfile(pkgname, parentfile)
 
     history_found = False
     try:
@@ -128,8 +114,8 @@ def main(
                     repo=repo,
                     spi=srcpkg_information,
                     namespace=namespace,
-                    ubuntu_sinfo=source_information,
                     skip_orig=skip_orig,
+                    parent_overrides=parent_overrides,
                 )
             except DownloadError:
                 # it is non-fatal for a PPA to not have files for older
@@ -162,7 +148,8 @@ def main(
                     repo=repo,
                     spi=srcpkg_information,
                     namespace=namespace,
-                    ubuntu_sinfo=source_information,
+                    allow_applied_failures=allow_applied_failures,
+                    parent_overrides=parent_overrides,
                 )
             except DownloadError:
                 # it is non-fatal for a PPA to not have files for older
@@ -199,9 +186,6 @@ def parse_args(subparsers=None, base_subparsers=None):
                         help='Name of PPA to update in the git tree')
     parser.add_argument('package', type=str,
                         help='Which package to update in the git tree')
-    parser.add_argument('-o', '--lp-owner', type=str,
-                        help='Which launchpad user\'s tree to update',
-                        default='usd-import-team')
     parser.add_argument('-l', '--lp-user', type=str,
                         help='Specify the Launchpad user to use',
                         default=getpass.getuser())
@@ -211,11 +195,9 @@ def parse_args(subparsers=None, base_subparsers=None):
                               CACHE_PATH
                              ),
                         default=argparse.SUPPRESS)
-    parser.add_argument('--no-clean', action='store_true',
-                        help='Do not clean the temporary directory')
     parser.add_argument('-d', '--directory', type=str,
                         help='Use git repository at specified location rather '
-                             'than a temporary directory (implies --no-clean). '
+                             'than a temporary directory. '
                              'Will create the local repository if needed.',
                         default=argparse.SUPPRESS
                        )
@@ -224,15 +206,18 @@ def parse_args(subparsers=None, base_subparsers=None):
         action='store_true',
         help=argparse.SUPPRESS,
     )
+    parser.add_argument(
+        '--allow-applied-failures',
+        action='store_true',
+        help=argparse.SUPPRESS,
+    )
     if not subparsers:
         return parser.parse_args()
     return 'import-ppa - %s' % kwargs['description']
 
 def cli_main(args):
-    no_clean = args.no_clean
     try:
         directory = args.directory
-        no_clean = True
     except AttributeError:
         directory = None
     try:
@@ -244,14 +229,13 @@ def cli_main(args):
         args.ppa,
         args.package,
         directory,
-        args.lp_owner,
         args.lp_user,
         args.pullfile,
         args.parentfile,
-        no_clean,
         dl_cache,
         args.proto,
         args.retries,
         args.retry_backoffs,
         args.skip_orig,
+        args.allow_applied_failures,
     )

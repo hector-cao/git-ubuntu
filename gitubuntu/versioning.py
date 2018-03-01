@@ -4,7 +4,10 @@ import functools
 import logging
 import re
 import sys
-from gitubuntu.source_information import GitUbuntuSourceInformation
+from gitubuntu.source_information import (
+    GitUbuntuSourceInformation,
+    NoPublicationHistoryException,
+)
 
 try:
     pkg = 'python3-debian'
@@ -218,10 +221,13 @@ def max_version(lp_series_object, pkgname):
     and series
     """
     ubuntu_source_information = GitUbuntuSourceInformation('ubuntu', pkgname)
-    for spi in ubuntu_source_information.launchpad_versions_published(
-        sorted_by_version=True, series=lp_series_object
-    ):
-        return Version(spi.version)
+    try:
+        for spi in ubuntu_source_information.launchpad_versions_published(
+            sorted_by_version=True, series=lp_series_object
+        ):
+            return Version(spi.version)
+    except NoPublicationHistoryException:
+        return None
 
 
 def next_sru_version_string(lp_series_object, pkgname):
@@ -301,6 +307,9 @@ def test_next_development_version_string(test_input, expected):
     (['1.0-1'], '16.04', '1.0-1ubuntu1', ['1.0-1ubuntu11'], '1.0-1ubuntu1.1'),
     (['1.0-1'], '16.04', '1.0-2ubuntu1', ['1.0-2ubuntu11'], '1.0-2ubuntu1.1'),
     ([], '16.04', '1.0-2ubuntu1', ['2.0-2ubuntu1'], '1.0-2ubuntu1.1'),
+    (['1.0.1-0ubuntu0.16.04.1', None, None,], '17.04', '1.0.1-0ubuntu1', ['1.0.1-1ubuntu2', '1.0.1-1ubuntu2',], '1.0.1-0ubuntu1.1'),
+    ([None, None,], '17.04', '1.0.1-0ubuntu1', ['1.0.1-1ubuntu2', '1.0.1-1ubuntu2',], '1.0.1-0ubuntu1.1'),
+    ([None, None,], '17.04', '1.0.1-0ubuntu1', [None, None,], '1.0.1-0ubuntu1.1'),
 ])
 def test__next_sru_version(befores, series_string, current, afters, expected):
     assert _next_sru_version(

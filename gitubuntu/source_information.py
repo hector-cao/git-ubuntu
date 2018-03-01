@@ -16,10 +16,14 @@ try:
     from launchpadlib.launchpad import Launchpad as LP
     pkg = 'python3-ubuntutools'
     from ubuntutools.archive import UbuntuSourcePackage, DebianSourcePackage, DownloadError
-    from ubuntutools.lp.lpapicache import Launchpad, SourcePackagePublishingHistory
+    import ubuntutools.lp.lpapicache
+    from ubuntutools.lp.lpapicache import SourcePackagePublishingHistory
 except ImportError:
     logging.error('Is %s installed?', pkg)
     sys.exit(1)
+
+_ddi = DebianDistroInfo()
+_udi = UbuntuDistroInfo()
 
 class SourceExtractionException(Exception):
     """Trivial exception class for source-extracting errors"""
@@ -34,7 +38,9 @@ def launchpad_login():
 
     _LP_LOGIN = LP.login_anonymously('git-ubuntu-importer', _lp_service,
                                      version=_lp_api_version)
-    Launchpad.login_existing(_LP_LOGIN)
+    # This is deliberately in a long form and we do not import the Launchpad
+    # object into the module namespace itself to work around LP: #1733388
+    ubuntutools.lp.lpapicache.Launchpad.login_existing(_LP_LOGIN)
 
     return _LP_LOGIN
 
@@ -51,17 +57,51 @@ def launchpad_login_auth():
 
 
 def derive_source_from_series(series):
-    if DebianDistroInfo().valid(codename=series):
+    if series == 'devel':
+        return 'ubuntu'
+    if _ddi.valid(codename=series):
         return 'debian'
-    if UbuntuDistroInfo().valid(codename=series):
+    if _udi.valid(codename=series):
         return 'ubuntu'
     raise ValueError("Unable to determine distribution from %s" % series)
+
+def derive_codename_from_series(series):
+    if _ddi.valid(codename=series):
+        return _ddi.codename(release=series, default=series)
+    if _udi.valid(codename=series):
+        return _ddi.codename(release=series, default=series)
+    raise ValueError("Unable to determine codename from %s" % series)
+
+# The following two classes are trivial wrappers around their
+# corresponding ubuntutools.archive classes, except that they disable
+# the user of non-Launchpad masters or mirrors. Instead, all downloads
+# will go through Launchpad.
+class LaunchpadUbuntuSourcePackage(UbuntuSourcePackage):
+    def __init__(self, *args, **kwargs):
+        super(LaunchpadUbuntuSourcePackage, self).__init__(
+            *args,
+            **kwargs,
+        )
+        self.masters = list()
+        self.mirrors = list()
+
+
+class LaunchpadDebianSourcePackage(DebianSourcePackage):
+    def __init__(self, *args, **kwargs):
+        super(LaunchpadDebianSourcePackage, self).__init__(
+            *args,
+            **kwargs,
+        )
+        self.masters = list()
+        self.mirrors = list()
 
 
 class GitUbuntuPPASourcePackage(UbuntuSourcePackage):
     "Download / unpack an PPA source package"
     def __init__(self, ppa_spec, *args, **kwargs):
         super(GitUbuntuPPASourcePackage, self).__init__(*args, **kwargs)
+        self.masters = list()
+        self.mirrors = list()
         _, ppa = ppa_spec.split(':')
         self._ppa_owner, self._ppa_name = ppa.split('/', 1)
         self._spph = None
@@ -108,9 +148,9 @@ class GitUbuntuSourcePackageInformation:
                                      self._dist_name)
         else:
             if self.distribution.name.lower() == 'ubuntu':
-                func = UbuntuSourcePackage
+                func = LaunchpadUbuntuSourcePackage
             else:
-                func = DebianSourcePackage
+                func = LaunchpadDebianSourcePackage
 
         # do this here, in case files is passed
         if workdir and not os.path.isdir(workdir):
@@ -253,6 +293,7 @@ class NoPublicationHistoryException(Exception):
 
 # An abstraction of an information source about source packages
 class GitUbuntuSourceInformation(object):
+    _all_series_list = None
     _active_series_list = None
     _stable_series_list = None
     _current_series = None
@@ -308,11 +349,12 @@ class GitUbuntuSourceInformation(object):
     def active_series(self):
         if self.dist_name.startswith('ppa:'):
             return []
-        # return a list of series names sorted with newest first.
+        # return a list of series objects sorted with newest first.
         if self._active_series_list is None:
             self._active_series_list = sorted(
                 [r for r in self.dist.series if r.active],
-                key=lambda s: float(s.version), reverse=True
+                key=lambda s: float(s.version),
+                reverse=True,
             )
         return self._active_series_list
 
@@ -320,14 +362,30 @@ class GitUbuntuSourceInformation(object):
     def stable_series(self):
         if self.dist_name.startswith('ppa:'):
             return []
-        # return a list of released series names sorted with newest first.
+        # return a list of released series objects sorted with newest first.
         if self._stable_series_list is None:
             self._stable_series_list = sorted(
-                [r for r in self.dist.series if r.active and
-                 r.status in ('Current Stable Release', 'Supported')],
-                key=lambda s: float(s.version), reverse=True
+                [
+                    r for r in self.dist.series if r.active and
+                    r.status in ('Current Stable Release', 'Supported')
+                ],
+                key=lambda s: float(s.version),
+                reverse=True,
             )
         return self._stable_series_list
+
+    @property
+    def all_series(self):
+        if self.dist_name.startswith('ppa:'):
+            return []
+        # return a list of all series objects sorted with newest first
+        if self._all_series_list is None:
+            self._all_series_list = sorted(
+                self.dist.series,
+                key=lambda s: float(s.version),
+                reverse=True,
+            )
+        return self._all_series_list
 
     @property
     def current_series_name(self):
@@ -342,6 +400,10 @@ class GitUbuntuSourceInformation(object):
     @property
     def stable_series_name_list(self):
         return [r.name for r in self.stable_series]
+
+    @property
+    def all_series_name_list(self):
+        return [r.name for r in self.all_series]
 
     def get_corrected_spi(self, srcpkg, workdir=None):
        try:

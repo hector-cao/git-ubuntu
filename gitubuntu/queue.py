@@ -196,7 +196,7 @@ def _commit_upload(repo, upload, parent_commit):
 
         # Import the source package into a git tree object
         tree_hash = gitubuntu.importer.dsc_to_tree_hash(
-            repo,
+            repo.raw_repo,
             os.path.join(tmpdir, download_key['dsc']),
         )
 
@@ -209,6 +209,20 @@ def _commit_upload(repo, upload, parent_commit):
     )
 
     return commit_hash
+
+def get_devel_head_ref(repo, series):
+    for ref in [
+        'refs/heads/importer/ubuntu/%s-devel' % series,
+        'refs/remotes/pkg/ubuntu/%s-devel' % series,
+    ]:
+        try:
+            return repo.raw_repo.lookup_reference(ref)
+        except KeyError:
+            pass
+    raise KeyError(
+        "Unable to find %s-devel branch in either local or remote "
+        "importer branches."
+    )
 
 def sync(repo, lp, retries, retry_backoffs, source, trim, series_list, parent, statuses):
     if not series_list:
@@ -224,20 +238,22 @@ def sync(repo, lp, retries, retry_backoffs, source, trim, series_list, parent, s
         logging.debug('Considering %s', series)
         series_parent = parent
         try:
-            devel_head_ref = repo.raw_repo.lookup_reference(
-                'refs/remotes/pkg/ubuntu/%s-devel' % series
-            )
-        except KeyError:
+            devel_head_ref = get_devel_head_ref(repo, series)
+        except KeyError as e:
             if source:
                 devel_srcpkg_name = source
             else:
                 logging.warn(
-                    'Series %s has no devel head pointer and no source name specified; skipping', series
+                    "Series %s has no devel head pointer and no source "
+                    "name specified; skipping",
+                    series,
                 )
                 continue
             if series_parent is True:
                 logging.warn(
-                    "Series %s has no devel head pointer and no parent specified; skipping", series
+                    "Series %s has no devel head pointer and no parent "
+                    "specified; skipping",
+                    series,
                 )
                 continue
         else:
@@ -247,7 +263,7 @@ def sync(repo, lp, retries, retry_backoffs, source, trim, series_list, parent, s
                 devel_srcpkg_name = source
             else:
                 devel_srcpkg_name = repo.get_changelog_srcpkg_from_treeish(
-                    'pkg/ubuntu/%s-devel' % series
+                    str(devel_head_ref.peel(pygit2.Tree).id)
                 )
         assert series_parent is not True
         lp_queue_items = _fetch_lp_queue_items(

@@ -30,26 +30,32 @@ import sys
 import tempfile
 import time
 import traceback
-import uuid
 from gitubuntu.__main__ import top_level_defaults
 from gitubuntu.cache import CACHE_PATH
 from gitubuntu.dsc import GitUbuntuDsc
-from gitubuntu.git_repository import (
-    Changelog,
-    GitUbuntuRepository,
-    MultiplePristineTarFoundError,
-    PristineTarNotFoundError,
+import gitubuntu.lint
+import gitubuntu.git_repository
+from gitubuntu.run import (
+    decode_binary,
+    get_cmd_in_origpath,
+    run,
+    runq,
+    run_lxc,
 )
-from gitubuntu.lint import derive_target_branch
-from gitubuntu.run import decode_binary, run, runq
 from gitubuntu.source_information import (
     GitUbuntuSourceInformation,
     NoPublicationHistoryException,
     derive_source_from_series,
+    derive_codename_from_series,
 )
+from gitubuntu.test_util import get_test_changelog
 try:
     pkg = 'python3-debian'
     from debian.debfile import PART_EXTS
+    pkg = 'python3-petname'
+    import petname
+    pkg = 'python3-pygit2'
+    import pygit2
     pkg = 'python3-pytest'
     import pytest
 except ImportError:
@@ -199,9 +205,9 @@ def _symlink_paths_into_parent_dir(paths):
     unwind_unlink_paths = []
     for path in paths:
         try:
-            old_path = _symlink_into_parent_dir(path)
-            if old_path is not None:
-                unwind_unlink_paths.append(old_path)
+            new_path = _symlink_into_parent_dir(path)
+            if new_path is not None:
+                unwind_unlink_paths.append(new_path)
         except:
             for path in unwind_unlink_paths:
                 os.unlink(path)
@@ -224,7 +230,11 @@ def fetch_orig_from_cache(changelog, source, dl_cache=None):
     """
     assert changelog.upstream_version and changelog.srcpkg
     cached_dsc_path = os.path.join(
-        dl_cache or os.path.join(os.getcwd(), '.git', CACHE_PATH),
+        dl_cache or os.path.join(
+            os.getcwd(),
+            os.getenv('GIT_DIR', '.git'),
+            CACHE_PATH
+        ),
         source,
         changelog.srcpkg,
         changelog.upstream_version,
@@ -232,7 +242,7 @@ def fetch_orig_from_cache(changelog, source, dl_cache=None):
     )
     try:
         dsc = GitUbuntuDsc(cached_dsc_path)
-    except FileNotFoundError:
+    except (FileNotFoundError, NotADirectoryError):
         return None
     if dsc.verify() is None:
         logging.warn(
@@ -240,7 +250,9 @@ def fetch_orig_from_cache(changelog, source, dl_cache=None):
         )
         return None # XXX decide - see docstring
 
-    return dsc.all_tarball_paths
+    orig_paths = dsc.all_tarball_paths
+    _symlink_paths_into_parent_dir(orig_paths)
+    return orig_paths
 
 
 def fetch_orig_from_pristine_tar(changelog, source, repo):
@@ -260,7 +272,7 @@ def fetch_orig_from_pristine_tar(changelog, source, repo):
             changelog.srcpkg,
             changelog.upstream_version,
         )
-    except MultiplePristineTarFoundError as e:
+    except gitubuntu.git_repository.MultiplePristineTarFoundError as e:
         logging.warning("%s. This is often because the orig "
             "tarball compression changed and it is not possible "
             "to determine which tarball to use automatically.", e
@@ -380,14 +392,23 @@ def fetch_orig_from_launchpad(changelog, source, pullfile, retries,
     return None
 
 
-def check_repository():
+def check_repository(repo, commitish):
     try:
-        cp = run(['git', 'status', '--porcelain'])
+        stdout, _ = run(['git', 'status', '--porcelain'])
     except CalledProcessError:
         logging.error('Is the current directory a git repository?')
         return False
 
-    if len(cp.stdout) > 0:
+    try:
+        repo.get_commitish(commitish)
+    except:
+        logging.error(
+            "%s is not a defined object in this git repository.",
+            commitish,
+        )
+        return False
+
+    if len(stdout) > 0:
         logging.warning(
             "Working tree is not clean. `git status` output follows."
         )
@@ -405,43 +426,70 @@ def check_repository():
 
 
 def main(
+    repo,
+    commitish,
     search_list,
-    changelog,
     rem_args,
+    for_merge,
     sign,
     use_lxd=True,
     keep_build_env=False,
     lxd_profile=None,
+    lxd_image=None,
     retries=top_level_defaults.retries,
     retry_backoffs=top_level_defaults.retry_backoffs,
 ):
     """main entry point for build
 
+    @param repo: a gitubuntu.git_repository.GitUbuntuRepository object
+    @param commitish: string commitish to build
     @param search_list: list of OrigSearchListEntry namedtuples
-    @param changelog: gitubuntu.git_repository.Changelog object for source package to build
-    @param rem_args: namespace object of remaining arguments to pass onto dpkg-buildpackage
+    @param rem_args: set of remaining arguments to pass onto dpkg-buildpackage
+    @param for_merge: if True, the build is an Ubuntu merge
     @param sign: if True, sign the resulting changes file
     @param use_lxd: if True, use a LXD container to build the package
     @param keep_build_env: if True, do not purge the build environment
     after building
     @param lxd_profile: string LXD profile to use, if @use_lxd is True.
     If None, the default profile is used.
+    @param lxd_image: string LXD image to use, if @use_lxd is True.
+    If None, the image will be derived from HEAD:debian/changelog
     @param retries: integer number of download retries to attempt
     @param retry_backoffs: list of backoff durations to use between retries
 
     Returns the list of paths to built files, if any.
     """
-    if not check_repository():
+    if not check_repository(repo, commitish):
         return []
 
     try:
+        pkg_remote_branch_string = gitubuntu.lint.derive_target_branch(
+            repo,
+            commitish,
+        )
+
+        # Implies a merge
+        if 'debian' in pkg_remote_branch_string or for_merge:
+            oldubuntu_version, _ = repo.get_changelog_versions_from_treeish(
+                'pkg/ubuntu/devel',
+            )
+            if all('-v' not in arg for arg in rem_args):
+                rem_args.add('-v%s' % oldubuntu_version)
+            else:
+                logging.warning(
+                    "-v specified manually, not passing -v%s automatically",
+                    oldubuntu_version,
+                )
+
         files = fetch_orig_and_build(
+            repo,
+            commitish,
             search_list,
-            changelog,
             rem_args,
             use_lxd,
             keep_build_env,
             lxd_profile,
+            lxd_image,
             retries,
             retry_backoffs,
         )
@@ -455,7 +503,7 @@ def main(
             changes_file = changes_files.pop()
             try:
                 logging.info("Signing changes file %s", changes_file)
-                run(['debsign', changes_file,])
+                run(['debsign', '-p%s' % _gpg_abspath(), changes_file,])
             except CalledProcessError as e:
                 raise RuntimeError(
                     "Failed to sign changes file %s" % changes_file
@@ -482,7 +530,11 @@ def parse_args(subparsers=None, base_subparsers=None):
         parser = argparse.ArgumentParser(**kwargs)
     parser.add_argument('--dl-cache', type=str,
         help='Cache directory for downloads.',
-        default=os.path.join(os.getcwd(), '.git', CACHE_PATH),
+        default=os.path.join(
+            os.getcwd(),
+            os.getenv('GIT_DIR', '.git'),
+            CACHE_PATH
+        ),
     )
     parser.add_argument('--sign', action='store_true',
         help="Sign the resulting changes file with debsign.",
@@ -519,6 +571,18 @@ def parse_args(subparsers=None, base_subparsers=None):
         help="LXD profile to use. If not specified, the default profile "
             "is used.",
     )
+    parser.add_argument(
+        '--lxd-image',
+        type=str,
+        help="LXD image to use. If not specified, the image will be "
+             "derived from distribution value of HEAD:debian/changelog.",
+    )
+    parser.add_argument(
+        '--commit',
+        type=str,
+        help="Git commitish to build.",
+        default='HEAD',
+    )
     parser.add_argument('rem_args', help=argparse.SUPPRESS,
                         nargs=argparse.REMAINDER)
     if not subparsers:
@@ -526,8 +590,31 @@ def parse_args(subparsers=None, base_subparsers=None):
     return 'build - %s' % kwargs['description']
 
 
-def derive_orig_search_list_from_args(args):
-    source = 'debian' if args.for_merge else 'ubuntu'
+def derive_orig_search_list_from_args(
+    repo,
+    commitish,
+    for_merge,
+    no_pristine_tar,
+    pullfile=top_level_defaults.pullfile,
+    retries=top_level_defaults.retries,
+    retry_backoffs=top_level_defaults.retry_backoffs,
+    dl_cache=None,
+):
+    native = is_native_package(
+        repo.get_changelog_from_treeish(commitish)
+    )
+
+    if native:
+        # No orig tarball required
+        return [
+            OrigSearchListEntry(
+                mechanism=fetch_orig_noop,
+                source=[],
+                must_build=True,
+            ),
+        ]
+
+    source = 'debian' if for_merge else 'ubuntu'
     orig_search_list = [
         OrigSearchListEntry(
             mechanism=fetch_orig_from_parent_dir,
@@ -537,77 +624,86 @@ def derive_orig_search_list_from_args(args):
         OrigSearchListEntry(
             mechanism=fetch_orig_from_cache,
             source=source,
-            must_build=True,
+            must_build=False,
         ),
     ]
-    if not args.no_pristine_tar:
+    if not no_pristine_tar:
         orig_search_list.append(
             OrigSearchListEntry(
                 mechanism=functools.partial(fetch_orig_from_pristine_tar,
-                    repo=GitUbuntuRepository('.'),
+                    repo=repo,
                 ),
                 source=source,
-                must_build=True,
+                must_build=False,
             )
         )
     orig_search_list.extend([
         OrigSearchListEntry(
             mechanism=functools.partial(fetch_orig_from_launchpad,
-                pullfile=args.pullfile,
-                retries=args.retries,
-                retry_backoffs=args.retry_backoffs,
-                dl_cache=args.dl_cache,
+                pullfile=pullfile,
+                retries=retries,
+                retry_backoffs=retry_backoffs,
+                dl_cache=dl_cache,
             ),
             source=source,
-            must_build=True,
-        ),
-        OrigSearchListEntry(
-            mechanism=fetch_orig_noop,
-            source=[],
-            must_build=True,
+            must_build=False,
         ),
     ])
 
     return orig_search_list
 
 
-def cli_main(args):
-    default_rem_args = ['-i', '-I', '-us', '-uc']
+def cli_main(args, default_rem_args=None):
+    if default_rem_args is None:
+        default_rem_args = set(['-i', '-I', '-us', '-uc'])
+
     if len(args.rem_args) > 0:
-        rem_args = list(set(args.rem_args[1:]).union(set(default_rem_args)))
+        rem_args = set(args.rem_args[1:]).union(default_rem_args)
     else:
         rem_args = default_rem_args
 
-    changelog = Changelog.from_path('debian/changelog')
+    if args.for_merge:
+        rem_args.add('-sa')
+
+    repo = gitubuntu.git_repository.GitUbuntuRepository('.')
 
     try:
-        native = is_native_package(changelog)
+        repo.get_commitish(args.commit)
+    except:
+        logging.error(
+            "%s is not a defined object in this git repository.",
+            args.commit,
+        )
+        return 1
+
+    try:
+        orig_search_list = derive_orig_search_list_from_args(
+            repo,
+            args.commit,
+            args.for_merge,
+            args.no_pristine_tar,
+            args.pullfile,
+            args.retries,
+            args.retry_backoffs,
+            args.dl_cache,
+        )
     except NativenessMismatchError as e:
         logging.error("%s" % e)
         return 1
 
-    if native:
-        # No orig tarball required
-        orig_search_list = [
-            OrigSearchListEntry(
-                mechanism=fetch_orig_noop,
-                source=[],
-                must_build=True,
-            ),
-        ]
-    else:
-        orig_search_list = derive_orig_search_list_from_args(args)
-
     # See http://pad.ubuntu.com/KKB1kMR0JH for logic
     if len(
         main(
+            repo,
+            args.commit,
             orig_search_list,
-            changelog,
             rem_args,
+            for_merge=args.for_merge,
             sign=args.sign,
             use_lxd=not args.no_lxd,
             keep_build_env=args.keep_build_env,
             lxd_profile=args.lxd_profile,
+            lxd_image=args.lxd_image,
             retries=args.retries,
             retry_backoffs=args.retry_backoffs,
         )
@@ -618,7 +714,37 @@ def cli_main(args):
 
 
 def derive_source_from_changelog(changelog):
-    return derive_source_from_series(changelog.distribution)
+    series = changelog.distribution.split('-')[0]
+    return derive_source_from_series(series)
+
+@pytest.mark.parametrize('changelog_name, expected', [
+    ('test_distribution_source_1', 'ubuntu'),
+    ('test_distribution_source_2', 'ubuntu'),
+    ('test_distribution_source_3', 'debian'),
+    ('test_distribution_source_4', 'ubuntu'),
+])
+def test_derive_source_from_changelog(changelog_name, expected):
+    assert derive_source_from_changelog(
+        get_test_changelog(changelog_name),
+    ) == expected
+
+def derive_codename_from_changelog(changelog):
+    series = changelog.distribution.split('-')[0]
+    return derive_codename_from_series(series)
+
+@pytest.mark.parametrize('changelog_name, expected', [
+    ('test_distribution_source_1', 'xenial'),
+    ('test_distribution_source_2', 'zesty'),
+    ('test_distribution_source_3', 'sid'),
+])
+def test_derive_codename_from_changelog(changelog_name, expected):
+    assert derive_codename_from_changelog(
+        get_test_changelog(changelog_name),
+    ) == expected
+    with pytest.raises(ValueError):
+        derive_codename_from_changelog(
+            get_test_changelog('test_distribution_source_4'),
+        )
 
 def expand_changelog_source_aliases(orig_search_list, changelog):
     """Replace 'changelog' sources by reading debian/changelog
@@ -636,74 +762,100 @@ def expand_changelog_source_aliases(orig_search_list, changelog):
 
 
 def do_build(
-    changelog,
+    repo,
+    commitish,
     tarballs,
     rem_args,
     use_lxd,
     keep_build_env,
     lxd_profile,
+    lxd_image,
     retries,
     retry_backoffs,
 ):
-    if use_lxd:
-        return do_build_lxd(
-            changelog,
-            tarballs,
-            rem_args,
-            keep_build_env,
-            lxd_profile,
-            retries,
-            retry_backoffs,
-        )
-    else:
-        return do_build_host(
-            changelog,
-            tarballs,
-            rem_args,
-            keep_build_env,
-        )
-
-
-def do_build_host(changelog, tarballs, rem_args, keep_build_env):
     with ExitStack() as stack:
-        return _do_build_host_exitstack(
-            changelog,
-            tarballs,
-            rem_args,
-            keep_build_env,
-            stack,
-        )
+        changelog = repo.get_changelog_from_treeish(commitish)
 
-def _do_build_host_exitstack(
+        commitish_tree_hash = str(repo.get_commitish(commitish).peel(pygit2.Tree).id)
+
+        if gitubuntu.git_repository.is_3_0_quilt(repo, commitish):
+            tree_hash = repo.quiltify_and_changelogify_tree_hash(commitish)
+        else:
+            tree_hash = commitish_tree_hash
+
+        archive_tarball = stack.enter_context(
+            tempfile.NamedTemporaryFile(
+                suffix='.tar.gz',
+            )
+        )
+        archive_prefix = '%s-%s' % (
+            changelog.srcpkg,
+            changelog.version,
+        )
+        cmd = [
+            'git',
+            'archive',
+            '-o', archive_tarball.name,
+            '--prefix=%s/' % archive_prefix,
+            tree_hash,
+        ]
+        try:
+            run(cmd)
+        except Exception as e:
+            raise RuntimeError("Failed to archive the repository") from e
+
+        if use_lxd:
+            built_files = do_build_lxd_exitstack(
+                changelog,
+                archive_tarball.name,
+                tarballs,
+                rem_args,
+                keep_build_env,
+                lxd_profile,
+                lxd_image,
+                retries,
+                retry_backoffs,
+                stack,
+            )
+        else:
+            built_files = do_build_host_exitstack(
+                changelog,
+                archive_prefix,
+                archive_tarball.name,
+                tarballs,
+                rem_args,
+                keep_build_env,
+                stack,
+            )
+
+        # Did we do a quiltify/changelogify fixup?
+        if commitish_tree_hash != tree_hash:
+            fixup_commit_hash = repo.commit_tree_hash(
+                tree_hash=tree_hash,
+                parents=[commitish],
+                log_message=b'Automatically generated git-ubuntu fixup.',
+            )
+            logging.info(
+"""We automatically generated fixup changes relative to
+%s as commit %s.
+If you would like to create a branch at that commit, run:
+\tgit checkout -b <branch name> %s""",
+                commitish,
+                fixup_commit_hash,
+                fixup_commit_hash,
+            )
+
+        return built_files
+
+def do_build_host_exitstack(
     changelog,
+    archive_prefix,
+    archive_tarball_name,
     tarballs,
     rem_args,
     keep_build_env,
     stack,
 ):
-    commitish = 'HEAD'
-
-    archive_tarball = stack.enter_context(
-        tempfile.NamedTemporaryFile(
-            suffix='.tar.gz',
-        )
-    )
-    archive_prefix = '%s-%s' % (
-        changelog.srcpkg,
-        changelog.version,
-    )
-    cmd = [
-        'git',
-        'archive',
-        '-o', archive_tarball.name,
-        '--prefix=%s/' % archive_prefix,
-        commitish
-    ]
-    try:
-        run(cmd)
-    except Exception as e:
-        raise RuntimeError("Failed to archive the repository") from e
-
     tempdir = tempfile.mkdtemp()
     if keep_build_env:
         logging.info(
@@ -718,7 +870,7 @@ def _do_build_host_exitstack(
         shutil.copy(tarball, tempdir)
 
     try:
-        run(['tar', 'zxCf', tempdir, archive_tarball.name,])
+        run(['tar', 'zxCf', tempdir, archive_tarball_name,])
     except Exception as e:
         raise RuntimeError(
             "Failed to untar archive tarball in temporary directory"
@@ -729,7 +881,7 @@ def _do_build_host_exitstack(
     os.chdir(os.path.join(tempdir, archive_prefix))
 
     old_pardir_contents = set(os.listdir(os.pardir))
-    run(['dpkg-buildpackage'] + rem_args)
+    run(['dpkg-buildpackage'] + list(rem_args))
     new_pardir_contents = set(os.listdir(os.pardir))
     temp_pardir_contents = new_pardir_contents - old_pardir_contents
     built_pardir_contents = []
@@ -742,108 +894,91 @@ def _do_build_host_exitstack(
 
     return built_pardir_contents
 
-def do_build_lxd(
-    changelog,
-    tarballs,
-    rem_args,
-    keep_build_env,
-    profile,
-    retries,
-    retry_backoffs,
-):
-    with ExitStack() as stack:
-        return _do_build_lxd_exitstack(
-            changelog,
-            tarballs,
-            rem_args,
-            keep_build_env,
-            profile,
-            retries,
-            retry_backoffs,
-            stack,
-        )
-
-def get_cmd_in_origpath(cmd):
-    return shutil.which(
-        cmd,
-        path=os.getenv(
-            'ORIG_PATH',
-            os.getenv('PATH', os.defpath),
-        ),
-    )
-
 @functools.lru_cache()
-def _lxc_abspath():
-    orig_lxc = get_cmd_in_origpath('lxc')
-    return orig_lxc if orig_lxc else 'lxc'
+def _gpg_abspath():
+    orig_gpg = get_cmd_in_origpath('gpg')
+    if orig_gpg:
+        return orig_gpg
+    raise RuntimeError("Unable to find a gpg binary, is it installed?")
 
 def _cleanup_lxd(container_name):
-    run([_lxc_abspath(), 'stop', '--force', container_name])
+    run_lxc(['stop', '--force', container_name])
 
-def _run_in_lxd(container_name, args):
-    cmd = [_lxc_abspath(), 'exec', container_name, '--',]
-    cmd.extend(args)
-    return run(cmd)
+def _run_in_lxd(container_name, args, user=None, **kwargs):
+    _args = ['exec', container_name, '--',]
+    # user == None means run as root
+    if user:
+        try:
+            _run_in_lxd(
+                container_name,
+                [
+                    'grep',
+                    '-q',
+                    user,
+                    '/etc/passwd',
+                ],
+                user=None,
+                verbose_on_failure=False,
+            )
+        except CalledProcessError as e:
+            if e.returncode == 1:
+                _run_in_lxd(
+                    container_name,
+                    [
+                        'adduser',
+                        user,
+                        '--disabled-password',
+                        '--gecos=""',
+                    ],
+                )
+            else:
+                raise
+        _args.extend(['sudo', '-s', '-H', '-u', user,])
+    _args.extend(args)
+    return run_lxc(_args, **kwargs)
 
-def _do_build_lxd_exitstack(
+def do_build_lxd_exitstack(
     changelog,
+    archive_tarball_name,
     tarballs,
     rem_args,
     keep_build_env,
     profile,
+    image,
     retries,
     retry_backoffs,
     stack,
 ):
-    lxc = _lxc_abspath()
     try:
-        run([lxc, 'list'])
+        run_lxc(['list'])
     except Exception as e:
         raise RuntimeError("LXD running?") from e
 
-    commitish = 'HEAD'
+    container_name = petname.Generate(2, '-')
 
-    archive_tarball = stack.enter_context(
-        tempfile.NamedTemporaryFile(
-            suffix='.tar.gz',
-        )
-    )
-    cmd = [
-        'git',
-        'archive',
-        '-o', archive_tarball.name,
-        '--prefix=%s-%s/' % (changelog.srcpkg, changelog.version),
-        commitish
-    ]
-    try:
-        run(cmd)
-    except Exception as e:
-        raise RuntimeError("Failed to archive the repository") from e
-
-    container_name = 'gu-build-%s' % uuid.uuid4()
-
-    target_branch = derive_target_branch(
-        repo=GitUbuntuRepository('.'),
-        commitish_string=commitish,
-        namespace='pkg',
-    )
-    assert len(target_branch)
-    target_branch_series = target_branch[len('pkg/'):].split('/')[1].split('-')[0]
-    target_branch_source = target_branch[len('pkg/'):].split('/')[0]
-    source_info = GitUbuntuSourceInformation(dist_name=target_branch_source)
-    cmd = [lxc, 'launch', '-e']
+    args = ['launch', '-e']
     if profile:
-        cmd.extend(['-p', profile])
-    if target_branch_source == 'ubuntu':
-        if target_branch_series == 'devel':
-            cmd.extend(['ubuntu-daily:%s' % source_info.current_series_name,])
-        else:
-            cmd.extend(['ubuntu:%s' % target_branch_series,])
+        args.extend(['-p', profile])
+    if image:
+        args.extend([image,])
     else:
-        cmd.extend(['images:debian/%s' % target_branch_series,])
-    cmd.extend([container_name,])
+        try:
+            source = derive_source_from_changelog(changelog)
+            series = derive_codename_from_changelog(changelog)
+        except ValueError:
+            logging.error(
+                "Unable to determine distribution and series from changelog, "
+                "please pass --lxd-image to specify what image to use."
+            )
+            raise
+        if source == 'ubuntu':
+            # devel is properly handled for the daily remote
+            args.extend(['ubuntu-daily:%s' % series,])
+        else:
+            args.extend(['images:debian/%s' % series,])
+    args.extend([container_name,])
     try:
-        run(cmd)
+        run_lxc(args)
     except Exception as e:
         raise RuntimeError("Failed to launch ephemeral build container") from e
 
@@ -856,24 +991,22 @@ def _do_build_lxd_exitstack(
             "manually stopped with:\n\tlxc stop --force %s",
             container_name,
         )
-    # wait for the LXD container to have networking, which always takes
-    # a bit of time
-    time.sleep(10)
 
     for i in range(retries+1):
         try:
-            _run_in_lxd(container_name, ['apt', 'update',])
+            _run_in_lxd(container_name, ['apt-get', 'update',])
             _run_in_lxd(container_name, [
-                'apt',
+                'apt-get',
                 'install',
                 '-y',
                 'devscripts',
                 'equivs',
+                'sudo',
             ])
             break
         except Exception as e:
             logging.error(
-                "Failed to run apt in ephemeral build container "
+                "Failed to run apt-get in ephemeral build container "
                 "(attempt %d/%d)",
                 i+1, retries+1,
             )
@@ -881,64 +1014,64 @@ def _do_build_lxd_exitstack(
                 time.sleep(retry_backoffs[i])
     else:
         raise RuntimeError(
-            "Failed to run apt in ephemeral build container"
+            "Failed to run apt-get in ephemeral build container"
         )
 
     try:
-        run([
-            lxc,
-            'file',
-            'push',
-            archive_tarball.name,
-            '%s/tmp/' % container_name,
-        ])
+        run_lxc(
+            [
+                'file',
+                'push',
+                archive_tarball_name,
+                '%s/tmp/' % container_name,
+            ],
+        )
     except Exception as e:
         raise RuntimeError(
             "Failed to push archive tarball to ephemeral build container"
         ) from e
 
+    args = ['file', 'push']
+    args.extend(tarballs)
+    args.extend(['%s/tmp/' % container_name,])
     try:
-        cp = _run_in_lxd(container_name, ['mktemp' , '-d',])
-        containertemp = decode_binary(cp.stdout).strip()
-    except Exception as e:
-        raise RuntimeError(
-            "Failed to create temporary build directory in container"
-        ) from e
-
-    cmd = [lxc, 'file', 'push']
-    cmd.extend(tarballs)
-    cmd.extend(['%s%s/' % (container_name, containertemp),])
-    try:
-        run(cmd)
+        run_lxc(args)
     except Exception as e:
         raise RuntimeError("Failed to push orig tarballs to container") from e
 
     logging.info("Copied build files to %s", container_name)
 
     try:
-       _run_in_lxd(container_name, [
-            'tar',
-            'zxCf',
-            containertemp,
-            '/tmp/%s' % os.path.basename(archive_tarball.name),
-       ])
+       _run_in_lxd(
+            container_name,
+            [
+                'tar',
+                'zxCf',
+                '/tmp',
+                '/tmp/%s' % os.path.basename(archive_tarball_name),
+            ],
+            user='ubuntu',
+       )
     except Exception as e:
         raise RuntimeError(
             "Failed to untar archive tarball in container"
         ) from e
 
-    cp = _run_in_lxd(container_name, ['ls', containertemp,])
+    stdout, _ = _run_in_lxd(
+        container_name,
+        ['ls', '/tmp',],
+        user='ubuntu',
+    )
     orig_temp_contents = set(
         filename_stripped
         for filename_stripped in (
             filename.strip() for filename in
-            decode_binary(cp.stdout).splitlines()
+            stdout.splitlines()
         )
         if filename_stripped
     )
 
-    container_path = '%s/%s-%s' % (
-        containertemp,
+    container_path = '/tmp/%s-%s' % (
         changelog.srcpkg,
         changelog.version,
     )
@@ -952,11 +1085,14 @@ def _do_build_lxd_exitstack(
         #    ),
         # except that Trusty does not support apt-get build-dep with a
         # local dir.
-        _run_in_lxd(container_name, [
-            'sh',
-            '-c',
-            'cd %s && (export DEBIAN_FRONTEND=noninteractive; mk-build-deps -i -t "apt-get -y -o DPkg::options::=\'--force-confdef\' -o DPkg::options::=\'--force-confold\' -o Debug::pkgProblemResolver=yes --no-install-recommends" -r debian/control)' % container_path,
-        ])
+        _run_in_lxd(
+            container_name,
+            [
+                'sh',
+                '-c',
+                'cd %s && (export DEBIAN_FRONTEND=noninteractive; mk-build-deps -i -t "apt-get -y -o DPkg::options::=\'--force-confdef\' -o DPkg::options::=\'--force-confold\' -o Debug::pkgProblemResolver=yes --no-install-recommends" -r debian/control)' % container_path,
+            ],
+        )
     except Exception as e:
         raise RuntimeError(
             "Failed to install build dependencies in container"
@@ -965,50 +1101,93 @@ def _do_build_lxd_exitstack(
     logging.info("Running dpkg-buildpackage in %s", container_name)
 
     try:
-        _run_in_lxd(container_name, [
-            'sh',
-            '-c',
-            'cd %s && dpkg-buildpackage %s' % (
-                container_path,
-                ' '.join(rem_args),
-            ),
-        ])
+        _run_in_lxd(
+            container_name,
+            [
+                'sh',
+                '-c',
+                'cd %s && dpkg-buildpackage %s' % (
+                    container_path,
+                    ' '.join(rem_args),
+                ),
+            ],
+            user='ubuntu',
+        )
     except Exception as e:
         raise RuntimeError("dpkg-buildpackage failed in the container") from e
 
-    cp = _run_in_lxd(container_name, ['ls', containertemp])
+    stdout, _ = _run_in_lxd(
+        container_name,
+        ['ls', '/tmp',],
+        user='ubuntu',
+    )
     new_temp_contents = set(
         filename_stripped
         for filename_stripped in (
             filename.strip() for filename in
-            decode_binary(cp.stdout).splitlines()
+            stdout.splitlines()
         )
         if filename_stripped
     )
 
     built_temp_contents = new_temp_contents - orig_temp_contents
-    cmd = [lxc, 'file', 'pull']
-    cmd.extend([
-            '%s%s' % (container_name, os.path.join(containertemp, f))
+    args = ['file', 'pull']
+    args.extend([
+            '%s%s' % (container_name, os.path.join('/tmp', f))
             for f in built_temp_contents
         ]
     )
-    cmd.extend([os.pardir,])
-    run(cmd)
+    args.extend([os.pardir,])
+    run_lxc(args)
 
     return [os.path.join(os.pardir, f) for f in built_temp_contents]
 
 
-def fetch_orig_and_build(
+def fetch_orig(
     orig_search_list,
     changelog,
-    rem_args=[],
+):
+    unaliased_orig_search_list = expand_changelog_source_aliases(
+        orig_search_list,
+        changelog,
+    )
+    # Follow searches already attempted as a 'changelog' source alias
+    # may expand to a duplicate.
+    for entry in unique_everseen(unaliased_orig_search_list):
+        try:
+            mechanism_name = entry.mechanism.__name__
+        except AttributeError:
+            mechanism_name = entry.mechanism.func.__name__
+        tarballs = entry.mechanism(changelog, entry.source)
+        if tarballs is None:
+            logging.debug('%s(source=%s) failed',
+                mechanism_name,
+                entry.source,
+            )
+            continue  # search returned negative; try next search entry
+        logging.info('Successfully fetched%susing %s(source=%s)',
+            ':\n' + '\n'.join(tarballs) + '\n' if tarballs else ' ',
+            mechanism_name,
+            entry.source,
+        )
+        return tarballs
+
+def fetch_orig_and_build(
+    repo,
+    commitish,
+    orig_search_list,
+    rem_args=None,
     use_lxd=True,
     keep_build_env=False,
     lxd_profile=None,
+    lxd_image=None,
     retries=top_level_defaults.retries,
     retry_backoffs=top_level_defaults.retry_backoffs,
 ):
+    if not rem_args:
+        rem_args = set()
+
+    changelog = repo.get_changelog_from_treeish(commitish)
     unaliased_orig_search_list = expand_changelog_source_aliases(
         orig_search_list,
         changelog,
@@ -1029,12 +1208,14 @@ def fetch_orig_and_build(
             continue  # search returned negative; try next search entry
         try:
             built_files = do_build(
-                changelog,
+                repo,
+                commitish,
                 tarballs,
                 rem_args,
                 use_lxd,
                 keep_build_env,
                 lxd_profile,
+                lxd_image,
                 retries,
                 retry_backoffs,
             )
@@ -1050,6 +1231,9 @@ def fetch_orig_and_build(
                 # Build failed, but the search list entry declares that
                 # this should not be fatal and so we try the next search
                 # entry
+                # First, remove any tarballs fetched with this mechanism
+                for tarball in tarballs:
+                    os.remove(tarball)
                 logging.debug(
                     "Ignoring failure to build using %s(source=%s)",
                     mechanism_name,

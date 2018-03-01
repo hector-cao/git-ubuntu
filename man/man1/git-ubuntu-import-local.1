@@ -1,0 +1,81 @@
+.TH "GIT-UBUNTU-IMPORT-LOCAL" "1" "2017-07-19" "Git-Ubuntu 0.2" "Git-Ubuntu Manual"
+
+.SH "NAME"
+git-ubuntu import-local \- Import a DSC file to Git
+.SH "SYNOPSIS"
+.SP
+.NF
+\fIgit ubuntu import-local\fR [\-d | \-\-directory <directory>]
+[\-\-skip-applied] [\-\-skip-orig] <namespace> <dsc>
+.FI
+.SP
+.SH "DESCRIPTION"
+.SP
+Import a Debian source description file (.dsc) to a local Git
+repository\&.
+.SP
+.SH "OPTIONS"
+.PP
+\-d <directory>, \-\-directory <directory>
+.RS 4
+The local directory to perform the import in\&.
+If not specified, use a temporary directory\&.
+.RE
+.PP
+\-\-skip-applied
+.RS 4
+Only perform the patches-unapplied portion of the algorithm in
+\fBDESCRIPTION\fR\&.
+This can be useful to just get a quick view of the current state in the
+archive, as a full import can take a very long time\&.
+.RE
+.PP
+\-\-skip-orig
+.RS 4
+Do not attempt to import the orig tarballs\&.
+This can be useful to just get a quick view of the current state in the
+archive, as a full import can take a very long time\&.
+This option can be useful for \fBgit-ubuntu\fR(1) developers when
+debugging issues with 'gbp' or 'pristine-tar'\&.
+.RE
+.PP
+<namespace>
+.RS 4
+The namespace to use for the resultig git-refs after importing the
+DSC\&.
+Unlike publication records from Launchpad, a single DSC file does not
+provide any information to indicate it was actually published to a
+particular distribution\&.
+As a result, no derivation of the namespace is generically possible, and
+we do not want to use the importer/ namespace (as it is reserved for
+\fBgit ubuntu import\fR(1)\&.
+.RE
+.PP
+<dsc>
+.RS 4
+The path to a DSC to import\&.
+This can be either a local filesystem path or a URL to a DSC file\&.
+In the latter case, \fBdget\fR(1) is used to download the file and the
+corresponding source package\&.
+.RE
+.SP
+.SH "EXIT STATUS"
+.SP
+\fIgit ubuntu import-local\fR exits with status 0 if the import completes
+successfully\&.
+\fIgit ubuntu import-local\fR exits with nonzero exit status on
+errors\&.
+.SP
+.SH "REPORTING BUGS"
+.SP
+Report bugs at
+.UR https://bugs.launchpad.net/usd-importer
+.UE
+\.
+.SP
+.SH "SEE ALSO"
+.SP
+\fBgit-ubuntu-import\fR(1)
+.SP
+.SH "GIT-UBUNTU"
+Part of the \fBgit-ubuntu\fR(1) suite

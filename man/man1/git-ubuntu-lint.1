@@ -1,0 +1,71 @@
+.TH "GIT-UBUNTU-LINT" "1" "2017-07-19" "Git-Ubuntu 0.2" "Git-Ubuntu Manual"
+
+.SH "NAME"
+git-ubuntu-lint \- lint source package changes in a Git repository
+.SH "SYNOPSIS"
+.SP
+.NF
+\fIgit ubuntu lint\fR [\-\-lint-namespace <namespace>]
+[\-\-target-branch <branch>] [\-d | \-\-directory <directory>]
+[<commitish>]
+.FI
+.SP
+.SH "DESCRIPTION"
+.SP
+\fIgit ubuntu lint\fR performs automated checks on a given Git
+\fB<commitish>\fR\&.
+.SP
+.SH "OPTIONS"
+.PP
+\-\-lint-namespace <namespace>
+.RS 4
+The git-reference prefix to search for tags and branches while
+linting\&.
+When linting a remote-tracking branch, the remote name is used as the
+namespace\&.
+When linting a local branch, an empty namespace is used\&.
+This flag provides a manual override and, in general, does not need to
+be specified\&.
+.RE
+.PP
+\-\-target-branch <branch>
+.RS 4
+The target branch which \fBcommitish\fR is based on\&.
+Typically, this is a remote-tracking branch like "pkg/ubuntu/devel"\&.
+If possible, the value is derived\&.
+The most common case when the target branch must be manually specified
+is if two releases contain the same version and it is not possible for
+the linter to determine which specific release the current changes will
+be targetted for\&.
+While the changelog value for the distribution gives a hint, it does not
+tell the linter what the eventual merge will be proposed as\&.
+.RE
+.PP
+\-d <directory>, \-\-directory <directory>
+.RS 4
+The local directory to perform the lint in\&.
+If not specified, the current directory is used\&.
+.RE
+.PP
+[<commitish>]
+.RS 4
+The Git commitish to lint\&.
+If not specified, HEAD is assumed\&.
+.SP
+.SH "EXIT STATUS"
+.SP
+\fIgit ubuntu lint\fR exits with status 0 if a command completes
+successfully\&.
+\fIgit ubuntu lint\fR exits with nonzero exit status on errors\&.
+.SP
+.SP
+.SH "REPORTING BUGS"
+.SP
+Report bugs at
+.UR https://bugs.launchpad.net/usd-importer
+.UE
+\&.
+.PP
+.SP
+.SH "GIT-UBUNTU"
+Part of the \fBgit-ubuntu\fR(1) suite

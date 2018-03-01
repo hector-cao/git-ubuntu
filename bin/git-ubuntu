@@ -6,7 +6,12 @@ import os
 import sys
 # we know that our relative path doesn't include the module
 try:
-    realpath = os.readlink(__file__)
+    # If __file__ is a symlink, resolve to where it points to. If the symlink
+    # target is relative, then we need to join that to the directory __file__
+    # is inside in order to resolve it correctly. If the symlink target is
+    # absolute, then os.path.join is defined to ignore the first parameter
+    # here.
+    realpath = os.path.join(os.path.dirname(__file__), os.readlink(__file__))
 except OSError:
     realpath = __file__
 sys.path.insert(

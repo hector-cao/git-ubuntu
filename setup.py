@@ -15,9 +15,11 @@ setup(name='gitubuntu',
         'python-debian==0.1.31',
         'pygit2==0.24.2',
         'launchpadlib==1.10.5',
+        'petname',
         'setuptools',
         'keyrings.alt==2.2',
         'lazr.restfulclient==0.13.5',
         'pytest==3.1.3',
+        'pytest-cov==2.5.1',
     ]
 )

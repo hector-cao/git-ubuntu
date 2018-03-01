@@ -1,0 +1,56 @@
+.TH "GIT-UBUNTU-REVIEW" "1" "2017-07-19" "Git-Ubuntu 0.2" "Git-Ubuntu Manual"
+
+.SH "NAME"
+git-ubuntu review \- Review Launchpad merge proposals for source packages
+.SH "SYNOPSIS"
+.SP
+.NF
+\fIgit ubuntu review\fR [\-\-clone] [\-\-add-comment] <url>
+.FI
+.SP
+.SH "DESCRIPTION"
+.SP
+This command is similar to \fBgit-ubuntu-lint\fR(1) except that it works
+"remotely" in order to review Merge Proposals (MPs) on Launchpad\&.
+Currently \fBgit ubuntu review\fR simply ensures the source and target
+branches of the MP are available in the local repository and performs a
+lint of the proposed changes\&.
+.SP
+.SH "OPTIONS"
+.PP
+\-\-clone
+.RS 4
+Create a new local repository using \fBgit-ubuntu-clone\fR(1)\&.
+By default, the repository at the current directory is used\&.
+.RE
+.PP
+\-\-add-comment
+.RS 4
+Add a comment to the Merge Proposal at \fB<url>\fR with the results of
+the \fBgit-ubuntu-lint\fR(1) invocation\&.
+.RE
+.PP
+<url>
+.RS 4
+The URL of a Merge Proposal to review\&.
+.RE
+.SP
+.SH "EXIT STATUS"
+.SP
+\fIgit ubuntu review\fR exits with status 0 if the command completes
+successfully\&.
+\fIgit ubuntu review\fR exits with nonzero exit status on errors\&.
+.SP
+.SH "REPORTING BUGS"
+.SP
+Report bugs at
+.UR https://bugs.launchpad.net/usd-importer
+.UE
+\.
+.SP
+.SH "SEE ALSO"
+.SP
+\fBgit-ubuntu-lint\fR(1), \fBgit-ubuntu-submit\fR(1)
+.SP
+.SH "GIT-UBUNTU"
+Part of the \fBgit-ubuntu\fR(1) suite

@@ -4,20 +4,23 @@ import logging
 import os
 import sys
 import tempfile
+from gitubuntu.build import derive_source_from_changelog
 from gitubuntu.dsc import GitUbuntuDsc
-from gitubuntu.git_repository import GitUbuntuRepository, git_dep14_tag
+from gitubuntu.git_repository import (
+    Changelog,
+    GitUbuntuRepository,
+    git_dep14_tag,
+)
 from gitubuntu.run import run, runq
 from gitubuntu.version import VERSION
 from gitubuntu.importer import (
     parse_parentfile,
-    _PARENT_OVERRIDES,
     import_orig,
     import_dsc,
     get_changelog_for_commit,
     import_patches_unapplied_tree,
     import_patches_applied_tree,
 )
-from gitubuntu.source_information import derive_source_from_series
 from gitubuntu.versioning import version_compare
 try:
     pkg = 'python3-pygit2'
@@ -80,7 +83,7 @@ def main(
 
     repo.clean_repository_state()
 
-    parse_parentfile(parentfile, pkgname)
+    parent_overrides = parse_parentfile(parentfile, pkgname)
 
     unapplied_import_tree_hash = import_patches_unapplied_tree(repo, dsc_path)
 
@@ -133,7 +136,7 @@ def main(
             # if the parent was imported via a parent override
             # itself, assume it is valid without checking its
             # tree's debian/changelog, as it wasn't used
-            if (version not in _PARENT_OVERRIDES and
+            if (version not in parent_overrides and
                 parent_changelog_version != version
             ):
                 logging.error('Found a tag corresponding to '
@@ -156,10 +159,9 @@ def main(
                 )
             break
 
-    distribution = repo.get_changelog_distribution_from_treeish(
-        unapplied_import_tree_hash
+    dist = derive_source_from_changelog(
+        Changelog.from_treeish(repo, unapplied_import_tree_hash),
     )
-    dist = derive_source_from_series(distribution)
     import_dsc(
         repo=repo,
         dsc=dsc,
@@ -206,7 +208,6 @@ def main(
     changelog_entry = get_changelog_for_commit(
         repo=repo,
         tree_hash=unapplied_import_tree_hash,
-        publish_parent_commit=None,
         changelog_parent_commit=unapplied_changelog_parent_commit,
     )
 

@@ -24,8 +24,8 @@ TopLevelDefaults = namedtuple(
 )
 top_level_defaults = TopLevelDefaults(
     verbose=False,
-    retries=3,
-    retry_backoffs = [2 ** i for i in range(3)],
+    retries=5,
+    retry_backoffs = [2 ** i for i in range(5)],
     proto='https',
     parentfile=pkg_resources.resource_filename(
         'gitubuntu',
@@ -70,6 +70,16 @@ def main():
             'submit': 'gitubuntu.submit',
             'lint': 'gitubuntu.lint',
             'review': 'gitubuntu.review',
+            'export-orig': 'gitubuntu.exportorig',
+        }
+
+        help_subcommands = {
+            'build',
+            'build-source',
+            'merge',
+            'clone',
+            'submit',
+            'lint',
         }
 
         known_network_subcommands = {
@@ -79,6 +89,7 @@ def main():
             'clone',
             'build',
             'build-source',
+            'export-orig',
             'queue',
             'remote',
             'submit',
@@ -88,12 +99,15 @@ def main():
         parser = argparse.ArgumentParser(
             description='Ubuntu git development tool',
             formatter_class=argparse.RawTextHelpFormatter,
-            epilog='More information is available at https://wiki.ubuntu.com/UbuntuDevelopment/Merging/GitWorkflow.',
+            epilog="For a full description of all subcommands and "
+                   "parameter, see the man-page.\nMore information "
+                   "is available at "
+                   "https://wiki.ubuntu.com/UbuntuDevelopment/Merging/GitWorkflow.",
         )
         subparsers = parser.add_subparsers(
             dest='subcommand',
             help='',
-            metavar='%s' % '|'.join(sorted(known_subcommands)),
+            metavar='%s' % '|'.join(sorted(help_subcommands)),
         )
         # This help ends up not being very useful to the end user
         # subparsers.required = True
@@ -142,14 +156,15 @@ def main():
                 )
             else:
                 help_text = m.parse_args(subparsers, [base_subparser])
-            subparsers.help += '\n'
-            subparsers.help += '\n'.join(
-                textwrap.wrap(
-                    help_text,
-                    subhelp_width,
-                    break_on_hyphens=False,
+            if sub in help_subcommands:
+                subparsers.help += '\n'
+                subparsers.help += '\n'.join(
+                    textwrap.wrap(
+                        help_text,
+                        subhelp_width,
+                        break_on_hyphens=False,
+                    )
                 )
-            )
         parser.add_argument(
             '-P', '--parentfile',
             type=str,

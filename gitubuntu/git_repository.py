@@ -4,6 +4,7 @@
 import collections
 from contextlib import contextmanager
 from copy import copy
+import enum
 from functools import lru_cache
 import itertools
 import logging
@@ -16,9 +17,18 @@ from subprocess import CalledProcessError
 import sys
 import tempfile
 import time
+import gitubuntu.lint
 from gitubuntu.__main__ import top_level_defaults
+import gitubuntu.build
 from gitubuntu.dsc import component_tarball_matches
-from gitubuntu.run import run, runq, decode_binary
+from gitubuntu.run import (
+   decode_binary,
+   run,
+   runq,
+   run_gbp,
+   run_quilt,
+)
+from gitubuntu.test_util import get_test_changelog
 try:
     pkg = 'python3-debian'
     import debian.changelog
@@ -71,12 +81,11 @@ def _follow_symlinks_to_blob(repo, top_tree_object, search_path,
     elif entry.type == 'blob' and entry.filemode == pygit2.GIT_FILEMODE_LINK:
         # Found a symlink. Start again from the top with adjustment for symlink
         # following
+        target_tail = [decode_binary(repo.get(entry.id).data)]
+        if tail is not None:
+            target_tail.append(tail)
         search_path = posixpath.normpath(
-            posixpath.join(
-                _rel_path,
-                decode_binary(repo.get(entry.id).data),
-                tail,
-            )
+            posixpath.join(_rel_path, *target_tail)
         )
         return _follow_symlinks_to_blob(
             repo=repo,
@@ -99,6 +108,324 @@ def follow_symlinks_to_blob(repo, treeish_object, path):
         top_tree_object=treeish_object.peel(pygit2.Tree),
         search_path=posixpath.normpath(path),
     )
+
+
+def _derive_git_cli_env(
+    pygit2_repo,
+    initial_env=None,
+    update_env=None,
+    work_tree_path=None,
+    index_path=None,
+):
+    """Calculate the environment to be used in a call to the git CLI
+
+    :param pygit2.Repository pygit2_repo: the repository for which to calculate
+        the environment
+    :param dict initial_env: the environment to start with
+    :param dict update_env: additional environment setings with which to
+        override the result
+    :param str work_tree_path: in the case of an alternate work tree being
+        used, specify this here and GIT_WORK_TREE will be set to it instead of
+        the default being taken from the work tree used by pygit2_repo
+    :param str index_path: if an alternate index is being used, specify it here
+        and GIT_INDEX_FILE will be set accordingly.
+    :rtype: dict
+    :returns: a dictionary representing the environment with which to call the
+        git CLI
+
+    This function encapsulates the setting of the GIT_DIR, GIT_WORK_TREE and
+    GIT_INDEX_FILE environment variables as necessary. The provided
+    pygit2.Repository instance is used to determine these values. initial_env,
+    if provided, specifies the initial environment to use instead of defaulting
+    to the process' current environment. update_env allows extra environment
+    variables to be added as well as the override of any variables set by this
+    function, including GIT_DIR, GIT_WORK_TREE and GIT_INDEX_FILE.
+    """
+    if initial_env is None:
+        env = os.environ.copy()
+    else:
+        env = initial_env.copy()
+
+    env['GIT_DIR'] = pygit2_repo.path
+
+    if work_tree_path is None:
+        env['GIT_WORK_TREE'] = pygit2_repo.workdir
+    else:
+        env['GIT_WORK_TREE'] = work_tree_path
+
+    if index_path is not None:
+        env['GIT_INDEX_FILE'] = index_path
+
+    if update_env:
+        env.update(update_env)
+
+    return env
+
+
+def git_run(
+    pygit2_repo,
+    args,
+    initial_env=None,
+    update_env=None,
+    work_tree_path=None,
+    index_path=None,
+    **kwargs
+):
+    """Run the git CLI with the provided arguments
+
+    :param pygit2.Repository: the repository on which to act
+    :param list(str) args: arguments to the git CLI
+    :param dict initial_env: the environment to use
+    :param dict update_env: additional environment variables and overrides
+    :param dict **kwargs: further arguments to pass through to
+        gitubuntu.run.run()
+    :raises subprocess.CalledProcessError: if git exits non-zero
+    :rtype: (str, str)
+    :returns: stdout and stderr strings containing the subprocess output
+
+    If initial_env is not set, it defaults to the current process' environment.
+
+    The GIT_DIR, GIT_WORK_TREE and GIT_INDEX_FILE environment variables are set
+    automatically as necessary based on the repository's existing location and
+    settings.
+
+    If update_env is set, then the environment to be used is updated with env
+    before the call to git is made. This can override GIT_DIR,
+    GIT_WORK_TREE, GIT_INDEX_FILE and anything else.
+    """
+    env = _derive_git_cli_env(
+        pygit2_repo=pygit2_repo,
+        initial_env=initial_env,
+        update_env=update_env,
+        work_tree_path=work_tree_path,
+        index_path=index_path,
+    )
+    return run(['git'] + list(args), env=env, **kwargs)
+
+
+class RenameableDir:
+    """An on-disk directory that can be renamed and traversed recursively.
+
+    This is a thin wrapper around a filesystem path string (and must be
+    instantiated with one). Methods and attributes are modeled around a
+    py.path, but we do not use py.path as we don't really need its
+    functionality and it would add another dependency. This interface allows
+    for filesystem operations to be easily faked with a FakeRenameableDir for
+    testing consumers of this class.
+
+    One wart around renaming and py.path is that once renamed a py.path object
+    becomes useless as it no longer validly refers to an on-disk path. Instead
+    of supporting a rename method, this wrapper instead provides a basename
+    setter which handles the rename and replacement wrapped string object
+    transparently. This moves complexity away from the class consumer, allowing
+    the consumer to be tested more easily.
+    """
+    def __init__(self, path):
+        """Create a new RenameableDir instance.
+
+        :param str path: the on-disk directory to wrap, which must exist.
+        """
+        assert os.path.exists(path)
+        self._path = path
+
+    @property
+    def basename(self):
+        """The name of the directory itself."""
+        return os.path.basename(self._path)
+
+    @basename.setter
+    def basename(self, new_basename):
+        """Rename this directory."""
+        renamed_path = os.path.join(os.path.dirname(self._path), new_basename)
+        os.rename(self._path, renamed_path)
+        self._path = renamed_path
+
+    def listdir(self, fil):
+        """Return subdirectory objects.
+
+        :param fil: a function that, given a basename, returns a boolean
+            indicating whether or not the corresponding object should be
+            returned in the results.
+        """
+        return [
+            RenameableDir(os.path.join(self._path, p))
+            for p in os.listdir(self._path)
+            if fil(p)
+        ]
+
+    @property
+    def recursive(self):
+        """Indicate if this object can contain subdirectory objects.
+
+        An object representing a file will return False. An object representing
+        a directory will return True, even if it is empty.
+
+        Symlinks return False even if they point to a directory.
+
+        :rtype: bool
+        """
+        st = os.stat(self._path, follow_symlinks=False)
+        return stat.S_ISDIR(st.st_mode)
+
+    def __str__(self):
+        return str(self._path)
+
+    def __repr__(self):
+        return 'RenameableDir(%r)' % str(self)
+
+    def __hash__(self):
+        # https://stackoverflow.com/q/2909106/478206
+        return hash((
+            type(self),
+            self._path
+        ))
+
+    def __eq__(self, other):
+        return hash(self) == hash(other)
+
+
+class FakeRenameableDir:
+    """A fake RenameDir that retains its structure in memory.
+
+    This is useful for testing consumers of a RenameableDir.
+
+    In addition, renames are recorded and those records passed up to parent
+    FakeRenameableDir objects so that the order of renames that occur can be
+    checked later.
+    """
+    def __init__(self, basename, subdirs):
+        """Create a new RenameableDir instance.
+
+        :param str basename: the basename of this instance.
+        :param subdirs: FakeRenameableDir objects contained within this one.
+            For non-recursive objects (such as those intended to represent
+            files), use None.
+        :type subdirs: list(FakeRenameableDir)
+        """
+        self._basename = basename
+        self._subdirs = subdirs
+
+        if self._subdirs:
+            for subdir in self._subdirs:
+                subdir._parent = self
+
+        self._parent = None
+        self._rename_record = []
+
+    @property
+    def basename(self):
+        return self._basename
+
+    @basename.setter
+    def basename(self, new_basename):
+        self._record_rename(self)
+        self._basename = new_basename
+
+    def _record_rename(self, obj):
+        self._rename_record.append(obj)
+        if self._parent:
+            self._parent._record_rename(obj)
+
+    def listdir(self, fil):
+        return (subdir for subdir in self._subdirs if fil(subdir.basename))
+
+    @property
+    def recursive(self):
+        return self._subdirs is not None
+
+    def __hash__(self):
+        # https://stackoverflow.com/q/2909106/478206
+        return hash((
+            type(self),
+            self.basename,
+            None if self._subdirs is None else tuple(self._subdirs),
+        ))
+
+    def __eq__(self, other):
+        return hash(self) == hash(other)
+
+    def __repr__(self):
+        return 'FakeRenameableDir(%r, %r)' % (self.basename, self._subdirs)
+
+
+_dot_git_match = re.compile(r'^\.+git$').search
+_EscapeDirection = enum.Enum('EscapeDirection', ['ESCAPE', 'UNESCAPE'])
+
+
+def _escape_unescape_dot_git(path, direction):
+    """Escape or unescape .git entries in a directory recursively.
+
+    :param RenameableDir path: top of directory tree to escape or unescape.
+    :param _EscapeDirection direction: whether to escape or unescape.
+
+    Escaping rules:
+        .git -> ..git
+        ..git -> ...git
+        ...git -> ....git
+        etc.
+
+        All these escaping rules apply all of the time, regardless of whether
+        or not .git exists. Only names matching '.git' with zero or more '.'
+        prepended are touched.
+
+    This allows any directory tree to be losslessly stored in git, since git
+    does not permit entries named '.git'.
+
+    Unescaping is the inverse of escaping. Before unescaping, an entry called
+    '.git' must not exist. If it does, RuntimeError is raised, and the
+    directory is left in an undefined (probably partially unescaped) state.
+    """
+    # When escaping, we have to rename ..git to ...git before renaming .git to
+    # ..git in order to make room, and the reverse for unescaping. If we do the
+    # renames ordered by length of name, we can meet this requirement.
+    # Escaping: order by longest first; unescaping: order by shortest first.
+    sorted_subpaths_to_rename = sorted(
+        path.listdir(fil=_dot_git_match),
+        key=lambda p: len(p.basename),
+        reverse=direction is _EscapeDirection.ESCAPE,
+    )
+    for entry in sorted_subpaths_to_rename:
+        if direction is _EscapeDirection.ESCAPE:
+            # Add a leading '.'
+            entry.basename = '.' + entry.basename
+        else:
+            assert direction is _EscapeDirection.UNESCAPE
+            if entry.basename == '.git':
+                raise RuntimeError(
+                    "%s exists but is invalid when unescaping" % entry,
+                )
+            # Drop the leading '.'
+            assert entry.basename[0] == '.'
+            entry.basename = entry.basename[1:]
+        if entry.recursive:
+            _escape_unescape_dot_git(entry, direction=direction)
+
+
+def escape_dot_git(path):
+    """Apply .git escaping to a filesystem path.
+
+    :param str path: path to filesystem to change
+    """
+    return _escape_unescape_dot_git(
+        path=RenameableDir(path),
+        direction=_EscapeDirection.ESCAPE,
+    )
+
+
+def unescape_dot_git(path):
+    """Unapply .git escaping to a filesystem path.
+
+    :param str path: path to filesystem to change
+
+    Any entry (including recursively) called '.git' in path is an error and
+    will raise a RuntimeError. If an exception is raised, path may be left in a
+    partially unescaped state.
+    """
+    return _escape_unescape_dot_git(
+        path=RenameableDir(path),
+        direction=_EscapeDirection.UNESCAPE,
+    )
+
 
 class ChangelogError(Exception):
     pass
@@ -149,23 +476,23 @@ class Changelog:
 
     @lru_cache()
     def _dpkg_parsechangelog(self, parse_params):
-        cp = run(
+        stdout, _ = run(
             'dpkg-parsechangelog -l- %s' % parse_params,
             input=self._contents,
             shell=True,
             verbose_on_failure=False,
         )
-        return decode_binary(cp.stdout).strip()
+        return stdout.strip()
 
     @lru_cache()
     def _shell(self, cmd):
-        cp = run(
+        stdout, _ = run(
             cmd,
             input=self._contents,
             shell=True,
             verbose_on_failure=False,
         )
-        return decode_binary(cp.stdout).strip()
+        return stdout.strip()
 
     @property
     def _shell_version(self):
@@ -192,7 +519,8 @@ class Changelog:
         if self._changelog:
             try:
                 ret = str(self._changelog.versions[0]).strip()
-                if ret != self._shell_version:
+                shell_version = self._shell_version
+                if shell_version != 'unknown' and ret != shell_version:
                     raise ChangelogError(
                         'Old (%s) and new (%s) changelog values do not agree' %
                         (self._shell_version, ret)
@@ -289,10 +617,18 @@ class Changelog:
     def all_versions(self):
         if self._changelog:
             ret = [str(v).strip() for v in self._changelog.versions]
-            if ret != self._shell_all_versions:
+            shell_all_versions = self._shell_all_versions
+            error_values = list()
+            for (old, new) in zip(shell_all_versions, ret):
+                if old != 'unknown' and old != new:
+                    error_values.append((old, new))
+            if error_values:
+                error_values_msg = [
+                    '%s != %s' % (old, new) for (old, new) in error_values
+                ]
                 raise ChangelogError(
-                    'Old (%s) and new (%s) changelog values do not agree' %
-                    (self._shell_all_versions, ret)
+                    'Old and new changelog values do not agree: %s' %
+                    ', '.join(error_values_msg),
                 )
             return ret
         return self._shell_all_versions
@@ -339,29 +675,38 @@ class Changelog:
             return ret
         return self._shell_srcpkg
 
-@pytest.mark.parametrize('changelog_path, expected', [
-    ('tests/changelogs/test_versions_1', ['1.0', None]),
-    ('tests/changelogs/test_versions_2', ['2.0', '1.0']),
-    ('tests/changelogs/test_versions_3', ['4.0', '3.0']),
+@pytest.mark.parametrize('changelog_name, expected', [
+    ('test_versions_1', ['1.0', None]),
+    ('test_versions_2', ['2.0', '1.0']),
+    ('test_versions_3', ['4.0', '3.0']),
+    ('test_versions_unknown', ['ss-970814-1', None]),
 ])
-def test_changelog_versions(changelog_path, expected):
-    test_changelog = Changelog.from_path(changelog_path)
+def test_changelog_versions(changelog_name, expected):
+    test_changelog = get_test_changelog(changelog_name)
     assert [test_changelog.version, test_changelog.previous_version] == expected
 
 
+@pytest.mark.parametrize('changelog_name, expected', [
+    ('test_versions_unknown', ['ss-970814-1',]),
+])
+def test_changelog_all_versions(changelog_name, expected):
+    test_changelog = get_test_changelog(changelog_name)
+    assert test_changelog.all_versions == expected
+
+
 def test_changelog_distribution():
-    test_changelog = Changelog.from_path('tests/changelogs/test_distribution')
+    test_changelog = get_test_changelog('test_distribution')
     assert test_changelog.distribution == 'xenial'
 
 def test_changelog_date():
-    test_changelog = Changelog.from_path('tests/changelogs/test_date_1')
+    test_changelog = get_test_changelog('test_date_1')
     assert test_changelog.date == 'Mon, 12 May 2016 08:14:34 -0700'
-    test_changelog = Changelog.from_path('tests/changelogs/test_date_2')
+    test_changelog = get_test_changelog('test_date_2')
     assert test_changelog.date == 'Mon, 12 May 2016 08:14:34 -0700'
 
 
 def test_changelog_utf8():
-    test_changelog = Changelog.from_path('tests/changelogs/test_utf8_error')
+    test_changelog = get_test_changelog('test_utf8_error')
     assert test_changelog.version == '1.0.3-2'
 
 
@@ -408,9 +753,83 @@ def upstream_tag(version, namespace):
 def orphan_tag(version, namespace):
     return '%s/orphan/%s' % (namespace, git_dep14_tag(version))
 
+def is_dir_3_0_quilt(_dir=None):
+    _dir = _dir if _dir else '.'
+    try:
+        fmt, _ = run(['dpkg-source', '--print-format', _dir])
+        if '3.0 (quilt)' in fmt:
+            return True
+    except CalledProcessError as e:
+        try:
+            with open(os.path.join(_dir, 'debian/source/format'), 'r') as f:
+                for line in f:
+                     if re.match(r'3.0 (.*)', line):
+                         return True
+        # `man dpkg-source` indicates no d/s/format implies 1.0
+        except OSError:
+            pass
+
+    return False
+
+def is_3_0_quilt(repo, commitish='HEAD'):
+    with repo.temporary_worktree(commitish):
+       return is_dir_3_0_quilt()
 
 class GitUbuntuRepositoryFetchError(Exception):
     pass
+
+
+def determine_quilt_series_path(pygit2_repo, treeish_obj):
+    """Find the active quilt series file path in use.
+
+    Look in the given tree for the Debian patch series file that is active
+    according to the search algorithm described in dpkg-source(1). If none are
+    found, return the default series path (again from dpkg-source(1)).
+
+    :param pygit2.Repo pygit2_repo: repository to look in.
+    :param pygit2.Object treeish_obj: object that peels to a pygit2.Tree.
+    :returns: relative path to series file.
+    :rtype: str
+    """
+    for series_name in ['debian.series', 'series']:
+        try:
+            series_path = posixpath.join('debian/patches', series_name)
+            blob = follow_symlinks_to_blob(
+                repo=pygit2_repo,
+                treeish_object=treeish_obj,
+                path=series_path,
+            )
+        except KeyError:
+            continue  # try the next path using our search list
+        return series_path  # series file blob found at this path
+
+    logging.debug("Unable to find a series file in %r", treeish_obj)
+    return 'debian/patches/series'  # default when no series file found
+
+
+def quilt_env(pygit2_repo, treeish):
+    """Find the appropriate quilt environment to use.
+
+    Return the canonical environment that should be used when calling quilt.
+    Since the series file doesn't necessarily always have the same name, a
+    source tree is examined to determine the name and set QUILT_SERIES
+    appropriately.
+
+    This does not integrate any other environment variables. Only environment
+    variables that influence quilt are returned.
+
+    :param pygit2.Repo pygit2_repo: repository to look in.
+    :param pygit2.Object treeish: object that peels to a pygit2.Tree.
+    :returns: quilt-specific environment settings
+    :rtype: dict
+    """
+    return {
+        'QUILT_PATCHES': 'debian/patches',
+        'QUILT_SERIES': determine_quilt_series_path(pygit2_repo, treeish),
+        'QUILT_NO_DIFF_INDEX': '1',
+        'QUILT_NO_DIFF_TIMESTAMPS': '1',
+        'EDITOR': 'true',
+    }
 
 
 class GitUbuntuRepository:
@@ -443,7 +862,10 @@ class GitUbuntuRepository:
                 os.mkdir(local_dir)
             except FileExistsError:
                 local_dir_list = os.listdir(local_dir)
-                if local_dir_list and '.git' not in local_dir_list:
+                if local_dir_list and os.getenv(
+                    'GIT_DIR',
+                    '.git',
+                ) not in local_dir_list:
                     logging.error('Specified directory %s must either '
                                   'be empty or have been previously '
                                   'imported to.', local_dir)
@@ -451,10 +873,24 @@ class GitUbuntuRepository:
             self._local_dir = local_dir
 
         self.raw_repo = pygit2.init_repository(self._local_dir)
+        # We rely on raw_repo.workdir to be identical to self._local_dir to
+        # avoid changing previous behaviour in the setting of GIT_WORK_TREE, so
+        # assert that it is so. This may not be the case if the git repository
+        # has a different workdir stored in its configuration or if the git
+        # repository is a bare repository. We didn't handle these cases before
+        # anyway, so with this assertion we can fail noisily and early.
+        assert (
+            os.path.normpath(self.raw_repo.workdir) ==
+                os.path.normpath(self._local_dir)
+        )
 
-        self._env = os.environ.copy()
-        self._env['GIT_DIR'] = self.raw_repo.path
-        self._env['GIT_WORK_TREE'] = self._local_dir
+        # Since previous behaviour of this class depended on the state of the
+        # environment at the time it was constructed, save this for later use
+        # (for example in deriving the environment to use for calls to the git
+        # CLI). This permits the behaviour to remain identical for now.
+        # Eventually we can break previous behaviour and eliminate the need for
+        # this.
+        self._initial_env = os.environ.copy()
 
         self.set_git_attributes()
 
@@ -462,14 +898,13 @@ class GitUbuntuRepository:
             self._lp_user = lp_user
         else:
             try:
-                cp = self.git_run(
+                self._lp_user, _ = self.git_run(
                     ['config', 'gitubuntu.lpuser'],
                     verbose_on_failure=False,
                 )
-                self._lp_user = decode_binary(cp.stdout).strip()
+                self._lp_user = self._lp_user.strip()
             except CalledProcessError:
-                logging.error("Unable to determine Launchpad user")
-                sys.exit(1)
+                self._lp_user = None
 
         if fetch_proto is None:
             fetch_proto = top_level_defaults.proto
@@ -483,8 +918,6 @@ class GitUbuntuRepository:
             self.git_run(['checkout', '--orphan', 'master'])
 
     def ensure_importer_branches_exist(self, prefix):
-        self.create_orphan_branch('%s/importer/ubuntu/dsc' % prefix, 'Initial DSC branch.')
-        self.create_orphan_branch('%s/importer/debian/dsc' % prefix, 'Initial DSC branch.')
         self.create_orphan_branch('do-not-push', 'Initial upstream branch.')
         self.create_orphan_branch('%s/importer/ubuntu/pristine-tar' % prefix,
                                   'Initial Ubuntu pristine-tar branch.'
@@ -534,21 +967,25 @@ class GitUbuntuRepository:
                     pygit2.GIT_BRANCH_REMOTE,
                 ).peel(pygit2.Commit),
         )
-        yield
-        if local_pt_branch:
-            self.raw_repo.lookup_branch('pristine-tar').rename(pt_branch)
-        else:
-            self.raw_repo.lookup_branch('pristine-tar').delete()
-        if old_pt_branch_commit:
-            self.raw_repo.create_branch(
-                'pristine-tar',
-                old_pt_branch_commit,
-            )
+        try:
+            yield
+        except:
+            raise
+        finally:
+            if local_pt_branch:
+                self.raw_repo.lookup_branch('pristine-tar').rename(pt_branch)
+            else:
+                self.raw_repo.lookup_branch('pristine-tar').delete()
+            if old_pt_branch_commit:
+                self.raw_repo.create_branch(
+                    'pristine-tar',
+                    old_pt_branch_commit,
+                )
 
     def pristine_tar_list(self, dist, namespace='pkg'):
         with self.pristine_tar_branches(dist, namespace):
-            cp = run(['pristine-tar', 'list'])
-            return decode_binary(cp.stdout).strip().splitlines()
+            stdout, _ = run(['pristine-tar', 'list'])
+            return stdout.strip().splitlines()
 
     def pristine_tar_extract(self, pkgname, version, dist=None, namespace='pkg'):
         '''Extract orig tarballs for a given package and upstream version
@@ -593,7 +1030,7 @@ class GitUbuntuRepository:
             tarballs.append(
                 os.path.join(os.path.pardir, potential_main_tarballs[0])
             )
-            cmd = ['gbp', 'buildpackage', '--git-builder=/bin/true',
+            args = ['buildpackage', '--git-builder=/bin/true',
                    '--git-pristine-tar', '--git-ignore-branch',
                    '--git-upstream-tag=%s/upstream/%s/%%(version)s%s' %
                    (namespace, dist, ext)]
@@ -610,11 +1047,11 @@ class GitUbuntuRepository:
             tarballs.extend(map(lambda x : os.path.join(os.path.pardir, x),
                 list(potential_component_tarballs.values()))
             )
-            cmd.extend(map(lambda x : '--git-component=%s' % x,
+            args.extend(map(lambda x : '--git-component=%s' % x,
                 list(potential_component_tarballs.keys()))
             )
             with self.pristine_tar_branches(dist, namespace):
-                run(cmd)
+                run_gbp(args, env=self.env)
             return tarballs
 
         raise PristineTarNotFoundError(
@@ -730,26 +1167,50 @@ class GitUbuntuRepository:
         # https://github.com/libgit2/pygit2/issues/671
         return any(remote.name == remote_name for remote in self.raw_repo.remotes)
 
-    def _add_remote(self, remote_name, remote_url):
+    def _add_remote_by_fetch_url(
+        self,
+        remote_name,
+        fetch_url,
+        push_url=None
+    ):
         if not self._fetch_proto:
             raise Exception('Cannot fetch using an object without a protocol')
-        fetch_url = '%s://%s' % (self._fetch_proto, remote_url)
 
         logging.debug('Adding %s as remote %s', fetch_url, remote_name)
 
         if not self.remote_exists(remote_name):
-            self.raw_repo.remotes.create(remote_name, fetch_url,
-                'refs/heads/*:refs/remotes/%s/*' % remote_name)
+            self.raw_repo.remotes.create(
+                remote_name,
+                fetch_url,
+                '+refs/heads/*:refs/remotes/%s/*' % remote_name,
+            )
             # grab unreachable tags (orphans)
-            self.raw_repo.remotes.add_fetch(remote_name,
-                'refs/tags/*:refs/tags/%s/*' % remote_name)
-            self.raw_repo.remotes.set_push_url(remote_name,
-                'ssh://%s@%s' % (self.lp_user, remote_url))
-            self.git_run(['config',
-                          'remote.%s.tagOpt' % remote_name,
-                          '--no-tags'
-                         ]
-                        )
+            self.raw_repo.remotes.add_fetch(
+                remote_name,
+                '+refs/tags/*:refs/tags/%s/*' % remote_name,
+            )
+            if push_url:
+                self.raw_repo.remotes.set_push_url(
+                    remote_name,
+                    push_url,
+                )
+            self.git_run(
+                [
+                     'config',
+                     'remote.%s.tagOpt' % remote_name,
+                     '--no-tags',
+                ]
+            )
+
+    def _add_remote(self, remote_name, remote_url):
+        if not self._fetch_proto:
+            raise Exception('Cannot fetch using an object without a protocol')
+        if not self._lp_user:
+            raise RuntimeError("Cannot add remote without knowing lp_user")
+        fetch_url = '%s://%s' % (self._fetch_proto, remote_url)
+        push_url = 'ssh://%s@%s' % (self.lp_user, remote_url)
+
+        self._add_remote_by_fetch_url(remote_name, fetch_url, push_url)
 
     def add_remote(self, pkgname, repo_owner, remote_name):
         if not self._fetch_proto:
@@ -759,12 +1220,20 @@ class GitUbuntuRepository:
 
         self._add_remote(remote_name, remote_url)
 
+    def add_remote_by_url(self, remote_name, fetch_url):
+        if not self._fetch_proto:
+            raise Exception('Cannot fetch using an object without a protocol')
+
+        self._add_remote_by_fetch_url(remote_name, fetch_url)
+
     def add_base_remotes(self, pkgname, repo_owner='usd-import-team'):
         self.add_remote(pkgname, repo_owner, 'pkg')
 
     def add_lpuser_remote(self, pkgname):
         if not self._fetch_proto:
             raise Exception('Cannot add a fetch using an object without a protocol')
+        if not self._lp_user:
+            raise RuntimeError("Cannot add remote without knowing lp_user")
         remote_url = ('git.launchpad.net/~%s/ubuntu/+source/%s' %
                       (self.lp_user, pkgname))
 
@@ -787,7 +1256,7 @@ class GitUbuntuRepository:
             kwargs['stderr'] = None
         try:
             logging.debug("Fetching remote %s", remote_name)
-            cp = self.git_run(
+            self.git_run(
                 args=['fetch', remote_name],
                 env={'GIT_TERMINAL_PROMPT': '0',},
                 **kwargs
@@ -836,6 +1305,8 @@ class GitUbuntuRepository:
     def fetch_lpuser_remote(self, verbose=False):
         if not self._fetch_proto:
             raise Exception('Cannot fetch using an object without a protocol')
+        if not self._lp_user:
+            raise RuntimeError("Cannot fetch without knowing lp_user")
         self.fetch_remote(remote_name=self.lp_user, verbose=verbose)
 
     def copy_base_references(self, namespace):
@@ -861,7 +1332,24 @@ class GitUbuntuRepository:
 
     @property
     def env(self):
-        return self._env
+        # Return a copy of the cached _derive_env method result so that the
+        # caller cannot inadvertently modify our cached answer. Unfortunately
+        # this leaks the lru_cache-ness of the _derive_env method to this
+        # property getter, but this seems better than nothing.
+        return dict(self._derive_env())
+
+    @lru_cache()
+    def _derive_env(self):
+        """Determine what the git CLI environment should be
+
+        This depends on the initial environment saved from the constructor and
+        the paths associated with self.raw_repo, neither of which should change
+        in the lifetime of this class instance.
+        """
+        return _derive_git_cli_env(
+            self.raw_repo,
+            initial_env=self._initial_env
+        )
 
     @property
     def local_dir(self):
@@ -926,6 +1414,8 @@ class GitUbuntuRepository:
 
     @property
     def lp_user(self):
+        if not self._lp_user:
+            raise RuntimeError("lp_user is not set")
         return self._lp_user
 
     def get_commitish(self, commitish):
@@ -939,15 +1429,37 @@ class GitUbuntuRepository:
 
         Note that the hash may still become ambiguous in the future.
         """
-        return self.git_run(['rev-parse', '--short', hash]).stdout.decode().strip()
+        stdout, _ = self.git_run(['rev-parse', '--short', hash])
+        return stdout.strip()
 
     def git_run(self, args, env=None, **kwargs):
-        # Explicitly take a copy of self._env so the following update doesn't
-        # accidentally update the main instance _env dictionary in-place
-        combined_env = dict(self._env)
-        if env is not None:
-            combined_env.update(env)
-        return run(['git'] + args, env=combined_env, **kwargs)
+        """Run the git CLI with the provided arguments
+
+        :param list(str) args: arguments to the git CLI
+        :param dict env: additional environment variables to use
+        :param dict **kwargs: further arguments to pass through to
+            gitubuntu.run.run()
+        :raises subprocess.CalledProcessError: if git exits non-zero
+        :rtype: (str, str)
+        :returns: stdout and stderr strings containing the subprocess output
+
+        The environment used is based on the Python process' environment at the
+        time this class instance was constructed.
+
+        The GIT_DIR and GIT_WORK_TREE environment variables are set
+        automatically based on the repository's existing location and settings.
+
+        If env is set, then the environment to be used is updated with env
+        before the call to git is made. This can override GIT_DIR,
+        GIT_WORK_TREE, and anything else.
+        """
+        return git_run(
+            pygit2_repo=self.raw_repo,
+            args=args,
+            initial_env=self._initial_env,
+            update_env=env,
+            **kwargs,
+        )
 
     def garbage_collect(self):
         self.git_run(['gc'])
@@ -1090,9 +1602,9 @@ class GitUbuntuRepository:
     ):
         '''Return the set of remote branches nearest to @commit_hash
 
-        This is the set of remote branch names that are currently on a found
-        commit where the found commit is the closest ancestor to the given
-        commit that has a remote branch pointing it.
+        This is a set of remote branch objects that are currently
+        pointing at a commit, where that commit is the nearest ancestor
+        to @commit_hash among the possible commits.
 
         If not such commit is found, an empty set is returned
 
@@ -1128,31 +1640,30 @@ class GitUbuntuRepository:
 
         return set()
 
-    def nearest_applied_tag(self, commit_hash, namespace):
-        try:
-            return self.get_tag_reference(
-                       self.raw_repo.describe(
-                           committish=self.raw_repo.get(commit_hash),
-                           describe_strategy=pygit2.GIT_DESCRIBE_TAGS,
-                           pattern='%s/applied/*' % namespace,
-                           abbreviated_size=0
-                                                ),
-                                         )
-        except:
-            return None
 
-    def nearest_import_tag(self, commit_hash, namespace):
-        try:
-            return self.get_tag_reference(
-                       self.raw_repo.describe(
-                           committish=self.raw_repo.get(commit_hash),
-                           describe_strategy=pygit2.GIT_DESCRIBE_TAGS,
-                           pattern='%s/import/*' % namespace,
-                           abbreviated_size=0
-                                                ),
-                                         )
-        except:
-            return None
+    def nearest_tag(
+        self,
+        commitish_string,
+        prefix,
+        max_commits=100,
+    ):
+        # 1) cache all patterned tag names by commit
+        pattern_tags_by_commit = collections.defaultdict(set)
+        for t in self.tags:
+            if t.name.startswith('refs/tags/' + prefix):
+                pattern_tags_by_commit[t.peel(pygit2.Commit).id].add(t)
+
+        commits = self.raw_repo.walk(
+            self.get_commitish(commitish_string).id,
+            pygit2.GIT_SORT_TOPOLOGICAL,
+        )
+        for commit in itertools.islice(commits, max_commits):
+            if commit.id not in pattern_tags_by_commit:
+                continue
+
+            return pattern_tags_by_commit[commit.id].pop()
+
+        return None
 
     @staticmethod
     def tag_to_pretty_name(tag):
@@ -1250,48 +1761,6 @@ class GitUbuntuRepository:
         # self.checkout_tree(self.get_commitish(commitish))
         self.git_run(['reset', '--hard', commitish])
 
-    # given a branch name and a commit hash will create a merge of the
-    # branch's HEAD and the commit hash and then move the branch HEAD to
-    # that merge commit (used for the -devel branches)
-    def merge_commit_to_devel_head(self, namespace, head_name, commit_hash,
-                                   environment_spi=None):
-        try:
-            commit_obj = self.raw_repo.get(commit_hash)
-        except:
-            logging.error('%s is not a defined object in this '
-                          'git repository. Cannot merge to %s' %
-                          (commit_hash, head_name))
-            sys.exit(1)
-        try:
-            parents = []
-            old_head_hash = str(self.raw_repo.lookup_branch(head_name).peel().id)
-            parents.append(old_head_hash)
-            parents.append(commit_hash)
-
-            old_devel_version, _ = self.get_changelog_versions_from_treeish(old_head_hash)
-            new_devel_version, _ = self.get_changelog_versions_from_treeish(commit_hash)
-
-            # We want the commit hashes to be reproducible, regardless
-            # of the namespace we are in for the importer run
-            pretty_head_name = head_name[len(namespace)+1:]
-            msg = b'Update %b from %b to %b\n\n' % (
-                pretty_head_name.encode(), old_devel_version.encode(),
-                new_devel_version.encode())
-            msg += b'Prior %b commit: %b\n' % (
-                pretty_head_name.encode(), old_head_hash.encode())
-            msg += b'New %b commit: %b\n' % (
-                pretty_head_name.encode(), commit_hash.encode())
-
-            new_commit_hash = self.commit_tree_hash(str(commit_obj.tree_id),
-                                                    parents,
-                                                    msg,
-                                                    environment_spi)
-            self.raw_repo.lookup_branch(head_name).set_target(new_commit_hash)
-        except AttributeError:
-            self.raw_repo.create_branch(head_name,
-                self.raw_repo.get(commit_hash)
-            )
-
     def update_head_to_commit(self, head_name, commit_hash):
         try:
             self.raw_repo.lookup_branch(head_name).set_target(commit_hash)
@@ -1303,9 +1772,9 @@ class GitUbuntuRepository:
     def clean_repository_state(self):
         """Cleanup working tree"""
         runq(['git', 'checkout', '--orphan', 'master'],
-             check=False, env=self._env)
-        runq(['git', 'reset', '--hard'], env=self._env)
-        runq(['git', 'clean', '-f', '-d'], env=self._env)
+             check=False, env=self.env)
+        runq(['git', 'reset', '--hard'], env=self.env)
+        runq(['git', 'clean', '-f', '-d'], env=self.env)
 
     def get_all_changelog_versions_from_treeish(self, treeish):
         changelog = self.get_changelog_from_treeish(treeish)
@@ -1347,7 +1816,7 @@ class GitUbuntuRepository:
 
     def commit_tree_hash(self, tree_hash, parents, log_message,
                          environment_spi=None):
-        commit_tree = ['git', 'commit-tree', tree_hash]
+        commit_tree = ['git', 'commit-tree', '--no-gpg-sign', tree_hash]
 
         for parent in parents:
             commit_tree.extend(['-p', parent])
@@ -1362,15 +1831,14 @@ class GitUbuntuRepository:
             fp.flush()
             commit_tree += ['-F', fp.name]
             try:
-                 cp = run(commit_tree, env=commit_env)
+                 stdout, _ = run(commit_tree, env=commit_env)
+                 return stdout.strip()
             except CalledProcessError:
                  _, t = tempfile.mkstemp()
                  shutil.copy(fp.name, t)
                  logging.exception("Unable to commit tree, saved"
                                    "temp commit message as %s", t)
                  sys.exit(1)
-
-        return decode_binary(cp.stdout).strip()
 
     @classmethod
     def _create_replacement_tree_builder(cls, repo, treeish, sub_path):
@@ -1473,55 +1941,89 @@ class GitUbuntuRepository:
         else:
             return tree_builder.write()  # create replacement tree object
 
-    def dir_to_tree(self, path):
+    @classmethod
+    def dir_to_tree(cls, pygit2_repo, path, escape=False):
+        """Create a git tree object from the given filesystem path
+
+        :param pygit2.Repository pygit2_repo: the repository on which to
+            operate. If you have a GitUbuntuRepository instance, you can use
+            its raw_repo property.
+        :param path: path to filesystem directory to be the root of the tree
+        :param escape: if True, escape using escape_dot_git() first. This
+                       mutates the provided filesystem tree.
+
+        escape should be used when the directory being moved into git is
+        directly from a source package, since the source package may contain
+        files or directories named '.git' and these cannot otherwise be
+        represented in a git tree object.
+
+        escape should not be used if the directory has already been escaped
+        previously. For example: if escape was previously used to move into a
+        git tree object, and that git tree object has been extracted to a
+        working directory for manipulation without unescaping, then escape
+        should not be used again to move that result back into a git tree
+        object.
+        """
+        if escape:
+            escape_dot_git(path)
         # git expects the index file to not exist (in order to create a fresh
         # one), so create a temporary directory to put it in so we have a name
         # we can use safely.
         with tempfile.TemporaryDirectory() as index_dir:
             index_path = os.path.join(index_dir, 'index')
-            index_env = {'GIT_INDEX_FILE': index_path}
-            git_dir = os.path.join(path, '.git')
-            if os.path.exists(git_dir):
-                logging.warning('.git directory found in source '
-                    'package. Will remove it.')
-                shutil.rmtree(git_dir)
-            self.git_run(
-                ['--work-tree', path, 'add', '-f', '-A'],
-                env=index_env,
-            )
-            cp = self.git_run(
-                ['--work-tree', path, 'write-tree'],
-                env=index_env,
-            )
-        tree_hash_str = decode_binary(cp.stdout).strip()
-        tree = self.raw_repo.get(tree_hash_str)
+            def indexed_git_run(*args):
+                return git_run(
+                    pygit2_repo=pygit2_repo,
+                    args=args,
+                    work_tree_path=path,
+                    index_path=index_path,
+                )
+            indexed_git_run('add', '-f', '-A')
+            indexed_git_run('reset', 'HEAD', '--', '.git')
+            indexed_git_run('reset', 'HEAD', '--', '.pc')
+            tree_hash_str, _ = indexed_git_run('write-tree')
+            tree_hash_str = tree_hash_str.strip()
+            tree = pygit2_repo.get(tree_hash_str)
 
-        # Add any empty directories that git did not import. Workaround for LP:
-        # #1687057.
-        replacement_oid = self._add_missing_tree_dirs(
-            repo=self.raw_repo,
-            top_path=path,
-            top_tree_object=tree,
-        )
-        if replacement_oid:
-            # Empty directories had to be added
-            return str(replacement_oid)  # return the replacement instead
-        else:
-            # No empty directories were added
-            return tree_hash_str         # no replacement was needed
+            # Add any empty directories that git did not import. Workaround for LP:
+            # #1687057.
+            replacement_oid = cls._add_missing_tree_dirs(
+                repo=pygit2_repo,
+                top_path=path,
+                top_tree_object=tree,
+            )
+            if replacement_oid:
+                # Empty directories had to be added
+                return str(replacement_oid)  # return the replacement instead
+            else:
+                # No empty directories were added
+                return tree_hash_str         # no replacement was needed
 
     @contextmanager
-    def temporary_worktree(self, commitish):
-        with tempfile.TemporaryDirectory() as tempdir:
-            self.git_run(['worktree', 'add', '--force', tempdir, commitish])
+    def temporary_worktree(self, commitish, prefix=None):
+        with tempfile.TemporaryDirectory(prefix=prefix) as tempdir:
+            self.git_run(
+                [
+                    'worktree',
+                    'add',
+                    '--detach',
+                    '--force',
+                    tempdir,
+                    commitish,
+                ]
+            )
 
             oldcwd = os.getcwd()
             os.chdir(tempdir)
 
-            yield
+            try:
+                yield
+            except:
+                raise
+            finally:
+                os.chdir(oldcwd)
 
-            os.chdir(oldcwd)
-            self.git_run(['worktree', 'prune'])
+        self.git_run(['worktree', 'prune'])
 
     def tree_hash_after_command(self, commitish, cmd):
         with self.temporary_worktree(commitish):
@@ -1532,6 +2034,456 @@ class GitUbuntuRepository:
                 raise
 
             run(["git", "add", "-f", ".",])
-            cp = run(["git", "write-tree"])
-            tree_hash = decode_binary(cp.stdout).strip()
-        return tree_hash
+            tree_hash, _ = run(["git", "write-tree"])
+            return tree_hash.strip()
+
+    def tree_hash_subpath(self, treeish_string, path):
+        """Get the tree hash for path at a given treeish
+
+        Arguments:
+        @treeish_string: a string Git treeish
+        @path: a string path present in @treeish_string
+
+        Returns:
+        String hash of Git tree corresponding to @path in @treeish_string
+        """
+        tree_obj = self.raw_repo.revparse_single(treeish_string).peel(
+            pygit2.Tree
+        )
+        return str(tree_obj[path].id)
+
+    def paths_are_identical(self, treeish1_string, treeish2_string, path):
+        """Determine if a given path is the same in two treeishs
+
+        Arguments:
+        @treeish1_string: a string Git treeish
+        @treeish2_string: a string Git treeish
+        @path: a string path present in @treeish1_string and @treeish2_string
+
+        Returns:
+        True, if @path is the same in @treeish1_string and @treeish2_string
+        False, otherwise
+        """
+        try:
+            subpath_tree_hash1 = self.tree_hash_subpath(
+                treeish1_string,
+                path,
+            )
+        except KeyError:
+            # if the path does not exist in treeish
+            subpath_tree_hash1 = None
+        try:
+            subpath_tree_hash2 = self.tree_hash_subpath(
+                treeish2_string,
+                path,
+            )
+        except KeyError:
+            subpath_tree_hash2 = None
+
+        return subpath_tree_hash1 == subpath_tree_hash2
+
+    @lru_cache()
+    def quilt_env(self, treeish):
+        """Return a suitable environment for running quilt.
+
+        This varies depending on the supplied commit since both
+        debian/patches/series and debian/patches/debian.series may be valid.
+        See dpkg-source(1) for details.
+
+        The returned environment includes all necessary environment by
+        combining self.env with the needed quilt-specific environment.
+
+        :param pygit.Object treeish: object that peels to the pygit2.Tree on
+            which quilt will operate.
+        :rtype: dict
+        :returns: an environment suitable for running quilt.
+        """
+        env = self.env.copy()
+        env.update(quilt_env(self.raw_repo, treeish))
+        return env
+
+    def quilt_env_from_treeish_str(self, treeish_str):
+        """Return a suitable environment for running quilt.
+
+        This is a thin wrapper around quilt_env() that works with a treeish hex
+        string instead of directly with a treeish object.
+
+        :param str treeish_str: the hash of the tree on which quilt will
+            operate, in hex.
+        :rtype: dict
+        :returns: an environment suitable for running quilt.
+        """
+        return self.quilt_env(self.raw_repo.get(treeish_str))
+
+    def is_patches_applied(self, commit_hash, regenerated_pc_path):
+        # first see if quilt push -a would do anything to
+        # differentiate between applied an unapplied
+        with self.temporary_worktree(commit_hash):
+            try:
+                run_quilt(
+                    ['push', '-a'],
+                    env=self.quilt_env_from_treeish_str(commit_hash),
+                )
+                # False if in an unapplied state, which is signified by
+                # successful push (rc=0)
+                return False
+            except CalledProcessError as e:
+                # non-zero return might be an error or it might mean no
+                # patches exist
+                if e.returncode == 1:
+                    # an error may occur if we need to recreate the .pc
+                    # first
+                    try:
+                        # the first quilt push may have created a .pc/
+                        shutil.rmtree('.pc')
+                        shutil.copytree(
+                            regenerated_pc_path,
+                            '.pc',
+                        )
+                    except FileNotFoundError:
+                        # if there was no .pc directory, then the first
+                        # quilt push failure was a real error
+                        raise e
+
+                    try:
+                        run_quilt(
+                            ['push', '-a'],
+                            env=self.quilt_env_from_treeish_str(commit_hash),
+                        )
+                        # False if in an unapplied state
+                        return False
+                    except CalledProcessError as e:
+                        # True if in a patches-applied state or
+                        # there are no patches to apply
+                        if e.returncode == 2:
+                            return True
+                        else:
+                            raise
+                # True if in a patches-applied state or there are
+                # no patches to apply
+                elif e.returncode == 2:
+                    return True
+                else:
+                    raise
+
+    def _maybe_quiltify_tree_hash(self, commit_hash):
+        """Determine if quiltify is needed and yield the quiltify'd tree hash
+
+        The imported patches-applied trees do not contain .pc
+        directories. To determine if an additional quilt patch is
+        necessary, we have to first regenerate the .pc directory, then
+        see if dpkg-source --commit generates a new quilt patch.
+
+        In order for dpkg-source --commit to function, we need to know
+        if the commit we are building is patches-unapplied or
+        patches-applied. In the latter case, we can build the commit
+        directly after copying the regenerated .pc directory. In the
+        former case, we do not want to copy the regenerated .pc
+        directory, as dpkg-source will do this for us, as it applies the
+        current patches. We determine if patches are applied or
+        unapplied by relying `quilt push -a`'s exit status at
+        @commit_hash.
+
+        This is a common method used by multiple callers.
+
+        Arguments:
+        @commit_hash: a string Git commit hash
+
+        Returns:
+        String tree hash of quiltify'ing @commit_hash.
+        If no quiltify is needed, the return value is @commit_hash's
+        tree hash
+        """
+        commit_tree_hash = str(
+            self.raw_repo.get(commit_hash).peel(pygit2.Tree).id
+        )
+        if not is_3_0_quilt(self, commit_hash):
+            return commit_tree_hash
+        # the tarballs need to be in the parent directory from where we
+        # we need the orig tarballs for quilt and dpkg-source
+        # but suppress any logging
+        logger = logging.getLogger()
+        oldLevel = logger.getEffectiveLevel()
+        logger.setLevel(logging.WARNING)
+        tarballs = gitubuntu.build.fetch_orig(
+            orig_search_list=gitubuntu.build.derive_orig_search_list_from_args(
+                self,
+                commitish=commit_hash,
+                for_merge=False,
+                no_pristine_tar=False,
+            ),
+            changelog=Changelog.from_treeish(
+                self.raw_repo,
+                self.raw_repo.get(commit_hash)
+            ),
+        )
+        logger.setLevel(oldLevel)
+        # run dpkg-source
+        with tempfile.TemporaryDirectory() as tempdir:
+            # copy the generated tarballs
+            new_tarballs = []
+            for tarball in tarballs:
+                new_tarballs.append(shutil.copy(tarball, tempdir))
+            tarballs = new_tarballs
+
+            # create a nested temporary directory where we will recreate
+            # the .pc directory
+            with tempfile.TemporaryDirectory(prefix=tempdir+'/') as ttempdir:
+                oldcwd = os.getcwd()
+                os.chdir(ttempdir)
+
+                for tarball in tarballs:
+                    run(['tar', '-x', '--strip-components=1', '-f', tarball,])
+
+                # need the debia/patches
+                shutil.copytree(
+                    os.path.join(self.local_dir, 'debian',),
+                    'debian',
+                )
+
+                # generate the equivalent .pc directory
+                run_quilt(
+                    ['push', '-a'],
+                    env=self.quilt_env_from_treeish_str(commit_hash),
+                    rcs=[2],
+                )
+
+                regenerated_pc_path = os.path.join(tempdir, '.pc')
+                shutil.copytree(
+                    '.pc',
+                    regenerated_pc_path,
+                )
+
+                os.chdir(oldcwd)
+
+            patches_applied = self.is_patches_applied(
+                commit_hash,
+                regenerated_pc_path,
+            )
+
+            with self.temporary_worktree(commit_hash, prefix=tempdir+'/'):
+                # we only need to copy the generated .pc directory
+                # if we are building a patches-applied tree, which
+                # we determine by comparing our current tree hash to
+                # the generated tree hash.
+                if patches_applied:
+                    try:
+                        shutil.copytree(
+                            regenerated_pc_path,
+                            '.pc',
+                        )
+                    except FileNotFoundError:
+                        # it is possible no quilt patches exist yet
+                        pass
+
+                fixup_patch_path = os.path.join(
+                    'debian',
+                    'patches',
+                    'git-ubuntu-fixup.patch'
+                )
+
+                if os.path.exists(fixup_patch_path):
+                    raise ValueError(
+                        "A quilt patch with the name git-ubuntu-fixup.patch "
+                        "already exists in %s" % commit_hash
+                    )
+
+                run(
+                    [
+                        'dpkg-source',
+                        '--commit',
+                        '.',
+                        'git-ubuntu-fixup.patch',
+                    ],
+                    env=self.quilt_env_from_treeish_str(commit_hash),
+                )
+
+                # do not want the .pc directory in the resulting
+                # treeish
+                shutil.rmtree('.pc')
+
+                if os.path.exists(fixup_patch_path):
+                    # dpkg-source uses debian/changelog to generate some
+                    # fields. We do not know yet if the changelog has
+                    # been updated, so elide that section of comments.
+                    with open(fixup_patch_path, 'r+') as f:
+                        for line in f:
+                            if '---' in line:
+                                break
+                        text = """Description: git-ubuntu generated quilt fixup patch
+TODO: Put a short summary on the line above and replace this paragraph
+with a longer explanation of this change. Complete the meta-information
+with other relevant fields (see below for details).
+---\n"""
+                        for line in f:
+                            text += line
+                        f.seek(0)
+                        f.write(text)
+                        f.truncate()
+
+                    # If we are on a patches-unapplied tree, then we
+                    # need to reset ourselves back to @commit_hash with
+                    # our new patch.
+                    # In order for this to be buildable, we have to
+                    # reverse-apply our patch, to undo the git-commited
+                    # upstream changes.
+                    if not patches_applied:
+                        run(['git', 'add', '-f', 'debian/patches',])
+                        # if any patches add files that are untracked,
+                        # remove them
+                        run(['git', 'clean', '-f', '-d',])
+                        # reset all the other files to their status in
+                        # HEAD
+                        run(['git', 'checkout', commit_hash, '--', '*',])
+                        with open(fixup_patch_path, 'rb') as f:
+                            run(['patch', '-Rp1',], input=f.read())
+
+                    return self.dir_to_tree(self.raw_repo, '.')
+                else:
+                    return commit_tree_hash
+
+    def maybe_quiltify_tree_hash(self, commitish_string):
+        """Determine if quiltify is needed and return the quiltify'd tree hash
+
+        See _maybe_quiltify_tree_hash for details.
+
+        Arguments:
+        @commitish_string: a string Git commitish
+
+        Returns:
+        String tree hash of quiltify'ing @commitish_string.
+        If no quiltify is needed, the return value is the tree hash of
+        @commitish_string.
+        """
+        commit_hash = str(
+            self.get_commitish(commitish_string).peel(pygit2.Commit).id
+        )
+        return self._maybe_quiltify_tree_hash(commit_hash)
+
+    def maybe_changelogify_tree_hash(self, commit_hash):
+        """Determine if changelogify is needed and yield the changelogify'd tree hash
+
+        Given a commit, we need to detect if the user has inserted a
+        changelog entry relative to a published version for the purpose
+        of test builds.
+
+        Arguments:
+        @commit_hash: a string Git commit hash
+
+        Returns:
+        String tree hash of changelogify'ing @commit_hash.
+        If no changelogify is needed, the return value is the tree hash of
+        @commit_hash.
+        """
+        commit_tree_hash = str(
+            self.raw_repo.get(commit_hash).peel(pygit2.Tree).id
+        )
+
+        # one of these are the "base" pkg that @commit_hash's changes
+        # are based on
+        remote_tag = self.nearest_tag(
+            commit_hash,
+            prefix='pkg/',
+        )
+        remote_branch = gitubuntu.lint.derive_target_branch(
+            self,
+            commit_hash,
+        )
+
+        assert remote_tag or remote_branch
+
+        if remote_tag:
+            if remote_branch:
+                try:
+                    self.git_run(
+                        [
+                            'merge-base',
+                            '--is-ancestor',
+                            remote_tag.name,
+                            remote_branch,
+                        ],
+                        verbose_on_failure=False,
+                    )
+                    parent_ref = remote_branch
+                except CalledProcessError as e:
+                    if e.returncode == 1:
+                        parent_ref = remote_tag.name
+                    else:
+                        raise
+            else:
+                parent_ref = remote_tag.name
+        else:
+            parent_ref = remote_branch
+
+        # If there are any changes relative to parent_ref but there are
+        # not any changelog changes, insert a snapshot changelog entry,
+        # starting from parent_ref, and return the resulting tree hash.
+        if str(self.raw_repo.revparse_single(parent_ref).peel(
+            pygit2.Tree
+        ).id) != commit_tree_hash and self.paths_are_identical(
+            parent_ref,
+            commit_hash,
+            'debian/changelog',
+        ):
+            with self.temporary_worktree(commit_hash):
+                run_gbp(
+                    [
+                        'dch',
+                        '--snapshot',
+                        '--ignore-branch',
+                        '--since=%s' % str(parent_ref),
+                    ],
+                    env=self.env,
+                )
+                return self.dir_to_tree(self.raw_repo, '.')
+
+        # otherwise, return @commit_hash's tree hash
+        return commit_tree_hash
+
+    def quiltify_and_changelogify_tree_hash(self, commitish_string):
+        """Given a commitish, possibly quiltify and changelogify its tree
+
+        Definitions:
+            quiltify: generate a quilt patch from untracked upstream
+            changes
+            changelogify: generate a snapshot changelog entry if any
+            changes exist, and no new changelog entry yet exists
+
+        Arguments:
+        @commitish_string: string Git commitish
+
+        Returns:
+        string Git tree hash of quiltify-ing and changelogify-ing
+        @commitish_string, if needed
+        if neither quiltify or changelogify are needed, return
+        @commitish_string's tree hash
+        """
+        commit_hash = str(
+            self.get_commitish(commitish_string).peel(pygit2.Commit).id
+        )
+        quiltify_tree_hash = self._maybe_quiltify_tree_hash(commit_hash)
+        changelogify_tree_hash = self.maybe_changelogify_tree_hash(commit_hash)
+
+        quiltify_tree_obj = self.raw_repo.get(quiltify_tree_hash)
+        changelogify_tree_obj = self.raw_repo.get(changelogify_tree_hash)
+
+        # There are multiple ways to solve this problem, but the
+        # simplest is to use a TreeBuilder to merge the quiltify tree
+        # with the changelog from the changelogify tree
+        # top-level TreeBuilder
+        tb = self.raw_repo.TreeBuilder(quiltify_tree_obj)
+        te = tb.get('debian')
+        # TreeBuilder for debian/
+        dtb = self.raw_repo.TreeBuilder(self.raw_repo.get(te.id))
+        dtb.insert( # does not take kwargs
+            'changelog',                                   # name
+            changelogify_tree_obj['debian/changelog'].oid, # oid
+            pygit2.GIT_FILEMODE_BLOB,                      # attr
+        )
+        # insert can replace
+        tb.insert( # does not take kwargs
+            'debian',                 # name
+            dtb.write(),              # oid
+            pygit2.GIT_FILEMODE_TREE, # attr
+        )
+        return str(tb.write())

@@ -91,6 +91,10 @@ def main(clone, url, add_comment):
             target_user
         )
         return 1
+    if 'applied' in target_branch:
+        logging.error(
+            "Upload tagging a patches-applied upload is not supported."
+        )
 
     source_url = mp.source_git_repository.git_https_url
     source_branch = mp.source_git_path[len('refs/heads/'):]

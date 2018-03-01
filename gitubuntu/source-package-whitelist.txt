@@ -76,12 +76,14 @@ checksecurity
 cheetah
 cherrypy3
 chkrootkit
+chrony
 clamav
 cloud-init
 cloud-initramfs-tools
 cloud-utils
 cluster-glue
 cobbler-enlist
+collectd
 command-not-found
 commons-io
 commons-vfs
@@ -292,6 +294,7 @@ kerberos-configs
 keyutils
 klibc
 kmod
+kopanacore
 krb5
 kvm
 landscape-client
@@ -349,6 +352,7 @@ libgc
 libgcrypt11
 libgcrypt20
 libgpg-error
+libguestfs
 libhx
 libibverbs
 libidn
@@ -423,6 +427,7 @@ libusbx
 libutempter
 libuuid-perl
 libvirt
+libvirt-php
 libvirt-python
 libvpd
 libx11
@@ -435,11 +440,7 @@ libxml-security-java
 libxml-xpath-perl
 libxmu
 libyaml
-#linux
 linux-atm
-#linux-base
-#linux-firmware
-#linux-meta
 lm-sensors
 lockfile-progs
 logcheck
@@ -454,9 +455,6 @@ ltrace
 lua5.2
 lua-lpeg
 lvm2
-#lxc
-#lxcfs
-#lxd
 lz4
 lzo2
 m2300w
@@ -574,9 +572,11 @@ perl
 php5
 php7.0
 php7.1
+php7.2
 php-defaults
 php-json
 php-pear
+php-pecl-http
 pinentry
 pkg-php-tools
 plymouth
@@ -707,6 +707,7 @@ readline5
 readline6
 redhat-cluster
 redhat-cluster-suite
+remctl
 rename
 requests
 resolvconf
@@ -738,6 +739,8 @@ ruby-shadow
 run-one
 samba
 samba4
+sanlock
+sassphp
 screen
 seabios
 sed
@@ -797,6 +800,7 @@ texinfo
 tftp-hpa
 tgt
 tickcount
+tideways
 time
 tinycdb
 tmux
@@ -811,7 +815,9 @@ txaws
 txlongpoll
 txzookeeper
 tzdata
+ubuntu-advantage-tools
 ubuntu-cloudimage-keyring
+ubuntu-fan
 ubuntu-font-family-sources
 ubuntu-keyring
 ubuntu-meta
@@ -835,6 +841,8 @@ ustr
 util-linux
 uucp
 uvtool
+uwsgi-plugin-php
+vagrant
 vblade
 vblade-persist
 vcversioner
@@ -853,6 +861,7 @@ websockify
 wget
 whois
 whoopsie-daisy
+wikidiff2
 wireless-regdb
 wireless-tools
 wpa
@@ -861,6 +870,7 @@ wss4j
 xapian-bindings
 xapian-core
 xauth
+xdebug
 xdg-user-dirs
 xen
 xfsprogs
@@ -874,8 +884,13 @@ xz-utils
 yaboot
 yajl
 yui3
+zeroc-ice
 zerofree
 zlib
 zope.interface
 # Some packages that Ubuntu Studio care about
 qjackctl
+# Ubuntu Desktop team wanted to start on testing git ubuntu with their community on these three packages
+gnome-shell
+gnome-themes-standard
+gtk+3.0

@@ -1,0 +1,24 @@
+GnuPG demands a high quality entropy source to generate a keypair. This
+can block automated tests and is difficult to turn off. Therefore for
+test purposes it's easier to keep a generated keypair in the source
+tree. This also saves resigning test input files on every test
+invocation.
+
+privkey.asc and pubkey.asc and attacker-{priv,pub}key.asc are test
+keypairs checked in to this source tree that have been generated for
+this purpose. They should not be used for any production purpose as, by
+having checked it into the source tree and published it, the private key
+is now publicly known.
+
+To create replacement keys, set GNUPGHOME to a temporary directory and run gpg
+--full-gen-key. Then export using "gpg --export-secret-key --armor >
+privkey.asc" and "gpg --export --armor > pubkey.asc".
+
+Delete everything in the temporary directory and repeat for
+attacker-privkey.asc and attacker-pubkey.asc. This keypair is used to
+verify that repositories signed by somebody else are correctly rejected.
+
+You'll also need to re-sign the individual Release.gpg and InRelease
+files under this directory that are signed with this key. Use "gpg --yes
+-o Release.gpg -ab Release" and "gpg -o InRelease --clearsign Release" for
+that.

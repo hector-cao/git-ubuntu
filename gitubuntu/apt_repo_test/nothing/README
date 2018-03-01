@@ -1,0 +1,4 @@
+This directory is intentionally blank, and this file doubles as a means to have
+git maintain the directory. An attempt to read Release, InRelease, Release.gpg
+etc will always fail, regardless of what subdirectory we try, and this should
+cause the appropriate error.

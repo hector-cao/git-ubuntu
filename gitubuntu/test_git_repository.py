@@ -1,0 +1,473 @@
+import copy
+import itertools
+import os
+import tempfile
+import unittest
+import unittest.mock
+
+import pygit2
+import pytest
+
+import gitubuntu.git_repository as target
+from gitubuntu.repo_builder import (
+    Blob,
+    Symlink,
+    Tree,
+)
+from gitubuntu.test_fixtures import (
+    repo,
+    pygit2_repo,
+)
+
+
+@pytest.mark.parametrize('tree_func', [
+    # The tree_func parameter is a function that accepts a mock Blob that is to
+    # represent the changelog blob itself and returns a mock Tree with the mock
+    # Blob embedded somewhere within it. The test function can then ensure that
+    # follow_symlinks_to_blob can correctly find the changelog Blob given the
+    # Tree.
+
+    # Of course this is only expected to work if, after checking out the Tree,
+    # "cat debian/changelog" would work. But this allows us to test the various
+    # permutations of symlink following in Trees that _are_ valid.
+
+    # Simple case
+    lambda b: Tree({
+        'debian': Tree({'changelog': b}),
+    }),
+
+    # Symlink in debian/
+    lambda b: Tree({
+        'debian': Tree({
+                    'changelog.real': b,
+                    'changelog': Symlink('changelog.real'),
+                }),
+    }),
+
+    # Symlink to parent directory
+    lambda b: Tree({
+        'changelog': b,
+        'debian': Tree({
+            'changelog': Symlink('../changelog'),
+        })
+    }),
+
+    # Symlink to subdirectory
+    lambda b: Tree({
+        'debian': Tree({
+            'changelog': Symlink('subdirectory/changelog'),
+            'subdirectory': Tree({'changelog': b}),
+        })
+    }),
+
+    # debian/ itself is a symlink to a different directory
+    lambda b: Tree({
+        'pkg': Tree({'changelog': b}),
+        'debian': Symlink('pkg'),
+    })
+])
+def test_follow_symlinks_to_blob(pygit2_repo, tree_func):
+    blob = Blob(b'')
+    blob_id = blob.write(pygit2_repo)
+    tree = pygit2_repo.get(tree_func(blob).write(pygit2_repo))
+    result_blob = target.follow_symlinks_to_blob(
+        pygit2_repo,
+        tree,
+        'debian/changelog',
+    )
+    assert result_blob.id == blob_id
+
+
+@pytest.mark.parametrize('tree', [
+    Tree({}),
+    Tree({'debian': Tree({})}),
+    Tree({'debian': Tree({'changelog': Symlink('other')})}),
+    Tree({'debian': Tree({'changelog': Symlink('../other')})}),
+])
+def test_follow_symlinks_to_blob_not_found(pygit2_repo, tree):
+    pygit2_tree = pygit2_repo.get(tree.write(pygit2_repo))
+    with pytest.raises(KeyError):
+        target.follow_symlinks_to_blob(
+            pygit2_repo,
+            pygit2_tree,
+            'debian/changelog',
+        )
+
+
+def test_renameable_dir_basename(tmpdir):
+    p = tmpdir.join('foo')
+    p.ensure()
+    rd = target.RenameableDir(str(p))
+    assert rd.basename == 'foo'
+
+
+def test_renameable_dir_basename_setter(tmpdir):
+    p = tmpdir.join('foo')
+    p.ensure()
+    rd = target.RenameableDir(str(p))
+    rd.basename = 'bar'
+    assert rd.basename == 'bar'
+    assert tmpdir.join('bar').check()
+
+
+def test_dot_git_match(tmpdir):
+    for name in ['.git', 'git', '..git', 'other']:
+        tmpdir.join(name).ensure()
+
+    result = set(
+        x.basename
+        for x in tmpdir.listdir(
+            fil=lambda x: target._dot_git_match(str(x.basename))
+        )
+    )
+    assert result == set(['.git', '..git'])
+
+
+def test_renameable_dir_listdir(tmpdir):
+    for name in ['.git', 'git', '..git', 'other']:
+        tmpdir.join(name).ensure()
+    rd = target.RenameableDir(str(tmpdir))
+    result = set(rd.listdir(target._dot_git_match))
+    assert result == set([
+        target.RenameableDir(os.path.join(str(tmpdir), '.git')),
+        target.RenameableDir(os.path.join(str(tmpdir), '..git')),
+    ])
+
+
+def test_renamable_dir_recursive(tmpdir):
+    a = tmpdir.join('foo')
+    a.ensure_dir()
+    b = tmpdir.join('bar')
+    b.ensure()
+    assert target.RenameableDir(str(a)).recursive
+    assert not target.RenameableDir(str(b)).recursive
+
+
+def test_renameable_dir_str(tmpdir):
+    p = tmpdir.join('foo')
+    p.ensure()
+    rd = target.RenameableDir(str(p))
+    assert str(rd) == os.path.join(str(tmpdir), 'foo')
+
+
+def test_renameable_dir_repr(tmpdir):
+    p = tmpdir.join('foo')
+    p.ensure()
+    rd = target.RenameableDir(str(p))
+    assert repr(rd) == ("RenameableDir('%s/foo')" % str(tmpdir))
+
+
+def test_renameable_dir_hash_eq(tmpdir):
+    p1a = tmpdir.join('foo')
+    p1b = tmpdir.join('foo')
+    p2 = tmpdir.join('bar')
+
+    p1a.ensure()
+    p2.ensure()
+
+    rd1a = target.RenameableDir(str(p1a))
+    rd1b = target.RenameableDir(str(p1b))
+    rd2 = target.RenameableDir(str(p2))
+
+    assert rd1a == rd1b
+    assert rd1a != rd2
+
+
+def test_fake_renameable_dir_basename():
+    path = target.FakeRenameableDir('foo', None)
+    assert path.basename == 'foo'
+
+
+def test_fake_renameable_dir_basename_setter():
+    path = target.FakeRenameableDir('foo', None)
+    path.basename = 'bar'
+    assert path.basename == 'bar'
+
+
+def test_fake_renameable_dir_listdir():
+    path = target.FakeRenameableDir(None, [
+        target.FakeRenameableDir('.git', None),
+        target.FakeRenameableDir('git', None),
+        target.FakeRenameableDir('..git', None),
+        target.FakeRenameableDir('other', None),
+    ])
+    result = set(x.basename for x in path.listdir(fil=target._dot_git_match))
+    assert result == set(['.git', '..git'])
+
+
+def test_fake_renameable_dir_recursive():
+    assert target.FakeRenameableDir(['foo'], []).recursive
+    assert not target.FakeRenameableDir(['foo'], None).recursive
+
+
+def test_fake_renameable_dir_hash_eq():
+    variations = [
+        target.FakeRenameableDir(None, None),
+        target.FakeRenameableDir(None, []),
+        target.FakeRenameableDir('foo', []),
+        target.FakeRenameableDir(None, [
+            target.FakeRenameableDir('foo', None)]
+        ),
+        target.FakeRenameableDir(None, [
+            target.FakeRenameableDir('foo', [
+                target.FakeRenameableDir('bar', None)
+            ]),
+        ]),
+    ]
+    for a, b in itertools.product(variations, variations):
+        if a is b:
+            assert a == b
+        else:
+            assert a != b
+
+
+def test_fake_renameable_dir_repr():
+    rd = target.FakeRenameableDir('foo', [target.FakeRenameableDir('bar', [])])
+    assert (
+        repr(rd) == "FakeRenameableDir('foo', [FakeRenameableDir('bar', [])])"
+    )
+
+
+@pytest.mark.parametrize('initial,expected', [
+    # Empty directory remains unchanged
+    (
+        target.FakeRenameableDir(None, []),
+        target.FakeRenameableDir(None, []),
+    ),
+    # Basic .git -> ..git escape
+    (
+        target.FakeRenameableDir(
+            None,
+            [target.FakeRenameableDir('.git', None)],
+        ),
+        target.FakeRenameableDir(
+            None,
+            [target.FakeRenameableDir('..git', None)],
+        ),
+    ),
+    # .git and ..git both exist
+    (
+        target.FakeRenameableDir(
+            None,
+            [
+                target.FakeRenameableDir(
+                    '.git',
+                    [target.FakeRenameableDir('.git', None)],
+                )
+            ],
+        ),
+        target.FakeRenameableDir(
+            None,
+            [
+                target.FakeRenameableDir(
+                    '..git',
+                    [target.FakeRenameableDir('..git', None)],
+                )
+            ],
+        ),
+    ),
+    # git remains unchanged
+    (
+        target.FakeRenameableDir(
+            None,
+            [target.FakeRenameableDir('git', None)],
+        ),
+        target.FakeRenameableDir(
+            None,
+            [target.FakeRenameableDir('git', None)],
+        ),
+    ),
+    # .git contains a .git
+    (
+        target.FakeRenameableDir(
+            None,
+            [
+                target.FakeRenameableDir('.git', None),
+                target.FakeRenameableDir('..git', None),
+            ],
+        ),
+        target.FakeRenameableDir(
+            None,
+            [
+                target.FakeRenameableDir('..git', None),
+                target.FakeRenameableDir('...git', None),
+            ],
+        ),
+    ),
+])
+def test_escape_dot_git(initial, expected):
+    state = copy.deepcopy(initial)
+    # Once escaped, we should get to what was expected
+    target._escape_unescape_dot_git(state, target._EscapeDirection.ESCAPE)
+    assert state == expected
+    # Once unescaped, we should get back to where we started since the escaping
+    # mechanism is lossless.
+    target._escape_unescape_dot_git(state, target._EscapeDirection.UNESCAPE)
+    assert state == initial
+
+
+def test_unescape_dot_git_raises():
+    """Test that unescaping something with '.git' raises an exception."""
+    with pytest.raises(RuntimeError):
+        target._escape_unescape_dot_git(
+            target.FakeRenameableDir(
+                None,
+                [target.FakeRenameableDir('.git', None)],
+            ),
+            direction=target._EscapeDirection.UNESCAPE,
+        )
+
+
+@pytest.mark.parametrize('direction', [
+    target._EscapeDirection.ESCAPE,
+    target._EscapeDirection.UNESCAPE,
+])
+def test_escape_dot_git_ordering(direction):
+    """Test that renames happen in the correct order.
+
+    ...git -> ....git must happen before ..git -> ...git to avoid a collision,
+    and vice versa in the unescape case.
+    """
+    # Avoid '.git' as it isn't valid in the reverse direction
+    inner2 = target.FakeRenameableDir('..git', None)
+    inner3 = target.FakeRenameableDir('...git', None)
+    inputs = [inner2, inner3]
+    if direction is target._EscapeDirection.ESCAPE:
+        expected_order = [inner3, inner2]
+    else:
+        expected_order = [inner2, inner3]
+    for given_order in [inputs, reversed(inputs)]:
+        top = target.FakeRenameableDir(None, given_order)
+        target._escape_unescape_dot_git(top, direction)
+        assert all(x is y for x, y in zip(top._rename_record, expected_order))
+
+
+def test_empty_dir_to_tree(pygit2_repo, tmpdir):
+    tree_hash = target.GitUbuntuRepository.dir_to_tree(
+        pygit2_repo,
+        str(tmpdir),
+    )
+    assert tree_hash == str(Tree({}).write(pygit2_repo))
+
+
+def test_onefile_dir_to_tree(pygit2_repo, tmpdir):
+    tmpdir.join('foo').write('bar')
+    tree_hash = target.GitUbuntuRepository.dir_to_tree(
+        pygit2_repo,
+        str(tmpdir),
+    )
+    assert tree_hash == str(Tree({'foo': Blob(b'bar')}).write(pygit2_repo))
+
+
+def test_git_escape_dir_to_tree(pygit2_repo, tmpdir):
+    tmpdir.mkdir('.git')
+    tree_hash = target.GitUbuntuRepository.dir_to_tree(
+        pygit2_repo,
+        str(tmpdir),
+        escape=True,
+    )
+    assert tree_hash == str(Tree({'..git': Tree({})}).write(pygit2_repo))
+
+
+@pytest.mark.parametrize('tree_data,expected_path', [
+    # Empty tree -> default
+    (Tree({}), 'debian/patches/series'),
+
+    # Empty debian/patches directory -> default
+    (Tree({'debian': Tree({'patches': Tree({})})}), 'debian/patches/series'),
+
+    # Only debian/patches/series -> that one
+    (
+        Tree({'debian': Tree({'patches': Tree({'series': Blob(b'')})})}),
+        'debian/patches/series',
+    ),
+
+    # Only debian/patches/debian.series -> that one
+    (
+        Tree({'debian': Tree({'patches': Tree({
+            'debian.series': Blob(b'')
+        })})}),
+        'debian/patches/debian.series',
+    ),
+
+    # Both -> debian.series
+    (
+        Tree({'debian': Tree({'patches': Tree({
+            'debian.series': Blob(b''),
+            'series': Blob(b''),
+        })})}),
+        'debian/patches/debian.series',
+    ),
+])
+def test_determine_quilt_series_path(pygit2_repo, tree_data, expected_path):
+    tree_obj = pygit2_repo.get(tree_data.write(pygit2_repo))
+    path = target.determine_quilt_series_path(pygit2_repo, tree_obj)
+    assert path == expected_path
+
+
+def test_quilt_env(pygit2_repo):
+    tree_builder = Tree({'debian':
+        Tree({'patches': Tree({'debian.series': Blob(b'')})})
+    })
+    tree_obj = pygit2_repo.get(tree_builder.write(pygit2_repo))
+    env = target.quilt_env(pygit2_repo, tree_obj)
+    assert env == {
+        'EDITOR': 'true',
+        'QUILT_NO_DIFF_INDEX': '1',
+        'QUILT_NO_DIFF_TIMESTAMPS': '1',
+        'QUILT_PATCHES': 'debian/patches',
+        'QUILT_SERIES': 'debian/patches/debian.series',
+    }
+
+
+def test_repo_quilt_env(repo):
+    tree_builder = Tree({'debian':
+        Tree({'patches': Tree({'debian.series': Blob(b'')})})
+    })
+    tree_obj = repo.raw_repo.get(tree_builder.write(repo.raw_repo))
+    env = repo.quilt_env(tree_obj)
+    expected_inside = {
+        'EDITOR': 'true',
+        'QUILT_NO_DIFF_INDEX': '1',
+        'QUILT_NO_DIFF_TIMESTAMPS': '1',
+        'QUILT_PATCHES': 'debian/patches',
+        'QUILT_SERIES': 'debian/patches/debian.series',
+    }
+    for k, v in expected_inside.items():
+        assert env[k] == v
+
+    # In addition to the settings above, check that
+    # GitUbuntuRepository.quilt_env has correctly merged in the usual
+    # environment. Testing that a few keys that we expect to be set are set
+    # should suffice.
+    expected_other_keys = ['HOME', 'GIT_DIR', 'GIT_WORK_TREE']
+    for k in expected_other_keys:
+        assert env[k]
+
+
+def test_repo_quilt_env_from_treeish_str(repo):
+    tree_builder = Tree({'debian':
+        Tree({'patches': Tree({'debian.series': Blob(b'')})})
+    })
+    tree_obj = repo.raw_repo.get(tree_builder.write(repo.raw_repo))
+    env = repo.quilt_env_from_treeish_str(str(tree_obj.id))
+    expected_inside = {
+        'EDITOR': 'true',
+        'QUILT_NO_DIFF_INDEX': '1',
+        'QUILT_NO_DIFF_TIMESTAMPS': '1',
+        'QUILT_PATCHES': 'debian/patches',
+        'QUILT_SERIES': 'debian/patches/debian.series',
+    }
+    for k, v in expected_inside.items():
+        assert env[k] == v
+
+
+def test_repo_derive_env_change(repo):
+    # Changing the dictionary of a GitUbuntuRepository instance env attribute
+    # must not have any effect on the env itself. While this may stretch a
+    # little further than a normal instance property, it's worth enforcing this
+    # as this particular attribute is at particular risk due to how it tends to
+    # be used.
+    e1 = repo.env
+    e1[unittest.mock.sentinel.k] = unittest.mock.sentinel.v
+    assert unittest.mock.sentinel.k not in repo.env

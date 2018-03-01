@@ -1,0 +1,96 @@
+.TH "GIT-UBUNTU-IMPORT-PPA" "1" "2017-07-19" "Git-Ubuntu 0.2" "Git-Ubuntu Manual"
+
+.SH "NAME"
+git-ubuntu import-ppa\- Import a DSC file to Git
+.SH "SYNOPSIS"
+.SP
+.NF
+\fIgit ubuntu import-ppa\fR [\-l | \-\-lp-user <user>]
+[\-d | \-\-directory <directory>] [\-\-skip-orig]
+[\-\-allow-applied-failures] [\-\-dl-cache <dl_cache>] <ppa> <package>
+.FI
+.SP
+.SH "DESCRIPTION"
+.SP
+Import Publishing information from a PPA (Personal Package Archive) to a
+local Git repository\&.
+.SP
+.SH "OPTIONS"
+.PP
+\-l <user>, \-\-lp-user <user>
+.RS 4
+The Launchpad user to authenticate as for push URLs as well as
+the default personal remote to create\&.
+If not specified, this value is obtained from "git config --global
+gitubuntu.lpuser"\&.
+If that config value is not set, a prompt is shown to obtain the
+value\&.
+.RE
+.PP
+\-d <directory>, \-\-directory <directory>
+.RS 4
+The local directory to perform the import in\&.
+If not specified, use a temporary directory\&.
+.RE
+.PP
+\-\-dl-cache <dl_cache>
+.RS 4
+The path to use for caching downloads from Launchpad\&.
+By default, downloads are cached inside the repository's GIT_DIR\&.
+.RE
+.PP
+\-\-skip-orig
+.RS 4
+Do not attempt to import the orig tarballs\&.
+This can be useful to just get a quick view of the current state in the
+archive, as a full import can take a very long time\&.
+This option can be useful for \fBgit-ubuntu\fR(1) developers when
+debugging issues with "gbp" or "pristine-tar"\&.
+.RE
+.PP
+\-\-allow-applied-failures
+.RS 4
+Do not treat a patch application as a hard failure when importing the
+patches-applied history\&.
+As \fBdpkg-source\fR(1)'s (or other tool's) behavior has evolved over
+time, it is possible that the version used by \fBgit ubuntu import\fR
+is not able to reproduce the patch application of a historical
+publication\&.
+By default, such a failure will stop the historical import for the
+patches-applied branch, to allow a \fBgit ubuntu\fR developer to
+investigate\&.
+After investigation, this flag can be used to indicate the importer is
+allowed to ignore such a failure\&.
+.RE
+.PP
+<ppa>
+.RS 4
+The name of the PPA to import from\&.
+Must be specified as "ppa:..."\&.
+.RE
+.PP
+<package>
+.RS 4
+The specific source package's history to import from \fB<ppa>\fR\&.
+.RE
+.SP
+.SH "EXIT STATUS"
+.SP
+\fIgit ubuntu import-ppa\fR exits with status 0 if the import completes
+successfully\&.
+\fIgit ubuntu import-ppa\fR exits with nonzero exit status on
+errors\&.
+.SP
+.SH "REPORTING BUGS"
+.SP
+Report bugs at
+.UR https://bugs.launchpad.net/usd-importer
+.UE
+\.
+.SP
+.SH "SEE ALSO"
+.SP
+\fBgit-ubuntu-import\fR(1)
+.SP
+.SH "GIT-UBUNTU"
+Part of the \fBgit-ubuntu\fR(1) suite

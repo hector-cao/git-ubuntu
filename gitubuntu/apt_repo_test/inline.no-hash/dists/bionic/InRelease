@@ -1,0 +1,37 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA1
+
+Date: Thu, 22 Feb 2018 12:54:31 UTC
+MD5Sum:
+ 4f48c54612fd07809b30057a9d276b03               36 Release
+ b953e2f94716ed61d0e20ce4199e882d               17 main/binary-amd64/Packages
+ efcc6e6d5e421f11a17c47c61b5918a8               16 main/source/Sources
+SHA1:
+ 6129e87be122547e3c1d8c92790bc77cba262812               36 Release
+ 17e117e61288adacc2a68bd92cd53ee4ce6d0075               17 main/binary-amd64/Packages
+ 29ecd6b099df45721dbf0169d574fd7cf0b77fb1               16 main/source/Sources
+SHA256:
+ 43892aeed88dde99f15204d74a8379595a1548b919d2f5389cc9c840a9d93366               36 Release
+ 356d78da143459ff58ab3232348a9d318b728fd2a25d964a61f4af21f7012209               17 main/binary-amd64/Packages
+ 106acf8f3542252ebbd46ea8ca10719d847208c2067c483a8f4568e70bde41b1               16 main/source/Sources
+SHA512:
+ 04c3324cd464cab05b349c3d6b6ce08b7d7cf70e343b16cf03805220ca1e8ec3b2c084a906b06033bf917a611e1f309590d9c2f19c668cb06b87abdf641ec000               36 Release
+ d6b5e77247e78c60e2e277bfc5b32ac46090b28ac530c1a59e0fb1432025525b9643a2d3648fc6bc583a7ce62c8c3c0781a92d0ef9356bf71edbe887c7a922c8               17 main/binary-amd64/Packages
+ f62f22397280f07185a0f12122b7c757596a8b9fc34b798aad877ea27a96919ed14ca64bbedeea8f21baf44472e7c1fad398866e5ef41b79d89508da0d3180d6               16 main/source/Sources
+-----BEGIN PGP SIGNATURE-----
+Version: GnuPG v1
+
+iQIcBAEBAgAGBQJajtw6AAoJEN8hzJEp/3jmxO0P/26hJvKfSPuiCLcJw3sH4FxS
+N26duNo1/Afx/nFrQLkX27hIby9YlZcbqkFkoBYcvHzrCsWmRbdjYtOPXaP9B58Y
+XNq+jECTYfl6bVPiwwSMO3m365+1V5P6OxM+YuyU6W1IXDAI2rQUn7tyUK0DN1iW
+wSknkkAajZm+dAbTD20bkR+kWfK6ZM1U24zJF6WRKB/VGyykioy35ZUUpxwxOG5T
+Mx538CDS+cReGTBPfhN6863RSwIaDOS7DzsUXu2ac+9QQ3HvejCzgRK8Q10xDg4p
+21i2YiHStJYLz2/Ai4jbZa58rAHG1e8QNNv7gZN2fgTcD30FvZNbHzrPgiXjHCVv
+Q+rD8VxSjZwgWJOBPZ3zJMx5UqNKPay2Qs1Bd78pfkESDftoYCxayzJ1zWJaCNdC
+vjRlQxqMO5HRha1kE4fM1pEl4rHzt3Byfd0hnW1g/bgkiM08jooId+U9JTtt5aon
+zY0f/gKq6Gz5mCZ5RMmVq7cO4FY/gMlaoJ2LfnvtkFI6sBOKUavSue6JIh/G47p2
+UqXj1zvccsFyHwszP3fuzJyxyVOSxTMcdzA/bxldvmBWo6+/XSsFRb42UxtqZNdM
+GIYBZQQ+Y2g6AMhbaCqTJO5B6f35mWTsYuFZK4EzQtqb4KaNfGkiBt0Il+Blk6G5
+k0CY6q4RAiu2dClrQewc
+=IfTS
+-----END PGP SIGNATURE-----

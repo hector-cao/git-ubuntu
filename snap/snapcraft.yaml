@@ -25,14 +25,41 @@ apps:
       environment:
          LD_LIBRARY_PATH: "$SNAP/usr/lib/man-db:$SNAP/lib/x86_64-linux-gnu:$SNAP/usr/lib/x86_64-linux-gnu"
          PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
+   reconstruct-changelog:
+      command: wrappers/git-reconstruct-changelog
+      environment:
+         PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
+   merge-changelogs:
+      command: wrappers/git-merge-changelogs
+      environment:
+         PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
+   self-test:
+      command: wrappers/git-ubuntu-self-test
+      environment:
+         PYTHONPATH: "$SNAP/lib/python3.6/site-packages"
+         PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
+   import-source-packages:
+      command: bin/import-source-packages.py
+      environment:
+         PYTHONPATH: "$SNAP/lib/python3.6/site-packages"
+         PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
+   source-package-walker:
+      command: bin/source-package-walker.py
+      environment:
+         PYTHONPATH: "$SNAP/lib/python3.6/site-packages"
+         PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
+   update-repository-alias:
+      command: bin/update-repository-alias.py
+      environment:
+         PYTHONPATH: "$SNAP/lib/python3.6/site-packages"
+         PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
 
 parts:
    gbp:
       plugin: python
       python-version: python3
-      source: https://github.com/nacc/git-buildpackage.git
-      source-type: git
-      source-branch: master-fix-tilde # want to use a tagged release once available
+      source: https://github.com/agx/git-buildpackage/archive/debian/0.9.6.tar.gz
+      source-type: tar
       requirements: requirements.txt
       stage:
          - -usr/bin/py*
@@ -43,8 +70,7 @@ parts:
       after: [git, pristine-tar, python3]
    git:
       plugin: autotools
-      # want to use an upstream release of 2.14.2 or later, once available
-      source: https://github.com/nacc/git/archive/v2.14.1_nacc_fixes.tar.gz
+      source: https://github.com/git/git/archive/v2.14.3.tar.gz
       source-type: tar
       build-packages:
         - libz-dev
@@ -61,10 +87,20 @@ parts:
         - libio-pty-perl
    dpkg:
       plugin: autotools
-      source: https://anonscm.debian.org/git/dpkg/dpkg.git
-      source-type: git
-      source-tag: '1.18.24'
-      configflags: [--prefix=/usr]
+      # generated with
+      # git clone https://anonscm.debian.org/git/dpkg/dpkg.git -b 1.18.24
+      # cd dpkg
+      # autoreconf -f -i
+      # ./configure
+      # make dist
+      source: https://people.canonical.com/~nacc/dpkg-1.18.24.tar.xz
+      source-type: tar
+      configflags:
+         - --prefix=/usr
+         - --sysconfdir=/etc
+         - --sbindir=/sbinn
+         - --localstatedir=/var
+         - --libexecdir=${exec_prefix/lib}
       build-packages:
         - pkg-config
         - libncursesw5-dev
@@ -81,9 +117,12 @@ parts:
       after: [xz-utils]
    xdelta:
       plugin: autotools
-      source: https://anonscm.debian.org/git/users/lamont/xdelta.git
-      source-type: git
-      source-tag: 'v1.1.3-9'
+      # generated with
+      # git clone https://anonscm.debian.org/git/users/lamont/xdelta.git -b v1.1.3-9
+      # cd xdelta
+      # git archive --prefix xdelta-$(git describe)/ -o ../xdelta-$(git describe).tar.gz HEAD
+      source: https://people.canonical.com/~nacc/xdelta-v1.1.3-9.tar.gz
+      source-type: tar
       build-packages:
          - libtool-bin
          - libglib2.0-dev
@@ -104,9 +143,13 @@ parts:
          make install
    pristine-tar:
       plugin: make
-      source: https://anonscm.debian.org/cgit/collab-maint/pristine-tar.git
-      source-type: git
-      source-tag: '1.41'
+      # generated with
+      # git clone https://anonscm.debian.org/cgit/collab-maint/pristine-tar.git -b 1.41
+      # cd pristine-tar
+      # # git describe can't be used due to upstream tag issue
+      # git archive --prefix pristine-tar-1.41/ -o ../pristine-tar-1.41.tar.gz HEAD
+      source: https://people.canonical.com/~nacc/pristine-tar-1.41.tar.gz
+      source-type: tar
       prepare: |
          perl Makefile.PL PREFIX=/usr
       after: [git, tar, xdelta3]
@@ -145,23 +188,33 @@ parts:
          - libsqlite3-dev
       stage:
          - -usr/bin/2to3*
+         - -usr/lib/python2.7/test
       # need it at runtime, but want to build it using the stage
       # packages
       after: [ubuntutools-python2]
    python3:
-      source: http://www.python.org/ftp/python/3.6.2/Python-3.6.2.tar.xz
+      source: http://www.python.org/ftp/python/3.6.3/Python-3.6.3.tar.xz
       source-type: tar
       plugin: autotools
       configflags: [--prefix=/usr]
       build-packages:
          - libssl-dev
          - libsqlite3-dev
+         - libbz2-dev
+         - liblzma-dev
+         - libdb-dev
+         - libgdbm-dev
+         - libreadline-dev
+      stage:
+         - -usr/lib/python3.6/test
    ubuntutools-python2:
       plugin: python
       python-version: python2
-      source: https://git.launchpad.net/ubuntu-dev-tools
-      source-type: git
-      source-tag: '0.161'
+      # generated with
+      # git clone https://git.launchpad.net/ubuntu-dev-tools -b 0.161
+      # cd ubuntu-dev-tools
+      # git archive --prefix ubuntu-dev-tools-$(git describe)/ -o ../ubuntu-dev-tools-$(git describe).tar.gz HEAD
+      source: https://people.canonical.com/~nacc/ubuntu-dev-tools-0.161.tar.gz
       stage:
          - -usr/bin/py*
          - -usr/bin/2to3*
@@ -171,9 +224,11 @@ parts:
    ubuntutools-python3:
       plugin: python
       python-version: python3
-      source: https://git.launchpad.net/ubuntu-dev-tools
-      source-type: git
-      source-tag: '0.161'
+      # generated with
+      # git clone https://git.launchpad.net/ubuntu-dev-tools -b 0.161
+      # cd ubuntu-dev-tools
+      # git archive --prefix ubuntu-dev-tools-$(git describe)/ -o ../ubuntu-dev-tools-$(git describe).tar.gz HEAD
+      source: https://people.canonical.com/~nacc/ubuntu-dev-tools-0.161.tar.gz
       stage:
          - -usr/bin/py*
          - -usr/bin/2to3*
@@ -186,8 +241,12 @@ parts:
    distro-info:
       plugin: python
       python-version: python3
-      source: https://anonscm.debian.org/git/collab-maint/distro-info.git
-      source-tag: 'debian/0.17'
+      # generated with
+      # git clone https://anonscm.debian.org/git/collab-maint/distro-info.git -b debian/0.17
+      # cd distro-info
+      # #can't use git describe because of the upstream tag names
+      # git archive --prefix distro-info-0.17/ -o ../distro-info-0.17.tar.gz HEAD
+      source: https://people.canonical.com/~nacc/distro-info-0.17.tar.gz
       source-subdir: python
       stage:
          - -usr/bin/py*
@@ -198,6 +257,57 @@ parts:
       stage-packages:
          - distro-info
       after: [python3]
+   libgpg-error:
+      plugin: autotools
+      source: https://gnupg.org/ftp/gcrypt/libgpg-error/libgpg-error-1.27.tar.bz2
+      source-type: tar
+      configflags: [--prefix=/usr]
+      stage:
+         - -usr/share/info
+   libgcrypt:
+      plugin: autotools
+      source: https://gnupg.org/ftp/gcrypt/libgcrypt/libgcrypt-1.8.1.tar.bz2
+      source-type: tar
+      configflags: [--prefix=/usr]
+      stage:
+         - -usr/share/info
+   libassuan:
+      plugin: autotools
+      source: https://gnupg.org/ftp/gcrypt/libassuan/libassuan-2.5.1.tar.bz2
+      source-type: tar
+      configflags: [--prefix=/usr]
+      after: [libgpg-error]
+      stage:
+         - -usr/share/info
+   libksba:
+      plugin: autotools
+      source: https://gnupg.org/ftp/gcrypt/libksba/libksba-1.3.5.tar.bz2
+      source-type: tar
+      configflags: [--prefix=/usr]
+      stage:
+         - -usr/share/info
+   npth:
+      plugin:  autotools
+      source: https://gnupg.org/ftp/gcrypt/npth/npth-1.5.tar.bz2
+      source-type: tar
+      configflags: [--prefix=/usr]
+      stage:
+         - -usr/share/info
+   gnupg2:
+      plugin: autotools
+      source: https://gnupg.org/ftp/gcrypt/gnupg/gnupg-2.2.4.tar.bz2
+      source-type: tar
+      configflags:
+         - --prefix=/usr
+         - --enable-gpg2-is-gpg
+      after:
+         - libgpg-error
+         - libgcrypt
+         - libassuan
+         - libksba
+         - npth
+      stage:
+         - -usr/share/info
    devscripts:
       plugin: nil
       stage-packages:
@@ -217,6 +327,18 @@ parts:
          - -usr/bin/xzgrep
          - -usr/bin/xzless
          - -usr/bin/xzmore
+   pylint:
+      plugin: python
+      python-version: python3
+      source: https://github.com/PyCQA/pylint/archive/pylint-1.7.2.tar.gz
+      source-type: tar
+      stage:
+         - -usr/bin/py*
+         - -usr/bin/2to3*
+         - -usr/share/*python*
+         - -usr/lib/python3.5
+         - -usr/lib/python3.6
+      after: [python3]
    git-ubuntu:
       plugin: python
       python-version: python3
@@ -239,6 +361,14 @@ parts:
          - -lib/python3.6/site-packages/oauth*
          - -lib/python3.6/site-packages/launchpadlib*
          - -usr/lib/python3.6
+         - -usr/bin/gpg-error*
+         - -usr/share/aclocal/gpg-error.m4
+         - -usr/bin/dumpsexp
+         - -usr/bin/hmac256
+         - -usr/bin/libgcrypt-config
+         - -usr/bin/mpicalc
+         - -usr/include/gcrypt.h
+         - -usr/share/aclocal/libgcrypt.m4
       prime:
          - -usr/share/doc
       install: |
@@ -268,3 +398,12 @@ parts:
       plugin: dump
       organize:
          gitubuntu-completion.sh: etc/bash_completion.d/git-ubuntu
+   scripts:
+      source: bin/
+      plugin: dump
+      organize:
+         git-reconstruct-changelog: bin/git-reconstruct-changelog
+         git-merge-changelogs: bin/git-merge-changelogs
+         import-source-packages.py: bin/import-source-packages.py
+         source-package-walker.py: bin/source-package-walker.py
+         update-repository-alias.py: bin/update-repository-alias.py

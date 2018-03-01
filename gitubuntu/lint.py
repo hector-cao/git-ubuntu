@@ -6,7 +6,7 @@ from subprocess import CalledProcessError
 import sys
 import tempfile
 import unittest.mock
-from gitubuntu.git_repository import GitUbuntuRepository, git_dep14_tag
+import gitubuntu.git_repository
 from gitubuntu.logging import warning, error, fatal
 from gitubuntu.run import run, decode_binary
 from gitubuntu.source_information import GitUbuntuSourceInformation
@@ -204,13 +204,13 @@ def parse_args(subparsers=None, base_subparsers=None):
     return "lint - %s" % kwargs["description"]
 
 def cli_main(args):
-    repo = GitUbuntuRepository(args.directory)
+    repo = gitubuntu.git_repository.GitUbuntuRepository(args.directory)
     return do_lint(
-        repo,
-        args.commitish,
-        args.lint_namespace,
-        args.target_branch,
-        args.verbose,
+        repo=repo,
+        commitish=args.commitish,
+        target_branch=args.target_branch,
+        lint_namespace=args.lint_namespace,
+        verbose=args.verbose,
     )
 
 def _check_commitish_exists(repo, commitish):
@@ -541,7 +541,9 @@ def do_merge_lint(repo, namespace, commitish_string, old, new_base):
         check_commit_id=True,
     ) and ret
     old_ubuntu_version, _ = repo.get_changelog_versions_from_treeish(old)
-    old_ubuntu_tag_version = git_dep14_tag(old_ubuntu_version)
+    old_ubuntu_tag_version = gitubuntu.git_repository.git_dep14_tag(
+        old_ubuntu_version
+    )
     import_tag = "pkg/import/%s" % old_ubuntu_tag_version
 
     # 2) does reconstruct tag exist?
@@ -625,14 +627,39 @@ def do_change_lint(repo, commitish_string, pkg_remote_branch_string):
     # Don"t need most arguments here as we"re only grabbing some
     # data from launchpad about the active series
     ubuntu_source_information = GitUbuntuSourceInformation("ubuntu")
-    # 1) does changelog in new branch only have additions at the top
+    # 1) Are there upstream changes not stored in a quilt patch
+    try:
+        quiltify_needed = not repo.paths_are_identical(
+            commitish_string,
+            repo.maybe_quiltify_tree_hash(commitish_string),
+            'debian/patches',
+        )
+    except ValueError:
+        quiltify_needed = False
+    if quiltify_needed:
+        # 1a) if so, emit an error
+        error(
+            "Upstream changes exist that have not yet "
+            "been converted into a quilt patch. Consider using "
+            "`git ubuntu build` to generate a quilt patch."
+        )
+        ret = False
+    elif 'applied' in pkg_remote_branch_string:
+        # 1b) if not, emit a warning recommending if they are targetting
+        # a patches-applied branch
+        warning(
+            "All upstream changes are correctly tracked in quilt "
+            "patches, but changes are targetting a "
+            "patches-applied tree."
+        )
+    # 2) does changelog in new branch only have additions at the top
     # relative to target
     ret = _check_changelog_addition(
         repo,
         pkg_remote_branch_string,
         commitish_string,
     ) and ret
-    # 2) does versioning make sense?
+    # 3) does versioning make sense?
     if dist in ["devel", ubuntu_source_information.active_series_name_list[0]]:
         ret = _check_versioning(
             repo,
@@ -655,8 +682,18 @@ def do_change_lint(repo, commitish_string, pkg_remote_branch_string):
     else:
         error("Targetted distribution (%s) is not active", dist)
         ret = False
-    # 3) has update-maintainer been run?
+    # 4) has update-maintainer been run?
     ret = _check_update_maintainer(repo, commitish_string) and ret
+    # 5) does target branch match changelog?
+    pkg_branch_series = pkg_remote_branch_string[len('pkg/'):].split('/')[1].split('-')[0]
+    if dist != pkg_branch_series:
+        error(
+            "Targetted branch distribution (%s) and changelog "
+            "distribution (%s) do not agree",
+            pkg_branch_series,
+            dist,
+        )
+        ret = False
     return ret
 
 def derive_lint_namespace(repo, commitish_string):
@@ -687,7 +724,7 @@ def do_lint(
 ):
     """Entry point for lint subcommand
 
-    @repo: GitUbuntuRepository containing @commitish to lint
+    @repo: gitubuntu.git_repository.GitUbuntuRepository containing @commitish to lint
     @commitish: commitish to lint
     @target_branch: branch to target commitish's changes to. Typically a
     remote branch in pkg/.
