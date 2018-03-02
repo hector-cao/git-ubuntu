@@ -19,6 +19,7 @@ apps:
       environment:
          ORIG_PATH: "$PATH"
          PYTHONPATH: "$SNAP/lib/python3.6/site-packages"
+         LD_LIBRARY_PATH: "$SNAP/lib/x86_64-linux-gnu:$SNAP/usr/lib/x86_64-linux-gnu"
          PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
    man:
       command: wrappers/git-ubuntu-man
@@ -41,16 +42,19 @@ apps:
    import-source-packages:
       command: bin/import-source-packages.py
       environment:
+         LD_LIBRARY_PATH: "$SNAP/lib/x86_64-linux-gnu:$SNAP/usr/lib/x86_64-linux-gnu"
          PYTHONPATH: "$SNAP/lib/python3.6/site-packages"
          PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
    source-package-walker:
       command: bin/source-package-walker.py
       environment:
+         LD_LIBRARY_PATH: "$SNAP/lib/x86_64-linux-gnu:$SNAP/usr/lib/x86_64-linux-gnu"
          PYTHONPATH: "$SNAP/lib/python3.6/site-packages"
          PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
    update-repository-alias:
       command: bin/update-repository-alias.py
       environment:
+         LD_LIBRARY_PATH: "$SNAP/lib/x86_64-linux-gnu:$SNAP/usr/lib/x86_64-linux-gnu"
          PYTHONPATH: "$SNAP/lib/python3.6/site-packages"
          PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
 
