@@ -22,7 +22,7 @@ _DEFAULT_TRUSTED_KEYRING_PATHS = [
 ]
 if 'git-ubuntu' in os.getenv('SNAP_NAME', ''):
     DEFAULT_TRUSTED_KEYRING_PATHS = [
-        os.path.join(os.getenv('SNAP', path))
+        os.path.join(os.getenv('SNAP'), path)
         for path in _DEFAULT_TRUSTED_KEYRING_PATHS
     ]
 else:
