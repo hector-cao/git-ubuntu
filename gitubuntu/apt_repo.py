@@ -15,18 +15,20 @@ import debian.deb822
 
 
 _DEFAULT_TRUSTED_KEYRING_PATHS = [
-    '/usr/share/keyrings/debian-archive-keyring.gpg',
-    '/usr/share/keyrings/debian-archive-removed-keys.gpg',
-    '/usr/share/keyrings/ubuntu-archive-keyring.gpg',
-    '/usr/share/keyrings/ubuntu-archive-removed-keys.gpg',
+    'usr/share/keyrings/debian-archive-keyring.gpg',
+    'usr/share/keyrings/debian-archive-removed-keys.gpg',
+    'usr/share/keyrings/ubuntu-archive-keyring.gpg',
+    'usr/share/keyrings/ubuntu-archive-removed-keys.gpg',
 ]
 if 'git-ubuntu' in os.getenv('SNAP_NAME', ''):
-    DEFAULT_TRUSTED_KEYRING_PATHS = [
-        os.path.join(os.getenv('SNAP'), path)
-        for path in _DEFAULT_TRUSTED_KEYRING_PATHS
-    ]
+    _KEYRING_ROOT = os.getenv('SNAP')
 else:
-    DEFAULT_TRUSTED_KEYRING_PATHS = _DEFAULT_TRUSTED_KEYRING_PATHS
+    _KEYRING_ROOT = '/'
+
+DEFAULT_TRUSTED_KEYRING_PATHS = [
+    os.path.join(_KEYRING_ROOT, path)
+    for path in _DEFAULT_TRUSTED_KEYRING_PATHS
+]
 
 HASH = 'SHA256'
 HASH_FUNC = lambda x: hashlib.sha256(x).hexdigest()
