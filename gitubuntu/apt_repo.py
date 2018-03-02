@@ -14,12 +14,20 @@ import debian.deb822
 # non-security-sensitive code).
 
 
-DEFAULT_TRUSTED_KEYRING_PATHS = [
+_DEFAULT_TRUSTED_KEYRING_PATHS = [
     '/usr/share/keyrings/debian-archive-keyring.gpg',
     '/usr/share/keyrings/debian-archive-removed-keys.gpg',
     '/usr/share/keyrings/ubuntu-archive-keyring.gpg',
     '/usr/share/keyrings/ubuntu-archive-removed-keys.gpg',
 ]
+if 'git-ubuntu' in os.getenv('SNAP_NAME', ''):
+    DEFAULT_TRUSTED_KEYRING_PATHS = [
+        os.path.join(os.getenv('SNAP', path))
+        for path in _DEFAULT_TRUSTED_KEYRING_PATHS
+    ]
+else:
+    DEFAULT_TRUSTED_KEYRING_PATHS = _DEFAULT_TRUSTED_KEYRING_PATHS
+
 HASH = 'SHA256'
 HASH_FUNC = lambda x: hashlib.sha256(x).hexdigest()
 
@@ -179,6 +187,13 @@ class Release:
             'http://archive.ubuntu.com/ubuntu'
         :param str suite: the name of the suite. Examples: 'bionic',
             'trusty-proposed'.
+        :param list(str) trusted_keyring_paths: filesystem paths to gpg
+            keyrings to trust. If the data has been signed by a key in
+            one of these keyrings and the signature is valid, the data
+            is immediately treated as verified, regardless of key
+            signatures or trust paths. Defaults to
+            DEFAULT_TRUSTED_KEYRING_PATHS defined elsewhere in this
+            module.
         :rtype Release
         :raises SignatureValidationError: if a repository is found with a bad
             signature.
