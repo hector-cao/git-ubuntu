@@ -388,7 +388,7 @@ def main(
             pkgname,
         )
         lp_git_repo = lp.git_repositories.getByPath(path=repo_path)
-        if reimport:
+        if lp_git_repo and reimport:
             if not lp_git_repo.canBeDeleted():
                logging.warning(
                    "There are linked MPs to the pkg repository, "
