@@ -158,3 +158,10 @@ def test_source_non_native_version_no_hyphen_raises(repo):
     # fail.
     with pytest.raises(ValueError):
         get_spec_changelog_version(repo, native=False, version='1')
+
+
+def test_source_native_version_hyphen_raises(repo):
+    # Creating a native package with a non-native-looking version string
+    # should fail.
+    with pytest.raises(ValueError):
+        print(get_spec_changelog_version(repo, native=True, version='1-1'))

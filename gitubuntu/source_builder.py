@@ -89,6 +89,9 @@ class SourceSpec:
         if 'version' not in kwargs and not self.native:
             self.version = '1-1'
 
+        if self.native and '-' in self.version:
+            raise ValueError("Version must not have a '-' in a native package")
+
         if not self.native and '-' not in self.version:
             raise ValueError("Version must have a '-' in a non-native package")
 
