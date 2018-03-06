@@ -42,7 +42,6 @@ def main(
     if not directory:
         logging.info('Using git repository at %s', repo.local_dir)
 
-    repo.ensure_importer_branches_exist(namespace)
     if len(repo.raw_repo.status()) != 0:
         logging.error('Working tree must be clean to continue.')
         run(['git', 'status'], stdout=None)

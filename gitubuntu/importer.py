@@ -249,8 +249,6 @@ def main(
         except GitUbuntuRepositoryFetchError:
             pass
 
-    repo.ensure_importer_branches_exist(namespace)
-
     debian_sinfo = GitUbuntuSourceInformation(
         'debian',
         pkgname,

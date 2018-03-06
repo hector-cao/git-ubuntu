@@ -57,7 +57,6 @@ def main(
     repo = GitUbuntuRepository(directory, user, proto)
     if not directory:
         logging.info('Using git repository at %s', repo.local_dir)
-    repo.ensure_importer_branches_exist(namespace)
 
     source_information = GitUbuntuSourceInformation(
         ppa,

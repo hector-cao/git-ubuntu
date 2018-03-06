@@ -917,17 +917,8 @@ class GitUbuntuRepository:
             self.git_run(['commit', '--allow-empty', '-m', msg])
             self.git_run(['checkout', '--orphan', 'master'])
 
-    def ensure_importer_branches_exist(self, prefix):
-        self.create_orphan_branch('do-not-push', 'Initial upstream branch.')
-        self.create_orphan_branch('%s/importer/ubuntu/pristine-tar' % prefix,
-                                  'Initial Ubuntu pristine-tar branch.'
-                                 )
-        self.create_orphan_branch('%s/importer/debian/pristine-tar' % prefix,
-                                  'Initial Debian pristine-tar branch.'
-                                 )
-
     @contextmanager
-    def pristine_tar_branches(self, dist, namespace='pkg'):
+    def pristine_tar_branches(self, dist, namespace='pkg', create=True):
         """Context manager wrapping pristine-tar branch manipulation
 
         In this context, the repository pristine-tar branch will point to
@@ -952,6 +943,8 @@ class GitUbuntuRepository:
 
         :param dist str One of 'ubuntu' or 'debian'
         :param namespace str Namespace under which Git refs are found
+        :param create bool If an appropriate local pristine-tar Git
+             branch does not exist, create one using the above algorithm.
         """
         pt_branch = '%s/importer/%s/pristine-tar' % (namespace, dist)
         old_pt_branch = self.raw_repo.lookup_branch('pristine-tar')
@@ -960,24 +953,39 @@ class GitUbuntuRepository:
             old_pt_branch_commit = old_pt_branch.peel(pygit2.Commit)
             old_pt_branch.delete()
         local_pt_branch = self.raw_repo.lookup_branch(pt_branch)
+        remote_pt_branch = self.raw_repo.lookup_branch(
+            pt_branch,
+            pygit2.GIT_BRANCH_REMOTE,
+        )
         if local_pt_branch:
             local_pt_branch.rename('pristine-tar')
-        else:
+        elif remote_pt_branch:
             self.raw_repo.create_branch(
                 'pristine-tar',
-                self.raw_repo.lookup_branch(
-                    pt_branch,
-                    pygit2.GIT_BRANCH_REMOTE,
-                ).peel(pygit2.Commit),
-        )
+                remote_pt_branch.peel(pygit2.Commit),
+            )
+        elif create:
+            # This should only be possible when importing and the first
+            # pristine-tar usage, create an orphan branch at the local
+            # pt branch location and flag it for cleanup
+            local_pt_branch = True
+            self.create_orphan_branch(
+                'pristine-tar',
+                'Initial %s pristine-tar branch.' % dist,
+            )
+            if not self.raw_repo.lookup_branch('do-not-push'):
+                self.create_orphan_branch(
+                    'do-not-push',
+                    'Initial upstream branch.',
+                )
         try:
             yield
         except:
             raise
         finally:
-            if local_pt_branch:
+            if local_pt_branch: # or create above
                 self.raw_repo.lookup_branch('pristine-tar').rename(pt_branch)
-            else:
+            elif remote_pt_branch:
                 self.raw_repo.lookup_branch('pristine-tar').delete()
             if old_pt_branch_commit:
                 self.raw_repo.create_branch(
@@ -988,13 +996,16 @@ class GitUbuntuRepository:
     def pristine_tar_list(self, dist, namespace='pkg'):
         """List tarballs stored in pristine-tar branch for @dist distribution in @namespace.
 
+        If there is no pristine-tar branch, `pristine-tar list` returns
+        nothing.
+
         :param dist str One of 'ubuntu' or 'debian'
         :param namespace str Namespace under which Git refs are found
         :rtype list(str)
         :returns List of orig tarball names stored in the pristine-tar
              branches
         """
-        with self.pristine_tar_branches(dist, namespace):
+        with self.pristine_tar_branches(dist, namespace, create=False):
             stdout, _ = run(['pristine-tar', 'list'])
             return stdout.strip().splitlines()
 
