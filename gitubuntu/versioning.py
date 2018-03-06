@@ -25,6 +25,7 @@ __all__ = [
    "next_development_version_string",
    "next_sru_version_string",
    "version_compare",
+   "split_version_string",
 ]
 
 # see _decompose_version_string for explanation of members
@@ -32,6 +33,26 @@ _VersionComps = namedtuple(
     "_VersionComps",
     ["prefix_parts", "ubuntu_maj", "ubuntu_series", "ubuntu_other", "ubuntu_min"]
 )
+
+
+def _get_version_parts(version_string):
+    """Return a list of separated string parts of a version string
+
+    Simply breaks a string into its component substrings
+
+    Raises a ValueError if both 'ubuntu' and 'build' are in
+    version_string.
+    """
+    parts = [
+        part
+        for part in
+        Version.re_all_digits_or_not.findall(version_string)
+    ]
+    if 'build' in parts and 'ubuntu' in parts:
+        raise ValueError("Not sure how to decompose %s: both build and "
+            "ubuntu found" % version_string
+        )
+    return parts
 
 def _decompose_version_string(version_string):
     """Return the "Ubuntu"-relevant components of a version string
@@ -73,17 +94,8 @@ def _decompose_version_string(version_string):
     undefined except where specific test cases exist for them.
     """
 
-    parts = [
-        part
-        for part in
-        Version.re_all_digits_or_not.findall(version_string)
-    ]
-
-    if 'build' in parts and 'ubuntu' in parts:
-        raise ValueError("Not sure how to decompose %s: both build and "
-            "ubuntu found" % version_string
-        )
-    elif 'build' in parts:
+    parts = _get_version_parts(version_string)
+    if 'build' in parts:
         return _VersionComps._make(
             [parts[:parts.index('build')], None, None, None, None]
         )
@@ -115,6 +127,40 @@ def _decompose_version_string(version_string):
         )
     else:
         return _VersionComps._make([parts, None, None, None, None])
+
+
+def split_version_string(version_string):
+    """Return the Debian version and Ubuntu suffix, if present
+
+    For example:
+        "1.0-2ubuntu3" -> Debian version = "1.0-2", Ubuntu suffix = "ubuntu3"
+        "1.0-2ubuntu3.4" -> Debian version = "1.0-2", Ubuntu suffix = "ubuntu3.4"
+        "1.0-2build1" -> Debian version = "1.0-2", Ubuntu suffix = "build1"
+        "1.0-2" -> Debian version = "1.0-2", Ubuntu suffix = ""
+
+    Since the callers use of the version string is not always known,
+    return the list of strings as provided by _decompose_version_string.
+
+    Returns a 2-tuple of lists of strings
+    """
+    parts = _get_version_parts(version_string)
+
+    if 'build' in parts:
+        return (
+            parts[:parts.index('build')],
+            parts[parts.index('build'):],
+        )
+
+    if 'ubuntu' in parts:
+        return (
+            parts[:parts.index('ubuntu')],
+            parts[parts.index('ubuntu'):],
+        )
+
+    return (
+        parts,
+        [],
+    )
 
 
 def _bump_version_object(old_version_object, bump_function):
@@ -278,6 +324,20 @@ def version_compare(a, b):
 def test_decompose_version_string(test_input, expected):
     assert _decompose_version_string(test_input) == expected
 
+
+@pytest.mark.parametrize('test_input, expected', [
+    ('1.0-2', (['1', '.', '0', '-', '2'], [])),
+    ('1.0-2ubuntu1', (['1', '.', '0', '-', '2'], ['ubuntu', '1'])),
+    ('1.0-2ubuntu1.3', (['1', '.', '0', '-', '2'], ['ubuntu', '1', '.', '3'])),
+    ('1.0-2build1', (['1', '.', '0', '-', '2'], ['build', '1'])),
+    ('1.0-2builder1', (['1', '.', '0', '-', '2', 'builder', '1'], [])),
+    ('1', (['1'], [])),
+    ('1ubuntu2', (['1'], ['ubuntu', '2'])),
+    ('1.0-3ubuntu', (['1', '.', '0', '-', '3'], ['ubuntu'])),
+    ('1:1.0-1.1ubuntu1', (['1', ':', '1', '.', '0', '-', '1', '.', '1'], ['ubuntu', '1'])),
+])
+def test_split_version_string(test_input, expected):
+    assert split_version_string(test_input) == expected
 
 @pytest.mark.parametrize('test_input, expected', [
     ('1.0-2', '1.0-2ubuntu1'),
