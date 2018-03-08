@@ -1,4 +1,6 @@
 import os
+import subprocess
+import tempfile
 
 import pytest
 
@@ -60,6 +62,50 @@ def test_source_create_with_versions(repo):
         tree_hash = importer.dsc_to_tree_hash(repo.raw_repo, f)
         changelog = repo.get_changelog_from_treeish(tree_hash)
         assert changelog.all_versions == ['3', '4']
+
+
+@pytest.mark.parametrize('file_contents', [
+    {'debian/random': 'Some contents'},
+    {
+        'debian/random': 'Some contents',
+        'debian/subdir/random': 'Some other contents',
+    },
+])
+def test_source_create_with_file_contents(repo, file_contents):
+    with target.Source(
+        target.SourceSpec(file_contents=file_contents)
+    ) as f:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            subprocess.check_call(
+                ['dpkg-source', '-x', f, os.path.join(tmpdir, 'x')],
+            )
+            for _file in file_contents:
+                assert os.path.exists(os.path.join(tmpdir, 'x', _file))
+                with open(
+                    os.path.join(tmpdir, 'x', _file)
+                ) as random_file:
+                    assert random_file.read() == file_contents[_file]
+
+
+@pytest.mark.parametrize('_file', [
+    'debian/changelog',
+    'debian/control',
+    'debian/rules',
+])
+def test_source_create_fails_with_reserved_file_contents(repo, _file):
+    with pytest.raises(ValueError):
+        with target.Source(
+            target.SourceSpec(file_contents={_file: 'Some contents'})
+        ) as f:
+            pass
+
+
+def test_source_create_fails_with_absolute_path(repo):
+    with pytest.raises(ValueError):
+        with target.Source(
+            target.SourceSpec(file_contents={'/root/path': 'Some contents'})
+        ) as f:
+            pass
 
 
 @pytest.mark.parametrize('native,expected', [

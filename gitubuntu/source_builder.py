@@ -66,6 +66,12 @@ class SourceSpec:
     native = True
     has_patches = False
     changelog_versions = None
+    file_contents = None
+    reserved_files = [
+        'debian/changelog',
+        'debian/control',
+        'debian/rules',
+    ]
 
     def __init__(self, **kwargs):
         """Instantiate a new SourceSpec class instance
@@ -77,6 +83,11 @@ class SourceSpec:
             and the changelog is generated with this list of versions instead.
             changelog_versions[0] is taken to be the version string of the
             package itself.
+        :param dict(str -> str) file_contents: a dictionary of string
+            relative file path names to string contents. The source
+            package should contain the specified file names with the
+            specified contents.  This is used to control the tree hashes
+            of generated source packages.
 
         Keyword arguments to the constructor map directly to class instances
         properties. Properties may be manipulated after construction.
@@ -95,6 +106,28 @@ class SourceSpec:
         if not self.native and '-' not in self.version:
             raise ValueError("Version must have a '-' in a non-native package")
 
+        if self.file_contents is None:
+            self.file_contents = {}
+
+        reserved_files_specified = [
+            f for f in self.file_contents
+            if f in self.reserved_files
+        ]
+        if reserved_files_specified:
+            raise ValueError(
+                "The file names %s are reserved" %
+                ", ".join(reserved_files_specified)
+            )
+
+        absolute_path_files_specified = [
+            f for f in self.file_contents
+            if f.startswith('/')
+        ]
+        if absolute_path_files_specified:
+            raise ValueError(
+                "File names %s must be relative" %
+                ", ".join(absolute_path_files_specified)
+            )
 
 class SourceFiles:
     """Representation of a Debian source package in terms of its files
@@ -142,6 +175,15 @@ class SourceFiles:
             CHANGELOG_TEMPLATE.format(version=version)
             for version in versions
         )
+
+    @property
+    def spec_files(self):
+        """The contents of any files explicitly specified in self.spec
+
+        :returns: a mapping of filename to content
+        :rtype: dict(str, str)
+        """
+        return self.spec.file_contents
 
     @property
     def source_format(self):
@@ -231,6 +273,12 @@ class Source:
         for filename in ['control', 'rules', 'changelog']:
             debian.join(filename).write_text(
                 getattr(self.files, filename),
+                encoding='utf-8',
+                ensure=True,
+            )
+        for (filename, contents) in self.files.spec_files.items():
+            tree.join(filename).write_text(
+                contents,
                 encoding='utf-8',
                 ensure=True,
             )
