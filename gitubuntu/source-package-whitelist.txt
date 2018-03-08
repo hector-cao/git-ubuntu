@@ -253,6 +253,7 @@ heartbeat
 heimdal
 hfsutils
 hostname
+http-parser
 hv-kvp-daemon-init
 ibmasm-utils
 icu
