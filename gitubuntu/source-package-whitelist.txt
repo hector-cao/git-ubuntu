@@ -295,7 +295,7 @@ kerberos-configs
 keyutils
 klibc
 kmod
-kopanacore
+kopanocore
 krb5
 kvm
 landscape-client
