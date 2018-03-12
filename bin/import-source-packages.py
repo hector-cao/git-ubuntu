@@ -47,6 +47,7 @@ def import_new_published_sources(
     num_workers,
     pkgnames_to_import,
     dry_run,
+    num_days_ago,
 ):
     """Import all new publishes since a prior execution
 
@@ -55,13 +56,15 @@ def import_new_published_sources(
     pkgnames_to_import - list of source package names that should be
     considered for import, if publish records are found
     dry_run - a boolean to indicate a dry-run operation
+    num_days_ago - a integer of how many days ago to start iterating
+    Launchpad publishes at
 
     Returns:
     A tuple of two lists, the first containing the names of all
     successfully imported source packages, the second containing the
     names of all source packages that failed to import.
     """
-    timestamps = read_timestamps()
+    timestamps = read_timestamps(num_days_ago)
     launchpad = launchpad_login()
 
     # filtered_pkgnames is the list of source package names across all
@@ -145,13 +148,17 @@ def import_new_published_sources(
 
     return ret
 
-def read_timestamps():
+def read_timestamps(num_days_ago):
     """Read saved timestamp values from LOG_PATH
 
     If the log file is not readable (e.g., does not exist), the
     timestamps will be set to 24 hours before now.
 
     This method is symmetrical to write_timestamps.
+
+    Params:
+    num_days_ago - a integer number of days ago to start iterating
+    Launchpad publishes.
 
     Returns:
     A dictionary with 'debian' and 'ubuntu' keys, each of which is a
@@ -175,7 +182,7 @@ def read_timestamps():
             for dist, dict_form in timestamps.items()
         }
     except IOError:
-        _start = time.time() - (24 * 60 * 60)
+        _start = time.time() - (num_days_ago * 24 * 60 * 60)
         return dict(
             ubuntu=Timestamp(time=_start, link=None),
             debian=Timestamp(time=_start, link=None),
@@ -217,6 +224,7 @@ def main(
     phasing_main=scriptutils.DEFAULTS.phasing_main,
     phasing_universe=scriptutils.DEFAULTS.phasing_universe,
     dry_run=scriptutils.DEFAULTS.dry_run,
+    num_days_ago=1,
 ):
     """Main entry point to the script
 
@@ -231,6 +239,8 @@ def main(
     phasing_universe - a integer percentage of all packages in universe
     to import
     dry_run - a boolean to indicate a dry-run operation
+    num_days_ago - a integer specifying how many days ago the script
+    should start iterating Launchpad publishes
     """
     scriptutils.setup_git_config()
 
@@ -276,6 +286,7 @@ def main(
             num_workers,
             pkgnames_to_import,
             dry_run,
+            num_days_ago,
         )
         print("Imported %d source packages" % len(imported_srcpkgs))
         mail_imported_srcpkgs |= set(imported_srcpkgs)
@@ -357,6 +368,12 @@ def cli_main():
         help="Simulate operation but do not actually do anything",
         default=scriptutils.DEFAULTS.dry_run,
     )
+    parser.add_argument(
+        '--num-days-ago',
+        type=int,
+        help="Number of days ago to start import",
+        default=1,
+    )
 
     args = parser.parse_args()
 
@@ -367,6 +384,7 @@ def cli_main():
         phasing_main=args.phasing_main,
         phasing_universe=args.phasing_universe,
         dry_run=args.dry_run,
+        num_days_ago=args.num_days_ago,
     )
 
 if __name__ == '__main__':
