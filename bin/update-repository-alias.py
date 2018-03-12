@@ -35,8 +35,7 @@ def update_git_repository(package, dry_run, unset):
     of the usd-import-team repository
     """
     launchpad = launchpad_login_auth()
-    quoted_package = urllib.parse.quote(package)
-    target = launchpad.load('ubuntu/+source/%s' % quoted_package)
+    target = launchpad.load('ubuntu/+source/%s' % package)
     current_default = launchpad.git_repositories.getDefaultRepository(
         target=target,
     )
@@ -60,8 +59,8 @@ def update_git_repository(package, dry_run, unset):
             )
     else:
         path = '~usd-import-team/ubuntu/+source/%s/+git/%s' % (
-            quoted_package,
-            quoted_package,
+            package,
+            package,
         )
         repository = launchpad.git_repositories.getByPath(path=path)
         if repository:
