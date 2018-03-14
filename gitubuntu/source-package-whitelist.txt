@@ -943,6 +943,8 @@ libzen
 libzstd
 lightdm-gtk-greeter
 lighttpd
+live-build
+livecd-rootfs
 lxqt-build-tools
 node-is-finite
 openexr
