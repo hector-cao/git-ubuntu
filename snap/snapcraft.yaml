@@ -41,6 +41,7 @@ apps:
    import-source-packages:
       command: bin/import-source-packages.py
       environment:
+         ORIG_PATH: "$PATH"
          PYTHONPATH: "$SNAP/lib/python3.6/site-packages"
          PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
    source-package-walker:

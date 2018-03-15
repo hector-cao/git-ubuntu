@@ -14,6 +14,7 @@
 import argparse
 import collections
 import datetime
+import functools
 import os
 import sys
 import tempfile
@@ -33,7 +34,7 @@ sys.path.insert(
     )
 )
 
-from gitubuntu.run import run
+from gitubuntu.run import run, get_cmd_in_origpath
 import gitubuntu.scriptutils as scriptutils
 from gitubuntu.source_information import launchpad_login
 
@@ -217,6 +218,13 @@ def write_timestamps(timestamps):
         )
     os.replace(new_log, LOG_PATH)
 
+@functools.lru_cache()
+def _sendmail_abspath():
+    orig_sendmail = get_cmd_in_origpath('sendmail')
+    if orig_sendmail:
+        return orig_sendmail
+    raise RuntimeError("Unable to find a sendmail binary, is it installed?")
+
 def main(
     num_workers=scriptutils.DEFAULTS.num_workers,
     whitelist_path=scriptutils.DEFAULTS.whitelist,
@@ -312,7 +320,7 @@ def main(
             else:
                 run(
                     [
-                        'sendmail',
+                        _sendmail_abspath(),
                         '-F', 'Ubuntu Git Importer',
                         '-f', 'usd-importer-do-not-mail@canonical.com',
                         'usd-import-announce@lists.canonical.com',
