@@ -1021,7 +1021,7 @@ python-letsencrypt
 python-letsencrypt-apache
 python-oslo.db
 python-pip
-python-pymsql
+python-pymysql
 qtwebview-opensource-src
 ruby-dataobjects-mysql
 ruby-mysql2
