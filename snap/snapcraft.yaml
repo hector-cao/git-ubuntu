@@ -364,6 +364,7 @@ parts:
          - -usr/lib/python3.6
          - -usr/bin/gpg-error*
          - -usr/share/aclocal/gpg-error.m4
+         - -lib/*/*gpg-error*
          - -usr/bin/dumpsexp
          - -usr/bin/hmac256
          - -usr/bin/libgcrypt-config
