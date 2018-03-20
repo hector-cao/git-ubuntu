@@ -361,6 +361,7 @@ parts:
          - -usr/share/*python*
          - -lib/python3.6/site-packages/oauth*
          - -lib/python3.6/site-packages/launchpadlib*
+         - -lib/python3.6/site-pacakges/lazr.restfulclient*
          - -usr/lib/python3.6
          - -usr/bin/gpg-error*
          - -usr/share/aclocal/gpg-error.m4
