@@ -109,12 +109,14 @@ parts:
       plugin: autotools
       source: https://github.com/xz-mirror/xz/releases/download/v5.2.2/xz-5.2.2.tar.xz
       source-type: tar
+      source-checksum: sha384/ccb584d0325497eb4c7dbba930c0fff388efe2cbc3636507ba654084948965cc18325ca4835f972c8083db4e381fbbdc
       configflags: [--prefix=/usr]
       after: [dpkg]
    tar:
       plugin: x-tar
       source: https://ftp.gnu.org/gnu/tar/tar-1.29.tar.xz
       source-type: tar
+      source-checksum: sha384/b7d517a81a74c649893cb56958a06edabca7e6c67df9ec5c9c67b974216a4ef2e0eb427dc6d1e1a80c91c89e0b6ac751
       after: [xz-utils]
    xdelta:
       plugin: autotools
@@ -124,6 +126,7 @@ parts:
       # git archive --prefix xdelta-$(git describe)/ -o ../xdelta-$(git describe).tar.gz HEAD
       source: https://people.canonical.com/~nacc/xdelta-v1.1.3-9.tar.gz
       source-type: tar
+      source-checksum: sha384/441b051fb9a4941ffb49efb0e82184227c9a9299cdd63d5d814f27f0017bceb2ef624615448268d34edaf696604fe62e
       build-packages:
          - libtool-bin
          - libglib2.0-dev
@@ -132,6 +135,7 @@ parts:
       plugin: autotools
       source: https://github.com/jmacd/xdelta/archive/v3.0.11.tar.gz
       source-type: tar
+      source-checksum: sha384/c1c0b70aa064b5bd02857d3547720fb3581752882e1ebb7391afb8e270e10b654a8b7bcf114ac1073c2787c9a115c03b
       build: |
          cd xdelta3
          ./run_release.sh || true
@@ -151,6 +155,7 @@ parts:
       # git archive --prefix pristine-tar-1.41/ -o ../pristine-tar-1.41.tar.gz HEAD
       source: https://people.canonical.com/~nacc/pristine-tar-1.41.tar.gz
       source-type: tar
+      source-checksum: sha384/0c202500d368051711bd7e827a29a6d93f9eba37ddee4950e1b24d510d9347635111b4e7dc716bd837a7f5c4d40e6238
       prepare: |
          perl Makefile.PL PREFIX=/usr
       after: [git, tar, xdelta3]
@@ -182,6 +187,7 @@ parts:
    python2:
       source: http://www.python.org/ftp/python/2.7.14/Python-2.7.14.tar.xz
       source-type: tar
+      source-checksum: sha384/b5f8304a9f3f368625798cb6c9ba0d1fa4b3142f83f5039d8de59e9f70a36c4250a734f27ec27c16268dc8f9502c007e
       plugin: autotools
       configflags: [--prefix=/usr]
       build-packages:
@@ -196,6 +202,7 @@ parts:
    python3:
       source: http://www.python.org/ftp/python/3.6.3/Python-3.6.3.tar.xz
       source-type: tar
+      source-checksum: sha384/72597cc86c893031af194404c97c5e15114cfb75833fab0dc53b4bc08f5928b094d5b4d405edc9543087970944790f70
       plugin: autotools
       configflags: [--prefix=/usr]
       build-packages:
@@ -216,6 +223,7 @@ parts:
       # cd ubuntu-dev-tools
       # git archive --prefix ubuntu-dev-tools-$(git describe)/ -o ../ubuntu-dev-tools-$(git describe).tar.gz HEAD
       source: https://people.canonical.com/~nacc/ubuntu-dev-tools-0.161.tar.gz
+      source-checksum: sha384/98fe630d6f644155b49b15c57b5d4f9f47bd918cc074359f5b5ac3fa283506b8fc2d557127f1b47dd2bd66e681c17104
       stage:
          - -usr/bin/py*
          - -usr/bin/2to3*
@@ -230,6 +238,7 @@ parts:
       # cd ubuntu-dev-tools
       # git archive --prefix ubuntu-dev-tools-$(git describe)/ -o ../ubuntu-dev-tools-$(git describe).tar.gz HEAD
       source: https://people.canonical.com/~nacc/ubuntu-dev-tools-0.161.tar.gz
+      source-checksum: sha384/98fe630d6f644155b49b15c57b5d4f9f47bd918cc074359f5b5ac3fa283506b8fc2d557127f1b47dd2bd66e681c17104
       stage:
          - -usr/bin/py*
          - -usr/bin/2to3*
@@ -248,6 +257,7 @@ parts:
       # #can't use git describe because of the upstream tag names
       # git archive --prefix distro-info-0.17/ -o ../distro-info-0.17.tar.gz HEAD
       source: https://people.canonical.com/~nacc/distro-info-0.17.tar.gz
+      source-checksum: sha384/2192b97c15a5c1669ac8acdcaa37766a3898b440b14156422bef322dc4f42b2159f2ec87e49e818801bde0f0c359cb38
       source-subdir: python
       stage:
          - -usr/bin/py*
@@ -262,6 +272,7 @@ parts:
       plugin: autotools
       source: https://gnupg.org/ftp/gcrypt/libgpg-error/libgpg-error-1.27.tar.bz2
       source-type: tar
+      source-checksum: sha384/cf2e9e7ce6b5ed993b3f8f1d45f1d72b07a30544533142c48f1515d9fc1638fe976c639febca0b838489f6c34dc2f36d
       configflags: [--prefix=/usr]
       stage:
          - -usr/share/info
@@ -269,6 +280,7 @@ parts:
       plugin: autotools
       source: https://gnupg.org/ftp/gcrypt/libgcrypt/libgcrypt-1.8.1.tar.bz2
       source-type: tar
+      source-checksum: sha384/823b1e4a0c8d5dad5aabe0b192a92734ed95ccb3ba468483b3b6cd2765157458b620db0b020739d15397ddad81a93a3e
       configflags: [--prefix=/usr]
       stage:
          - -usr/share/info
@@ -276,6 +288,7 @@ parts:
       plugin: autotools
       source: https://gnupg.org/ftp/gcrypt/libassuan/libassuan-2.5.1.tar.bz2
       source-type: tar
+      source-checksum: sha384/e9bf675bd385e5bbe3fa8edf5632715b2fad67877c185ed12777caa6e985b2b967ccd836132ac3d28a10319057874d3d
       configflags: [--prefix=/usr]
       after: [libgpg-error]
       stage:
@@ -284,6 +297,7 @@ parts:
       plugin: autotools
       source: https://gnupg.org/ftp/gcrypt/libksba/libksba-1.3.5.tar.bz2
       source-type: tar
+      source-checksum: sha384/7264394452d4ee0da9014949abd5b163d928a1c1216b7008653e04d6090d3cfad2a0a978e7159cee599a319cc5d7f574
       configflags: [--prefix=/usr]
       stage:
          - -usr/share/info
@@ -291,6 +305,7 @@ parts:
       plugin:  autotools
       source: https://gnupg.org/ftp/gcrypt/npth/npth-1.5.tar.bz2
       source-type: tar
+      source-checksum: sha384/48533ecf32da9b02a0f627c074479c211b75ee2bc005aa75157ea9e119e6ede38fe7dadfc0f64eb5b937edfec033a8bc
       configflags: [--prefix=/usr]
       stage:
          - -usr/share/info
@@ -298,6 +313,7 @@ parts:
       plugin: autotools
       source: https://gnupg.org/ftp/gcrypt/gnupg/gnupg-2.2.4.tar.bz2
       source-type: tar
+      source-checksum: sha384/94926c62260c2a9552015ca155935a61578b1f3b06d3dbf080414007b95ceb2008bf0f86f69e0ea22996d27974befd9c
       configflags:
          - --prefix=/usr
          - --enable-gpg2-is-gpg
@@ -333,6 +349,7 @@ parts:
       python-version: python3
       source: https://github.com/PyCQA/pylint/archive/pylint-1.7.2.tar.gz
       source-type: tar
+      source-checksum: sha384/64b4f1fb40d80eb8cfbaa7aa9bf603e8194a882c2689b9a56157216244d834b0c9998467aeb093c8a3b478a10bfe3be6
       stage:
          - -usr/bin/py*
          - -usr/bin/2to3*
@@ -418,7 +435,9 @@ parts:
       plugin: dump
       source: http://archive.ubuntu.com/ubuntu/pool/universe/d/debian-archive-keyring/debian-archive-keyring_2017.7ubuntu1_all.deb
       source-type: deb
+      source-checksum: sha384/7c9e19fef7f0c11f88d00189ebd83301fa0db1db3c9a5f7d3d1d877e6912062799be0cbfbf50537bb9c3ba74e5520dbb
    ubuntu-keyring:
       plugin: dump
       source: http://archive.ubuntu.com/ubuntu/pool/main/u/ubuntu-keyring/ubuntu-keyring_2018.02.28_all.deb
       source-type: deb
+      source-checksum: sha384/0890cf90e54d15bb795ef910d4dd75c5b0247ad0cb717368ef174ce93c49e96c80252dd67d5da6dd6ff0671c11fc180f
