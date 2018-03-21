@@ -5,3 +5,5 @@ linux-meta
 lxc
 lxcfs
 lxd
+# uses up too much disk
+oxide-qt
