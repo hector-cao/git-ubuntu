@@ -373,6 +373,7 @@ def test_source_tree(pygit2_repo):
     functools.partial(ExecutableBlob, b'qux'),
     functools.partial(Symlink, 'target'),
     functools.partial(Tree, {}),
+    functools.partial(SourceTree, {}),
 ])
 def test_replace_placeholders(cls):
     common_blob = cls(name='name')
@@ -381,6 +382,19 @@ def test_replace_placeholders(cls):
     replace_placeholders(top)
     assert top.entries['foo'] is top.entries['bar']
     assert isinstance(top.entries['bar'], type(common_blob))
+
+
+# The following test uses replace directly, because
+# replace_placeholders' use of find_node will raise its own KeyError.
+@pytest.mark.parametrize('testobj', [
+    Tree({}),
+    Commit(Tree({})),
+])
+def test_replace_missing_placeholder(testobj):
+    commit = Commit(Tree({}))
+    with pytest.raises(KeyError):
+        testobj.replace(Placeholder('name'), commit)
+
 
 def test_commit_graph_placeholder():
     empty_tree = Tree({})
