@@ -7,3 +7,4 @@ lxcfs
 lxd
 # uses up too much disk
 oxide-qt
+texlive-lang
