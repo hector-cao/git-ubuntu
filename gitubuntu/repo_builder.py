@@ -1,4 +1,5 @@
 import binascii
+import copy
 import functools
 import tempfile
 import unittest
@@ -300,6 +301,13 @@ class Repo:
         for _, tag in self.tags.items():
             yield self, tag
 
+    def copy(self, commit_list_to_add, branches_to_update, tags_to_add):
+        new_repo = copy.deepcopy(self)
+        new_repo.commit_list.extend(commit_list_to_add)
+        new_repo.branches.update(branches_to_update)
+        new_repo.tags.update(tags_to_add)
+        return new_repo
+
 
 def find_node(top, name):
     for parent, obj in top.walk():
@@ -497,3 +505,51 @@ def test_repo_placeholder():
     assert graph.branches['branch2'] is graph.commit_list[1]
     assert graph.tags['tag2'] is graph.commit_list[0]
     assert graph.tags['tag1'] is graph.commit_list[1]
+
+
+def test_copy():
+    graph = Repo(
+        commit_list=[
+            Commit(Tree({}), message='top', name='top'),
+            Commit(
+                Tree({}),
+                message='child',
+                parents=[Placeholder('top')],
+                name='child',
+            ),
+        ],
+        branches={
+            'branch1': Placeholder('top'),
+            'branch2': Placeholder('child'),
+        },
+        tags={
+            'tag1': Placeholder('child'),
+        },
+    )
+    copy_graph = graph.copy(
+        commit_list_to_add=[
+             Commit(Tree({}), message='new', name='new'),
+        ],
+        branches_to_update={
+            'branch2': Placeholder('new'),
+            'branch3': Placeholder('new'),
+        },
+        tags_to_add={
+            'tag2': Placeholder('new'),
+            'tag3': Placeholder('top'),
+        }
+    )
+    replace_placeholders(graph)
+    replace_placeholders(copy_graph)
+
+    assert graph.commit_list[1].parents[0] is graph.commit_list[0]
+    assert graph.branches['branch1'] is graph.commit_list[0]
+    assert graph.tags['tag1'] is graph.commit_list[1]
+
+    assert copy_graph.commit_list[2].message == 'new'
+    assert copy_graph.branches['branch1'] is copy_graph.commit_list[0]
+    assert copy_graph.branches['branch2'] is copy_graph.commit_list[2]
+    assert copy_graph.branches['branch3'] is copy_graph.commit_list[2]
+    assert copy_graph.tags['tag1'] is copy_graph.commit_list[1]
+    assert copy_graph.tags['tag2'] is copy_graph.commit_list[2]
+    assert copy_graph.tags['tag3'] is copy_graph.commit_list[0]
