@@ -35,7 +35,7 @@ having to use multiple statements to grab references to other parts of the same
 structure.
 
 Use a Commit object to represent a git commit (constructed with a Tree object
-to represent the git tree contained within it), and a CommitGraph object to
+to represent the git tree contained within it), and a Repo object to
 contain and create multiple commits as needed, including ones that reference
 each other using Placeholder objects.
 
@@ -50,7 +50,7 @@ Objects must be treated as immutable. The result of mutating an object after it 
 __all__ = [
     'Blob',
     'Commit',
-    'CommitGraph',
+    'Repo',
     'ExecutableBlob',
     'SourceTree',
     'Symlink',
@@ -227,7 +227,7 @@ class Commit(NamedMixin, WriteMixin):
         )
 
 
-class CommitGraph:
+class Repo:
     """Represent a graph of commits
 
     We keep the commits as a list, but understand that they may relate to each
@@ -236,9 +236,9 @@ class CommitGraph:
     once.
     """
     def __init__(self, commit_list):
-        """Construct a CommitGraph instance
+        """Construct a Repo instance
 
-        :param list(Commit) commit_list: the commits this CommitGraph should
+        :param list(Commit) commit_list: the commits this Repo should
             contain. These may be related to each other with parenting
             relationships, but do not have to be.
         """
@@ -348,8 +348,8 @@ class TestObjectCreation(unittest.TestCase):
         with pytest.raises(KeyError):
             find_node(commit, 'absent')
 
-    def testCommitGraph(self):
-        graph = CommitGraph([
+    def testRepo(self):
+        graph = Repo([
             Commit(Tree({}), parents=[Placeholder('parent')]),
             Commit(Tree({}), name='parent'),
         ])
@@ -396,9 +396,9 @@ def test_replace_missing_placeholder(testobj):
         testobj.replace(Placeholder('name'), commit)
 
 
-def test_commit_graph_placeholder():
+def test_repo_placeholder():
     empty_tree = Tree({})
-    graph = CommitGraph([
+    graph = Repo([
         Commit(empty_tree, message='top', name='top'),
         Commit(empty_tree, message='child', parents=[Placeholder('top')]),
     ])
