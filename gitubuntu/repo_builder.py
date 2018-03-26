@@ -231,32 +231,73 @@ class Repo:
     """Represent a graph of commits
 
     We keep the commits as a list, but understand that they may relate to each
-    other using parenting relationships. This is affectively a commit container
-    that exists for the convenience of writing them to a git repository at
-    once.
+    other using parenting relationships.
+
+    We keep the branches and tags as dictionaries of str names to either
+    Commit objects or placeholder strings.
+
+    This is affectively a commit container that exists for the
+    convenience of writing them to a git repository at once.
     """
-    def __init__(self, commit_list):
+    def __init__(self, commit_list, branches=None, tags=None):
         """Construct a Repo instance
 
         :param list(Commit) commit_list: the commits this Repo should
             contain. These may be related to each other with parenting
             relationships, but do not have to be.
+        :param dict(str: Commit or Placeholder) branches: the branches
+            this Repo should contain. A branch has a name and a target
+            to point to. The target can be a Commit object or
+            Placeholder object.
+        :param dict(str: Commit or Placeholder) tags: the tags this Repo
+            should contain. A tag has a name and a target to point to.
+            The target can be a Commit object or Placeholder object.
         """
         self.commit_list = commit_list
-        replace_placeholders(self)
+        self.branches = branches or dict()
+        self.tags = tags or dict()
+
+    def replace(self, old, new):
+        for name, target in self.branches.items():
+            if target is old:
+                self.branches[name] = new
+                return
+        for name, target in self.tags.items():
+            if target is old:
+                self.tags[name] = new
+                return
+        raise KeyError("Cannot find %r in tags or branches" % old)
 
     def write(self, repo, record=None):
+        replace_placeholders(self)
         record = record or dict()
         written_commits = [
             commit.write(repo=repo, record=record)
             for commit
             in self.commit_list
         ]
+        for name, target in self.branches.items():
+            repo.create_branch(
+                name,
+                repo.get(target.write(repo)).peel(pygit2.Commit),
+            )
+        for name, target in self.tags.items():
+            repo.create_tag(
+                name,
+                target.write(repo),
+                pygit2.GIT_OBJ_COMMIT,
+                DEFAULT_SIGNATURE,
+                'Tag message',
+            )
         return written_commits[0] if written_commits else None
 
     def walk(self):
         for commit in self.commit_list:
             yield from commit.walk(parent=self)
+        for _, branch in self.branches.items():
+            yield self, branch
+        for _, tag in self.tags.items():
+            yield self, tag
 
 
 def find_node(top, name):
@@ -357,6 +398,37 @@ class TestObjectCreation(unittest.TestCase):
         child = self.repo.get(child_ref)
         assert child.parent_ids == [graph.commit_list[1].write(self.repo)]
 
+    def testRepoBranchesTags(self):
+        graph = Repo(
+            commit_list=[
+                Commit(
+                    Tree({}),
+                    parents=[Placeholder('parent')],
+                    name='child',
+                ),
+                Commit(Tree({}), name='parent'),
+            ],
+            branches={
+                'branch1': Placeholder('parent'),
+                'branch2': Commit(Tree({'foo': Blob(b'qux')})),
+            },
+            tags={
+                'tag1': Placeholder('child'),
+                'tag2': Commit(Tree({'foo': Blob(b'quz')})),
+            },
+        )
+        child_ref = graph.write(self.repo)
+        child = self.repo.get(child_ref)
+        assert self.repo.lookup_reference(
+            'refs/heads/branch1'
+        ).peel(pygit2.Commit).id == graph.commit_list[1].write(self.repo)
+        assert self.repo.lookup_reference('refs/heads/branch2')
+        assert self.repo.lookup_reference(
+            'refs/tags/tag1'
+        ).peel(pygit2.Commit).id == graph.commit_list[0].write(self.repo)
+        assert self.repo.lookup_reference('refs/tags/tag2')
+        assert child.parent_ids == [graph.commit_list[1].write(self.repo)]
+
 
 def test_source_tree(pygit2_repo):
     commit_str = Commit(SourceTree(Source())).write(pygit2_repo)
@@ -389,6 +461,7 @@ def test_replace_placeholders(cls):
 @pytest.mark.parametrize('testobj', [
     Tree({}),
     Commit(Tree({})),
+    Repo(commit_list=[]),
 ])
 def test_replace_missing_placeholder(testobj):
     commit = Commit(Tree({}))
@@ -398,9 +471,28 @@ def test_replace_missing_placeholder(testobj):
 
 def test_repo_placeholder():
     empty_tree = Tree({})
-    graph = Repo([
-        Commit(empty_tree, message='top', name='top'),
-        Commit(empty_tree, message='child', parents=[Placeholder('top')]),
-    ])
+    graph = Repo(
+        commit_list=[
+            Commit(empty_tree, message='top', name='top'),
+            Commit(
+                empty_tree,
+                message='child',
+                parents=[Placeholder('top')],
+                name='child',
+            ),
+        ],
+        branches={
+            'branch1': Placeholder('top'),
+            'branch2': Placeholder('child'),
+        },
+        tags={
+            'tag1': Placeholder('child'),
+            'tag2': Placeholder('top'),
+        },
+    )
     replace_placeholders(graph)
     assert graph.commit_list[1].parents[0] is graph.commit_list[0]
+    assert graph.branches['branch1'] is graph.commit_list[0]
+    assert graph.branches['branch2'] is graph.commit_list[1]
+    assert graph.tags['tag2'] is graph.commit_list[0]
+    assert graph.tags['tag1'] is graph.commit_list[1]
