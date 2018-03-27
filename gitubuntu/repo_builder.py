@@ -252,7 +252,7 @@ class Repo:
             for commit
             in self.commit_list
         ]
-        return written_commits[0]
+        return written_commits[0] if written_commits else None
 
     def walk(self):
         for commit in self.commit_list:
