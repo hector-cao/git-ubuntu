@@ -741,6 +741,30 @@ def git_dep14_tag(version):
 def import_tag(version, namespace):
     return '%s/import/%s' % (namespace, git_dep14_tag(version))
 
+def reimport_tag_prefix(version, namespace):
+    return '%s/reimport/import/%s' % (
+        namespace,
+        git_dep14_tag(version),
+    )
+
+def applied_reimport_tag_prefix(version, namespace):
+    return '%s/reimport/applied/%s' % (
+        namespace,
+        git_dep14_tag(version),
+    )
+
+def reimport_tag(version, namespace, reimport):
+    return '%s/%s' % (
+        reimport_tag_prefix(version, namespace),
+        reimport,
+    )
+
+def applied_reimport_tag(version, namespace, reimport):
+    return '%s/%s' % (
+        applied_reimport_tag_prefix(version, namespace),
+        reimport,
+    )
+
 def applied_tag(version, namespace):
     return '%s/applied/%s' % (namespace, git_dep14_tag(version))
 
@@ -1637,6 +1661,26 @@ class GitUbuntuRepository:
 
     def get_import_tag(self, version, namespace):
         return self.get_tag_reference(import_tag(version, namespace))
+
+    def get_reimport_tag(self, version, namespace, reimport):
+        return self.get_tag_reference(
+            reimport_tag(version, namespace, reimport)
+        )
+
+    def get_applied_reimport_tag(self, version, namespace, reimport):
+        return self.get_tag_reference(
+            applied_reimport_tag(version, namespace, reimport)
+        )
+
+    def get_all_reimport_tags(self, version, namespace):
+        return self.references_with_prefix(
+            'refs/tags/%s' % reimport_tag_prefix(version, namespace)
+        )
+
+    def get_all_applied_reimport_tags(self, version, namespace):
+        return self.references_with_prefix(
+            'refs/tags/%s' % applied_reimport_tag_prefix(version, namespace)
+        )
 
     def get_applied_tag(self, version, namespace):
         return self.get_tag_reference(applied_tag(version, namespace))
