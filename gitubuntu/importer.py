@@ -950,6 +950,34 @@ def parse_parentfile(parentfile, pkgname):
 
     return parent_overrides
 
+
+def get_existing_import_tags(repo, version, namespace):
+    existing_import_tag = repo.get_import_tag(version, namespace)
+    if existing_import_tag:
+        # check if there are reimports
+        existing_reimport_tags = repo.get_all_reimport_tags(version, namespace)
+        if existing_reimport_tags:
+            return existing_reimport_tags
+        else:
+            return [existing_import_tag]
+    return []
+
+
+def get_existing_applied_tags(repo, version, namespace):
+    existing_applied_tag = repo.get_applied_tag(version, namespace)
+    if existing_applied_tag:
+        # check if there are reimports
+        existing_applied_reimport_tags = repo.get_all_applied_reimport_tags(
+            version,
+            namespace,
+        )
+        if existing_applied_reimport_tags:
+            return existing_applied_reimport_tags
+        else:
+            return [existing_applied_tag]
+    return []
+
+
 def override_parents(parent_overrides, repo, spi, namespace):
     """
     returns: (unapplied, applied) where both elements of the tuple are commit

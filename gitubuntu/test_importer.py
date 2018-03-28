@@ -6,7 +6,6 @@ from unittest.mock import (
 
 import pytest
 
-
 import gitubuntu.repo_builder as repo_builder
 import gitubuntu.source_builder as source_builder
 
@@ -148,3 +147,113 @@ def test_get_import_commit_msg(
             upload_parent_commit,
             unapplied_parent_commit,
         ) == expected
+
+
+@pytest.mark.parametrize(
+    'input_data, expected', [
+        (
+            repo_builder.Repo(
+                commit_list=[],
+                branches={},
+                tags={},
+            ),
+            [],
+        ),
+        (
+            repo_builder.Repo(
+                commit_list=[],
+                branches={},
+                tags={
+                    'importer/import/1-1': repo_builder.Commit(repo_builder.Tree({})),
+                },
+            ),
+            ['refs/tags/importer/import/1-1'],
+        ),
+        (
+            repo_builder.Repo(
+                commit_list=[
+                    repo_builder.Commit(
+                        tree=repo_builder.Tree({}),
+                        name='import'
+                    ),
+                    repo_builder.Commit(
+                        tree=repo_builder.Tree({}),
+                        name='reimport1'
+                    ),
+                ],
+                branches={},
+                tags={
+                    'importer/import/1-1': repo_builder.Commit(repo_builder.Tree({})),
+                    'importer/reimport/import/1-1/0': repo_builder.Commit(repo_builder.Tree({})),
+                    'importer/reimport/import/1-1/1': repo_builder.Commit(repo_builder.Tree({})),
+                },
+            ),
+            [
+                'refs/tags/importer/reimport/import/1-1/0',
+                'refs/tags/importer/reimport/import/1-1/1',
+            ],
+        ),
+    ],
+)
+def test_get_existing_import_tags(repo, input_data, expected):
+    input_data.write(repo.raw_repo)
+
+    assert [
+        ref.name for ref in
+        target.get_existing_import_tags(repo, '1-1', 'importer')
+    ] == expected
+
+
+@pytest.mark.parametrize(
+    'input_data, expected', [
+        (
+            repo_builder.Repo(
+                commit_list=[],
+                branches={},
+                tags={},
+            ),
+            [],
+        ),
+        (
+            repo_builder.Repo(
+                commit_list=[],
+                branches={},
+                tags={
+                    'importer/applied/1-1': repo_builder.Commit(repo_builder.Tree({})),
+                },
+            ),
+            ['refs/tags/importer/applied/1-1'],
+        ),
+        (
+            repo_builder.Repo(
+                commit_list=[
+                    repo_builder.Commit(
+                        tree=repo_builder.Tree({}),
+                        name='applied'
+                    ),
+                    repo_builder.Commit(
+                        tree=repo_builder.Tree({}),
+                        name='reimport1'
+                    ),
+                ],
+                branches={},
+                tags={
+                    'importer/applied/1-1': repo_builder.Commit(repo_builder.Tree({})),
+                    'importer/reimport/applied/1-1/0': repo_builder.Commit(repo_builder.Tree({})),
+                    'importer/reimport/applied/1-1/1': repo_builder.Commit(repo_builder.Tree({})),
+                },
+            ),
+            [
+                'refs/tags/importer/reimport/applied/1-1/0',
+                'refs/tags/importer/reimport/applied/1-1/1',
+            ],
+        ),
+    ],
+)
+def test_get_existing_applied_tags(repo, input_data, expected):
+    input_data.write(repo.raw_repo)
+
+    assert [
+        ref.name for ref in
+        target.get_existing_applied_tags(repo, '1-1', 'importer')
+    ] == expected
