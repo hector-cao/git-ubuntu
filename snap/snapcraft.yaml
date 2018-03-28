@@ -146,6 +146,7 @@ parts:
       install: |
          cd xdelta3
          make install
+      after: [xz-utils]
    pristine-tar:
       plugin: make
       # generated with
