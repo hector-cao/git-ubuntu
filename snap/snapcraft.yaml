@@ -384,10 +384,12 @@ parts:
          - -usr/bin/gpg-error*
          - -usr/share/aclocal/gpg-error.m4
          - -usr/lib/*/*gpg-error*
+         - -lib/*/*gpg-error*
          - -usr/bin/dumpsexp
          - -usr/bin/hmac256
          - -usr/bin/libgcrypt-config
          - -usr/lib/*/*libgcrypt*
+         - -lib/*/*libcrypt*
          - -usr/bin/mpicalc
          - -usr/include/gcrypt.h
          - -usr/share/aclocal/libgcrypt.m4
