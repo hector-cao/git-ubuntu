@@ -7,6 +7,7 @@ from unittest.mock import (
 import pytest
 
 import gitubuntu.repo_builder as repo_builder
+import gitubuntu.repo_comparator as repo_comparator
 import gitubuntu.source_builder as source_builder
 
 import gitubuntu.importer as target
@@ -257,3 +258,239 @@ def test_get_existing_applied_tags(repo, input_data, expected):
         ref.name for ref in
         target.get_existing_applied_tags(repo, '1-1', 'importer')
     ] == expected
+
+
+@pytest.mark.parametrize(
+    'input_data, expected_changes, test_refs', [
+        (
+            repo_builder.Repo(
+                commit_list=[],
+                branches={},
+                tags={},
+            ),
+            {
+                'commit_list_to_add': [
+                    repo_builder.Commit(
+                        tree=repo_builder.Tree({}),
+                        name='import'
+                    ),
+                ],
+                'tags_to_add': {
+                    'importer/import/1-1': repo_builder.Placeholder('import'),
+                },
+                'branches_to_update': {
+                },
+            },
+            [
+                'refs/tags/importer/import/1-1',
+            ],
+        ),
+        (
+            repo_builder.Repo(
+                commit_list=[
+                    repo_builder.Commit(
+                        tree=repo_builder.Tree({}),
+                        name='import'
+                    ),
+                ],
+                branches={},
+                tags={
+                    'importer/import/1-1': repo_builder.Placeholder('import'),
+                },
+            ),
+            {
+                'commit_list_to_add': [
+                    repo_builder.Commit(
+                        tree=repo_builder.Tree({}),
+                        name='reimport'
+                    ),
+                ],
+                'tags_to_add': {
+                    'importer/reimport/import/1-1/0': repo_builder.Placeholder('import'),
+                    'importer/reimport/import/1-1/1': repo_builder.Placeholder('reimport'),
+                },
+                'branches_to_update': {
+                },
+            },
+            [
+                'refs/tags/importer/import/1-1',
+                'refs/tags/importer/reimport/import/1-1/0',
+                'refs/tags/importer/reimport/import/1-1/1',
+            ],
+        ),
+        (
+            repo_builder.Repo(
+                commit_list=[
+                    repo_builder.Commit(
+                        tree=repo_builder.Tree({}),
+                        name='import'
+                    ),
+                    repo_builder.Commit(
+                        tree=repo_builder.Tree({}),
+                        name='reimport1'
+                    ),
+                ],
+                branches={},
+                tags={
+                    'importer/import/1-1': repo_builder.Placeholder('import'),
+                    'importer/reimport/import/1-1/0': repo_builder.Placeholder('import'),
+                    'importer/reimport/import/1-1/1': repo_builder.Placeholder('reimport1'),
+                },
+            ),
+            {
+                'commit_list_to_add': [
+                    repo_builder.Commit(
+                        tree=repo_builder.Tree({}),
+                        name='reimport2'
+                    ),
+                ],
+                'tags_to_add': {
+                    'importer/reimport/import/1-1/2': repo_builder.Placeholder('reimport2'),
+                },
+                'branches_to_update': {
+                },
+            },
+            [
+                'refs/tags/importer/import/1-1',
+                'refs/tags/importer/reimport/import/1-1/0',
+                'refs/tags/importer/reimport/import/1-1/1',
+                'refs/tags/importer/reimport/import/1-1/2',
+            ],
+        ),
+    ],
+)
+def test_create_import_tag(repo, input_data, expected_changes, test_refs):
+    publish_commit_str = str(repo.raw_repo.get(repo_builder.Commit(
+        repo_builder.Tree({})
+    ).write(repo.raw_repo)).peel(pygit2.Commit).id)
+
+    # copy before write, so that placeholders are still present
+    expected_result = input_data.copy(**expected_changes)
+
+    input_data.write(repo.raw_repo)
+
+    target.create_import_tag(repo, publish_commit_str, '1-1', 'importer')
+
+    assert repo_comparator.equals(
+        repoA=repo.raw_repo,
+        repoB=expected_result,
+        test_refs=test_refs,
+    )
+
+
+@pytest.mark.parametrize(
+    'input_data, expected_changes, test_refs', [
+        (
+            repo_builder.Repo(
+                commit_list=[],
+                branches={},
+                tags={},
+            ),
+            {
+                'commit_list_to_add': [
+                    repo_builder.Commit(
+                        tree=repo_builder.Tree({}),
+                        name='import'
+                    ),
+                ],
+                'tags_to_add': {
+                    'importer/applied/1-1': repo_builder.Placeholder('import'),
+                },
+                'branches_to_update': {
+                },
+            },
+            [
+                'refs/tags/importer/applied/1-1',
+            ],
+        ),
+        (
+            repo_builder.Repo(
+                commit_list=[
+                    repo_builder.Commit(
+                        tree=repo_builder.Tree({}),
+                        name='import'
+                    ),
+                ],
+                branches={},
+                tags={
+                    'importer/applied/1-1': repo_builder.Placeholder('import'),
+                },
+            ),
+            {
+                'commit_list_to_add': [
+                    repo_builder.Commit(
+                        tree=repo_builder.Tree({}),
+                        name='reimport'
+                    ),
+                ],
+                'tags_to_add': {
+                    'importer/reimport/applied/1-1/0': repo_builder.Placeholder('import'),
+                    'importer/reimport/applied/1-1/1': repo_builder.Placeholder('reimport'),
+                },
+                'branches_to_update': {
+                },
+            },
+            [
+                'refs/tags/importer/applied/1-1',
+                'refs/tags/importer/reimport/applied/1-1/0',
+                'refs/tags/importer/reimport/applied/1-1/1',
+            ],
+        ),
+        (
+            repo_builder.Repo(
+                commit_list=[
+                    repo_builder.Commit(
+                        tree=repo_builder.Tree({}),
+                        name='import'
+                    ),
+                    repo_builder.Commit(
+                        tree=repo_builder.Tree({}),
+                        name='reimport1'
+                    ),
+                ],
+                branches={},
+                tags={
+                    'importer/applied/1-1': repo_builder.Placeholder('import'),
+                    'importer/reimport/applied/1-1/0': repo_builder.Placeholder('import'),
+                    'importer/reimport/applied/1-1/1': repo_builder.Placeholder('reimport1'),
+                },
+            ),
+            {
+                'commit_list_to_add': [
+                    repo_builder.Commit(
+                        tree=repo_builder.Tree({}),
+                        name='reimport2'
+                    ),
+                ],
+                'tags_to_add': {
+                    'importer/reimport/applied/1-1/2': repo_builder.Placeholder('reimport2'),
+                },
+                'branches_to_update': {
+                },
+            },
+            [
+                'refs/tags/importer/applied/1-1',
+                'refs/tags/importer/reimport/applied/1-1/0',
+                'refs/tags/importer/reimport/applied/1-1/1',
+                'refs/tags/importer/reimport/applied/1-1/2',
+            ],
+        ),
+    ],
+)
+def test_create_applied_tag(repo, input_data, expected_changes, test_refs):
+    publish_commit_str = str(repo.raw_repo.get(repo_builder.Commit(
+        repo_builder.Tree({})
+    ).write(repo.raw_repo)).peel(pygit2.Commit).id)
+
+    # copy before write, so that placeholders are still present
+    expected_result = input_data.copy(**expected_changes)
+
+    input_data.write(repo.raw_repo)
+
+    target.create_applied_tag(repo, publish_commit_str, '1-1', 'importer')
+
+    assert repo_comparator.equals(
+        repoA=repo.raw_repo,
+        repoB=expected_result,
+        test_refs=test_refs,
+    )

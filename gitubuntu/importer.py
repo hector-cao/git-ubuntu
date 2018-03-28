@@ -49,6 +49,8 @@ from gitubuntu.git_repository import (
     orphan_tag,
     applied_tag,
     import_tag,
+    reimport_tag,
+    applied_reimport_tag,
     upstream_tag,
     PristineTarError,
     is_dir_3_0_quilt,
@@ -1154,6 +1156,106 @@ def update_devel_branches(
 
 def get_import_tag_msg():
     return 'git-ubuntu import v%s' % VERSION
+
+
+def create_applied_tag(repo, commit_hash, version, namespace):
+    tag_msg = get_import_tag_msg()
+
+    existing_applied_tag = repo.get_applied_tag(version, namespace)
+    if existing_applied_tag:
+        base_applied_reimport_tag = repo.get_applied_reimport_tag(
+            version,
+            namespace,
+            reimport=0,
+        )
+        if base_applied_reimport_tag:
+            assert (
+                base_applied_reimport_tag.peel(pygit2.Commit).id ==
+                existing_applied_tag.peel(pygit2.Commit).id
+            )
+        else:
+            repo.create_tag(
+                str(existing_applied_tag.peel(pygit2.Commit).id),
+                applied_reimport_tag(version, namespace, reimport=0),
+                tag_msg,
+            )
+        num_existing_applied_reimports = len(
+            repo.get_all_applied_reimport_tags(version, namespace)
+        )
+        assert not repo.get_applied_reimport_tag(
+            version,
+            namespace,
+            reimport=num_existing_applied_reimports,
+        )
+        repo.create_tag(
+            commit_hash,
+            applied_reimport_tag(
+                version,
+                namespace,
+                reimport=num_existing_applied_reimports,
+            ),
+            tag_msg,
+        )
+        return repo.get_applied_reimport_tag(
+            version,
+            namespace,
+            reimport=num_existing_applied_reimports,
+        )
+    else:
+        repo.create_tag(
+            commit_hash,
+            applied_tag(version, namespace),
+            tag_msg,
+        )
+        return repo.get_applied_tag(version, namespace)
+
+
+def create_import_tag(repo, commit_hash, version, namespace):
+    tag_msg = get_import_tag_msg()
+
+    existing_import_tag = repo.get_import_tag(version, namespace)
+    if existing_import_tag:
+        base_reimport_tag = repo.get_reimport_tag(
+            version,
+            namespace,
+            reimport=0,
+        )
+        if base_reimport_tag:
+            assert (
+                base_reimport_tag.peel(pygit2.Commit).id ==
+                existing_import_tag.peel(pygit2.Commit).id
+            )
+        else:
+            repo.create_tag(
+                str(existing_import_tag.peel(pygit2.Commit).id),
+                reimport_tag(version, namespace, reimport=0),
+                tag_msg,
+            )
+        num_existing_reimports = len(
+            repo.get_all_reimport_tags(version, namespace)
+        )
+        assert not repo.get_reimport_tag(
+            version,
+            namespace,
+            reimport=num_existing_reimports,
+        )
+        repo.create_tag(
+            commit_hash,
+            reimport_tag(version, namespace, reimport=num_existing_reimports),
+            tag_msg,
+        )
+        return repo.get_reimport_tag(
+            version,
+            namespace,
+            reimport=num_existing_reimports,
+        )
+    else:
+        repo.create_tag(
+            commit_hash,
+            import_tag(version, namespace),
+            tag_msg,
+        )
+        return repo.get_import_tag(version, namespace)
 
 
 # imports a package based upon source package information
