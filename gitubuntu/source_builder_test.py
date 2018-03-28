@@ -58,10 +58,12 @@ def test_source_create_with_version(repo):
 
 
 def test_source_create_with_versions(repo):
-    with target.Source(target.SourceSpec(changelog_versions=['3', '4'])) as f:
+    source_spec = target.SourceSpec(changelog_versions=['3', '4'])
+    with target.Source(source_spec) as f:
         tree_hash = importer.dsc_to_tree_hash(repo.raw_repo, f)
         changelog = repo.get_changelog_from_treeish(tree_hash)
         assert changelog.all_versions == ['3', '4']
+    assert source_spec.version == '3'
 
 
 @pytest.mark.parametrize('file_contents', [
@@ -209,6 +211,12 @@ def test_source_non_native_version_no_hyphen_raises(repo):
     """
     with pytest.raises(ValueError):
         get_spec_changelog_version(repo, native=False, version='1')
+    with pytest.raises(ValueError):
+        get_spec_changelog_version(
+            repo,
+            native=False,
+            changelog_versions=['1-1', '2'],
+        )
 
 
 def test_source_native_version_hyphen_raises(repo):
@@ -216,4 +224,10 @@ def test_source_native_version_hyphen_raises(repo):
     string should fail.
     """
     with pytest.raises(ValueError):
-        print(get_spec_changelog_version(repo, native=True, version='1-1'))
+        get_spec_changelog_version(repo, native=True, version='1-1')
+    with pytest.raises(ValueError):
+        get_spec_changelog_version(
+            repo,
+            native=True,
+            changelog_versions=['1', '1-2'],
+        )

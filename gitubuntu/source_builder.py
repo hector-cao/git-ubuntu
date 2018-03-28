@@ -95,16 +95,31 @@ class SourceSpec:
         for k, v in kwargs.items():
             setattr(self, k, v)
 
-        # If the version was not explicitly set, toggle the default for
-        # non-native packages
-        if 'version' not in kwargs and not self.native:
-            self.version = '1-1'
+        if self.changelog_versions:
+            self.version = self.changelog_versions[0]
 
-        if self.native and '-' in self.version:
-            raise ValueError("Version must not have a '-' in a native package")
+            if self.native and any(
+                '-' in version for version in self.changelog_versions
+            ):
+                raise ValueError("Version must not have a '-' in a native package")
 
-        if not self.native and '-' not in self.version:
-            raise ValueError("Version must have a '-' in a non-native package")
+            if not self.native and any(
+                '-' not in version for version in self.changelog_versions
+            ):
+                raise ValueError("Version must have a '-' in a non-native package")
+        else:
+            self.changelog_versions = []
+
+            # If the version was not explicitly set, toggle the default for
+            # non-native packages
+            if 'version' not in kwargs and not self.native:
+                self.version = '1-1'
+
+            if self.native and '-' in self.version:
+                raise ValueError("Version must not have a '-' in a native package")
+
+            if not self.native and '-' not in self.version:
+                raise ValueError("Version must have a '-' in a non-native package")
 
         if self.file_contents is None:
             self.file_contents = {}
