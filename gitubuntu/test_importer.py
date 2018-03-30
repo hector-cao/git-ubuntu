@@ -1,8 +1,18 @@
-from unittest.mock import sentinel
+from unittest.mock import (
+    Mock,
+    patch,
+    sentinel,
+)
 
 import pytest
 
+
+import gitubuntu.repo_builder as repo_builder
+import gitubuntu.source_builder as source_builder
+
 import gitubuntu.importer as target
+
+from gitubuntu.test_git_repository import pygit2, repo
 
 
 @pytest.mark.parametrize('head_versions,expected', [
@@ -47,3 +57,94 @@ def test_devel_branch_updates(head_versions, expected):
         ['yakkety', 'xenial', 'trusty'],
     )
     assert set(result) == set(expected.items())
+
+
+@patch('gitubuntu.importer.VERSION', '1.0')
+def test_get_import_tag_msg():
+    assert target.get_import_tag_msg() == 'git-ubuntu import v1.0'
+
+
+@pytest.mark.parametrize(
+    'head_name_value, changelog_parent_commit, upload_parent_commit, unapplied_parent_commit, expected',
+    [
+        (
+            'importer/ubuntu/trusty',
+            None,
+            None,
+            None,
+            b'Import patches-unapplied version 1-1 to ubuntu/trusty\n\nImported using git-ubuntu import.',
+        ),
+        (
+            'importer/ubuntu/trusty',
+            '123456',
+            None,
+            None,
+            b'Import patches-unapplied version 1-1 to ubuntu/trusty\n\nImported using git-ubuntu import.\n\nChangelog parent: 123456',
+        ),
+        (
+            'importer/ubuntu/trusty',
+            None,
+            '123456',
+            None,
+            b'Import patches-unapplied version 1-1 to ubuntu/trusty\n\nImported using git-ubuntu import.\n\nUpload parent: 123456',
+        ),
+        (
+            'importer/ubuntu/trusty',
+            None,
+            None,
+            '123456',
+            b'Import patches-applied version 1-1 to ubuntu/trusty\n\nImported using git-ubuntu import.\n\nUnapplied parent: 123456',
+        ),
+        (
+            'importer/ubuntu/trusty',
+            '123456',
+            '789123',
+            '456789',
+            b'Import patches-applied version 1-1 to ubuntu/trusty\n\nImported using git-ubuntu import.\n\nChangelog parent: 123456\nUpload parent: 789123\nUnapplied parent: 456789'
+        ),
+    ],
+)
+def test_get_import_commit_msg(
+    repo,
+    head_name_value,
+    changelog_parent_commit,
+    upload_parent_commit,
+    unapplied_parent_commit,
+    expected,
+):
+    target.get_changelog_for_commit = Mock()
+    target.get_changelog_for_commit.return_value = b''
+
+    publish_spec = source_builder.SourceSpec(
+        version='1-1',
+        native=False,
+    )
+    publish_source = source_builder.Source(publish_spec)
+
+    publish_oid = repo_builder.SourceTree(publish_source).write(repo.raw_repo)
+    publish_tree_hash = str(
+        repo.raw_repo.get(publish_oid).peel(pygit2.Tree).id
+    )
+
+    with publish_source as dsc_path:
+        spi = Mock()
+        spi.dsc_pathname = dsc_path
+        spi.distribution.name = 'Ubuntu'
+        spi.version = publish_spec.version
+        # avoid automatic parenting for head_name to make the assertion later
+        # easier
+        head_name = Mock(name='head_name')
+        head_name.return_value = head_name_value
+        spi.head_name = head_name
+        spi.applied_head_name = head_name
+        spi.date_published = '1970-01-01T00:00:00Z'
+
+        assert target.get_import_commit_msg(
+            repo,
+            spi,
+            'importer',
+            publish_tree_hash,
+            changelog_parent_commit,
+            upload_parent_commit,
+            unapplied_parent_commit,
+        ) == expected

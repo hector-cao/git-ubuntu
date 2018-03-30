@@ -467,6 +467,52 @@ def get_changelog_for_commit(
         changelog_entry_found = True
     return changelog_entry
 
+def get_import_commit_msg(
+    repo,
+    spi,
+    namespace,
+    tree_hash,
+    changelog_parent_commit,
+    upload_parent_commit,
+    unapplied_parent_commit,
+):
+    if unapplied_parent_commit:
+        import_type = 'patches-applied'
+        target_head_name = spi.applied_head_name(namespace)
+    else:
+        import_type = 'patches-unapplied'
+        target_head_name = spi.head_name(namespace)
+
+    # Do not show importer/ namespace to user
+    _, _, pretty_head_name = target_head_name.partition('%s/' % namespace)
+    changelog_entry = get_changelog_for_commit(
+        repo,
+        tree_hash,
+        changelog_parent_commit
+    )
+
+    msg = (
+        b'Import %s version %b to %b\n\nImported using git-ubuntu import.' % (
+            import_type.encode(),
+            spi.version.encode(),
+            pretty_head_name.encode(),
+        )
+    )
+
+    if any([changelog_parent_commit, upload_parent_commit, unapplied_parent_commit]):
+        msg += b'\n'
+
+    if changelog_parent_commit is not None:
+        msg += b'\nChangelog parent: %b' % changelog_parent_commit.encode()
+    if upload_parent_commit is not None:
+        msg += b'\nUpload parent: %b' % upload_parent_commit.encode()
+    if unapplied_parent_commit is not None:
+        msg += b'\nUnapplied parent: %b' % unapplied_parent_commit.encode()
+
+    msg += b'%b' % changelog_entry
+
+    return msg
+
 def _commit_import(
     repo,
     spi,
@@ -514,9 +560,6 @@ def _commit_import(
         tree_hash,
         changelog_parent_commit
     )
-    msg = (b'Import %s version %b to %b\n\nImported using git-ubuntu import.' %
-           (import_type.encode(), spi.version.encode(), pretty_head_name.encode())
-          )
 
     parents = []
 
@@ -526,26 +569,27 @@ def _commit_import(
         target_head_name in repo.local_branch_names:
         # No parents and not creating a new branch
         tag = orphan_tag(spi.version, namespace)
-    else:
-        msg += b'\n'
 
     if changelog_parent_commit is not None:
         parents.append(changelog_parent_commit)
-        msg += b'\nChangelog parent: %b' % changelog_parent_commit.encode()
     if upload_parent_commit is not None:
         parents.append(upload_parent_commit)
-        msg += b'\nUpload parent: %b' % upload_parent_commit.encode()
     if unapplied_parent_commit is not None:
         parents.append(unapplied_parent_commit)
-        msg += b'\nUnapplied parent: %b' % unapplied_parent_commit.encode()
-
-    msg += b'%b' % changelog_entry
 
     commit_hash = repo.commit_tree_hash(
         tree_hash,
         parents,
-        msg,
-        environment_spi=spi
+        get_import_commit_msg(
+            repo=repo,
+            spi=spi,
+            namespace=namespace,
+            tree_hash=tree_hash,
+            changelog_parent_commit=changelog_parent_commit,
+            upload_parent_commit=upload_parent_commit,
+            unapplied_parent_commit=unapplied_parent_commit,
+        ),
+        environment_spi=spi,
     )
 
     repo.update_head_to_commit(target_head_name, commit_hash)
@@ -1078,6 +1122,10 @@ def update_devel_branches(
                     commit,
                 )
                 repo.update_head_to_commit(ref, commit)
+
+
+def get_import_tag_msg():
+    return 'git-ubuntu import v%s' % VERSION
 
 
 # imports a package based upon source package information
