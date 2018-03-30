@@ -90,11 +90,13 @@ class ParentOverrideError(GitUbuntuImportError):
     pass
 
 
-def dsc_to_tree_hash(pygit2_repo, dsc_path):
+def dsc_to_tree_hash(pygit2_repo, dsc_path, patches_applied=False):
     '''Convert a dsc file into a git tree in the given repo
 
     pygit2_repo: pygit2.Repository object
     dsc_path: string path to dsc file
+    patches_applied: bool whether patches should be applied on
+        extraction
 
     Returns: tree hash as a hex string
     '''
@@ -105,15 +107,12 @@ def dsc_to_tree_hash(pygit2_repo, dsc_path):
         # extracted_dir.
 
         extracted_dir = os.path.join(temp_dir, 'x')
-        run(
-            [
-                'dpkg-source',
-                '-x',
-                '--skip-patches',
-                dsc_path,
-                extracted_dir,  # this is <temp_dir>/x
-            ]
-        )
+        cmd = ['dpkg-source', '-x']
+        if not patches_applied:
+            cmd.append('--skip-patches')
+        # extracted_dir is <temp_dir>/x
+        cmd.extend([dsc_path, extracted_dir])
+        run(cmd)
 
         if not os.path.exists(extracted_dir):
             logging.error("No source extracted?")
