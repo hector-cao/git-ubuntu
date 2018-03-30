@@ -9,14 +9,20 @@ import gitubuntu.git_repository as git_repository
 from gitubuntu.test_fixtures import repo
 
 
-def dsc_path_to_tree(repo, dsc_path):
+def dsc_path_to_tree(repo, dsc_path, patches_applied=False):
     """Convert a dsc filesystem path to a pygit2.Tree object.
 
     :param GitUbuntuRepository repo: repository wrapper object
     :param str dsc_path: path to dsc file
+    :param bool patches_applied: whether all quilt patches should be
+        applied during extraction
     :rtype: pygit2.Tree
     """
-    tree_hash = importer.dsc_to_tree_hash(repo.raw_repo, dsc_path)
+    tree_hash = importer.dsc_to_tree_hash(
+        repo.raw_repo,
+        dsc_path,
+        patches_applied,
+    )
     return repo.raw_repo.get(tree_hash)
 
 
@@ -89,6 +95,33 @@ def test_source_quilt_with_patches(repo):
                 repo.raw_repo,
                 top,
                 'debian/patches/%s' % basename,
+            )
+        unexpected_files = ['a', 'b']
+        for filename in unexpected_files:
+            with pytest.raises(KeyError):
+                git_repository.follow_symlinks_to_blob(
+                    repo.raw_repo,
+                    top,
+                    filename,
+                )
+
+
+def test_source_quilt_with_patches_applied(repo):
+    spec = target.SourceSpec(native=False, has_patches=True)
+    with target.Source(spec) as dsc_path:
+        top = dsc_path_to_tree(repo, dsc_path, patches_applied=True)
+        expected_files = [
+            'debian/patches/series',
+            'debian/patches/a',
+            'debian/patches/b',
+            'a',
+            'b',
+        ]
+        for filename in expected_files:
+            assert git_repository.follow_symlinks_to_blob(
+                repo.raw_repo,
+                top,
+                filename,
             )
 
 

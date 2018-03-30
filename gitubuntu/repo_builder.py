@@ -180,21 +180,28 @@ class Tree(NamedMixin, WriteMixin):
 
 
 class SourceTree(NamedMixin, WriteMixin):
-    def __init__(self, source, **kwargs):
+    def __init__(self, source, patches_applied=False, **kwargs):
         """Construct a git tree representation of a source_builder.Source
 
         :param source_tree.SourceBuilder source: the source whose git tree this
             object will represent
+        :param patches_applied bool: whether patches should be applied
+            in this source tree
         """
         super().__init__(**kwargs)
         self.source = source
+        self.patches_applied = patches_applied
 
     def walk(self, parent=None):
         yield parent, self
 
     def _obj_to_oid(self, repo, record):
         with self.source as dsc_path:
-            oid_str = gitubuntu.importer.dsc_to_tree_hash(repo, dsc_path)
+            oid_str = gitubuntu.importer.dsc_to_tree_hash(
+                repo,
+                dsc_path,
+                self.patches_applied,
+            )
         return pygit2.Oid(binascii.unhexlify(oid_str))
 
 
