@@ -18,7 +18,7 @@ from gitubuntu.importer import (
     import_orig,
     import_dsc,
     get_changelog_for_commit,
-    import_patches_unapplied_tree,
+    dsc_to_tree_hash,
     import_patches_applied_tree,
 )
 from gitubuntu.versioning import version_compare
@@ -84,7 +84,7 @@ def main(
 
     parent_overrides = parse_parentfile(parentfile, pkgname)
 
-    unapplied_import_tree_hash = import_patches_unapplied_tree(repo, dsc_path)
+    unapplied_import_tree_hash = dsc_to_tree_hash(repo.raw_repo, dsc_path)
 
     import_tree_versions = repo.get_all_changelog_versions_from_treeish(
         unapplied_import_tree_hash

@@ -769,18 +769,6 @@ def import_orig(repo, dsc, namespace, version, dist):
 
         repo.clean_repository_state()
 
-def import_patches_unapplied_tree(repo, dsc_pathname):
-    """Imports the patches-unapplied source package and writes the
-    corresponding working tree for a given srcpkg
-
-    Arguments:
-    dsc_pathname - A string path to a DSC file
-    """
-
-    import_tree_hash = dsc_to_tree_hash(repo.raw_repo, dsc_pathname)
-    repo.clean_repository_state()
-
-    return import_tree_hash
 
 def import_patches_applied_tree(repo, dsc_pathname):
     """Imports the patches-applied source package and writes the
@@ -1305,9 +1293,9 @@ def import_unapplied_spi(
                 str(spi.version),
             )
 
-    unapplied_import_tree_hash = import_patches_unapplied_tree(
-        repo,
-        spi.dsc_pathname
+    unapplied_import_tree_hash = dsc_to_tree_hash(
+        repo.raw_repo,
+        spi.dsc_pathname,
     )
     logging.debug(
         "Imported patches-unapplied version %s as tree %s",
