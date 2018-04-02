@@ -1172,7 +1172,6 @@ def import_unapplied_spi(
 
     unapplied_changelog_parent_commit = None
     upload_parent_commit = None
-    unapplied_parent_commit = None
 
     if spi.version in parent_overrides:
         logging.debug(
