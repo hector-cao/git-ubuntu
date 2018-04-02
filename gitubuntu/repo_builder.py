@@ -70,6 +70,7 @@ DEFAULT_SIGNATURE = pygit2.Signature(
     name='Test Builder',
     email='test@example.com',
     time=0,  # don't default to current time for hash reproducibility
+    offset=0,
 )
 
 
