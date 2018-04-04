@@ -380,6 +380,7 @@ def test_replace_placeholders(cls):
     assert top.entries['foo'] is not top.entries['bar']
     replace_placeholders(top)
     assert top.entries['foo'] is top.entries['bar']
+    assert isinstance(top.entries['bar'], type(common_blob))
 
 def test_commit_graph_placeholder():
     empty_tree = Tree({})
