@@ -268,6 +268,14 @@ def find_node(top, name):
 
 
 def replace_placeholders(top):
+    """
+    Walk @top replacing Placeholder objects with the object specified by
+    the Placeholder's target_name.
+
+    Raises KeyError if a Placeholder's target_name cannot be found under
+    @top
+    """
+
     for parent, obj in top.walk():
         if isinstance(obj, Placeholder):
             parent.replace(obj, find_node(top, obj.target_name))
@@ -366,7 +374,7 @@ def test_source_tree(pygit2_repo):
     functools.partial(Symlink, 'target'),
     functools.partial(Tree, {}),
 ])
-def test_placeholder(cls):
+def test_replace_placeholders(cls):
     common_blob = cls(name='name')
     top = Tree({'foo': common_blob, 'bar': Placeholder('name')})
     assert top.entries['foo'] is not top.entries['bar']
