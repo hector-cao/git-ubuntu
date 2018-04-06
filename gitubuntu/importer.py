@@ -516,12 +516,15 @@ def get_import_commit_msg(
 
 def _commit_import(
     repo,
-    spi,
+    version,
+    target_head_name,
     tree_hash,
     namespace,
     changelog_parent_commit,
     upload_parent_commit,
     unapplied_parent_commit,
+    fallback_author,
+    fallback_date,
 ):
     """Commit a tree object into the repository with the specified
     parents
@@ -542,16 +545,14 @@ def _commit_import(
 
     if unapplied_parent_commit:
         import_type = 'patches-applied'
-        target_head_name = spi.applied_head_name(namespace)
-        if repo.get_applied_tag(spi.version, namespace) is None:
+        if repo.get_applied_tag(version, namespace) is None:
             # Not imported before
-            tag = applied_tag(spi.version, namespace)
+            tag = applied_tag(version, namespace)
     else:
         import_type = 'patches-unapplied'
-        target_head_name = spi.head_name(namespace)
-        if repo.get_import_tag(spi.version, namespace) is None:
+        if repo.get_import_tag(version, namespace) is None:
             # Not imported before
-            tag = import_tag(spi.version, namespace)
+            tag = import_tag(version, namespace)
 
     # Do not show importer/ namespace to user
     _, _, pretty_head_name = target_head_name.partition('%s/' % namespace)
@@ -569,7 +570,7 @@ def _commit_import(
         unapplied_parent_commit is None and \
         target_head_name in repo.local_branch_names:
         # No parents and not creating a new branch
-        tag = orphan_tag(spi.version, namespace)
+        tag = orphan_tag(version, namespace)
 
     if changelog_parent_commit is not None:
         parents.append(changelog_parent_commit)
@@ -578,19 +579,12 @@ def _commit_import(
     if unapplied_parent_commit is not None:
         parents.append(unapplied_parent_commit)
 
-    fallback_author = None
-    if spi.spphr.package_creator.display_name:
-        fallback_author = str(spi.spphr.package_creator.display_name)
-    fallback_date = None
-    if spi.date_published:
-        fallback_date = str(spi.date_published)
-
     commit_hash = repo.commit_tree_hash(
         tree_hash,
         parents,
         get_import_commit_msg(
             repo=repo,
-            version=str(spi.version),
+            version=version,
             target_head_name=target_head_name,
             namespace=namespace,
             tree_hash=tree_hash,
@@ -605,7 +599,7 @@ def _commit_import(
     repo.update_head_to_commit(target_head_name, commit_hash)
 
     logging.debug('Committed %s import of %s as %s in %s',
-                 import_type, spi.version, commit_hash, pretty_head_name
+                 import_type, version, commit_hash, pretty_head_name
                 )
 
     if tag is not None:
@@ -618,34 +612,44 @@ def _commit_import(
 
 def commit_unapplied_patches_import(
     repo,
-    spi,
+    version,
+    head_name,
     import_tree_hash,
     namespace,
     changelog_parent_commit,
     upload_parent_commit,
+    fallback_author,
+    fallback_date,
 ):
     _commit_import(
         repo,
-        spi,
+        version,
+        head_name,
         import_tree_hash,
         namespace,
         changelog_parent_commit,
         upload_parent_commit,
         # unapplied trees do not have a distinct unapplied parent
         None,
+        fallback_author,
+        fallback_date,
     )
 
 def commit_applied_patches_import(
     repo,
-    spi,
+    version,
+    head_name,
     import_tree_hash,
     namespace,
     changelog_parent_commit,
-    unapplied_parent_commit
+    unapplied_parent_commit,
+    fallback_author,
+    fallback_date,
 ):
     _commit_import(
         repo,
-        spi,
+        version,
+        head_name,
         import_tree_hash,
         namespace,
         changelog_parent_commit,
@@ -653,6 +657,8 @@ def commit_applied_patches_import(
         # can not have them as direct parents
         None,
         unapplied_parent_commit,
+        fallback_author,
+        fallback_date,
     )
 
 def import_dsc(repo, dsc, namespace, version, dist):
@@ -1475,13 +1481,23 @@ def import_unapplied_spi(
                     if e.returncode != 1:
                         raise
 
+    fallback_author = None
+    if spi.spphr.package_creator.display_name:
+        fallback_author = str(spi.spphr.package_creator.display_name)
+    fallback_date = None
+    if spi.date_published:
+        fallback_date = str(spi.date_published)
+
     commit_unapplied_patches_import(
         repo,
-        spi,
+        str(spi.version),
+        spi.head_name(namespace),
         unapplied_import_tree_hash,
         namespace,
         unapplied_changelog_parent_commit,
         upload_parent_commit,
+        fallback_author,
+        fallback_date,
     )
 
 def import_applied_spi(
@@ -1655,13 +1671,23 @@ def import_applied_spi(
             return
         raise
 
+    fallback_author = None
+    if spi.spphr.package_creator.display_name:
+        fallback_author = str(spi.spphr.package_creator.display_name)
+    fallback_date = None
+    if spi.date_published:
+        fallback_date = str(spi.date_published)
+
     commit_applied_patches_import(
         repo,
-        spi,
+        str(spi.version),
+        spi.applied_head_name(namespace),
         applied_import_tree_hash,
         namespace,
         applied_changelog_parent_commit,
         unapplied_parent_commit,
+        fallback_author,
+        fallback_date,
     )
 
 def import_publishes(
