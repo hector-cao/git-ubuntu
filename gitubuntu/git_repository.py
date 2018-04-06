@@ -1779,7 +1779,15 @@ class GitUbuntuRepository:
         return pretty_name
 
     def get_commit_authorship(self, ref, spi):
-        """Extract last debian/changelog entry's maintainer and date"""
+        """Extract last debian/changelog entry's maintainer and date
+
+        :param ref str Reference name to lookup the changelog of
+        :param spi gitubuntu.source_information.GitUbuntuSourcePackageInformation
+             publication record corresponding to @ref
+
+        :rtype tuple(str, str, str)
+        :returns Tuple of name, email and date
+        """
         try:
             changelog = self.get_changelog_from_treeish(ref)
             author = changelog.maintainer
@@ -1824,9 +1832,16 @@ class GitUbuntuRepository:
         return (name, email, date)
 
     def get_commit_environment(self, ref, spi):
-        """Return a hash suitable for passing as the environment to
-        subprocess.* containing GIT_* variables that will force a commit
-        to match values from debian/changelog.
+        """Get a suitable environment hash to force Git commits to match debian/changelog
+
+        :param ref str Reference name to lookup the changelog of
+        :param spi gitubuntu.source_information.GitUbuntuSourcePackageInformation
+             publication record corresponding to @ref
+
+        :rtype dict
+        :returns A hash suitable for passing as the environment to
+             subprocess.* containing GIT_* variables that will force a
+             commit to match values from debian/changelog.
         """
         author_name, author_email, author_date = self.get_commit_authorship(
                                                      ref,
@@ -1924,6 +1939,14 @@ class GitUbuntuRepository:
 
     def commit_tree_hash(self, tree_hash, parents, log_message,
                          environment_spi=None):
+        """Commit a Git tree with appropriate parents and message
+
+        :param tree_hash str Git tree hash
+        :param parents list(str) Git commit hashes of parents
+        :param log_message bytes Commit message
+        :param spi gitubuntu.source_information.GitUbuntuSourcePackageInformation
+             publication record corresponding to @tree_hash
+        """
         commit_tree = ['git', 'commit-tree', '--no-gpg-sign', tree_hash]
 
         for parent in parents:
