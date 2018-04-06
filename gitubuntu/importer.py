@@ -579,6 +579,13 @@ def _commit_import(
     if unapplied_parent_commit is not None:
         parents.append(unapplied_parent_commit)
 
+    fallback_author = None
+    if spi.spphr.package_creator.display_name:
+        fallback_author = str(spi.spphr.package_creator.display_name)
+    fallback_date = None
+    if spi.date_published:
+        fallback_date = str(spi.date_published)
+
     commit_hash = repo.commit_tree_hash(
         tree_hash,
         parents,
@@ -591,7 +598,8 @@ def _commit_import(
             upload_parent_commit=upload_parent_commit,
             unapplied_parent_commit=unapplied_parent_commit,
         ),
-        environment_spi=spi,
+        fallback_author,
+        fallback_date,
     )
 
     repo.update_head_to_commit(target_head_name, commit_hash)
@@ -1617,11 +1625,20 @@ def import_applied_spi(
                     patch_desc.encode(),
                     patch_name.encode()
                 )
+
+            fallback_author = None
+            if spi.spphr.package_creator.display_name:
+                fallback_author = str(spi.spphr.package_creator.display_name)
+            fallback_date = None
+            if spi.date_published:
+                fallback_date = str(spi.date_published)
+
             unapplied_parent_commit = repo.commit_tree_hash(
                 applied_import_tree_hash,
                 [unapplied_parent_commit],
                 msg,
-                spi
+                fallback_author,
+                fallback_date,
             )
 
             logging.debug(

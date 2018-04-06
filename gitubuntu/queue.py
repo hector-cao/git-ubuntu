@@ -206,6 +206,9 @@ def _commit_upload(repo, upload, parent_commit):
         tree_hash=tree_hash,
         parents=parents,
         log_message='Queue import'.encode(),
+        fallback_author=None,
+        fallback_date=None,
+
     )
 
     return commit_hash

@@ -834,6 +834,8 @@ def do_build(
                 tree_hash=tree_hash,
                 parents=[commitish],
                 log_message=b'Automatically generated git-ubuntu fixup.',
+                fallback_author=None,
+                fallback_date=None,
             )
             logging.info(
 """We automatically generated fixup changes relative to

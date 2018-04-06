@@ -1778,12 +1778,19 @@ class GitUbuntuRepository:
         _, _, pretty_name = tag.name.partition('refs/tags/')
         return pretty_name
 
-    def get_commit_authorship(self, ref, spi):
+    def get_commit_authorship(
+        self,
+        ref,
+        fallback_author,
+        fallback_date,
+    ):
         """Extract last debian/changelog entry's maintainer and date
 
         :param ref str Reference name to lookup the changelog of
-        :param spi gitubuntu.source_information.GitUbuntuSourcePackageInformation
-             publication record corresponding to @ref
+        :param fallback_author str Name to use as commit author if
+             @ref's debian/changelog fails to parse
+        :param fallback_date str Date to use as commit date if @ref's
+             debian/changelog fails to parse
 
         :rtype tuple(str, str, str)
         :returns Tuple of name, email and date
@@ -1808,8 +1815,8 @@ class GitUbuntuRepository:
 
         # fallback to Launchpad's information for the name
         # cannot do this for the email, as it require you are logged in
-        if len(name) == 0 and spi:
-            name = spi.spphr.package_creator.display_name
+        if len(name) == 0 and fallback_author:
+            name = fallback_author
 
         if len(name) == 0 or len(email) == 0:
             logging.error('Cannot get commit authorship for %s' % ref)
@@ -1821,8 +1828,8 @@ class GitUbuntuRepository:
         except ValueError:
             try:
                 # date_published can be None
-                if spi and spi.date_published:
-                    date = str(spi.date_published)
+                if fallback_date:
+                    date = fallback_date
             except:
                 logging.error('No LP source package publishing date '
                               'available. Unable to proceed.'
@@ -1831,12 +1838,14 @@ class GitUbuntuRepository:
 
         return (name, email, date)
 
-    def get_commit_environment(self, ref, spi):
+    def get_commit_environment(self, ref, fallback_author, fallback_date):
         """Get a suitable environment hash to force Git commits to match debian/changelog
 
         :param ref str Reference name to lookup the changelog of
-        :param spi gitubuntu.source_information.GitUbuntuSourcePackageInformation
-             publication record corresponding to @ref
+        :param fallback_author str Name to use as the commit author if
+             @ref's debian/changelog fails to parse
+        :param fallback_date str Date to use as the commit date if
+             @ref's debian/changelog fails to parse
 
         :rtype dict
         :returns A hash suitable for passing as the environment to
@@ -1845,12 +1854,13 @@ class GitUbuntuRepository:
         """
         author_name, author_email, author_date = self.get_commit_authorship(
             ref,
-            spi,
+            fallback_author,
+            fallback_date,
         )
         # committer date is the published date if present
         # if it is not, fall back to the authorship date
-        if spi and spi.date_published:
-            committer_date = str(spi.date_published)
+        if fallback_date:
+            committer_date = fallback_date
         else:
             # XXX: is this a good fallback?
             committer_date = author_date
@@ -1944,15 +1954,18 @@ class GitUbuntuRepository:
         tree_hash,
         parents,
         log_message,
-        environment_spi=None,
+        fallback_author,
+        fallback_date,
     ):
         """Commit a Git tree with appropriate parents and message
 
         :param tree_hash str Git tree hash
         :param parents list(str) Git commit hashes of parents
         :param log_message bytes Commit message
-        :param spi gitubuntu.source_information.GitUbuntuSourcePackageInformation
-             publication record corresponding to @tree_hash
+        :param fallback_author str Git commit author to use if
+             @tree_hash's debian/changelog does not parse
+        :param fallback_date str Git commit date to use if
+             @tree_hash's debian/changelog does not parse
         """
         commit_tree = ['git', 'commit-tree', '--no-gpg-sign', tree_hash]
 
@@ -1960,9 +1973,13 @@ class GitUbuntuRepository:
             commit_tree.extend(['-p', parent])
 
         commit_env = dict(self.env)  # take a copy for modification
-        if environment_spi:
+        if fallback_author or fallback_date:
             commit_env.update(
-                self.get_commit_environment(tree_hash, environment_spi)
+                self.get_commit_environment(
+                    tree_hash,
+                    fallback_author,
+                    fallback_date,
+                )
             )
         with tempfile.NamedTemporaryFile() as fp:
             fp.write(log_message)

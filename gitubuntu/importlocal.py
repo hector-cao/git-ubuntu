@@ -212,7 +212,11 @@ def main(
 
     msg += b'%b' % changelog_entry
     unapplied_parent_commit = repo.commit_tree_hash(
-        unapplied_import_tree_hash, parents, msg
+        unapplied_import_tree_hash,
+        parents,
+        msg,
+        fallback_author=None,
+        fallback_date=None,
     )
     if tag is None:
         logging.info('Committed unapplied import of %s as %s',
@@ -244,7 +248,10 @@ def main(
              unapplied_parent_commit = repo.commit_tree_hash(
                  applied_import_tree_hash,
                  [unapplied_parent_commit],
-                 msg)
+                 msg,
+                 fallback_author=None,
+                 fallback_date=None,
+             )
 
              logging.debug('Committed patch-application of %s as %s',
                            patch_name, unapplied_parent_commit
