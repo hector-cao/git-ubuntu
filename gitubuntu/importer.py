@@ -976,7 +976,7 @@ def get_existing_applied_tags(repo, version, namespace):
     return []
 
 
-def override_parents(parent_overrides, repo, spi, namespace):
+def override_parents(parent_overrides, repo, version, namespace):
     """
     returns: (unapplied, applied) where both elements of the tuple are commit
         hash strings of the changelog parent to use, incorporating any defined
@@ -987,11 +987,11 @@ def override_parents(parent_overrides, repo, spi, namespace):
     applied_changelog_parent_commit = None
 
     unapplied_changelog_parent_tag = repo.get_import_tag(
-        parent_overrides[spi.version]['changelog_parent'],
+        parent_overrides[version]['changelog_parent'],
         namespace
     )
     applied_changelog_parent_tag = repo.get_applied_tag(
-        parent_overrides[spi.version]['changelog_parent'],
+        parent_overrides[version]['changelog_parent'],
         namespace
     )
     if unapplied_changelog_parent_tag is not None:
@@ -1000,13 +1000,13 @@ def override_parents(parent_overrides, repo, spi, namespace):
         parent_changelog_version, _ = repo.get_changelog_versions_from_treeish(
             str(unapplied_changelog_parent_tag.peel().id),
         )
-        if parent_changelog_version != parent_overrides[spi.version]['changelog_parent']:
+        if parent_changelog_version != parent_overrides[version]['changelog_parent']:
             logging.error('Found a tag corresponding to '
                           'changelog parent override '
                           'version %s, but d/changelog '
                           'version (%s) differs. Will '
                           'orphan commit.' % (
-                          parent_overrides[spi.version]['changelog_parent'],
+                          parent_overrides[version]['changelog_parent'],
                           parent_changelog_version
                           )
                          )
@@ -1018,7 +1018,7 @@ def override_parents(parent_overrides, repo, spi, namespace):
                 repo.tag_to_pretty_name(unapplied_changelog_parent_tag)
             )
     else:
-        if parent_overrides[spi.version]['changelog_parent'] == '-':
+        if parent_overrides[version]['changelog_parent'] == '-':
             logging.debug('Not setting changelog parent as specified '
                 'in override file.'
             )
@@ -1026,8 +1026,8 @@ def override_parents(parent_overrides, repo, spi, namespace):
             raise ParentOverrideError(
                 "Specified changelog parent override (%s) for version "
                 "(%s) not found in tags. Unable to proceed." % (
-                    parent_overrides[spi.version]['changelog_parent'],
-                    spi.version,
+                    parent_overrides[version]['changelog_parent'],
+                    version,
                 )
             )
     return (
@@ -1357,7 +1357,12 @@ def import_unapplied_spi(
             (
                 unapplied_changelog_parent_commit,
                 _
-            ) = override_parents(parent_overrides, repo, spi, namespace)
+            ) = override_parents(
+                parent_overrides,
+                repo,
+                str(spi.version),
+                namespace,
+            )
         except ParentOverrideError as e:
             logging.error("%s" % e)
             return
@@ -1542,7 +1547,7 @@ def import_applied_spi(
         ) = override_parents(
             parent_overrides,
             repo,
-            spi,
+            str(spi.version),
             namespace,
          )
     else:
