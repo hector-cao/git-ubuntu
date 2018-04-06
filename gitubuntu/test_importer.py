@@ -126,28 +126,16 @@ def test_get_import_commit_msg(
         repo.raw_repo.get(publish_oid).peel(pygit2.Tree).id
     )
 
-    with publish_source as dsc_path:
-        spi = Mock()
-        spi.dsc_pathname = dsc_path
-        spi.distribution.name = 'Ubuntu'
-        spi.version = publish_spec.version
-        # avoid automatic parenting for head_name to make the assertion later
-        # easier
-        head_name = Mock(name='head_name')
-        head_name.return_value = head_name_value
-        spi.head_name = head_name
-        spi.applied_head_name = head_name
-        spi.date_published = '1970-01-01T00:00:00Z'
-
-        assert target.get_import_commit_msg(
-            repo,
-            spi,
-            'importer',
-            publish_tree_hash,
-            changelog_parent_commit,
-            upload_parent_commit,
-            unapplied_parent_commit,
-        ) == expected
+    assert target.get_import_commit_msg(
+        repo,
+        publish_spec.version,
+        head_name_value,
+        'importer',
+        publish_tree_hash,
+        changelog_parent_commit,
+        upload_parent_commit,
+        unapplied_parent_commit,
+    ) == expected
 
 
 @pytest.mark.parametrize(

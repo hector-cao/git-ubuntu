@@ -471,7 +471,8 @@ def get_changelog_for_commit(
 
 def get_import_commit_msg(
     repo,
-    spi,
+    version,
+    target_head_name,
     namespace,
     tree_hash,
     changelog_parent_commit,
@@ -480,10 +481,8 @@ def get_import_commit_msg(
 ):
     if unapplied_parent_commit:
         import_type = 'patches-applied'
-        target_head_name = spi.applied_head_name(namespace)
     else:
         import_type = 'patches-unapplied'
-        target_head_name = spi.head_name(namespace)
 
     # Do not show importer/ namespace to user
     _, _, pretty_head_name = target_head_name.partition('%s/' % namespace)
@@ -496,7 +495,7 @@ def get_import_commit_msg(
     msg = (
         b'Import %s version %b to %b\n\nImported using git-ubuntu import.' % (
             import_type.encode(),
-            spi.version.encode(),
+            version.encode(),
             pretty_head_name.encode(),
         )
     )
@@ -591,7 +590,8 @@ def _commit_import(
         parents,
         get_import_commit_msg(
             repo=repo,
-            spi=spi,
+            version=str(spi.version),
+            target_head_name=target_head_name,
             namespace=namespace,
             tree_hash=tree_hash,
             changelog_parent_commit=changelog_parent_commit,
