@@ -1844,9 +1844,9 @@ class GitUbuntuRepository:
              commit to match values from debian/changelog.
         """
         author_name, author_email, author_date = self.get_commit_authorship(
-                                                     ref,
-                                                     spi
-                                                                           )
+            ref,
+            spi,
+        )
         # committer date is the published date if present
         # if it is not, fall back to the authorship date
         if spi and spi.date_published:
@@ -1855,12 +1855,14 @@ class GitUbuntuRepository:
             # XXX: is this a good fallback?
             committer_date = author_date
 
-        return {'GIT_AUTHOR_NAME':author_name,
-                'GIT_AUTHOR_EMAIL':author_email,
-                'GIT_AUTHOR_DATE':author_date,
-                'GIT_COMMITTER_NAME':'usd-importer',
-                'GIT_COMMITTER_EMAIL':'ubuntu-server@lists.ubuntu.com',
-                'GIT_COMMITTER_DATE':committer_date}
+        return {
+            'GIT_AUTHOR_NAME': author_name,
+            'GIT_AUTHOR_EMAIL': author_email,
+            'GIT_AUTHOR_DATE': author_date,
+            'GIT_COMMITTER_NAME': 'usd-importer',
+            'GIT_COMMITTER_EMAIL': 'ubuntu-server@lists.ubuntu.com',
+            'GIT_COMMITTER_DATE': committer_date,
+        }
 
     def create_tracking_branch(self, branch_name, upstream_name, force=False):
         return self.raw_repo.create_branch(
@@ -1937,8 +1939,13 @@ class GitUbuntuRepository:
                          )
             raise
 
-    def commit_tree_hash(self, tree_hash, parents, log_message,
-                         environment_spi=None):
+    def commit_tree_hash(
+        self,
+        tree_hash,
+        parents,
+        log_message,
+        environment_spi=None,
+    ):
         """Commit a Git tree with appropriate parents and message
 
         :param tree_hash str Git tree hash
