@@ -949,6 +949,9 @@ class GitUbuntuRepository:
 
         If a local branch named pristine-tar existed outside this
         context, it will be restored upon leaving the context.
+
+        :param dist str One of 'ubuntu' or 'debian'
+        :param namespace str Namespace under which Git refs are found
         """
         pt_branch = '%s/importer/%s/pristine-tar' % (namespace, dist)
         old_pt_branch = self.raw_repo.lookup_branch('pristine-tar')
@@ -983,15 +986,20 @@ class GitUbuntuRepository:
                 )
 
     def pristine_tar_list(self, dist, namespace='pkg'):
+        """List tarballs stored in pristine-tar branch for @dist distribution in @namespace.
+
+        :param dist str One of 'ubuntu' or 'debian'
+        :param namespace str Namespace under which Git refs are found
+        :rtype list(str)
+        :returns List of orig tarball names stored in the pristine-tar
+             branches
+        """
         with self.pristine_tar_branches(dist, namespace):
             stdout, _ = run(['pristine-tar', 'list'])
             return stdout.strip().splitlines()
 
     def pristine_tar_extract(self, pkgname, version, dist=None, namespace='pkg'):
         '''Extract orig tarballs for a given package and upstream version
-
-        returns: list of tarball paths that are now present on the
-        filesystem. They will be in the parent directory.
 
         This function will fail if the expected tarballs are already
         present by name in the parent directory. If, at some point, this
@@ -1001,12 +1009,19 @@ class GitUbuntuRepository:
         The files, once created, are the responsibility of the caller to
         remove, if necessary.
 
-        throws:
+        raises:
         - PristineTarNotFoundError if no suitable tarballs are found
         - MultiplePristineTarFoundError if multiple distinct suitable tarballs
           are found
         - CalledProcessError if gbp-buildpackage fails
 
+        :param pkgname str Source package name
+        :param version str Source package upstream version
+        :param dist str One of 'ubuntu' or 'debian'
+        :param namespace str Namespace under which Git refs are found
+        :rtype list(str)
+        :returns List of tarball paths that are now present on the
+            filesystem. They will be in the parent directory.
         '''
         dists = [dist] if dist else ['debian', 'ubuntu']
         for dist in dists:
@@ -1060,6 +1075,17 @@ class GitUbuntuRepository:
 
     def pristine_tar_exists(self, pkgname, version, namespace='pkg'):
         '''Report distributions that contain pristine-tar data for @version
+
+        raises:
+        - MultiplePristineTarFoundError if multiple distinct suitable tarballs
+          are found
+
+        :param pkgname str Source package name
+        :param version str Source package upstream version
+        :param namespace str Namespace under which Git refs are found
+        :rtype list(str)
+        :returns List of distribution names which contain a pristine-tar
+             import for @pkgname and @version
         '''
         results = []
         for dist in ['debian', 'ubuntu']:
@@ -1084,6 +1110,19 @@ class GitUbuntuRepository:
 
     def verify_pristine_tar(self, tarball_paths, dist, namespace='pkg'):
         '''Verify the pristine-tar data matches for a set of paths
+
+        raises:
+             PristineTarError - if a tarball has been imported before,
+             but the contents of the new tarball do not match
+
+        :param tarball_paths list(str) List of filesystem paths of orig
+             tarballs to verify
+        :param dist str One of 'ubuntu' or 'debian'
+        :param namespace str Namespace under which Git refs are found
+        :rtype bool
+        :returns True if all paths in @tarball_paths exist in @dist's
+             pristine-tar branch under @namespace and match the
+             corresponding pristine-tar contents exactly
         '''
         all_tarballs = self.pristine_tar_list(dist, namespace)
         for path in tarball_paths:
