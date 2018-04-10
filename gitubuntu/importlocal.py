@@ -15,11 +15,9 @@ from gitubuntu.run import run, runq
 from gitubuntu.version import VERSION
 from gitubuntu.importer import (
     parse_parentfile,
-    import_orig,
-    import_dsc,
-    get_changelog_for_commit,
     dsc_to_tree_hash,
-    import_patches_applied_tree,
+    import_unapplied_dsc,
+    import_applied_dsc,
 )
 from gitubuntu.versioning import version_compare
 try:
@@ -92,197 +90,33 @@ def main(
 
     changelog_version = import_tree_versions[0]
 
-    logging.debug(
-        'Found changelog version %s in newly imported tree',
-        changelog_version
-    )
+    parent_overrides = parse_parentfile(parentfile, pkgname)
 
-    head = None
-    head_version = None
-    if not repo.raw_repo.head_is_unborn:
-        head = repo.raw_repo.head
-    # check if the version to import has already been imported to
-    # this head
-    if head is not None:
-        head_version, _ = repo.get_changelog_versions_from_treeish(
-            str(head.peel().id)
-        )
-
-    logging.debug('Head version is %s', head_version)
-
-    unapplied_changelog_parent_commit = None
-    applied_changelog_parent_commit = None
-
-    if version_compare(changelog_version, head_version) <= 0:
-        logging.warn('Version to import (%s) is not after HEAD '
-            'version (%s), history may not make sense.',
-            changelog_version, head_version
-        )
-
-    # Walk changelog backwards until we find an imported version
-    for version in import_tree_versions:
-        unapplied_tag_ref = '%s/import/%s' % (namespace, git_dep14_tag(version))
-        applied_tag_ref = '%s/applied/%s' % (namespace, git_dep14_tag(version))
-        unapplied_changelog_parent_tag = repo.get_tag_reference(unapplied_tag_ref)
-        applied_changelog_parent_tag = repo.get_tag_reference(applied_tag_ref)
-        if unapplied_changelog_parent_tag is not None:
-            # sanity check that version from d/changelog of the
-            # tagged parent matches ours
-            parent_changelog_version, _ = \
-                repo.get_changelog_versions_from_treeish(
-                    str(unapplied_changelog_parent_tag.peel(pygit2.Tree).id),
-                )
-            # if the parent was imported via a parent override
-            # itself, assume it is valid without checking its
-            # tree's debian/changelog, as it wasn't used
-            if (version not in parent_overrides and
-                parent_changelog_version != version
-            ):
-                logging.error('Found a tag corresponding to '
-                    'parent version %s, but d/changelog '
-                    'version (%s) differs. Will '
-                    'orphan commit.',
-                    version,
-                    parent_changelog_version
-                 )
-            else:
-                unapplied_changelog_parent_commit = str(
-                    unapplied_changelog_parent_tag.peel().id
-                )
-                if applied_changelog_parent_tag:
-                    applied_changelog_parent_commit = str(
-                        applied_changelog_parent_tag.peel().id
-                    )
-                logging.debug('Changelog parent (tag) is %s',
-                    repo.tag_to_pretty_name(unapplied_changelog_parent_tag)
-                )
-            break
-
-    dist = derive_source_from_changelog(
-        Changelog.from_treeish(repo, unapplied_import_tree_hash),
-    )
-    import_dsc(
+    import_unapplied_dsc(
         repo=repo,
-        dsc=dsc,
-        namespace=namespace,
         version=changelog_version,
-        dist=dist,
-    )
-    try:
-        if not skip_orig:
-            import_orig(
-                repo=repo,
-                dsc=dsc,
-                namespace=namespace,
-                version=changelog_version,
-                dist=dist,
-            )
-    except Exception as e:
-        logging.error('Unable to import orig tarball for %s: %s',
-                      changelog_version, e)
-        raise
-        return 1
-
-    msg = (
-        b'Import unapplied version %b\n\nImported using git-ubuntu-import.' %
-        (changelog_version.encode())
-    )
-
-    parents = []
-
-    tag = None
-    tag_ref = '%s/import/%s' % (
-        namespace,
-        git_dep14_tag(changelog_version)
-    )
-    if repo.get_tag_reference(tag_ref) is None:
-        # Not imported before
-        tag = tag_ref
-
-    if unapplied_changelog_parent_commit is not None:
-        msg += b'\n'
-        parents.append(unapplied_changelog_parent_commit)
-        msg += b'\nChangelog parent: %b' % unapplied_changelog_parent_commit.encode()
-
-    changelog_entry = get_changelog_for_commit(
-        repo=repo,
-        tree_hash=unapplied_import_tree_hash,
-        changelog_parent_commit=unapplied_changelog_parent_commit,
-    )
-
-    msg += b'%b' % changelog_entry
-    unapplied_parent_commit = repo.commit_tree_hash(
-        unapplied_import_tree_hash,
-        parents,
-        msg,
+        namespace=namespace,
+        dist=None,
+        dsc_pathname=dsc_path,
+        head_name=None,
+        skip_orig=skip_orig,
+        parent_overrides=parent_overrides,
         fallback_author=None,
         fallback_date=None,
     )
-    if tag is None:
-        logging.info('Committed unapplied import of %s as %s',
-                          changelog_version, unapplied_parent_commit)
-    else:
-        logging.debug('Creating tag %s pointing to %s', tag,
-                      unapplied_parent_commit
-        )
-        repo.git_run(['tag', '-a', '-m', 'git-ubuntu import v%s' % VERSION,
-                      tag, unapplied_parent_commit
-                     ]
-        )
 
-    if not skip_applied:
-         # Assume no patches to apply
-         applied_import_tree_hash = unapplied_import_tree_hash
-         for (
-             applied_import_tree_hash,
-             patch_name,
-             patch_desc,
-         ) in import_patches_applied_tree(repo, dsc_path):
-             # special case for .pc removal
-             if patch_name is None:
-                 msg = b'%b.' % (patch_desc.encode())
-             else:
-                 if patch_desc is None:
-                     patch_desc = '%s\n\nNo DEP3 Subject or Description header found' % patch_name
-                 msg = b'%b\n\nGbp-Pq: %b.' % (patch_desc.encode(), patch_name.encode())
-             unapplied_parent_commit = repo.commit_tree_hash(
-                 applied_import_tree_hash,
-                 [unapplied_parent_commit],
-                 msg,
-                 fallback_author=None,
-                 fallback_date=None,
-             )
-
-             logging.debug('Committed patch-application of %s as %s',
-                           patch_name, unapplied_parent_commit
-                          )
-
-         tag = None
-         tag_ref = '%s/applied/%s' % (namespace,
-                                      git_dep14_tag(changelog_version))
-         if repo.get_tag_reference(tag_ref) is None:
-             # Not imported before
-             tag = tag_ref
-
-         if tag is None:
-             logging.info('Committed applied import of %s as %s',
-                 changelog_version,
-                 unapplied_parent_commit
-             )
-         else:
-             logging.debug('Creating tag %s pointing to %s', tag,
-                 unapplied_parent_commit
-             )
-             repo.git_run(
-                 [
-                     'tag',
-                     '-a',
-                     '-m',
-                     'git-ubuntu import v%s' % VERSION,
-                     tag,
-                     unapplied_parent_commit,
-                 ]
-             )
+    import_applied_dsc(
+        repo=repo,
+        version=changelog_version,
+        namespace=namespace,
+        dist=None,
+        dsc_pathname=dsc_path,
+        head_name=None,
+        allow_applied_failures=False,
+        parent_overrides=parent_overrides,
+        fallback_author=None,
+        fallback_date=None,
+    )
 
     repo.clean_repository_state()
 

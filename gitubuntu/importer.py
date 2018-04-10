@@ -1305,59 +1305,72 @@ def get_changelog_parent_commit(
     return None
 
 
-# imports a package based upon source package information
-def import_unapplied_spi(
-     repo,
-     spi,
-     namespace,
-     skip_orig,
-     parent_overrides,
+def import_unapplied_dsc(
+    repo,
+    version,
+    namespace,
+    dist,
+    dsc_pathname,
+    head_name,
+    skip_orig,
+    parent_overrides,
+    fallback_author,
+    fallback_date,
 ):
-    """Imports a source package from Launchpad into the git
-    repository
-    Arguments:
-    spi - a SourcePackageInformation instance
+    """Imports a DSC into a Git repository without patches applied
+
+    :param repo gitubuntu.GitUbuntuRepository The Git repository into
+         which the source package contents corresponding to @spi should
+         be imported.
+    :param version str Changelog version
+    :param namespace str Namespace under which relevant refs can be
+         found.
+    :param dist str Either 'debian' or 'ubuntu' or None
+    :param dsc_pathname str Filesystem path to a DSC file
+    :param head_name str Git branch name to import the DSC to
+    :param skip_orig bool If True, do not attempt to import orig
+         tarballs. Useful for debug import runs to make them as fast as
+         possible, or to workaround pristine-tar issues.
+    :param parent_overrides dict See parse_parentfile.
+    :param fallback_author str If the authorship for @version cannot be
+         parsed, use this value. Can be None.
+    :param fallback_date str If the date for @version cannot be parsed,
+         use this value. Can be None.
+
+    :rtype None
     """
-    pretty_head_name = spi.pretty_head_name
-
-    logging.info('Importing patches-unapplied %s to %s',
-        spi.version, pretty_head_name
-    )
-    unapplied_tip_head = repo.get_head_by_name(spi.head_name(namespace))
-
-    spi.pull()
-
-    repo.clean_repository_state()
+    unapplied_tip_head = repo.get_head_by_name(head_name)
+    _, _, pretty_head_name = head_name.partition('%s/' % namespace)
 
     import_dsc(
         repo,
-        GitUbuntuDsc(spi.dsc_pathname),
+        GitUbuntuDsc(dsc_pathname),
         namespace,
-        str(spi.version),
-        spi.distribution.name.lower(),
+        version,
+        dist,
     )
     if not skip_orig:
         try:
             import_orig(
                 repo,
-                GitUbuntuDsc(spi.dsc_pathname),
+                GitUbuntuDsc(dsc_pathname),
                 namespace,
-                str(spi.version),
-                spi.distribution.name.lower(),
+                version,
+                dist,
             )
         except GitUbuntuImportOrigError as e:
             logging.warning(
                 "Unable to pristine-tar import orig tarball for %s",
-                str(spi.version),
+                version,
             )
 
     unapplied_import_tree_hash = dsc_to_tree_hash(
         repo.raw_repo,
-        spi.dsc_pathname,
+        dsc_pathname,
     )
     logging.debug(
         "Imported patches-unapplied version %s as tree %s",
-        spi.version,
+        version,
         unapplied_import_tree_hash
     )
 
@@ -1372,10 +1385,10 @@ def import_unapplied_spi(
     )
 
     # sanity check on spph and d/changelog agreeing on the latest version
-    if spi.version not in parent_overrides:
-        assert spi.version == changelog_version, (
+    if version not in parent_overrides:
+        assert version == changelog_version, (
             'source pkg version: {} != changelog version: {}'.format(
-                spi.version, changelog_version))
+                version, changelog_version))
 
     unapplied_tip_version = None
     # check if the version to import has already been imported to
@@ -1385,7 +1398,7 @@ def import_unapplied_spi(
             unapplied_import_tree_hash, str(unapplied_tip_head.peel().id)
         ):
             logging.warn('%s is identical to %s',
-                         pretty_head_name, spi.version
+                         pretty_head_name, version
                         )
             return
         unapplied_tip_version, _ = repo.get_changelog_versions_from_treeish(
@@ -1397,10 +1410,10 @@ def import_unapplied_spi(
     unapplied_changelog_parent_commit = None
     upload_parent_commit = None
 
-    if spi.version in parent_overrides:
+    if version in parent_overrides:
         logging.debug(
             '%s is specified in the parent override file.',
-            spi.version
+            version
         )
 
         try:
@@ -1410,17 +1423,17 @@ def import_unapplied_spi(
             ) = override_parents(
                 parent_overrides,
                 repo,
-                str(spi.version),
+                version,
                 namespace,
             )
         except ParentOverrideError as e:
             logging.error("%s" % e)
             return
     else:
-        if version_compare(str(spi.version), unapplied_tip_version) <= 0:
+        if version_compare(version, unapplied_tip_version) <= 0:
             logging.warn(
                  "Version to import (%s) is not after %s tip (%s)",
-                 spi.version,
+                 version,
                  pretty_head_name,
                  unapplied_tip_version,
             )
@@ -1436,9 +1449,9 @@ def import_unapplied_spi(
     # check if the version to import has already been uploaded to
     # this head -- we leverage the above code to perform a 'dry-run'
     # of the import tree, to obtain the changelog parent
-    upload_tag = repo.get_upload_tag(spi.version, namespace)
-    import_tag = repo.get_import_tag(spi.version, namespace)
-    orphan_tag = repo.get_orphan_tag(spi.version, namespace)
+    upload_tag = repo.get_upload_tag(version, namespace)
+    import_tag = repo.get_import_tag(version, namespace)
+    orphan_tag = repo.get_orphan_tag(version, namespace)
     if import_tag:
         if str(import_tag.peel().tree.id) != unapplied_import_tree_hash:
             logging.error(
@@ -1449,7 +1462,7 @@ def import_unapplied_spi(
             unapplied_changelog_parent_commit = None
         else:
             repo.update_head_to_commit(
-                spi.head_name(namespace),
+                head_name,
                 str(import_tag.peel().id),
             )
             return
@@ -1464,7 +1477,7 @@ def import_unapplied_spi(
             )
         else:
             repo.update_head_to_commit(
-                spi.head_name(namespace),
+                head_name,
                 str(orphan_tag.peel().id),
             )
             return
@@ -1475,7 +1488,7 @@ def import_unapplied_spi(
                 "does not match the published version. Will import %s as "
                 "normal, ignoring the upload tag.",
                 repo.tag_to_pretty_name(upload_tag),
-                spi.version,
+                version,
             )
         else:
             upload_parent_commit = str(upload_tag.peel().id)
@@ -1496,17 +1509,10 @@ def import_unapplied_spi(
                     if e.returncode != 1:
                         raise
 
-    fallback_author = None
-    if spi.spphr.package_creator.display_name:
-        fallback_author = str(spi.spphr.package_creator.display_name)
-    fallback_date = None
-    if spi.date_published:
-        fallback_date = str(spi.date_published)
-
     commit_hash = commit_unapplied_patches_import(
         repo,
-        str(spi.version),
-        spi.head_name(namespace),
+        version,
+        head_name,
         unapplied_import_tree_hash,
         namespace,
         unapplied_changelog_parent_commit,
@@ -1516,22 +1522,22 @@ def import_unapplied_spi(
     )
     logging.debug(
         "Committed patches-unapplied import of %s as %s in %s",
-        str(spi.version),
+        version,
         commit_hash,
         pretty_head_name,
     )
 
     tag = None
-    if repo.get_import_tag(str(spi.version), namespace) is None:
+    if repo.get_import_tag(version, namespace) is None:
         # Not imported before
-        tag = import_tag(str(spi.version), namespace)
+        tag = import_tag(version, namespace)
     elif (
         unapplied_changelog_parent_commit is None and
         upload_parent_commit is None and
-        spi.head_name(namespace) in repo.local_branch_names
+        head_name in repo.local_branch_names
     ):
         # No parents and not creating a new branch
-        tag = orphan_tag(str(spi.version), namespace)
+        tag = orphan_tag(version, namespace)
 
     if tag:
         logging.debug("Creating tag %s pointing to %s", tag, commit_hash)
@@ -1542,37 +1548,117 @@ def import_unapplied_spi(
         )
 
     repo.update_head_to_commit(
-        spi.head_name(namespace),
+        head_name,
         commit_hash,
     )
 
-def import_applied_spi(
+# imports a package based upon source package information
+def import_unapplied_spi(
     repo,
     spi,
     namespace,
-    allow_applied_failures,
+    skip_orig,
     parent_overrides,
 ):
-    """Imports a source package from Launchpad into the git
+    """Imports a publication record from Launchpad into the git
     repository
 
-    Arguments:
-    spi - a SourcePackageInformation instance
+    :param repo gitubuntu.GitUbuntuRepository The Git repository into
+         which the source package contents corresponding to @spi should
+         be imported.
+    :param spi gitubuntu.source_information.SourcePackageInformation
+         The publishing record to import.
+    :param namespace str Namespace under which relevant refs can be
+         found.
+    :param skip_orig bool If True, do not attempt to import orig
+         tarballs. Useful for debug import runs to make them as fast as
+         possible, or to workaround pristine-tar issues.
+    :param parent_overrides dict See parse_parentfile.
+
+    :rtype None
     """
     pretty_head_name = spi.pretty_head_name
 
-    logging.info('Importing patches-applied %s to %s' % (spi.version, pretty_head_name))
-    applied_tip_head = repo.get_head_by_name(spi.applied_head_name(namespace))
+    logging.info('Importing patches-unapplied %s to %s',
+        spi.version, pretty_head_name
+    )
 
     spi.pull()
 
     repo.clean_repository_state()
 
-    unapplied_parent_tag = repo.get_import_tag(spi.version, namespace)
+    fallback_author = None
+    if spi.spphr.package_creator.display_name:
+        fallback_author = str(spi.spphr.package_creator.display_name)
+    fallback_date = None
+    if spi.date_published:
+        fallback_date = str(spi.date_published)
+
+    import_unapplied_dsc(
+        repo=repo,
+        version=str(spi.version),
+        namespace=namespace,
+        dist=spi.distribution.name.lower(),
+        dsc_pathname=spi.dsc_pathname,
+        head_name=spi.head_name(namespace),
+        skip_orig=skip_orig,
+        parent_overrides=parent_overrides,
+        fallback_author=fallback_author,
+        fallback_date=fallback_date,
+    )
+
+def import_applied_dsc(
+    repo,
+    version,
+    namespace,
+    dist,
+    dsc_pathname,
+    head_name,
+    allow_applied_failures,
+    parent_overrides,
+    fallback_author,
+    fallback_date,
+):
+    """Imports a DSC into a Git repository with patches applied
+
+    :param repo gitubuntu.GitUbuntuRepository The Git repository into
+         which the source package contents corresponding to @spi should
+         be imported.
+    :param version str Changelog version
+    :param namespace str Namespace under which relevant refs can be
+         found.
+    :param dist str Either 'debian' or 'ubuntu' or None
+    :param dsc_pathname str Filesystem path to a DSC file
+    :param head_name str Git branch name to import the DSC to
+    :param allow_applied_failures bool If True, failure to apply quilt
+         patches is not fatal.
+    :param parent_overrides dict See parse_parentfile.
+    :param fallback_author str If the authorship for @version cannot be
+         parsed, use this value. Can be None.
+    :param fallback_date str If the date for @version cannot be parsed,
+         use this value. Can be None.
+
+    :rtype None
+    """
+    applied_tip_head = repo.get_head_by_name(head_name)
+    _, _, pretty_head_name = head_name.partition('%s/' % namespace)
+
+    unapplied_parent_tag = repo.get_import_tag(version, namespace)
     unapplied_parent_commit = str(unapplied_parent_tag.peel().id)
     unapplied_import_tree_hash = str(unapplied_parent_tag.peel(pygit2.Tree).id)
-    logging.debug('Found patches-unapplied version %s as commit %s',
-                  str(spi.version), unapplied_parent_commit)
+
+    # this is the result of all patches being applied
+    applied_import_tree_hash = dsc_to_tree_hash(
+        repo.raw_repo,
+        dsc_pathname,
+        patches_applied=True,
+    )
+
+    logging.debug(
+        "Found patches-unapplied version %s as commit %s",
+        version,
+        unapplied_parent_commit,
+    )
 
     import_tree_versions = repo.get_all_changelog_versions_from_treeish(
                                unapplied_import_tree_hash
@@ -1587,7 +1673,7 @@ def import_applied_spi(
                 unapplied_import_tree_hash, str(applied_tip_head.peel().id)
             ):
             logging.warn('%s is identical to %s',
-                         pretty_head_name, spi.version
+                         pretty_head_name, version
                         )
             return
         applied_tip_version, _ = repo.get_changelog_versions_from_treeish(
@@ -1598,9 +1684,9 @@ def import_applied_spi(
 
     applied_changelog_parent_commit = None
 
-    if spi.version in parent_overrides:
+    if version in parent_overrides:
         logging.debug('%s is specified in the parent override file.' %
-                     spi.version
+                     version
                     )
 
         (
@@ -1609,13 +1695,13 @@ def import_applied_spi(
         ) = override_parents(
             parent_overrides,
             repo,
-            str(spi.version),
+            version,
             namespace,
          )
     else:
-        if version_compare(str(spi.version), applied_tip_version) <= 0:
+        if version_compare(version, applied_tip_version) <= 0:
             logging.warn('Version to import (%s) is not after %s tip (%s)',
-                         spi.version, pretty_head_name, applied_tip_version
+                         version, pretty_head_name, applied_tip_version
                         )
 
 
@@ -1627,7 +1713,7 @@ def import_applied_spi(
             patches_applied=True,
         )
 
-    applied_tag = repo.get_applied_tag(spi.version, namespace)
+    applied_tag = repo.get_applied_tag(version, namespace)
     if applied_tag:
         # XXX: What should be checked here? The result of pushing all
         # the patches? How to do it most non-destructively? (Might be
@@ -1643,7 +1729,7 @@ def import_applied_spi(
         #    applied_changelog_parent_commit = None
         #else:
         repo.update_head_to_commit(
-            spi.applied_head_name(namespace),
+            head_name,
             str(applied_tag.peel().id),
         )
         return
@@ -1656,7 +1742,7 @@ def import_applied_spi(
            applied_import_tree_hash,
            patch_name,
            patch_desc
-        ) in import_patches_applied_tree(repo, spi.dsc_pathname):
+        ) in import_patches_applied_tree(repo, dsc_pathname):
             # special case for .pc removal
             if patch_name is None:
                 msg = b'%b.' % (patch_desc.encode())
@@ -1670,13 +1756,6 @@ def import_applied_spi(
                     patch_desc.encode(),
                     patch_name.encode()
                 )
-
-            fallback_author = None
-            if spi.spphr.package_creator.display_name:
-                fallback_author = str(spi.spphr.package_creator.display_name)
-            fallback_date = None
-            if spi.date_published:
-                fallback_date = str(spi.date_published)
 
             unapplied_parent_commit = repo.commit_tree_hash(
                 applied_import_tree_hash,
@@ -1695,17 +1774,10 @@ def import_applied_spi(
             return
         raise
 
-    fallback_author = None
-    if spi.spphr.package_creator.display_name:
-        fallback_author = str(spi.spphr.package_creator.display_name)
-    fallback_date = None
-    if spi.date_published:
-        fallback_date = str(spi.date_published)
-
     commit_hash = commit_applied_patches_import(
         repo,
-        str(spi.version),
-        spi.applied_head_name(namespace),
+        version,
+        head_name,
         applied_import_tree_hash,
         namespace,
         applied_changelog_parent_commit,
@@ -1715,22 +1787,22 @@ def import_applied_spi(
     )
     logging.debug(
         "Committed patches-applied import of %s as %s in %s",
-        str(spi.version),
+        version,
         commit_hash,
         pretty_head_name,
     )
 
     tag = None
-    if repo.get_applied_tag(str(spi.version), namespace) is None:
+    if repo.get_applied_tag(version, namespace) is None:
         # Not imported before
-        tag = applied_tag(str(spi.version), namespace)
+        tag = applied_tag(version, namespace)
     elif (
         applied_changelog_parent_commit is None and
         unapplied_parent_commit is None and
-        spi.applied_head_name(namespace) in repo.local_branch_names
+        head_name in repo.local_branch_names
     ):
         # No parents and not creating a new branch
-        tag = orphan_tag(str(spi.version), namespace)
+        tag = orphan_tag(version, namespace)
 
     if tag:
         logging.debug("Creating tag %s pointing to %s", tag, commit_hash)
@@ -1741,9 +1813,60 @@ def import_applied_spi(
         )
 
     repo.update_head_to_commit(
-        spi.applied_head_name(namespace),
-        str(tag.peel(pygit2.Commit).id),
+        head_name,
+        commit_hash,
     )
+
+def import_applied_spi(
+    repo,
+    spi,
+    namespace,
+    allow_applied_failures,
+    parent_overrides,
+):
+    """Imports a DSC into a Git repository with patches applied
+
+    :param repo gitubuntu.GitUbuntuRepository The Git repository into
+         which the source package contents corresponding to @spi should
+         be imported.
+    :param spi gitubuntu.source_information.SourcePackageInformation
+         The publishing record to import.
+    :param namespace str Namespace under which relevant refs can be
+         found.
+    :param allow_applied_failures bool If True, failure to apply quilt
+         patches is not fatal.
+    :param parent_overrides dict See parse_parentfile.
+
+    :rtype None
+    """
+    pretty_head_name = spi.pretty_head_name
+
+    logging.info('Importing patches-applied %s to %s' % (spi.version, pretty_head_name))
+
+    spi.pull()
+
+    repo.clean_repository_state()
+
+    fallback_author = None
+    if spi.spphr.package_creator.display_name:
+        fallback_author = str(spi.spphr.package_creator.display_name)
+    fallback_date = None
+    if spi.date_published:
+        fallback_date = str(spi.date_published)
+
+    import_applied_dsc(
+        repo=repo,
+        version=str(spi.version),
+        namespace=namespace,
+        dist=spi.distribution.name.lower(),
+        dsc_pathname=spi.dsc_pathname,
+        head_name=spi.applied_head_name(namespace),
+        allow_applied_failures=allow_applied_failures,
+        parent_overrides=parent_overrides,
+        fallback_author=fallback_author,
+        fallback_date=fallback_date,
+    )
+
 
 def import_publishes(
     repo,
