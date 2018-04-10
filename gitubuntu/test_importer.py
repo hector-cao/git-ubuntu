@@ -482,3 +482,154 @@ def test_create_applied_tag(repo, input_data, expected_changes, test_refs):
         repoB=expected_result,
         test_refs=test_refs,
     )
+
+
+@pytest.mark.parametrize('input_data, parent_overrides, changelog_versions, patches_applied, expected_ref',
+    [
+        (
+            repo_builder.Repo(
+                commit_list=[],
+                branches={},
+                tags={},
+            ),
+            {},
+            ['1-2', '1-1',],
+            False,
+            None,
+        ),
+        (
+            repo_builder.Repo(
+                commit_list=[
+                    repo_builder.Commit(
+                        tree=repo_builder.SourceTree(
+                            source_builder.Source(
+                                source_builder.SourceSpec(
+                                    version='1-1',
+                                    native=False,
+                                )
+                            )
+                        ),
+                        name='import',
+                    ),
+                ],
+                branches={
+                },
+                tags={
+                    'importer/import/1-1': repo_builder.Placeholder('import'),
+                },
+            ),
+            {},
+            ['1-2', '1-1'],
+            False,
+            'refs/tags/importer/import/1-1',
+        ),
+        (
+            repo_builder.Repo(
+                commit_list=[
+                    repo_builder.Commit(
+                        tree=repo_builder.SourceTree(
+                            source_builder.Source(
+                                source_builder.SourceSpec(
+                                    version='1-1',
+                                    native=False,
+                                )
+                            )
+                        ),
+                        name='import',
+                    ),
+                ],
+                branches={
+                },
+                tags={
+                    'importer/import/1-1': repo_builder.Placeholder('import'),
+                },
+            ),
+            {},
+            ['1-3', '1-2', '1-1'],
+            False,
+            'refs/tags/importer/import/1-1',
+        ),
+        (
+            repo_builder.Repo(
+                commit_list=[],
+                branches={},
+                tags={},
+            ),
+            {},
+            ['1-2', '1-1',],
+            True,
+            None,
+        ),
+        (
+            repo_builder.Repo(
+                commit_list=[
+                    repo_builder.Commit(
+                        tree=repo_builder.SourceTree(
+                            source_builder.Source(
+                                source_builder.SourceSpec(
+                                    version='1-1',
+                                    native=False,
+                                )
+                            )
+                        ),
+                        name='applied',
+                    ),
+                ],
+                branches={
+                },
+                tags={
+                    'importer/applied/1-1': repo_builder.Placeholder('applied'),
+                },
+            ),
+            {},
+            ['1-2', '1-1'],
+            True,
+            'refs/tags/importer/applied/1-1',
+        ),
+        (
+            repo_builder.Repo(
+                commit_list=[
+                    repo_builder.Commit(
+                        tree=repo_builder.SourceTree(
+                            source_builder.Source(
+                                source_builder.SourceSpec(
+                                    version='1-1',
+                                    native=False,
+                                )
+                            )
+                        ),
+                        name='applied',
+                    ),
+                ],
+                branches={
+                },
+                tags={
+                    'importer/applied/1-1': repo_builder.Placeholder('applied'),
+                },
+            ),
+            {},
+            ['1-3', '1-2', '1-1'],
+            True,
+            'refs/tags/importer/applied/1-1',
+        ),
+    ],
+)
+def test_get_changelog_parent_commit(
+    repo,
+    input_data,
+    parent_overrides,
+    changelog_versions,
+    patches_applied,
+    expected_ref,
+):
+    input_data.write(repo.raw_repo)
+    assert target.get_changelog_parent_commit(
+        repo,
+        'importer',
+        parent_overrides,
+        changelog_versions,
+        patches_applied,
+    ) == (
+        str(repo.raw_repo.lookup_reference(expected_ref).peel(pygit2.Commit).id)
+        if expected_ref else expected_ref
+    )

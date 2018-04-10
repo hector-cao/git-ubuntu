@@ -1260,17 +1260,82 @@ def create_import_tag(repo, commit_hash, version, namespace):
         return repo.get_import_tag(version, namespace)
 
 
+def get_changelog_parent_commit(
+    repo,
+    namespace,
+    parent_overrides,
+    import_tree_versions,
+    patches_applied,
+):
+    """Walk changelog backwards until we find an imported version,
+    skipping the current version
+
+    :param repo gitubuntu.git_repository.GitUbuntuRepository The
+        repository to use
+    :param parent_overrides dict See parse_parentfile
+    :param import_tree_versions list(str) List of versions to iterate.
+    :param patches_applied bool If true, look for patches-applied
+        imports
+
+    :rtype str
+    :returns Git commit hash of the nearest (chronologically) imported
+        changelog version
+    """
+    # skip current version
+    import_tree_versions = import_tree_versions[1:]
+
+    for version in import_tree_versions:
+        if patches_applied:
+            changelog_parent_tag = repo.get_applied_tag(
+                version,
+                namespace,
+            )
+        else:
+            changelog_parent_tag = repo.get_import_tag(
+                version,
+                namespace,
+            ) or repo.get_orphan_tag(
+                version,
+                namespace,
+            )
+
+        if not changelog_parent_tag:
+            continue
+
+        # sanity check that version from d/changelog of the
+        # tagged parent matches ours
+        changelog_parent_version, _ = repo.get_changelog_versions_from_treeish(
+            str(changelog_parent_tag.peel(pygit2.Tree).id)
+        )
+
+        # if the parent was imported via a parent override
+        # itself, assume it is valid without checking its
+        # tree's debian/changelog, as it wasn't used
+        if (version in parent_overrides or
+            changelog_parent_version == version
+        ):
+            changelog_parent_commit = str(
+                changelog_parent_tag.peel(pygit2.Commit).id
+            )
+
+            logging.debug("Changelog parent (tag) is %s",
+                repo.tag_to_pretty_name(changelog_parent_tag)
+            )
+            return changelog_parent_commit
+
+    return None
+
+
 # imports a package based upon source package information
 def import_unapplied_spi(
-    repo,
-    spi,
-    namespace,
-    skip_orig,
-    parent_overrides,
+     repo,
+     spi,
+     namespace,
+     skip_orig,
+     parent_overrides,
 ):
     """Imports a source package from Launchpad into the git
     repository
-
     Arguments:
     spi - a SourcePackageInformation instance
     """
@@ -1381,42 +1446,13 @@ def import_unapplied_spi(
                  unapplied_tip_version,
             )
 
-        # Walk changelog backwards until we find an imported or orphaned
-        # version, preferring imported versions
-        for version in import_tree_versions:
-            unapplied_changelog_parent_tag = repo.get_import_tag(
-                version,
-                namespace,
-            ) or repo.get_orphan_tag(
-                version,
-                namespace,
-            )
-            if unapplied_changelog_parent_tag is not None:
-                # sanity check that version from d/changelog of the
-                # tagged parent matches ours
-                parent_changelog_version, _ = \
-                    repo.get_changelog_versions_from_treeish(
-                        str(unapplied_changelog_parent_tag.peel(pygit2.Tree).id),
-                                                            )
-                # if the parent was imported via a parent override
-                # itself, assume it is valid without checking its
-                # tree's debian/changelog, as it wasn't used
-                if (version not in parent_overrides and
-                    parent_changelog_version != version
-                ):
-                    logging.error(
-                        "Found a tag corresponding to parent version "
-                        "%s, but d/changelog version (%s) differs. Will "
-                        "orphan commit.",
-                        version,
-                        parent_changelog_version,
-                    )
-                else:
-                    unapplied_changelog_parent_commit = str(unapplied_changelog_parent_tag.peel().id)
-                    logging.debug("Changelog parent (tag) is %s",
-                        repo.tag_to_pretty_name(unapplied_changelog_parent_tag)
-                    )
-                break
+        unapplied_changelog_parent_commit = get_changelog_parent_commit(
+            repo,
+            namespace,
+            parent_overrides,
+            import_tree_versions,
+            patches_applied=False,
+        )
 
     # check if the version to import has already been uploaded to
     # this head -- we leverage the above code to perform a 'dry-run'
@@ -1572,36 +1608,14 @@ def import_applied_spi(
                          spi.version, pretty_head_name, applied_tip_version
                         )
 
-        # Walk changelog backwards until we find an imported version
-        for version in import_tree_versions:
-            applied_changelog_parent_tag = repo.get_applied_tag(version, namespace)
-            if applied_changelog_parent_tag is not None:
-                # sanity check that version from d/changelog of the
-                # tagged parent matches ours
-                parent_changelog_version, _ = \
-                    repo.get_changelog_versions_from_treeish(
-                        str(applied_changelog_parent_tag.peel(pygit2.Tree).id),
-                                                            )
-                # if the parent was imported via a parent override
-                # itself, assume it is valid without checking its
-                # tree's debian/changelog, as it wasn't used
-                if (version not in parent_overrides and
-                    parent_changelog_version != version
-                   ):
-                    logging.error('Found a tag corresponding to '
-                                  'parent version %s, but d/changelog '
-                                  'version (%s) differs. Will '
-                                  'orphan commit.' % (
-                                  version,
-                                  parent_changelog_version
-                                  )
-                                 )
-                else:
-                    applied_changelog_parent_commit = str(applied_changelog_parent_tag.peel().id)
-                    logging.debug('Changelog parent (tag) is %s',
-                        repo.tag_to_pretty_name(applied_changelog_parent_tag)
-                                )
-                break
+
+        applied_changelog_parent_commit = get_changelog_parent_commit(
+            repo,
+            namespace,
+            parent_overrides,
+            import_tree_versions,
+            patches_applied=True,
+        )
 
     applied_tag = repo.get_applied_tag(spi.version, namespace)
     if applied_tag:
