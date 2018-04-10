@@ -126,42 +126,48 @@ def test_source_quilt_with_patches_applied(repo):
 
 
 def test_source_version_native_default(repo):
-    # The default version string for a native package should not have a '-' in
-    # it.
+    """The default version string for a native package should not have a
+    '-' in it.
+    """
     version = get_spec_changelog_version(repo, native=True)
     assert '-' not in version
 
 
 def test_source_version_non_native_default(repo):
-    # The default version string for a non-native package should have a '-' in
-    # it.
+    """The default version string for a non-native package should have a
+    '-' in it.
+    """
     version = get_spec_changelog_version(repo, native=False)
     assert '-' in version
 
 
 def test_source_version_native_specific(repo):
-    # We should be able to create a native package with a native-looking
-    # version string.
+    """We should be able to create a native package with a
+    native-looking version string.
+    """
     version = get_spec_changelog_version(repo, native=True, version='1.0')
     assert version == '1.0'
 
 
 def test_source_version_non_native_specific(repo):
-    # We should be able to create a non-native package with a non-native
-    # -looking version string.
+    """We should be able to create a non-native package with a
+    non-native-looking version string.
+    """
     version = get_spec_changelog_version(repo, native=False, version='1.0-1')
     assert version == '1.0-1'
 
 
 def test_source_non_native_version_no_hyphen_raises(repo):
-    # Creating a non-native package with a native-looking version string should
-    # fail.
+    """Creating a non-native package with a native-looking version
+    string should fail.
+    """
     with pytest.raises(ValueError):
         get_spec_changelog_version(repo, native=False, version='1')
 
 
 def test_source_native_version_hyphen_raises(repo):
-    # Creating a native package with a non-native-looking version string
-    # should fail.
+    """Creating a native package with a non-native-looking version
+    string should fail.
+    """
     with pytest.raises(ValueError):
         print(get_spec_changelog_version(repo, native=True, version='1-1'))
