@@ -534,29 +534,27 @@ def _commit_import(
     appropriate parents from the publishing history and
     debian/changelog.
 
-    Arguments:
-    spi - A SourcePackageInformation instance for this publish
-    tree_hash - SHA1 from git-dsc-commit --tree-only of this publish
-    changelog_parent_commit = SHA1 of changelog parent
-    upload_parent_commit = SHA1 of upload parent
-    unapplied_parent_commit = SHA1 of unapplied-patches import parent
+    :param repo gitubuntu.GitUbuntuRepository The Git repository into
+         which the source package contents corresponding to @spi should
+         be imported.
+    :param version str Changelog version
+    :param target_head_name str Git branch name to import to
+    :param namespace str Namespace under which relevant refs can be
+         found.
+    :param changelog_parent_commit str Git commit hash of
+         changelog parent.
+    :param upload_parent_commit str Git commit hash of
+         upload parent. Should be None if patches-applied import.
+    :param unapplied_parent_commit str Git commit hash of unapplied
+         parent. Should be None if patches-unapplied import.
+    :param fallback_author str If the authorship for @version cannot be
+         parsed, use this value. Can be None.
+    :param fallback_date str If the date for @version cannot be parsed,
+         use this value. Can be None.
+
+    :rtype str
+    :returns Hash of created commit
     """
-    tag = None
-
-    if unapplied_parent_commit:
-        import_type = 'patches-applied'
-        if repo.get_applied_tag(version, namespace) is None:
-            # Not imported before
-            tag = applied_tag(version, namespace)
-    else:
-        import_type = 'patches-unapplied'
-        if repo.get_import_tag(version, namespace) is None:
-            # Not imported before
-            tag = import_tag(version, namespace)
-
-    # Do not show importer/ namespace to user
-    _, _, pretty_head_name = target_head_name.partition('%s/' % namespace)
-
     changelog_entry = get_changelog_for_commit(
         repo,
         tree_hash,
@@ -564,13 +562,6 @@ def _commit_import(
     )
 
     parents = []
-
-    if changelog_parent_commit is None and \
-        upload_parent_commit is None and \
-        unapplied_parent_commit is None and \
-        target_head_name in repo.local_branch_names:
-        # No parents and not creating a new branch
-        tag = orphan_tag(version, namespace)
 
     if changelog_parent_commit is not None:
         parents.append(changelog_parent_commit)
@@ -596,20 +587,7 @@ def _commit_import(
         fallback_date,
     )
 
-    repo.update_head_to_commit(target_head_name, commit_hash)
-
-    logging.debug('Committed %s import of %s as %s in %s',
-                 import_type, version, commit_hash, pretty_head_name
-                )
-
-    if tag is not None:
-        # should be annotated to use create_tag API
-        logging.debug('Creating tag %s pointing to %s', tag, commit_hash)
-        repo.create_tag(
-            commit_hash=commit_hash,
-            tag_name=tag,
-            tag_msg=get_import_tag_msg(),
-        )
+    return commit_hash
 
 def commit_unapplied_patches_import(
     repo,
@@ -622,7 +600,7 @@ def commit_unapplied_patches_import(
     fallback_author,
     fallback_date,
 ):
-    _commit_import(
+    return _commit_import(
         repo,
         version,
         head_name,
@@ -647,7 +625,7 @@ def commit_applied_patches_import(
     fallback_author,
     fallback_date,
 ):
-    _commit_import(
+    return _commit_import(
         repo,
         version,
         head_name,
@@ -1525,7 +1503,7 @@ def import_unapplied_spi(
     if spi.date_published:
         fallback_date = str(spi.date_published)
 
-    commit_unapplied_patches_import(
+    commit_hash = commit_unapplied_patches_import(
         repo,
         str(spi.version),
         spi.head_name(namespace),
@@ -1535,6 +1513,37 @@ def import_unapplied_spi(
         upload_parent_commit,
         fallback_author,
         fallback_date,
+    )
+    logging.debug(
+        "Committed patches-unapplied import of %s as %s in %s",
+        str(spi.version),
+        commit_hash,
+        pretty_head_name,
+    )
+
+    tag = None
+    if repo.get_import_tag(str(spi.version), namespace) is None:
+        # Not imported before
+        tag = import_tag(str(spi.version), namespace)
+    elif (
+        unapplied_changelog_parent_commit is None and
+        upload_parent_commit is None and
+        spi.head_name(namespace) in repo.local_branch_names
+    ):
+        # No parents and not creating a new branch
+        tag = orphan_tag(str(spi.version), namespace)
+
+    if tag:
+        logging.debug("Creating tag %s pointing to %s", tag, commit_hash)
+        repo.create_tag(
+            commit_hash=commit_hash,
+            tag_name=tag,
+            tag_msg=get_import_tag_msg(),
+        )
+
+    repo.update_head_to_commit(
+        spi.head_name(namespace),
+        commit_hash,
     )
 
 def import_applied_spi(
@@ -1693,7 +1702,7 @@ def import_applied_spi(
     if spi.date_published:
         fallback_date = str(spi.date_published)
 
-    commit_applied_patches_import(
+    commit_hash = commit_applied_patches_import(
         repo,
         str(spi.version),
         spi.applied_head_name(namespace),
@@ -1703,6 +1712,37 @@ def import_applied_spi(
         unapplied_parent_commit,
         fallback_author,
         fallback_date,
+    )
+    logging.debug(
+        "Committed patches-applied import of %s as %s in %s",
+        str(spi.version),
+        commit_hash,
+        pretty_head_name,
+    )
+
+    tag = None
+    if repo.get_applied_tag(str(spi.version), namespace) is None:
+        # Not imported before
+        tag = applied_tag(str(spi.version), namespace)
+    elif (
+        applied_changelog_parent_commit is None and
+        unapplied_parent_commit is None and
+        spi.applied_head_name(namespace) in repo.local_branch_names
+    ):
+        # No parents and not creating a new branch
+        tag = orphan_tag(str(spi.version), namespace)
+
+    if tag:
+        logging.debug("Creating tag %s pointing to %s", tag, commit_hash)
+        repo.create_tag(
+            commit_hash=commit_hash,
+            tag_name=tag,
+            tag_msg=get_import_tag_msg(),
+        )
+
+    repo.update_head_to_commit(
+        spi.applied_head_name(namespace),
+        str(tag.peel(pygit2.Commit).id),
     )
 
 def import_publishes(
