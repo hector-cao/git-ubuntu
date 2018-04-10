@@ -605,10 +605,11 @@ def _commit_import(
     if tag is not None:
         # should be annotated to use create_tag API
         logging.debug('Creating tag %s pointing to %s', tag, commit_hash)
-        repo.git_run(['tag', '-a', '-m', 'git-ubuntu import v%s' % VERSION,
-                      tag, commit_hash
-                     ]
-                    )
+        repo.create_tag(
+            commit_hash=commit_hash,
+            tag_name=tag,
+            tag_msg='git-ubuntu import v%s' % VERSION,
+        )
 
 def commit_unapplied_patches_import(
     repo,
