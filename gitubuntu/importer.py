@@ -608,7 +608,7 @@ def _commit_import(
         repo.create_tag(
             commit_hash=commit_hash,
             tag_name=tag,
-            tag_msg='git-ubuntu import v%s' % VERSION,
+            tag_msg=get_import_tag_msg(),
         )
 
 def commit_unapplied_patches_import(
