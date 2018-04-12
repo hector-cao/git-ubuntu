@@ -1449,49 +1449,49 @@ def import_unapplied_dsc(
     # check if the version to import has already been uploaded to
     # this head -- we leverage the above code to perform a 'dry-run'
     # of the import tree, to obtain the changelog parent
-    upload_tag = repo.get_upload_tag(version, namespace)
-    import_tag = repo.get_import_tag(version, namespace)
-    orphan_tag = repo.get_orphan_tag(version, namespace)
-    if import_tag:
-        if str(import_tag.peel().tree.id) != unapplied_import_tree_hash:
+    existing_upload_tag = repo.get_upload_tag(version, namespace)
+    existing_import_tag = repo.get_import_tag(version, namespace)
+    existing_orphan_tag = repo.get_orphan_tag(version, namespace)
+    if existing_import_tag:
+        if str(existing_import_tag.peel().tree.id) != unapplied_import_tree_hash:
             logging.error(
                 "Found import tag %s, but the corresponding tree "
                 "does not match the published version. Will orphan commit.",
-                repo.tag_to_pretty_name(import_tag),
+                repo.tag_to_pretty_name(existing_import_tag),
             )
             unapplied_changelog_parent_commit = None
         else:
             repo.update_head_to_commit(
                 head_name,
-                str(import_tag.peel().id),
+                str(existing_import_tag.peel().id),
             )
             return
-    elif orphan_tag:
-        if str(orphan_tag.peel().tree.id) != unapplied_import_tree_hash:
+    elif existing_orphan_tag:
+        if str(existing_orphan_tag.peel().tree.id) != unapplied_import_tree_hash:
             raise Exception(
                 "Found orphan tag %s, but the corresponding tree "
                 "does not match the published version. We cannot "
                 "currently support multiple orphan tags for the same "
                 "published version and will now exit.",
-                repo.tag_to_pretty_name(orphan_tag),
+                repo.tag_to_pretty_name(existing_orphan_tag),
             )
         else:
             repo.update_head_to_commit(
                 head_name,
-                str(orphan_tag.peel().id),
+                str(existing_orphan_tag.peel().id),
             )
             return
-    elif upload_tag:
-        if str(upload_tag.peel().tree.id) != unapplied_import_tree_hash:
+    elif existing_upload_tag:
+        if str(existing_upload_tag.peel().tree.id) != unapplied_import_tree_hash:
             logging.warn(
                 "Found upload tag %s, but the corresponding tree "
                 "does not match the published version. Will import %s as "
                 "normal, ignoring the upload tag.",
-                repo.tag_to_pretty_name(upload_tag),
+                repo.tag_to_pretty_name(existing_upload_tag),
                 version,
             )
         else:
-            upload_parent_commit = str(upload_tag.peel().id)
+            upload_parent_commit = str(existing_upload_tag.peel().id)
 
             if unapplied_changelog_parent_commit is not None:
                 try:
@@ -1713,8 +1713,8 @@ def import_applied_dsc(
             patches_applied=True,
         )
 
-    applied_tag = repo.get_applied_tag(version, namespace)
-    if applied_tag:
+    existing_applied_tag = repo.get_applied_tag(version, namespace)
+    if existing_applied_tag:
         # XXX: What should be checked here? The result of pushing all
         # the patches? How to do it most non-destructively? (Might be
         # able to use our new helper to get treeish after running a
@@ -1730,7 +1730,7 @@ def import_applied_dsc(
         #else:
         repo.update_head_to_commit(
             head_name,
-            str(applied_tag.peel().id),
+            str(existing_applied_tag.peel().id),
         )
         return
 
