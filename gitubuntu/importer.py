@@ -605,12 +605,6 @@ def _commit_import(
     :rtype str
     :returns Hash of created commit
     """
-    changelog_entry = get_changelog_for_commit(
-        repo,
-        tree_hash,
-        changelog_parent_commit
-    )
-
     parents = []
 
     if changelog_parent_commit is not None:
