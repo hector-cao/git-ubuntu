@@ -10,3 +10,4 @@ oxide-qt
 texlive-lang
 firefox
 libreoffice
+libreoffice-l10n
