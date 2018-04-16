@@ -6,8 +6,9 @@ lxc
 lxcfs
 lxd
 # uses up too much disk
-oxide-qt
-texlive-lang
 firefox
 libreoffice
 libreoffice-l10n
+oxide-qt
+texlive-base
+texlive-lang
