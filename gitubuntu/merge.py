@@ -437,7 +437,7 @@ def main(
         logging.error(stdout)
         return 1
 
-    merge_base_commit_hash = repo.find_ubuntu_merge_base(commitish, onto)
+    merge_base_commit_hash = repo.find_ubuntu_merge_base(commitish)
     if not merge_base_commit_hash:
         logging.error(
             "Unable to find a common ancestor for %s and %s.",

@@ -532,7 +532,7 @@ def test_repo_derive_env_change(repo):
             'pkg/import/2-1',
             'pkg/import/1-1',
         ),
-        pytest.param(
+        (
             'Ubuntu delta based on a NMU',
             Repo(
                 commit_list=[
@@ -595,7 +595,6 @@ def test_repo_derive_env_change(repo):
             'pkg/import/1-1.1ubuntu1',
             'pkg/import/2-1',
             'pkg/import/1-1.1',
-            marks=pytest.mark.xfail(reason='LP: #1734364'),
         ),
         (
             'Ubuntu upstream version head of Debian',
@@ -672,10 +671,7 @@ def test_repo_find_ubuntu_merge(
    expected,
 ):
     input_data.write(repo.raw_repo)
-    merge_base = repo.find_ubuntu_merge_base(
-         old_ubuntu,
-         new_debian,
-    )
+    merge_base = repo.find_ubuntu_merge_base(old_ubuntu)
 
     assert merge_base
 

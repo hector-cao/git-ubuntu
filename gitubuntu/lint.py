@@ -442,7 +442,7 @@ def hunk_in_patch(hunk, patch):
 def tree_after_merge_changelogs(repo, old, new):
     changelog_files = []
     try:
-        merge_base_commit_hash = repo.find_ubuntu_merge_base(old, new)
+        merge_base_commit_hash = repo.find_ubuntu_merge_base(old)
 
         for tree in [merge_base_commit_hash, old, new]:
             changelog_files.append(
@@ -508,7 +508,7 @@ def do_merge_lint(repo, namespace, commitish_string, old, new_base):
     # for now, assume pkg/ubuntu/devel and pkg/debian/sid are the merge
     # points and that we can do this command. Ideally, we abstract the merge
     # API into a better place
-    merge_base_commit_hash = repo.find_ubuntu_merge_base(old, new_base)
+    merge_base_commit_hash = repo.find_ubuntu_merge_base(old)
     # 1) check if old/debian, old/ubuntu and new/debian point to what we
     # expect - compare treeishs and commits
     ret = _check_commitish_exists_and_same(

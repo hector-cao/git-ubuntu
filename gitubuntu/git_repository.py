@@ -29,6 +29,7 @@ from gitubuntu.run import (
    run_quilt,
 )
 from gitubuntu.test_util import get_test_changelog
+import gitubuntu.versioning
 try:
     pkg = 'python3-debian'
     import debian.changelog
@@ -2646,14 +2647,11 @@ with other relevant fields (see below for details).
     def find_ubuntu_merge_base(
         self,
         ubuntu_commitish,
-        debian_commitish,
     ):
         """Find the Ubuntu merge point for a given Ubuntu version
 
         :param ubuntu_commitish str A commitish describing the latest
             Ubuntu commit
-        :param debian_commitish str A commitish describing the latest
-            Debian commit
 
         :rtype str
         :returns Commit hash of import of Debian version
@@ -2661,9 +2659,65 @@ with other relevant fields (see below for details).
             must be an ancestor of @ubuntu_commitish. If no suitable
             commit is found, an empty string is returned.
         """
-        return str(
-            self.raw_repo.merge_base(
-                self.get_commitish(debian_commitish).peel(pygit2.Commit).id,
-                self.get_commitish(ubuntu_commitish).peel(pygit2.Commit).id,
+        merge_base_tag = None
+
+        # obtain the nearest imported Debian version per the changelog
+        for version in self.get_all_changelog_versions_from_treeish(
+            ubuntu_commitish,
+        ):
+            # extract corresponding Debian version
+            debian_parts, _ = gitubuntu.versioning.split_version_string(
+                version
             )
-        )
+            expected_debian_version = "".join(debian_parts)
+
+            # We do not currently handle the case of a Debian version
+            # being reimported. I think the proper way to support that
+            # would be to add a parameter to `git ubuntu merge` for the
+            # user to tell us which reimport tag is the one the Ubuntu
+            # delta is based on.
+            merge_base_tag = self.get_import_tag(
+                expected_debian_version,
+                'pkg',
+            )
+
+            if merge_base_tag:
+                assert not self.get_all_reimport_tags(
+                    expected_debian_version,
+                    'pkg',
+                )
+                break
+
+        if not merge_base_tag:
+            logging.error(
+                "Unable to find an import tag for any Debian version "
+                "in %s:debian/changelog.",
+                ubuntu_commitish,
+            )
+            return ''
+
+        merge_base_commit_hash = str(merge_base_tag.peel(pygit2.Commit).id)
+
+        try:
+            self.git_run(
+                [
+                    'merge-base',
+                    '--is-ancestor',
+                    merge_base_commit_hash,
+                    ubuntu_commitish,
+                ],
+                verbose_on_failure=False,
+            )
+        except CalledProcessError as e:
+            if e.returncode != 1:
+                raise
+            logging.error(
+                "Found an import tag for %s (commit: %s), but it is "
+                "not an ancestor of %s.",
+                expected_debian_version,
+                merge_base_commit_hash,
+                ubuntu_commitish,
+            )
+            return ''
+
+        return merge_base_commit_hash
