@@ -9,6 +9,7 @@ lxd
 firefox
 libreoffice
 libreoffice-l10n
+openoffice.org
 oxide-qt
 texlive-base
 texlive-lang
