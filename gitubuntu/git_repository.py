@@ -2642,3 +2642,28 @@ with other relevant fields (see below for details).
             pygit2.GIT_FILEMODE_TREE, # attr
         )
         return str(tb.write())
+
+    def find_ubuntu_merge_base(
+        self,
+        ubuntu_commitish,
+        debian_commitish,
+    ):
+        """Find the Ubuntu merge point for a given Ubuntu version
+
+        :param ubuntu_commitish str A commitish describing the latest
+            Ubuntu commit
+        :param debian_commitish str A commitish describing the latest
+            Debian commit
+
+        :rtype str
+        :returns Commit hash of import of Debian version
+            @ubuntu_commitish is based on. The imported Debian version
+            must be an ancestor of @ubuntu_commitish. If no suitable
+            commit is found, an empty string is returned.
+        """
+        return str(
+            self.raw_repo.merge_base(
+                self.get_commitish(debian_commitish).peel(pygit2.Commit).id,
+                self.get_commitish(ubuntu_commitish).peel(pygit2.Commit).id,
+            )
+        )

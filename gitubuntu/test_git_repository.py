@@ -11,9 +11,14 @@ import pytest
 import gitubuntu.git_repository as target
 from gitubuntu.repo_builder import (
     Blob,
+    Commit,
+    Placeholder,
+    Repo,
+    SourceTree,
     Symlink,
     Tree,
 )
+from gitubuntu.source_builder import Source, SourceSpec
 from gitubuntu.test_fixtures import (
     repo,
     pygit2_repo,
@@ -471,3 +476,211 @@ def test_repo_derive_env_change(repo):
     e1 = repo.env
     e1[unittest.mock.sentinel.k] = unittest.mock.sentinel.v
     assert unittest.mock.sentinel.k not in repo.env
+
+
+@pytest.mark.parametrize(
+   'description, input_data, old_ubuntu, new_debian, expected',
+   [
+        (
+            'Common case',
+            Repo(
+                commit_list=[
+                    Commit(
+                        tree=SourceTree(
+                            Source(
+                                SourceSpec(
+                                    version='1-1',
+                                    native=False,
+                                )
+                            ),
+                        ),
+                        name='old/debian',
+                    ),
+                    Commit(
+                        tree=SourceTree(
+                            Source(
+                                SourceSpec(
+                                    changelog_versions=['1-1ubuntu1', '1-1',],
+                                    native=False,
+                                )
+                            ),
+                        ),
+                        parents=[Placeholder('old/debian'),],
+                        name='old/ubuntu',
+                    ),
+                    Commit(
+                        tree=SourceTree(
+                            Source(
+                                SourceSpec(
+                                    changelog_versions=['2-1', '1-1',],
+                                    native=False,
+                                )
+                            ),
+                        ),
+                        parents=[Placeholder('old/debian'),],
+                        name='new/debian',
+                    ),
+                ],
+                branches={},
+                tags={
+                    'pkg/import/1-1': Placeholder('old/debian'),
+                    'pkg/import/1-1ubuntu1': Placeholder('old/ubuntu'),
+                    'pkg/import/2-1': Placeholder('new/debian'),
+                },
+            ),
+            'pkg/import/1-1ubuntu1',
+            'pkg/import/2-1',
+            'pkg/import/1-1',
+        ),
+        pytest.param(
+            'Ubuntu delta based on a NMU',
+            Repo(
+                commit_list=[
+                    Commit(
+                        tree=SourceTree(
+                            Source(
+                                SourceSpec(
+                                    version='1-1',
+                                    native=False,
+                                )
+                            ),
+                        ),
+                        name='fork_point',
+                    ),
+                    Commit(
+                        tree=SourceTree(
+                            Source(
+                                SourceSpec(
+                                    changelog_versions=['1-1.1', '1-1',],
+                                    native=False,
+                                )
+                            ),
+                        ),
+                        parents=[Placeholder('fork_point')],
+                        name='old/debian',
+                    ),
+                    Commit(
+                        tree=SourceTree(
+                            Source(
+                                SourceSpec(
+                                    changelog_versions=['1-1.1ubuntu1', '1-1.1', '1-1',],
+                                    native=False,
+                                )
+                            ),
+                        ),
+                        parents=[Placeholder('old/debian'),],
+                        name='old/ubuntu',
+                    ),
+                    Commit(
+                        tree=SourceTree(
+                            Source(
+                                SourceSpec(
+                                    changelog_versions=['2-1', '1-1',],
+                                    native=False,
+                                )
+                            ),
+                        ),
+                        parents=[Placeholder('fork_point'),],
+                        name='new/debian',
+                    ),
+                ],
+                branches={},
+                tags={
+                    'pkg/import/1-1': Placeholder('fork_point'),
+                    'pkg/import/1-1.1': Placeholder('old/debian'),
+                    'pkg/import/1-1.1ubuntu1': Placeholder('old/ubuntu'),
+                    'pkg/import/2-1': Placeholder('new/debian'),
+                },
+            ),
+            'pkg/import/1-1.1ubuntu1',
+            'pkg/import/2-1',
+            'pkg/import/1-1.1',
+            marks=pytest.mark.xfail(reason='LP: #1734364'),
+        ),
+        (
+            'Ubuntu upstream version head of Debian',
+            Repo(
+                commit_list=[
+                    Commit(
+                        tree=SourceTree(
+                            Source(
+                                SourceSpec(
+                                    version='1-1',
+                                    native=False,
+                                )
+                            ),
+                        ),
+                        name='old/debian',
+                    ),
+                    Commit(
+                        tree=SourceTree(
+                            Source(
+                                SourceSpec(
+                                    changelog_versions=['1-1ubuntu1', '1-1',],
+                                    native=False,
+                                )
+                            ),
+                        ),
+                        parents=[Placeholder('old/debian'),],
+                        name='mid_ubuntu',
+                    ),
+                    Commit(
+                        tree=SourceTree(
+                            Source(
+                                SourceSpec(
+                                    changelog_versions=['2-0ubuntu1', '1-1ubuntu1', '1-1',],
+                                    native=False,
+                                )
+                            ),
+                        ),
+                        parents=[Placeholder('mid_ubuntu'),],
+                        name='old/ubuntu',
+                    ),
+                    Commit(
+                        tree=SourceTree(
+                            Source(
+                                SourceSpec(
+                                    changelog_versions=['3-1', '1-1',],
+                                    native=False,
+                                )
+                            ),
+                        ),
+                        parents=[Placeholder('old/debian'),],
+                        name='new/debian',
+                    ),
+                ],
+                branches={},
+                tags={
+                    'pkg/import/1-1': Placeholder('old/debian'),
+                    'pkg/import/1-1ubuntu1': Placeholder('mid_ubuntu'),
+                    'pkg/import/2-0ubuntu1': Placeholder('old/ubuntu'),
+                    'pkg/import/3-1': Placeholder('new/debian'),
+                },
+            ),
+            'pkg/import/2-0ubuntu1',
+            'pkg/import/3-1',
+            'pkg/import/1-1',
+        ),
+   ],
+)
+def test_repo_find_ubuntu_merge(
+   description,
+   repo,
+   input_data,
+   old_ubuntu,
+   new_debian,
+   expected,
+):
+    input_data.write(repo.raw_repo)
+    merge_base = repo.find_ubuntu_merge_base(
+         old_ubuntu,
+         new_debian,
+    )
+
+    assert merge_base
+
+    assert str(
+        repo.get_commitish(merge_base).peel(pygit2.Commit).id
+    ) == str(
+        repo.get_commitish(expected).peel(pygit2.Commit).id
+    )

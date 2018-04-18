@@ -109,14 +109,14 @@ def cli_main(args):
     )
 
 
-def do_tag(repo, tag_prefix, commitish, merge_base_id, onto, force):
+def do_tag(repo, tag_prefix, commitish, merge_base_commit_hash, onto, force):
     errors = False
     try:
         repo.tag('%sold/ubuntu' % tag_prefix, commitish, force)
     except:
         errors = True
     try:
-        repo.tag('%sold/debian' % tag_prefix, merge_base_id, force)
+        repo.tag('%sold/debian' % tag_prefix, merge_base_commit_hash, force)
     except:
         errors = True
     try:
@@ -126,15 +126,15 @@ def do_tag(repo, tag_prefix, commitish, merge_base_id, onto, force):
     if errors:
         raise TagException('Failed to tag commits.')
 
-def do_reconstruct(repo, tag_prefix, commitish, merge_base_id, force):
+def do_reconstruct(repo, tag_prefix, commitish, merge_base_commit_hash, force):
     versions=()
-    repo.checkout_commitish(merge_base_id)
+    repo.checkout_commitish(merge_base_commit_hash)
     stdout, _ = repo.git_run(
         [
             'rev-list',
             '--ancestry-path',
             '--reverse',
-            '%s..%s' % (merge_base_id, commitish),
+            '%s..%s' % (merge_base_commit_hash, commitish),
         ],
         decode=False,
     )
@@ -170,19 +170,19 @@ def do_reconstruct(repo, tag_prefix, commitish, merge_base_id, force):
         force,
     )
 
-def do_start(repo, tag_prefix, commitish, merge_base_id, onto, force, tag_only):
+def do_start(repo, tag_prefix, commitish, merge_base_commit_hash, onto, force, tag_only):
     try:
-        do_tag(repo, tag_prefix, commitish, merge_base_id, onto, force)
+        do_tag(repo, tag_prefix, commitish, merge_base_commit_hash, onto, force)
         if not tag_only:
-            do_reconstruct(repo, tag_prefix, commitish, merge_base_id, force)
+            do_reconstruct(repo, tag_prefix, commitish, merge_base_commit_hash, force)
         return 0
     except (TagException, ReconstructException):
         return 1
 
-def do_merge_changelogs(repo, commitish, merge_base_id, onto):
-    # save merge_base_id:debian/changelog to tmp file
+def do_merge_changelogs(repo, commitish, merge_base_commit_hash, onto):
+    # save merge_base_commit_hash:debian/changelog to tmp file
     old_debian_changelog = repo.extract_file_from_treeish(
-        merge_base_id,
+        merge_base_commit_hash,
         'debian/changelog',
     )
     old_ubuntu_changelog = repo.extract_file_from_treeish(
@@ -286,7 +286,7 @@ def do_update_maintainer(repo):
     cmd.extend(paths)
     repo.git_run(cmd)
 
-def do_finish(repo, tag_prefix, commitish, merge_base_id, onto, release, bug, force):
+def do_finish(repo, tag_prefix, commitish, merge_base_commit_hash, onto, release, bug, force):
     # 0) check is either new/debian or lp#/new/debian is an ancestor
     # of HEAD
     ancestor_check = False
@@ -332,7 +332,7 @@ def do_finish(repo, tag_prefix, commitish, merge_base_id, onto, release, bug, fo
             return 1
 
     # 1) git merge-changelogs old/ubuntu old/debian new/debian
-    do_merge_changelogs(repo, commitish, merge_base_id, onto)
+    do_merge_changelogs(repo, commitish, merge_base_commit_hash, onto)
     # 2) git reconstruct-changelog <onto>
     do_reconstruct_changelog(repo, onto, release, bug)
     # TODO elide from each entry any lines outside of changelog-markers
@@ -437,11 +437,8 @@ def main(
         logging.error(stdout)
         return 1
 
-    merge_base_id = repo.raw_repo.merge_base(
-        onto_obj.id,
-        commitish_obj.id,
-    )
-    if merge_base_id is None:
+    merge_base_commit_hash = repo.find_ubuntu_merge_base(commitish, onto)
+    if not merge_base_commit_hash:
         logging.error(
             "Unable to find a common ancestor for %s and %s.",
             onto,
@@ -449,7 +446,7 @@ def main(
         )
         return 1
 
-    if merge_base_id == onto_obj.id:
+    if merge_base_commit_hash == str(onto_obj.id):
         logging.error(
             "The common ancestor of %s and %s is "
             "identical to %s. No merge is necessary.",
@@ -459,9 +456,8 @@ def main(
         )
         return 1
 
-    merge_base_id = str(merge_base_id)
     merge_base_version, _ = repo.get_changelog_versions_from_treeish(
-        merge_base_id,
+        merge_base_commit_hash,
     )
 
     if subcommand == 'start':
@@ -469,7 +465,7 @@ def main(
             repo,
             tag_prefix,
             commitish,
-            merge_base_id,
+            merge_base_commit_hash,
             onto,
             force,
             tag_only,
@@ -479,7 +475,7 @@ def main(
             repo,
             tag_prefix,
             commitish,
-            merge_base_id,
+            merge_base_commit_hash,
             onto,
             release,
             bug,
