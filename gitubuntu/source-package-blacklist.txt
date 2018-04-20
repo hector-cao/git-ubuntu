@@ -12,4 +12,5 @@ libreoffice-l10n
 openoffice.org
 oxide-qt
 texlive-base
+texlive-extra
 texlive-lang
