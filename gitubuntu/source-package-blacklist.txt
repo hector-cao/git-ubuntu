@@ -11,6 +11,8 @@ libreoffice
 libreoffice-l10n
 openoffice.org
 oxide-qt
+qt4-x11
 texlive-base
 texlive-extra
 texlive-lang
+thunderbird
