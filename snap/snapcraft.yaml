@@ -88,7 +88,8 @@ parts:
         - libio-pty-perl
    dpkg:
       plugin: autotools
-      # generated with
+      # generated with, in a Bionic container:
+      # sudo apt update && sudo apt -y install autoconf autopoint pkg-config libtool libncursesw5-dev gettext po4a
       # git clone https://anonscm.debian.org/git/dpkg/dpkg.git -b 1.18.24
       # cd dpkg
       # autoreconf -f -i
