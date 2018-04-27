@@ -27,3 +27,6 @@
    function a keyword parameter with a default instead.
 
  * Subcommand modules must be leaves. No cycles in the import graphs.
+
+ * In snapcraft.yaml, cache external dependencies on our infrastructure
+   wherever possible.
