@@ -424,6 +424,7 @@ parts:
          - ubuntutools-python3
          - python3
          - devscripts
+         - launchpadlib
    wrappers:
       source: snap/
       plugin: dump
