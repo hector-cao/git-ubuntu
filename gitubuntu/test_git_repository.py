@@ -1,6 +1,7 @@
 import copy
 import itertools
 import os
+import shutil
 import tempfile
 import unittest
 import unittest.mock
@@ -680,3 +681,29 @@ def test_repo_find_ubuntu_merge(
     ) == str(
         repo.get_commitish(expected).peel(pygit2.Commit).id
     )
+
+
+def test_repo_does_cleanup():
+    path = tempfile.mkdtemp()
+    try:
+        repo = target.GitUbuntuRepository(
+            path,
+            delete_on_close=True,
+        )
+        repo.close()
+        assert not os.path.exists(path)
+    finally:
+        shutil.rmtree(path, ignore_errors=True)
+
+
+def test_repo_does_not_cleanup():
+    path = tempfile.mkdtemp()
+    try:
+        repo = target.GitUbuntuRepository(
+            path,
+            delete_on_close=False,
+        )
+        repo.close()
+        assert os.path.exists(path)
+    finally:
+        shutil.rmtree(path, ignore_errors=True)

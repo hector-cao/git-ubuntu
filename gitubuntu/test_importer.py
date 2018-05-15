@@ -4,7 +4,10 @@ from unittest.mock import (
     sentinel,
 )
 
+import os
 import pytest
+import shutil
+import tempfile
 
 import gitubuntu.repo_builder as repo_builder
 import gitubuntu.repo_comparator as repo_comparator
@@ -633,3 +636,62 @@ def test_get_changelog_parent_commit(
         str(repo.raw_repo.lookup_reference(expected_ref).peel(pygit2.Commit).id)
         if expected_ref else expected_ref
     )
+
+@patch('gitubuntu.git_repository.GitUbuntuRepository.add_base_remotes')
+def test_importer_main_cleanup_on_exception(add_base_remotes_mock):
+    """Ensure that importer.main cleans up the temporary directory on errors
+
+    If there are other files used/created by the importer outside of the
+    repository, they are not tested for removal by this test.
+    """
+    # leverage that the importer creates temporary directories
+    local_tmpdir = tempfile.mkdtemp()
+    try:
+        assert not os.listdir(local_tmpdir)
+
+        orig_mkdtemp = tempfile.mkdtemp
+        def new_mkdtemp(suffix=None, prefix=None, dir=None):
+            return orig_mkdtemp(suffix, prefix, dir=local_tmpdir)
+
+        # patch here rather than as a decorator so we can use the original
+        # function above
+        with patch('tempfile.mkdtemp') as mkdtemp_mock:
+            class MockError(Exception): pass
+
+            mkdtemp_mock.side_effect = new_mkdtemp
+
+            add_base_remotes_mock.side_effect = MockError()
+            with pytest.raises(MockError):
+                target.main(pkgname='dummy', owner='dummy')
+
+        assert not os.listdir(local_tmpdir)
+    finally:
+        shutil.rmtree(local_tmpdir)
+
+
+@patch('gitubuntu.importer._main_with_repo')
+def test_importer_close_repository_on_exception(main_with_repo_mock):
+    """Ensure that importer.main closes the repository in error cases
+
+    Together with unit tests on the behaviour of GitUbuntuRepository.close(),
+    this ensures that the repository directory is correctly cleaned up when
+    required.
+
+    This is effectively a white box test as we rely on the following
+    implementation details of importer.main:
+
+     * That it calls _main_with_repo to do the actual work such that we can
+       mock failure of its entire call with an exception.
+
+     * That it will still function enough to correctly close the repository
+       on _main_with_repo failure and when given no other arguments.
+
+    If these implementation assumptions stop being true, this test will stop
+    passing and will need reworking.
+    """
+    class MockError(Exception): pass
+    main_with_repo_mock.side_effect = MockError()
+    repo = Mock()
+    with pytest.raises(MockError):
+        target.main(pkgname='dummy', owner='dummy', repo=repo)
+    repo.close.assert_called()

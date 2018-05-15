@@ -874,7 +874,13 @@ class GitUbuntuRepository:
 
     """
 
-    def __init__(self, local_dir, lp_user=None, fetch_proto=None):
+    def __init__(
+        self,
+        local_dir,
+        lp_user=None,
+        fetch_proto=None,
+        delete_on_close=True,
+    ):
         """
         If fetch_proto is None, the default value from
         gitubuntu.__main__ will be used (top_level_defaults.proto).
@@ -935,6 +941,20 @@ class GitUbuntuRepository:
             fetch_proto = top_level_defaults.proto
 
         self._fetch_proto = fetch_proto
+        self._delete_on_close = delete_on_close
+
+    def close(self):
+        """Free resources associated with this instance
+
+        If delete_on_close was True on instance construction, local_dir (as
+        specified on instance construction) will be deleted.
+
+        After this method is called, the instance is invalid and can no longer
+        be used.
+        """
+        if self.raw_repo and self._delete_on_close:
+            shutil.rmtree(self.local_dir)
+        self.raw_repo = None
 
     def create_orphan_branch(self, branch_name, msg):
         if self.get_head_by_name(branch_name) is None:

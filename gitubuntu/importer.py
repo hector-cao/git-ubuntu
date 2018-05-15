@@ -25,7 +25,6 @@
 #       + the last imported version from debian/changelog
 
 import argparse
-import atexit
 import functools
 import getpass
 import logging
@@ -130,20 +129,9 @@ def dsc_to_tree_hash(pygit2_repo, dsc_path, patches_applied=False):
         )
 
 
-def cleanup(no_clean, local_dir):
-    '''Remove a local directory, conditionally
-
-    no_clean: if True, do not remove @local_dir and print a message instead
-    local_dir: directory to remove
-    '''
-    if not no_clean:
-        shutil.rmtree(local_dir)
-    else:
-        logging.info('Leaving %s as directed' % local_dir)
-
-
 # XXX: need a namedtuple to hold common arguments
-def main(
+def _main_with_repo(
+    repo,
     pkgname,
     owner,
     no_clean=False,
@@ -163,41 +151,14 @@ def main(
     retries=top_level_defaults.retries,
     retry_backoffs=top_level_defaults.retry_backoffs,
 ):
-    """Main entry point to the importer
+    """Internal main function of the importer
 
     Arguments:
-    @pkgname: string name of source package
-    @owner: string owner of repository
-    @no_clean: if True, do not delete the local directory
-    @no_fetch: if True, do not fetch the target repository before
-    importing
-    @no_push: if True, do not push to the target repository
-    @active_series_only: if True, only import active series
-    @skip_orig: if True, do not attempt to use gbp to import orig
-    tarballs
-    @skip_applied: if True, do not attempt to import patches-applied
-    publishes
-    @reimport: if True, import the source package from scratch and
-    delete/recreate the target repository.
-    @allow_applied_failures: if True, and patches fail to apply for any
-    publish, that patches-applied import will be skipped rather than an
-    error
-    @directory: string path for local repository
-    @user: string user to authenticate to Launchpad as
-    @proto: string protocol to use (one of 'http', 'https', 'git')
-    @dl_cache: string path where downloaded files should be cached
-    @pullfile: string path to file specifying pull overrides
-    @parentfile: string path to file specifying parent overrides
-    @retries: integer number of download retries to attempt
-    @retry_backoffs: list of backoff durations to use between retries
+    @repo: GitUbuntuRepository to import to. Unlike the main function, this
+    object will not be closed when this function returns.
 
-    If directory is None, a temporary directory is created and used.
-
-    If user is None, value of `git config gitubuntu.lpuser` will be
-    used.
-
-    If dl_cache is None, CACHE_PATH in the local repository will be
-    used.
+    For the meaning of all other arguments, see the docstring of the main
+    function.
 
     Returns 0 on successful import (which includes non-fatal failures);
     1 otherwise.
@@ -206,14 +167,6 @@ def main(
         namespace = 'importer'
     else:
         namespace = owner
-
-    logging.info('Ubuntu Server Team importer v%s' % VERSION)
-
-    repo = GitUbuntuRepository(directory, user, proto)
-    if not directory:
-        logging.info('Using git repository at %s', repo.local_dir)
-
-    atexit.register(cleanup, no_clean, repo.local_dir)
 
     repo.add_base_remotes(pkgname, repo_owner=owner)
     if not no_fetch and not reimport:
@@ -430,6 +383,110 @@ def main(
 
     return 0
 
+
+# XXX: need a namedtuple to hold common arguments
+def main(
+    pkgname,
+    owner,
+    no_clean=False,
+    no_fetch=False,
+    no_push=False,
+    active_series_only=False,
+    skip_orig=False,
+    skip_applied=False,
+    reimport=False,
+    allow_applied_failures=False,
+    directory=None,
+    dl_cache=None,
+    user=None,
+    proto=top_level_defaults.proto,
+    pullfile=top_level_defaults.pullfile,
+    parentfile=top_level_defaults.parentfile,
+    retries=top_level_defaults.retries,
+    retry_backoffs=top_level_defaults.retry_backoffs,
+    repo=None,
+):
+    """Main entry point to the importer
+
+    Arguments:
+    @pkgname: string name of source package
+    @owner: string owner of repository
+    @no_clean: if True, do not delete the local directory
+    @no_fetch: if True, do not fetch the target repository before
+    importing
+    @no_push: if True, do not push to the target repository
+    @active_series_only: if True, only import active series
+    @skip_orig: if True, do not attempt to use gbp to import orig
+    tarballs
+    @skip_applied: if True, do not attempt to import patches-applied
+    publishes
+    @reimport: if True, import the source package from scratch and
+    delete/recreate the target repository.
+    @allow_applied_failures: if True, and patches fail to apply for any
+    publish, that patches-applied import will be skipped rather than an
+    error
+    @directory: string path for local repository
+    @user: string user to authenticate to Launchpad as
+    @proto: string protocol to use (one of 'http', 'https', 'git')
+    @dl_cache: string path where downloaded files should be cached
+    @pullfile: string path to file specifying pull overrides
+    @parentfile: string path to file specifying parent overrides
+    @retries: integer number of download retries to attempt
+    @retry_backoffs: list of backoff durations to use between retries
+    @repo: if specified, a GitUbuntuRepository instance. If not specified, a
+    GitUbuntuRepository instance will be created using the provided parameters.
+    Regardless of whether it was specified or not, the instance will be closed
+    before this function returns.
+
+    If directory is None, a temporary directory is created and used.
+
+    If user is None, value of `git config gitubuntu.lpuser` will be
+    used.
+
+    If dl_cache is None, CACHE_PATH in the local repository will be
+    used.
+
+    Returns 0 on successful import (which includes non-fatal failures);
+    1 otherwise.
+    """
+    logging.info('Ubuntu Server Team importer v%s' % VERSION)
+
+    if not repo:
+        repo = GitUbuntuRepository(
+            directory,
+            user,
+            proto,
+            delete_on_close=not no_clean,
+        )
+    if not directory:
+        logging.info('Using git repository at %s', repo.local_dir)
+
+    try:
+        _main_with_repo(
+            repo=repo,
+            pkgname=pkgname,
+            owner=owner,
+            no_clean=no_clean,
+            no_fetch=no_fetch,
+            no_push=no_push,
+            active_series_only=active_series_only,
+            skip_orig=skip_orig,
+            skip_applied=skip_applied,
+            reimport=reimport,
+            allow_applied_failures=allow_applied_failures,
+            directory=directory,
+            user=user,
+            dl_cache=dl_cache,
+            proto=proto,
+            pullfile=pullfile,
+            parentfile=parentfile,
+            retries=retries,
+            retry_backoffs=retry_backoffs,
+        )
+    finally:
+        repo.close()
+        if no_clean:
+            logging.info('Leaving %s as directed' % repo.local_dir)
 
 def get_changelog_for_commit(
     repo,
