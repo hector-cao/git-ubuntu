@@ -179,7 +179,7 @@ def main(
     publishes
     @reimport: if True, import the source package from scratch and
     delete/recreate the target repository.
-    @allow_import_failures: if True, and patches fail to apply for any
+    @allow_applied_failures: if True, and patches fail to apply for any
     publish, that patches-applied import will be skipped rather than an
     error
     @directory: string path for local repository
