@@ -54,6 +54,7 @@ boost1.46
 boost1.53
 boost1.54
 bridge-utils
+brotli
 bsd-mailx
 bsdmainutils
 btrfs-progs
