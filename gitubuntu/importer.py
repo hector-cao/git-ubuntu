@@ -485,8 +485,6 @@ def main(
         )
     finally:
         repo.close()
-        if no_clean:
-            logging.info('Leaving %s as directed' % repo.local_dir)
 
 def get_changelog_for_commit(
     repo,
