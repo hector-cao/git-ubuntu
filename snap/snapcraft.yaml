@@ -169,17 +169,6 @@ parts:
       prepare: |
          perl Makefile.PL PREFIX=/usr
       after: [git, tar, xdelta3]
-   oauth:
-      plugin: python
-      python-version: python3
-      source: snap/oauth
-      stage:
-         - -usr/bin/py*
-         - -usr/bin/2to3*
-         - -usr/share/*python*
-         - -usr/lib/python3.5
-         - -usr/lib/python3.6
-      after: [python3]
    launchpadlib:
       plugin: python
       python-version: python3
@@ -191,7 +180,6 @@ parts:
          - -usr/bin/py*
          - -usr/bin/2to3*
          - -usr/share/*python*
-         - -lib/python3.6/site-packages/oauth*
          - -usr/lib/python3.5
          - -usr/lib/python3.6
       after: [python3]
@@ -419,7 +407,6 @@ parts:
       after:
          - gbp
          - pristine-tar
-         - oauth
          - distro-info
          - ubuntutools-python2
          - ubuntutools-python3
