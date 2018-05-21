@@ -351,6 +351,7 @@ parts:
          - -usr/bin/xzgrep
          - -usr/bin/xzless
          - -usr/bin/xzmore
+      after: [gnupg2]
    pylint:
       plugin: python
       python-version: python3
