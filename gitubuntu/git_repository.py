@@ -1934,11 +1934,7 @@ class GitUbuntuRepository:
 
     def get_all_changelog_versions_from_treeish(self, treeish):
         changelog = self.get_changelog_from_treeish(treeish)
-        try:
-            return changelog.all_versions
-        except:
-            logging.exception('Cannot get all versions from changelog')
-            sys.exit(1)
+        return changelog.all_versions
 
     def annotated_tag(self, tag_name, commitish, force, msg=None):
         try:
