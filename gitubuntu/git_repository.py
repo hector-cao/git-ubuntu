@@ -620,20 +620,21 @@ class Changelog:
         if self._changelog:
             ret = [str(v).strip() for v in self._changelog.versions]
             shell_all_versions = self._shell_all_versions
-            error_values = list()
-            for (old, new) in zip(shell_all_versions, ret):
-                if old != 'unknown' and old != new:
-                    error_values.append((old, new))
-            if error_values:
-                error_values_msg = [
-                    '%s != %s' % (old, new) for (old, new) in error_values
-                ]
+            is_equivalent = (
+                len(ret) == len(shell_all_versions) and
+                all(
+                    shell_version == 'unknown' or shell_version == api_version
+                    for shell_version, api_version
+                    in zip(shell_all_versions, ret)
+                )
+            )
+            if not is_equivalent:
                 raise ChangelogError(
-                    'Old and new changelog values do not agree: %s' %
-                    ', '.join(error_values_msg),
+                    "Old and new changelog values do not agree"
                 )
             return ret
-        return self._shell_all_versions
+        else:
+            return self._shell_all_versions
 
     @property
     def _shell_distribution(self):
@@ -730,7 +731,6 @@ def test_changelog_duplicate():
     test_changelog.all_versions
 
 
-@pytest.mark.xfail
 def test_changelog_all_versions_assertion_mismatched_length():
     # if Changelog.all_versions finds that self._changelog.versions mismatches
     # self._shell_all_versions, it is supposed to raise an assertion. Here is
