@@ -711,6 +711,24 @@ def test_changelog_utf8():
     assert test_changelog.version == '1.0.3-2'
 
 
+def test_changelog_duplicate():
+    # Changelog.all_versions should successfully return without an assertion
+
+    # Xenial's dpkg-parsechangelog eliminates duplicate versions. Bionic's
+    # dpkg-parsechangelog does not. We rely on the behaviour of
+    # dpkg-parsechangelog from Bionic, where this test passes. The test fails
+    # when using Xenial's dpkg-parsechangelog, where its behaviour doesn't
+    # match our assumptions elsewhere.
+
+    # -with-extra includes an extra changelog entry at the end. This is
+    # currently needed to trip the assertion because it truncates the longer
+    # list before its comparison. This will get fixed in a subsequent commit,
+    # but using it here ensures that this test will correctly trip regardless
+    # of the presence of that unrelated bug.
+    test_changelog = get_test_changelog('duplicate-version-with-extra')
+    test_changelog.all_versions
+
+
 class GitUbuntuChangelogError(Exception):
     pass
 
