@@ -676,39 +676,6 @@ class Changelog:
             return ret
         return self._shell_srcpkg
 
-@pytest.mark.parametrize('changelog_name, expected', [
-    ('test_versions_1', ['1.0', None]),
-    ('test_versions_2', ['2.0', '1.0']),
-    ('test_versions_3', ['4.0', '3.0']),
-    ('test_versions_unknown', ['ss-970814-1', None]),
-])
-def test_changelog_versions(changelog_name, expected):
-    test_changelog = get_test_changelog(changelog_name)
-    assert [test_changelog.version, test_changelog.previous_version] == expected
-
-
-@pytest.mark.parametrize('changelog_name, expected', [
-    ('test_versions_unknown', ['ss-970814-1',]),
-])
-def test_changelog_all_versions(changelog_name, expected):
-    test_changelog = get_test_changelog(changelog_name)
-    assert test_changelog.all_versions == expected
-
-
-def test_changelog_distribution():
-    test_changelog = get_test_changelog('test_distribution')
-    assert test_changelog.distribution == 'xenial'
-
-def test_changelog_date():
-    test_changelog = get_test_changelog('test_date_1')
-    assert test_changelog.date == 'Mon, 12 May 2016 08:14:34 -0700'
-    test_changelog = get_test_changelog('test_date_2')
-    assert test_changelog.date == 'Mon, 12 May 2016 08:14:34 -0700'
-
-
-def test_changelog_utf8():
-    test_changelog = get_test_changelog('test_utf8_error')
-    assert test_changelog.version == '1.0.3-2'
 
 
 class GitUbuntuChangelogError(Exception):
