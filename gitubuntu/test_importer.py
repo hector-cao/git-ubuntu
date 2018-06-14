@@ -9,13 +9,15 @@ import pytest
 import shutil
 import tempfile
 
+import pygit2
+
 import gitubuntu.repo_builder as repo_builder
 import gitubuntu.repo_comparator as repo_comparator
 import gitubuntu.source_builder as source_builder
 
 import gitubuntu.importer as target
 
-from gitubuntu.test_git_repository import pygit2, repo
+from gitubuntu.test_fixtures import repo
 
 
 @pytest.mark.parametrize('head_versions,expected', [
