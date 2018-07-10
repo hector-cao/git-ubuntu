@@ -63,6 +63,42 @@ def test_changelog_utf8():
     assert test_changelog.version == '1.0.3-2'
 
 
+def test_changelog_duplicate():
+    # Changelog.all_versions should successfully return without an assertion
+
+    # Xenial's dpkg-parsechangelog eliminates duplicate versions. Bionic's
+    # dpkg-parsechangelog does not. We rely on the behaviour of
+    # dpkg-parsechangelog from Bionic, where this test passes. The test fails
+    # when using Xenial's dpkg-parsechangelog, where its behaviour doesn't
+    # match our assumptions elsewhere.
+
+    # -with-extra includes an extra changelog entry at the end. This is
+    # currently needed to trip the assertion because it truncates the longer
+    # list before its comparison. This will get fixed in a subsequent commit,
+    # but using it here ensures that this test will correctly trip regardless
+    # of the presence of that unrelated bug.
+    test_changelog = get_test_changelog('duplicate-version-with-extra')
+    test_changelog.all_versions
+
+
+def test_changelog_all_versions_assertion_mismatched_length():
+    # if Changelog.all_versions finds that self._changelog.versions mismatches
+    # self._shell_all_versions, it is supposed to raise an assertion. Here is
+    # an edge case where at one point in development it did not. We fake both
+    # _changelog.versions and _shell_all_versions to an edge case where they
+    # mismatch.
+    with unittest.mock.patch(
+        'gitubuntu.git_repository.Changelog._shell_all_versions',
+        new_callable=unittest.mock.PropertyMock
+    ) as mock_shell_all_versions:
+        mock_shell_all_versions.return_value = ['a']
+        test_changelog = target.Changelog(b'')
+        test_changelog._changelog = unittest.mock.Mock()
+        test_changelog._changelog.versions = ['a', 'b']
+        with pytest.raises(target.ChangelogError):
+            test_changelog.all_versions
+
+
 @pytest.mark.parametrize('tree_func', [
     # The tree_func parameter is a function that accepts a mock Blob that is to
     # represent the changelog blob itself and returns a mock Tree with the mock

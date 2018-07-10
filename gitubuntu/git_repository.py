@@ -619,20 +619,21 @@ class Changelog:
         if self._changelog:
             ret = [str(v).strip() for v in self._changelog.versions]
             shell_all_versions = self._shell_all_versions
-            error_values = list()
-            for (old, new) in zip(shell_all_versions, ret):
-                if old != 'unknown' and old != new:
-                    error_values.append((old, new))
-            if error_values:
-                error_values_msg = [
-                    '%s != %s' % (old, new) for (old, new) in error_values
-                ]
+            is_equivalent = (
+                len(ret) == len(shell_all_versions) and
+                all(
+                    shell_version == 'unknown' or shell_version == api_version
+                    for shell_version, api_version
+                    in zip(shell_all_versions, ret)
+                )
+            )
+            if not is_equivalent:
                 raise ChangelogError(
-                    'Old and new changelog values do not agree: %s' %
-                    ', '.join(error_values_msg),
+                    "Old and new changelog values do not agree"
                 )
             return ret
-        return self._shell_all_versions
+        else:
+            return self._shell_all_versions
 
     @property
     def _shell_distribution(self):
@@ -675,7 +676,6 @@ class Changelog:
                 )
             return ret
         return self._shell_srcpkg
-
 
 
 class GitUbuntuChangelogError(Exception):
@@ -1901,11 +1901,7 @@ class GitUbuntuRepository:
 
     def get_all_changelog_versions_from_treeish(self, treeish):
         changelog = self.get_changelog_from_treeish(treeish)
-        try:
-            return changelog.all_versions
-        except:
-            logging.exception('Cannot get all versions from changelog')
-            sys.exit(1)
+        return changelog.all_versions
 
     def annotated_tag(self, tag_name, commitish, force, msg=None):
         try:
