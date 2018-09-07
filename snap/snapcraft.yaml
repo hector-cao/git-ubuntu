@@ -415,7 +415,7 @@ parts:
          - devscripts
          - launchpadlib
    wrappers:
-      source: snap/
+      source: snap-wrappers/
       plugin: dump
       organize:
          wrappers/gbp: usr/local/bin/gbp
