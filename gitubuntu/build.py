@@ -957,6 +957,8 @@ def do_build_lxd_exitstack(
         raise RuntimeError("LXD running?") from e
 
     container_name = petname.Generate(2, '-')
+    user = 'build-user'
+    buildd = "/home/%s/build" % user
 
     args = ['launch', '-e']
     if profile:
@@ -1019,61 +1021,50 @@ def do_build_lxd_exitstack(
             "Failed to run apt-get in ephemeral build container"
         )
 
+    input_files = [archive_tarball_name] + tarballs
+    try:
+        _run_in_lxd(container_name, ['mkdir', '-p', buildd], user=user)
+    except Exception as e:
+        raise RuntimeError(
+            "Failed creating '%s' as user '%s' in container '%s'" %
+            (buildd, user, container_name)) from e
+
+    logging.debug("container=%s build_dir=%s user=%s",
+                  container_name, buildd, user)
+
     try:
         run_lxc(
-            [
-                'file',
-                'push',
-                archive_tarball_name,
-                '%s/tmp/' % container_name,
-            ],
-        )
+            ['file', 'push'] + input_files +
+            ['%s/%s/' % (container_name, buildd)])
     except Exception as e:
         raise RuntimeError(
             "Failed to push archive tarball to ephemeral build container"
         ) from e
 
-    args = ['file', 'push']
-    args.extend(tarballs)
-    args.extend(['%s/tmp/' % container_name,])
-    try:
-        run_lxc(args)
-    except Exception as e:
-        raise RuntimeError("Failed to push orig tarballs to container") from e
+    logging.info(
+        "Copied build files to %s %s: %s",
+        container_name, buildd,
+        [os.path.basename(f) for f in input_files])
 
-    logging.info("Copied build files to %s", container_name)
+    _run_in_lxd(container_name, ['chown', '--recursive', user, buildd])
 
     try:
-       _run_in_lxd(
+        _run_in_lxd(
             container_name,
             [
                 'tar',
                 'zxCf',
-                '/tmp',
-                '/tmp/%s' % os.path.basename(archive_tarball_name),
+                buildd,
+                '%s/%s' % (buildd, os.path.basename(archive_tarball_name)),
             ],
-            user='ubuntu',
+            user=user,
        )
     except Exception as e:
         raise RuntimeError(
             "Failed to untar archive tarball in container"
         ) from e
 
-    stdout, _ = _run_in_lxd(
-        container_name,
-        ['ls', '/tmp',],
-        user='ubuntu',
-    )
-    orig_temp_contents = set(
-        filename_stripped
-        for filename_stripped in (
-            filename.strip() for filename in
-            stdout.splitlines()
-        )
-        if filename_stripped
-    )
-
-    container_path = '/tmp/%s-%s' % (
+    container_path = buildd + '/%s-%s' % (
         changelog.srcpkg,
         changelog.version,
     )
@@ -1113,36 +1104,31 @@ def do_build_lxd_exitstack(
                     ' '.join(rem_args),
                 ),
             ],
-            user='ubuntu',
+            user=user,
         )
     except Exception as e:
         raise RuntimeError("dpkg-buildpackage failed in the container") from e
 
-    stdout, _ = _run_in_lxd(
-        container_name,
-        ['ls', '/tmp',],
-        user='ubuntu',
-    )
-    new_temp_contents = set(
-        filename_stripped
-        for filename_stripped in (
-            filename.strip() for filename in
-            stdout.splitlines()
-        )
-        if filename_stripped
-    )
+    ls_out, _ = _run_in_lxd(
+        container_name, ['ls', buildd], user=user)
+    new_contents = [f for f in ls_out.splitlines() if f]
+    built_contents = (
+        set(new_contents) - set([os.path.basename(i) for i in input_files]) -
+        set((os.path.basename(container_path),)))
+    if not built_contents:
+        raise RuntimeError("No new files in build dir. build failed?")
+    logging.debug("Build produced files: %s" % built_contents)
 
-    built_temp_contents = new_temp_contents - orig_temp_contents
     args = ['file', 'pull']
     args.extend([
-            '%s%s' % (container_name, os.path.join('/tmp', f))
-            for f in built_temp_contents
+            '%s%s' % (container_name, os.path.join(buildd, f))
+            for f in built_contents
         ]
     )
     args.extend([os.pardir,])
     run_lxc(args)
 
-    return [os.path.join(os.pardir, f) for f in built_temp_contents]
+    return [os.path.join(os.pardir, f) for f in built_contents]
 
 
 def fetch_orig(
