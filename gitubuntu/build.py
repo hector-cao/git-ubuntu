@@ -957,7 +957,7 @@ def do_build_lxd_exitstack(
         raise RuntimeError("LXD running?") from e
 
     container_name = petname.Generate(2, '-')
-    user = 'build-user'
+    user = 'buildd'
     buildd = "/home/%s/build" % user
 
     args = ['launch', '-e']
