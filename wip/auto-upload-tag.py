@@ -16,8 +16,9 @@
 # equivalent) directly anyway; this is a stop-gap because using the current tag
 # mechanism is awkward because Launchpad doesn't currently have per-ref ACLs.
 #
-# Prerequisites: python3-launchpadlib installed You have a Launchpad login that
-# belongs to ~usd-import-team
+# Prerequisites:
+#   python3-launchpadlib installed
+#   You have a Launchpad login that # belongs to ~usd-import-team
 
 import os
 import subprocess
