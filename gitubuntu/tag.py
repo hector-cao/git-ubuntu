@@ -2,6 +2,9 @@ import argparse
 import logging
 import os
 import sys
+
+import pygit2
+
 from gitubuntu.git_repository import GitUbuntuRepository, git_dep14_tag
 
 def parse_args(subparsers=None, base_subparsers=None):
@@ -124,7 +127,11 @@ def main(
         )
         return 1
 
-    if len(repo.raw_repo.status()) != 0:
+    work_tree_is_clean = all(
+        s == pygit2.GIT_STATUS_IGNORED
+        for s in repo.raw_repo.status().values()
+    )
+    if not work_tree_is_clean:
         logging.error('Working tree must be clean to continue.')
         return 1
 
