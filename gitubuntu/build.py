@@ -965,6 +965,27 @@ def derive_image_from_codename(codename):
     return fmt.format(codename=codename)
 
 
+def wait_for_container_boot(name, timeout=180):
+    """Wait for the container 'name' to finish booting."""
+    blob = """\
+#!/bin/sh
+is_done_cloudinit() { [ -f /run/cloud-init/result.json ]; }
+is_done_other() { ping -c 1 archive.ubuntu.com; }
+
+[ -x /usr/bin/cloud-init ] &&
+    check=is_done_cloudinit || check=is_done_other
+
+timeout="$1"
+while :; do
+    $check && exit 0
+    read up idle < /proc/uptime
+    [ "${up%.*}" -gt "$timeout" ] && exit 1
+    sleep 1
+done
+"""
+    _run_in_lxd(name, ['sh', '-c', blob, 'boot-wait', "%s" % int(timeout)])
+
+
 def do_build_lxd_exitstack(
     changelog,
     archive_tarball_name,
@@ -1012,6 +1033,8 @@ def do_build_lxd_exitstack(
             "manually stopped with:\n\tlxc stop --force %s",
             container_name,
         )
+
+    wait_for_container_boot(container_name, timeout=180)
 
     for i in range(retries+1):
         try:
