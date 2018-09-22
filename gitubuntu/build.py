@@ -62,6 +62,8 @@ except ImportError:
     logging.error('Is %s installed?', pkg)
     sys.exit(1)
 
+from distro_info import DebianDistroInfo, UbuntuDistroInfo
+
 
 # We don't really know for certain if we have the correct set of orig tarballs
 # in the parent directory until we try to build the package. To try and infer
@@ -935,6 +937,34 @@ def _run_in_lxd(container_name, args, user=None, **kwargs):
     return run_lxc(_args, **kwargs)
 
 
+def derive_image_from_codename(codename):
+    """Return a default lxd image input to build a package.
+
+    Codename is like 'buster', 'sid', 'experimental', 'precise', 'bionic' ...
+    Return value is 'ubuntu-daily:<codename>' or 'images:debian/<codename>'.
+
+    This is git-ubuntu, so 'unstable' builds in ubuntu."""
+    # WARNING: inside a snap, distro_info_data will not receive updates
+    # through apt, so distro info data will become out of date.
+
+    fmt_ubuntu = "ubuntu-daily:{codename}"
+    fmt_debian = "images:debian/{codename}"
+
+    udi = UbuntuDistroInfo()
+    ddi = DebianDistroInfo()
+    if codename in ("unstable", "testing"):
+        codename = "devel"
+        fmt = fmt_ubuntu
+    elif codename in udi.all:
+        fmt = fmt_ubuntu
+    elif codename in ddi.all:
+        fmt = fmt_debian
+    else:
+        raise ValueError("Unknown codename %s" % codename)
+
+    return fmt.format(codename=codename)
+
+
 def do_build_lxd_exitstack(
     changelog,
     archive_tarball_name,
@@ -956,29 +986,20 @@ def do_build_lxd_exitstack(
     user = 'buildd'
     buildd = "/home/%s/build" % user
 
-    args = ['launch', '-e']
-    if profile:
-        args.extend(['-p', profile])
-    if image:
-        args.extend([image,])
-    else:
+    if not image:
         try:
-            source = derive_source_from_changelog(changelog)
-            series = derive_codename_from_changelog(changelog)
+            codename = derive_codename_from_changelog(changelog)
+            image = derive_image_from_codename(codename)
         except ValueError:
             logging.error(
-                "Unable to determine distribution and series from changelog, "
-                "please pass --lxd-image to specify what image to use."
-            )
-            raise
-        if source == 'ubuntu':
-            # devel is properly handled for the daily remote
-            args.extend(['ubuntu-daily:%s' % series,])
-        else:
-            args.extend(['images:debian/%s' % series,])
-    args.extend([container_name,])
+                "Unable to determine image for changelog series '%s'\n"
+                "Please pass --lxd-image to specify what image to use.",
+                codename)
+
     try:
-        run_lxc(args)
+        run_lxc(['launch', '--ephemeral'] +
+                (['--profile=%s' % profile] if profile else []) +
+                [image, container_name])
     except Exception as e:
         raise RuntimeError("Failed to launch ephemeral build container") from e
 
