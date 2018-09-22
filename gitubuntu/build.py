@@ -986,6 +986,57 @@ done
     _run_in_lxd(name, ['sh', '-c', blob, 'boot-wait', "%s" % int(timeout)])
 
 
+def install_container_build_deps(name, src_dir):
+    """Install build-deps inside container 'name' for package with src_dir.
+
+    Use 'apt-get build-dep' to install dependencies.
+    Install 'fakeroot' explicitly as build-dep won't do it for us.  It is
+    needed as we build as non-root.
+
+    On older releases (trusty), 'apt-get build-dep' cannot be used, so
+    install dependencies with 'mk-build-deps' from devscripts."""
+    cd_exec = [
+        'sh', '-ec', 'cd "$1" && shift && exec "$@"', 'cd_exec', src_dir]
+    env_pre = ['env', 'DEBIAN_FRONTEND=noninteractive']
+
+    try:
+        # if eatmydata is available, use it to avoid fsync in pkg installs.
+        _run_in_lxd(name, ['which', 'eatmydata'])
+        emd = ['eatmydata']
+    except CalledProcessError:
+        emd = []
+
+    base_apt = emd + [
+        'apt-get', '--assume-yes', '--no-install-recommends',
+        '--option=DPkg::options::=--force-confdef',
+        '--option=DPkg::options::=--force-confold',
+        '--option=Debug::pkgProblemResolver=yes']
+
+    try:
+        codename = _run_in_lxd(name, ['lsb_release', '-sc'])[0].strip()
+    except CalledProcessError:
+        codename = "unavailable"
+
+    cmds = [['apt-get', 'update', '--quiet']]
+    if codename == "trusty":
+        # Trusty's version of apt-get does not support build-dep from a dir.
+        # So we have to use mk-build-deps.
+        cmds.append(env_pre + base_apt + ['install', 'devscripts'])
+        cmds.append(
+            cd_exec + env_pre +
+            ['mk-build-deps',  '--install', '--remove',
+             '--tool=%s' % ' '.join(base_apt), 'debian/control'])
+    else:
+        cmds.append(env_pre + base_apt + ['install', 'fakeroot'])
+        cmds.append(cd_exec + env_pre + base_apt + ['build-dep', src_dir])
+
+    for cmd in cmds:
+        try:
+            _run_in_lxd(name, cmd)
+        except CalledProcessError as e:
+            raise RuntimeError("Failed to run: %s" % ' '.join(cmd)) from e
+
+
 def do_build_lxd_exitstack(
     changelog,
     archive_tarball_name,
@@ -1036,31 +1087,6 @@ def do_build_lxd_exitstack(
 
     wait_for_container_boot(container_name, timeout=180)
 
-    for i in range(retries+1):
-        try:
-            _run_in_lxd(container_name, ['apt-get', 'update',])
-            _run_in_lxd(container_name, [
-                'apt-get',
-                'install',
-                '-y',
-                'devscripts',
-                'equivs',
-                'sudo',
-            ])
-            break
-        except Exception as e:
-            logging.error(
-                "Failed to run apt-get in ephemeral build container "
-                "(attempt %d/%d)",
-                i+1, retries+1,
-            )
-            if i < retries:
-                time.sleep(retry_backoffs[i])
-    else:
-        raise RuntimeError(
-            "Failed to run apt-get in ephemeral build container"
-        )
-
     container_create_user_if_needed(container_name, user)
 
     input_files = [archive_tarball_name] + tarballs
@@ -1110,31 +1136,11 @@ def do_build_lxd_exitstack(
         changelog.srcpkg,
         changelog.version,
     )
+
     logging.info("Installing build dependencies in %s", container_name)
-    try:
-        # The following could be (which means we can drop the above pkg
-        # installations):
-        #    'cd %s && (export DEBIAN_FRONTEND=noninteractive; apt-get -y -o DPkg::options::=\'--force-confdef\' -o DPkg::options::=\'--force-confold\' -o Debug::pkgProblemResolver=yes --no-install-recommends build-dep %s)' % (
-        #        container_path,
-        #        container_path,
-        #    ),
-        # except that Trusty does not support apt-get build-dep with a
-        # local dir.
-        _run_in_lxd(
-            container_name,
-            [
-                'sh',
-                '-c',
-                'cd %s && (export DEBIAN_FRONTEND=noninteractive; mk-build-deps -i -t "apt-get -y -o DPkg::options::=\'--force-confdef\' -o DPkg::options::=\'--force-confold\' -o Debug::pkgProblemResolver=yes --no-install-recommends" -r debian/control)' % container_path,
-            ],
-        )
-    except Exception as e:
-        raise RuntimeError(
-            "Failed to install build dependencies in container"
-        ) from e
+    install_container_build_deps(container_name, container_path)
 
     logging.info("Running dpkg-buildpackage in %s", container_name)
-
     try:
         _run_in_lxd(
             container_name,
