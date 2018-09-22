@@ -906,38 +906,34 @@ def _gpg_abspath():
 def _cleanup_lxd(container_name):
     run_lxc(['stop', '--force', container_name])
 
+
+def container_has_user(container_name, user):
+    """Return boolean indicating if 'user' exists in 'container'."""
+    try:
+        _run_in_lxd(container_name, ['id', user], verbose_on_failure=False)
+        return True
+    except CalledProcessError as e:
+        if e.returncode != 1:
+            raise e
+        return False
+
+
+def container_create_user_if_needed(container_name, user):
+    """Create user 'user' in container if it does not exist."""
+    if container_has_user(container_name, user):
+        return True
+    _run_in_lxd(container_name,
+                ['adduser', user, '--disabled-password', '--gecos=""'])
+
+
 def _run_in_lxd(container_name, args, user=None, **kwargs):
     _args = ['exec', container_name, '--',]
     # user == None means run as root
     if user:
-        try:
-            _run_in_lxd(
-                container_name,
-                [
-                    'grep',
-                    '-q',
-                    user,
-                    '/etc/passwd',
-                ],
-                user=None,
-                verbose_on_failure=False,
-            )
-        except CalledProcessError as e:
-            if e.returncode == 1:
-                _run_in_lxd(
-                    container_name,
-                    [
-                        'adduser',
-                        user,
-                        '--disabled-password',
-                        '--gecos=""',
-                    ],
-                )
-            else:
-                raise
         _args.extend(['sudo', '-s', '-H', '-u', user,])
     _args.extend(args)
     return run_lxc(_args, **kwargs)
+
 
 def do_build_lxd_exitstack(
     changelog,
@@ -1020,6 +1016,8 @@ def do_build_lxd_exitstack(
         raise RuntimeError(
             "Failed to run apt-get in ephemeral build container"
         )
+
+    container_create_user_if_needed(container_name, user)
 
     input_files = [archive_tarball_name] + tarballs
     try:
