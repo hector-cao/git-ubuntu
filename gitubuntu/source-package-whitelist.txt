@@ -894,6 +894,8 @@ zope.interface
 skytools3
 pmdk
 ndctl
+# Requested by mwhudson
+rustc
 # Some packages that Ubuntu Studio care about
 qjackctl
 # Ubuntu Desktop team wanted to start on testing git ubuntu with their community on these three packages
