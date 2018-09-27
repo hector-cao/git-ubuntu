@@ -611,7 +611,7 @@ def derive_orig_search_list_from_args(
         return [
             OrigSearchListEntry(
                 mechanism=fetch_orig_noop,
-                source=[],
+                source=None,
                 must_build=True,
             ),
         ]
@@ -1311,7 +1311,7 @@ def is_native_package(changelog):
             "No debian/source/format file found. "
             "Unable to verify native packaging format."
         )
-        return version_is_native
+    return version_is_native
 
 
 # Adapted from https://docs.python.org/3/library/itertools.html
