@@ -90,7 +90,7 @@ def parse_args(subparsers=None, base_subparsers=None):
     return "build-source - %s" % kwargs['description']
 
 def cli_main(args):
-    default_rem_args = set(['-S', '-i', '-I', '-us', '-uc'])
+    default_rem_args = ['-S', '-i', '-I', '-us', '-uc']
     if len(args.rem_args) != 0:
         logging.warning(
             "Appending specified flags (%s) to `dpkg-buildpackage %s`. "
