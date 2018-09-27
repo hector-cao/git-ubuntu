@@ -2,7 +2,6 @@ import keyring
 import pytest
 
 
-@pytest.mark.xfail
 def test_keyring_backend_found():
     """Test that the keyring module can find a suitable backend
 
