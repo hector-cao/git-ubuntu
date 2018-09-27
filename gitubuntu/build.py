@@ -933,7 +933,7 @@ def _run_in_lxd(container_name, args, user=None, **kwargs):
     _args = ['exec', container_name, '--',]
     # user == None means run as root
     if user:
-        _args.extend(['sudo', '-s', '-H', '-u', user,])
+        _args.extend(['sudo', '--set-home', '--user=%s' % user])
     _args.extend(args)
     return run_lxc(_args, **kwargs)
 
@@ -1144,19 +1144,13 @@ def do_build_lxd_exitstack(
     install_container_build_deps(container_name, container_path)
 
     logging.info("Running dpkg-buildpackage in %s", container_name)
+    cd_exec = [
+        'sh', '-ec', 'cd "$1" && shift && exec "$@"',
+        'cd_exec', container_path]
+
     try:
-        _run_in_lxd(
-            container_name,
-            [
-                'sh',
-                '-c',
-                'cd %s && dpkg-buildpackage %s' % (
-                    container_path,
-                    ' '.join(rem_args),
-                ),
-            ],
-            user=user,
-        )
+        _run_in_lxd(container_name,
+                    cd_exec + ['dpkg-buildpackage'] + rem_args, user=user)
     except Exception as e:
         raise RuntimeError("dpkg-buildpackage failed in the container") from e
 
