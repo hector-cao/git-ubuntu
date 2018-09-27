@@ -446,7 +446,7 @@ def main(
     @param repo: a gitubuntu.git_repository.GitUbuntuRepository object
     @param commitish: string commitish to build
     @param search_list: list of OrigSearchListEntry namedtuples
-    @param rem_args: set of remaining arguments to pass onto dpkg-buildpackage
+    @param rem_args: list of remaining arguments to pass onto dpkg-buildpackage
     @param for_merge: if True, the build is an Ubuntu merge
     @param sign: if True, sign the resulting changes file
     @param use_lxd: if True, use a LXD container to build the package
@@ -476,7 +476,7 @@ def main(
                 'pkg/ubuntu/devel',
             )
             if all('-v' not in arg for arg in rem_args):
-                rem_args.add('-v%s' % oldubuntu_version)
+                rem_args.append('-v%s' % oldubuntu_version)
             else:
                 logging.warning(
                     "-v specified manually, not passing -v%s automatically",
@@ -657,15 +657,16 @@ def derive_orig_search_list_from_args(
 
 def cli_main(args, default_rem_args=None):
     if default_rem_args is None:
-        default_rem_args = set(['-i', '-I', '-us', '-uc'])
+        default_rem_args = ['-i', '-I', '-us', '-uc']
 
     if len(args.rem_args) > 0:
-        rem_args = set(args.rem_args[1:]).union(default_rem_args)
+        rem_args = (default_rem_args +
+                    [a for a in args.rem_args[1:] if a not in default_rem_args])
     else:
         rem_args = default_rem_args
 
     if args.for_merge:
-        rem_args.add('-sa')
+        rem_args.append('-sa')
 
     repo = gitubuntu.git_repository.GitUbuntuRepository('.')
 
@@ -1221,7 +1222,7 @@ def fetch_orig_and_build(
     retry_backoffs=top_level_defaults.retry_backoffs,
 ):
     if not rem_args:
-        rem_args = set()
+        rem_args = []
 
     changelog = repo.get_changelog_from_treeish(commitish)
     unaliased_orig_search_list = expand_changelog_source_aliases(
