@@ -420,6 +420,7 @@ parts:
       organize:
          wrappers/gbp: usr/local/bin/gbp
          wrappers/quilt: usr/local/bin/quilt
+         wrappers/awk: usr/local/bin/awk
    manpages:
       source: man/
       plugin: dump
