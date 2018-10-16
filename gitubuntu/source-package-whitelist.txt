@@ -895,6 +895,7 @@ skytools3
 pmdk
 ndctl
 # Requested by mwhudson
+cargo
 rustc
 # Some packages that Ubuntu Studio care about
 qjackctl
