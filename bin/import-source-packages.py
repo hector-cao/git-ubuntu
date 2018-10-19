@@ -12,7 +12,6 @@
 #   If no srcpkgs: sleep for some time to let publisher run
 
 import argparse
-import collections
 import datetime
 import functools
 import os
@@ -34,13 +33,10 @@ sys.path.insert(
     )
 )
 
+import gitubuntu.importer_service as importer_service
 from gitubuntu.run import run, get_cmd_in_origpath
 import gitubuntu.scriptutils as scriptutils
 from gitubuntu.source_information import launchpad_login
-
-# The 'time' attribute is the publication date, as a timestamp, of the SPPHR
-# corresponding to the URL stored in the 'link' attribute.
-Timestamp = collections.namedtuple('Timestamp', ['time', 'link'])
 
 
 def import_new_published_sources(
@@ -48,7 +44,7 @@ def import_new_published_sources(
     pkgnames_to_import,
     dry_run,
     num_days_ago,
-    data_directory,
+    service_state,
 ):
     """Import all new publishes since a prior execution
 
@@ -59,15 +55,15 @@ def import_new_published_sources(
     dry_run - a boolean to indicate a dry-run operation
     num_days_ago - a integer of how many days ago to start iterating
     Launchpad publishes at
-    data_directory - the path, as a string, where persistent data on the
-    status of the import may be stored
+    service_state - the importer_service.State object where persistent data on
+    the status of the import may be stored
 
     Returns:
     A tuple of two lists, the first containing the names of all
     successfully imported source packages, the second containing the
     names of all source packages that failed to import.
     """
-    timestamps = read_timestamps(data_directory, num_days_ago)
+    timestamps = service_state.read_timestamps(num_days_ago)
     launchpad = launchpad_login()
 
     # filtered_pkgnames is the list of source package names across all
@@ -135,7 +131,7 @@ def import_new_published_sources(
         filtered_pkgnames = filtered_pkgnames | dist_filtered_pkgnames
         if dist_newest_spphr:
             # Update timestamp
-            timestamps[dist_name] = timestamp = Timestamp(
+            timestamps[dist_name] = timestamp = importer_service.Timestamp(
                 time=dist_newest_spphr.date_published.timestamp(),
                 link=str(dist_newest_spphr),
             )
@@ -147,84 +143,10 @@ def import_new_published_sources(
         pkgnames=filtered_pkgnames,
     )
 
-    write_timestamps(data_directory, timestamps)
+    service_state.write_timestamps(timestamps)
 
     return ret
 
-def read_timestamps(data_directory, num_days_ago):
-    """Read saved timestamp values from data_directory
-
-    If the log file is not readable (e.g., does not exist), the
-    timestamps will be set to 24 hours before now.
-
-    This method is symmetrical to write_timestamps.
-
-    Params:
-    num_days_ago - a integer number of days ago to start iterating
-    Launchpad publishes.
-    data_directory - the path, as a string, of the directory from which the
-    timestamps will be read.
-
-    Returns:
-    A dictionary with 'debian' and 'ubuntu' keys, each of which is a
-    Timestamp namedtuple.
-    """
-    timestamp_path = os.path.join(data_directory, 'import-source-packages-log')
-    try:
-        timestamps = dict()
-        with open(timestamp_path, 'r') as log_file:
-            for line in log_file:
-                dist_name, log_type, value = line.split()
-                if dist_name not in timestamps:
-                    timestamps[dist_name] = dict()
-                assert log_type in ['time', 'link']
-                assert log_type not in timestamps[dist_name]
-                if log_type == 'link':
-                    timestamps[dist_name][log_type] = value
-                else:
-                    timestamps[dist_name][log_type] = float(value)
-        return {
-            dist: Timestamp(**dict_form)
-            for dist, dict_form in timestamps.items()
-        }
-    except IOError:
-        _start = time.time() - (num_days_ago * 24 * 60 * 60)
-        return dict(
-            ubuntu=Timestamp(time=_start, link=None),
-            debian=Timestamp(time=_start, link=None),
-        )
-
-def write_timestamps(data_directory, timestamps):
-    """Write timestamp values to data_directory
-
-    Arguments:
-    timestamps - a dictionary with 'debian' and 'ubuntu' keys, each of which is
-    a Timestamp namedtuple.
-    data_directory - the path, as a string, of the directory in which the
-    timestamps will be written.
-
-    This method is symmetrical to read_timestamps.
-    """
-    timestamp_path = os.path.join(data_directory, 'import-source-packages-log')
-    new_log = timestamp_path + '.new'
-    with open(new_log, 'w+') as log_file:
-        log_file.write(
-            'debian time %f\n' %
-            timestamps['debian'].time
-        )
-        log_file.write(
-            'debian link %s\n' %
-            timestamps['debian'].link
-        )
-        log_file.write(
-            'ubuntu time %f\n' %
-            timestamps['ubuntu'].time
-        )
-        log_file.write(
-            'ubuntu link %s\n' %
-            timestamps['ubuntu'].link
-        )
-    os.replace(new_log, timestamp_path)
 
 @functools.lru_cache()
 def _sendmail_abspath():
@@ -262,6 +184,7 @@ def main(
     status of the import may be stored
     """
     scriptutils.setup_git_config()
+    service_state = importer_service.State(os.path.join(data_directory, 'db'))
 
     try:
         with open(whitelist_path, 'r') as whitelist_file:
@@ -306,7 +229,7 @@ def main(
             pkgnames_to_import,
             dry_run,
             num_days_ago,
-            data_directory,
+            service_state,
         )
         print("Imported %d source packages" % len(imported_srcpkgs))
         mail_imported_srcpkgs |= set(imported_srcpkgs)
