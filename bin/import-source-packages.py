@@ -42,13 +42,13 @@ from gitubuntu.source_information import launchpad_login
 # corresponding to the URL stored in the 'link' attribute.
 Timestamp = collections.namedtuple('Timestamp', ['time', 'link'])
 
-LOG_PATH = os.path.join(tempfile.gettempdir(), 'import-source-packages-log')
 
 def import_new_published_sources(
     num_workers,
     pkgnames_to_import,
     dry_run,
     num_days_ago,
+    data_directory,
 ):
     """Import all new publishes since a prior execution
 
@@ -59,13 +59,15 @@ def import_new_published_sources(
     dry_run - a boolean to indicate a dry-run operation
     num_days_ago - a integer of how many days ago to start iterating
     Launchpad publishes at
+    data_directory - the path, as a string, where persistent data on the
+    status of the import may be stored
 
     Returns:
     A tuple of two lists, the first containing the names of all
     successfully imported source packages, the second containing the
     names of all source packages that failed to import.
     """
-    timestamps = read_timestamps(num_days_ago)
+    timestamps = read_timestamps(data_directory, num_days_ago)
     launchpad = launchpad_login()
 
     # filtered_pkgnames is the list of source package names across all
@@ -145,12 +147,12 @@ def import_new_published_sources(
         pkgnames=filtered_pkgnames,
     )
 
-    write_timestamps(timestamps)
+    write_timestamps(data_directory, timestamps)
 
     return ret
 
-def read_timestamps(num_days_ago):
-    """Read saved timestamp values from LOG_PATH
+def read_timestamps(data_directory, num_days_ago):
+    """Read saved timestamp values from data_directory
 
     If the log file is not readable (e.g., does not exist), the
     timestamps will be set to 24 hours before now.
@@ -160,14 +162,17 @@ def read_timestamps(num_days_ago):
     Params:
     num_days_ago - a integer number of days ago to start iterating
     Launchpad publishes.
+    data_directory - the path, as a string, of the directory from which the
+    timestamps will be read.
 
     Returns:
     A dictionary with 'debian' and 'ubuntu' keys, each of which is a
     Timestamp namedtuple.
     """
+    timestamp_path = os.path.join(data_directory, 'import-source-packages-log')
     try:
         timestamps = dict()
-        with open(LOG_PATH, 'r') as log_file:
+        with open(timestamp_path, 'r') as log_file:
             for line in log_file:
                 dist_name, log_type, value = line.split()
                 if dist_name not in timestamps:
@@ -189,16 +194,19 @@ def read_timestamps(num_days_ago):
             debian=Timestamp(time=_start, link=None),
         )
 
-def write_timestamps(timestamps):
-    """Write timestamp values to LOG_PATH
+def write_timestamps(data_directory, timestamps):
+    """Write timestamp values to data_directory
 
     Arguments:
     timestamps - a dictionary with 'debian' and 'ubuntu' keys, each of which is
     a Timestamp namedtuple.
+    data_directory - the path, as a string, of the directory in which the
+    timestamps will be written.
 
     This method is symmetrical to read_timestamps.
     """
-    new_log = LOG_PATH + '.new'
+    timestamp_path = os.path.join(data_directory, 'import-source-packages-log')
+    new_log = timestamp_path + '.new'
     with open(new_log, 'w+') as log_file:
         log_file.write(
             'debian time %f\n' %
@@ -216,7 +224,7 @@ def write_timestamps(timestamps):
             'ubuntu link %s\n' %
             timestamps['ubuntu'].link
         )
-    os.replace(new_log, LOG_PATH)
+    os.replace(new_log, timestamp_path)
 
 @functools.lru_cache()
 def _sendmail_abspath():
@@ -233,6 +241,7 @@ def main(
     phasing_universe=scriptutils.DEFAULTS.phasing_universe,
     dry_run=scriptutils.DEFAULTS.dry_run,
     num_days_ago=1,
+    data_directory=os.getcwd(),
 ):
     """Main entry point to the script
 
@@ -249,6 +258,8 @@ def main(
     dry_run - a boolean to indicate a dry-run operation
     num_days_ago - a integer specifying how many days ago the script
     should start iterating Launchpad publishes
+    data_directory - the path, as a string, where persistent data on the
+    status of the import may be stored
     """
     scriptutils.setup_git_config()
 
@@ -295,6 +306,7 @@ def main(
             pkgnames_to_import,
             dry_run,
             num_days_ago,
+            data_directory,
         )
         print("Imported %d source packages" % len(imported_srcpkgs))
         mail_imported_srcpkgs |= set(imported_srcpkgs)
@@ -382,8 +394,20 @@ def cli_main():
         help="Number of days ago to start import",
         default=1,
     )
+    parser.add_argument(
+        '--data-directory',
+        help="Directory to store persistent data",
+        default='/var/local/git-ubuntu',
+    )
 
     args = parser.parse_args()
+
+    # Fail early. We'll fail later if there's a more specific problem with the
+    # directory but we can at least fail early for the common cases easily.
+    if not os.access(args.data_directory, os.W_OK | os.X_OK):
+        raise RuntimeError(
+            "Data directory %s not writeable." % args.data_directory
+        )
 
     main(
         num_workers=args.num_workers,
@@ -393,6 +417,7 @@ def cli_main():
         phasing_universe=args.phasing_universe,
         dry_run=args.dry_run,
         num_days_ago=args.num_days_ago,
+        data_directory=args.data_directory,
     )
 
 if __name__ == '__main__':
