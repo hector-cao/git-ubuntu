@@ -62,6 +62,8 @@ except ImportError:
     logging.error('Is %s installed?', pkg)
     sys.exit(1)
 
+from distro_info import DebianDistroInfo, UbuntuDistroInfo
+
 
 # We don't really know for certain if we have the correct set of orig tarballs
 # in the parent directory until we try to build the package. To try and infer
@@ -444,7 +446,7 @@ def main(
     @param repo: a gitubuntu.git_repository.GitUbuntuRepository object
     @param commitish: string commitish to build
     @param search_list: list of OrigSearchListEntry namedtuples
-    @param rem_args: set of remaining arguments to pass onto dpkg-buildpackage
+    @param rem_args: list of remaining arguments to pass onto dpkg-buildpackage
     @param for_merge: if True, the build is an Ubuntu merge
     @param sign: if True, sign the resulting changes file
     @param use_lxd: if True, use a LXD container to build the package
@@ -474,7 +476,7 @@ def main(
                 'pkg/ubuntu/devel',
             )
             if all('-v' not in arg for arg in rem_args):
-                rem_args.add('-v%s' % oldubuntu_version)
+                rem_args.append('-v%s' % oldubuntu_version)
             else:
                 logging.warning(
                     "-v specified manually, not passing -v%s automatically",
@@ -609,7 +611,7 @@ def derive_orig_search_list_from_args(
         return [
             OrigSearchListEntry(
                 mechanism=fetch_orig_noop,
-                source=[],
+                source=None,
                 must_build=True,
             ),
         ]
@@ -655,15 +657,16 @@ def derive_orig_search_list_from_args(
 
 def cli_main(args, default_rem_args=None):
     if default_rem_args is None:
-        default_rem_args = set(['-i', '-I', '-us', '-uc'])
+        default_rem_args = ['-i', '-I', '-us', '-uc']
 
     if len(args.rem_args) > 0:
-        rem_args = set(args.rem_args[1:]).union(default_rem_args)
+        rem_args = (default_rem_args +
+                    [a for a in args.rem_args[1:] if a not in default_rem_args])
     else:
         rem_args = default_rem_args
 
     if args.for_merge:
-        rem_args.add('-sa')
+        rem_args.append('-sa')
 
     repo = gitubuntu.git_repository.GitUbuntuRepository('.')
 
@@ -906,38 +909,134 @@ def _gpg_abspath():
 def _cleanup_lxd(container_name):
     run_lxc(['stop', '--force', container_name])
 
+
+def container_has_user(container_name, user):
+    """Return boolean indicating if 'user' exists in 'container'."""
+    try:
+        _run_in_lxd(container_name, ['id', user], verbose_on_failure=False)
+        return True
+    except CalledProcessError as e:
+        if e.returncode != 1:
+            raise e
+        return False
+
+
+def container_create_user_if_needed(container_name, user):
+    """Create user 'user' in container if it does not exist."""
+    if container_has_user(container_name, user):
+        return True
+    _run_in_lxd(container_name,
+                ['adduser', user, '--disabled-password', '--gecos=""'])
+
+
 def _run_in_lxd(container_name, args, user=None, **kwargs):
     _args = ['exec', container_name, '--',]
     # user == None means run as root
     if user:
-        try:
-            _run_in_lxd(
-                container_name,
-                [
-                    'grep',
-                    '-q',
-                    user,
-                    '/etc/passwd',
-                ],
-                user=None,
-                verbose_on_failure=False,
-            )
-        except CalledProcessError as e:
-            if e.returncode == 1:
-                _run_in_lxd(
-                    container_name,
-                    [
-                        'adduser',
-                        user,
-                        '--disabled-password',
-                        '--gecos=""',
-                    ],
-                )
-            else:
-                raise
-        _args.extend(['sudo', '-s', '-H', '-u', user,])
+        _args.extend(['sudo', '--set-home', '--user=%s' % user])
     _args.extend(args)
     return run_lxc(_args, **kwargs)
+
+
+def derive_image_from_codename(codename):
+    """Return a default lxd image input to build a package.
+
+    Codename is like 'buster', 'sid', 'experimental', 'precise', 'bionic' ...
+    Return value is 'ubuntu-daily:<codename>' or 'images:debian/<codename>'.
+
+    This is git-ubuntu, so 'unstable' builds in ubuntu."""
+    # WARNING: inside a snap, distro_info_data will not receive updates
+    # through apt, so distro info data will become out of date.
+
+    fmt_ubuntu = "ubuntu-daily:{codename}"
+    fmt_debian = "images:debian/{codename}"
+
+    udi = UbuntuDistroInfo()
+    ddi = DebianDistroInfo()
+    if codename in ("unstable", "testing"):
+        codename = "devel"
+        fmt = fmt_ubuntu
+    elif codename in udi.all:
+        fmt = fmt_ubuntu
+    elif codename in ddi.all:
+        fmt = fmt_debian
+    else:
+        raise ValueError("Unknown codename %s" % codename)
+
+    return fmt.format(codename=codename)
+
+
+def wait_for_container_boot(name, timeout=180):
+    """Wait for the container 'name' to finish booting."""
+    blob = """\
+#!/bin/sh
+is_done_cloudinit() { [ -f /run/cloud-init/result.json ]; }
+is_done_other() { ping -c 1 archive.ubuntu.com; }
+
+[ -x /usr/bin/cloud-init ] &&
+    check=is_done_cloudinit || check=is_done_other
+
+timeout="$1"
+while :; do
+    $check && exit 0
+    read up idle < /proc/uptime
+    [ "${up%.*}" -gt "$timeout" ] && exit 1
+    sleep 1
+done
+"""
+    _run_in_lxd(name, ['sh', '-c', blob, 'boot-wait', "%s" % int(timeout)])
+
+
+def install_container_build_deps(name, src_dir):
+    """Install build-deps inside container 'name' for package with src_dir.
+
+    Use 'apt-get build-dep' to install dependencies.
+    Install 'fakeroot' explicitly as build-dep won't do it for us.  It is
+    needed as we build as non-root.
+
+    On older releases (trusty), 'apt-get build-dep' cannot be used, so
+    install dependencies with 'mk-build-deps' from devscripts."""
+    cd_exec = [
+        'sh', '-ec', 'cd "$1" && shift && exec "$@"', 'cd_exec', src_dir]
+    env_pre = ['env', 'DEBIAN_FRONTEND=noninteractive']
+
+    try:
+        # if eatmydata is available, use it to avoid fsync in pkg installs.
+        _run_in_lxd(name, ['which', 'eatmydata'])
+        emd = ['eatmydata']
+    except CalledProcessError:
+        emd = []
+
+    base_apt = emd + [
+        'apt-get', '--assume-yes', '--no-install-recommends',
+        '--option=DPkg::options::=--force-confdef',
+        '--option=DPkg::options::=--force-confold',
+        '--option=Debug::pkgProblemResolver=yes']
+
+    try:
+        codename = _run_in_lxd(name, ['lsb_release', '-sc'])[0].strip()
+    except CalledProcessError:
+        codename = "unavailable"
+
+    cmds = [['apt-get', 'update', '--quiet']]
+    if codename == "trusty":
+        # Trusty's version of apt-get does not support build-dep from a dir.
+        # So we have to use mk-build-deps.
+        cmds.append(env_pre + base_apt + ['install', 'devscripts'])
+        cmds.append(
+            cd_exec + env_pre +
+            ['mk-build-deps',  '--install', '--remove',
+             '--tool=%s' % ' '.join(base_apt), 'debian/control'])
+    else:
+        cmds.append(env_pre + base_apt + ['install', 'fakeroot'])
+        cmds.append(cd_exec + env_pre + base_apt + ['build-dep', src_dir])
+
+    for cmd in cmds:
+        try:
+            _run_in_lxd(name, cmd)
+        except CalledProcessError as e:
+            raise RuntimeError("Failed to run: %s" % ' '.join(cmd)) from e
+
 
 def do_build_lxd_exitstack(
     changelog,
@@ -960,29 +1059,20 @@ def do_build_lxd_exitstack(
     user = 'buildd'
     buildd = "/home/%s/build" % user
 
-    args = ['launch', '-e']
-    if profile:
-        args.extend(['-p', profile])
-    if image:
-        args.extend([image,])
-    else:
+    if not image:
         try:
-            source = derive_source_from_changelog(changelog)
-            series = derive_codename_from_changelog(changelog)
+            codename = derive_codename_from_changelog(changelog)
+            image = derive_image_from_codename(codename)
         except ValueError:
             logging.error(
-                "Unable to determine distribution and series from changelog, "
-                "please pass --lxd-image to specify what image to use."
-            )
-            raise
-        if source == 'ubuntu':
-            # devel is properly handled for the daily remote
-            args.extend(['ubuntu-daily:%s' % series,])
-        else:
-            args.extend(['images:debian/%s' % series,])
-    args.extend([container_name,])
+                "Unable to determine image for changelog series '%s'\n"
+                "Please pass --lxd-image to specify what image to use.",
+                codename)
+
     try:
-        run_lxc(args)
+        run_lxc(['launch', '--ephemeral'] +
+                (['--profile=%s' % profile] if profile else []) +
+                [image, container_name])
     except Exception as e:
         raise RuntimeError("Failed to launch ephemeral build container") from e
 
@@ -996,30 +1086,9 @@ def do_build_lxd_exitstack(
             container_name,
         )
 
-    for i in range(retries+1):
-        try:
-            _run_in_lxd(container_name, ['apt-get', 'update',])
-            _run_in_lxd(container_name, [
-                'apt-get',
-                'install',
-                '-y',
-                'devscripts',
-                'equivs',
-                'sudo',
-            ])
-            break
-        except Exception as e:
-            logging.error(
-                "Failed to run apt-get in ephemeral build container "
-                "(attempt %d/%d)",
-                i+1, retries+1,
-            )
-            if i < retries:
-                time.sleep(retry_backoffs[i])
-    else:
-        raise RuntimeError(
-            "Failed to run apt-get in ephemeral build container"
-        )
+    wait_for_container_boot(container_name, timeout=180)
+
+    container_create_user_if_needed(container_name, user)
 
     input_files = [archive_tarball_name] + tarballs
     try:
@@ -1068,44 +1137,18 @@ def do_build_lxd_exitstack(
         changelog.srcpkg,
         changelog.version,
     )
+
     logging.info("Installing build dependencies in %s", container_name)
-    try:
-        # The following could be (which means we can drop the above pkg
-        # installations):
-        #    'cd %s && (export DEBIAN_FRONTEND=noninteractive; apt-get -y -o DPkg::options::=\'--force-confdef\' -o DPkg::options::=\'--force-confold\' -o Debug::pkgProblemResolver=yes --no-install-recommends build-dep %s)' % (
-        #        container_path,
-        #        container_path,
-        #    ),
-        # except that Trusty does not support apt-get build-dep with a
-        # local dir.
-        _run_in_lxd(
-            container_name,
-            [
-                'sh',
-                '-c',
-                'cd %s && (export DEBIAN_FRONTEND=noninteractive; mk-build-deps -i -t "apt-get -y -o DPkg::options::=\'--force-confdef\' -o DPkg::options::=\'--force-confold\' -o Debug::pkgProblemResolver=yes --no-install-recommends" -r debian/control)' % container_path,
-            ],
-        )
-    except Exception as e:
-        raise RuntimeError(
-            "Failed to install build dependencies in container"
-        ) from e
+    install_container_build_deps(container_name, container_path)
 
     logging.info("Running dpkg-buildpackage in %s", container_name)
+    cd_exec = [
+        'sh', '-ec', 'cd "$1" && shift && exec "$@"',
+        'cd_exec', container_path]
 
     try:
-        _run_in_lxd(
-            container_name,
-            [
-                'sh',
-                '-c',
-                'cd %s && dpkg-buildpackage %s' % (
-                    container_path,
-                    ' '.join(rem_args),
-                ),
-            ],
-            user=user,
-        )
+        _run_in_lxd(container_name,
+                    cd_exec + ['dpkg-buildpackage'] + rem_args, user=user)
     except Exception as e:
         raise RuntimeError("dpkg-buildpackage failed in the container") from e
 
@@ -1173,7 +1216,7 @@ def fetch_orig_and_build(
     retry_backoffs=top_level_defaults.retry_backoffs,
 ):
     if not rem_args:
-        rem_args = set()
+        rem_args = []
 
     changelog = repo.get_changelog_from_treeish(commitish)
     unaliased_orig_search_list = expand_changelog_source_aliases(
@@ -1266,7 +1309,7 @@ def is_native_package(changelog):
             "No debian/source/format file found. "
             "Unable to verify native packaging format."
         )
-        return version_is_native
+    return version_is_native
 
 
 # Adapted from https://docs.python.org/3/library/itertools.html
