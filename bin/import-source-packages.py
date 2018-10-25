@@ -39,29 +39,25 @@ import gitubuntu.scriptutils as scriptutils
 from gitubuntu.source_information import launchpad_login
 
 
-def import_new_published_sources(
-    num_workers,
+def request_new_imports(
     pkgnames_to_import,
-    dry_run,
     num_days_ago,
     service_state,
 ):
     """Import all new publishes since a prior execution
 
     Arguments:
-    num_workers - integer number of worker processes to use
     pkgnames_to_import - list of source package names that should be
     considered for import, if publish records are found
-    dry_run - a boolean to indicate a dry-run operation
     num_days_ago - a integer of how many days ago to start iterating
     Launchpad publishes at
     service_state - the importer_service.State object where persistent data on
     the status of the import may be stored
 
-    Returns:
-    A tuple of two lists, the first containing the names of all
-    successfully imported source packages, the second containing the
-    names of all source packages that failed to import.
+    Returns: nothing. The purpose of this function is the side-effect of moving
+    along service_state's last_seen_publication timestamps, sweeping any
+    publications found along the way into pending imports as required.
+
     """
     timestamps = service_state.read_timestamps(num_days_ago)
     launchpad = launchpad_login()
@@ -136,16 +132,33 @@ def import_new_published_sources(
                 link=str(dist_newest_spphr),
             )
 
-    ret = scriptutils.pool_map_import_srcpkg(
+    service_state.request_imports(filtered_pkgnames, timestamps)
+
+
+def perform_pending_imports(
+    num_workers,
+    dry_run,
+    service_state,
+    start_time=None
+):
+    """
+    Returns:
+    A tuple of two lists, the first containing the names of all
+    successfully imported source packages, the second containing the
+    names of all source packages that failed to import.
+    """
+    start_time = start_time or time.time()
+    pkgnames = list(service_state.get_pending_imports())
+    service_state.mark_running(pkgnames)
+    imported_srcpkgs, failed_srcpkgs = scriptutils.pool_map_import_srcpkg(
         num_workers=num_workers,
         dry_run=dry_run,
         reimport=False,
-        pkgnames=filtered_pkgnames,
+        pkgnames=pkgnames,
     )
+    service_state.mark_import_outcomes(start_time, imported_srcpkgs, failed_srcpkgs)
 
-    service_state.write_timestamps(timestamps)
-
-    return ret
+    return imported_srcpkgs, failed_srcpkgs
 
 
 @functools.lru_cache()
@@ -224,11 +237,10 @@ def main(
         sys.exit(1)
 
     while True:
-        imported_srcpkgs, failed_srcpkgs = import_new_published_sources(
+        request_new_imports(pkgnames_to_import, num_days_ago, service_state)
+        imported_srcpkgs, failed_srcpkgs = perform_pending_imports(
             num_workers,
-            pkgnames_to_import,
             dry_run,
-            num_days_ago,
             service_state,
         )
         print("Imported %d source packages" % len(imported_srcpkgs))
