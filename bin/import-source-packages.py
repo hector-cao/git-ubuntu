@@ -137,7 +137,6 @@ def request_new_imports(
 
 def perform_pending_imports(
     num_workers,
-    dry_run,
     service_state,
     start_time=None
 ):
@@ -152,7 +151,6 @@ def perform_pending_imports(
     service_state.mark_running(pkgnames)
     imported_srcpkgs, failed_srcpkgs = scriptutils.pool_map_import_srcpkg(
         num_workers=num_workers,
-        dry_run=dry_run,
         reimport=False,
         pkgnames=pkgnames,
     )
@@ -174,7 +172,6 @@ def main(
     blacklist_path=scriptutils.DEFAULTS.blacklist,
     phasing_main=scriptutils.DEFAULTS.phasing_main,
     phasing_universe=scriptutils.DEFAULTS.phasing_universe,
-    dry_run=scriptutils.DEFAULTS.dry_run,
     num_days_ago=1,
     data_directory=os.getcwd(),
 ):
@@ -190,7 +187,6 @@ def main(
     import
     phasing_universe - a integer percentage of all packages in universe
     to import
-    dry_run - a boolean to indicate a dry-run operation
     num_days_ago - a integer specifying how many days ago the script
     should start iterating Launchpad publishes
     data_directory - the path, as a string, where persistent data on the
@@ -240,7 +236,6 @@ def main(
         request_new_imports(pkgnames_to_import, num_days_ago, service_state)
         imported_srcpkgs, failed_srcpkgs = perform_pending_imports(
             num_workers,
-            dry_run,
             service_state,
         )
         print("Imported %d source packages" % len(imported_srcpkgs))
@@ -318,12 +313,6 @@ def cli_main():
         default=scriptutils.DEFAULTS.phasing_main,
     )
     parser.add_argument(
-        '--dry-run',
-        action='store_true',
-        help="Simulate operation but do not actually do anything",
-        default=scriptutils.DEFAULTS.dry_run,
-    )
-    parser.add_argument(
         '--num-days-ago',
         type=int,
         help="Number of days ago to start import",
@@ -350,7 +339,6 @@ def cli_main():
         blacklist_path=args.blacklist,
         phasing_main=args.phasing_main,
         phasing_universe=args.phasing_universe,
-        dry_run=args.dry_run,
         num_days_ago=args.num_days_ago,
         data_directory=args.data_directory,
     )
