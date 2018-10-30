@@ -94,3 +94,13 @@ def test_superseding(state):
         ('b', 1.0, 'needed', 20),
     ])
     state._normalize(state.db, assert_no_action=True)
+
+def test_unmark_running(state):
+    state.request_imports(['a', 'b'], request_time=1)
+    state.mark_running(['a'])
+    state.unmark_running()
+    state._normalize(state.db, assert_no_action=True)
+    assert state._dump_request() == set([
+        ('a', 1.0, 'error', 20),
+        ('b', 1.0, 'needed', 20),
+    ])

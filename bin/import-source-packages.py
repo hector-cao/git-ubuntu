@@ -200,6 +200,7 @@ def main(
     """
     scriptutils.setup_git_config()
     service_state = importer_service.State(os.path.join(data_directory, 'db'))
+    service_state.unmark_running()
 
     try:
         with open(whitelist_path, 'r') as whitelist_file:

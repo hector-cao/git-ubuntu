@@ -321,6 +321,20 @@ class State(object):
         self._normalize(self.db)
         self.db.commit()
 
+    def unmark_running(self):
+        """Mark packages marked as running as failed
+
+        Change the status to 'error' for every package that is currently listed
+        as running. This can be used, for example, on restart, where we know
+        that there are no packages running so they must all have failed.
+        """
+
+        self.db.execute(
+            "UPDATE request SET status='error' WHERE status='running'"
+        )
+        self._normalize(self.db)
+        self.db.commit()
+
     def mark_import_outcomes(
             self,
             reckoning_time,
