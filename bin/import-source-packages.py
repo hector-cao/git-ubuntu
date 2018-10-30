@@ -15,6 +15,7 @@ import argparse
 import datetime
 import functools
 import os
+import pprint
 import sys
 import tempfile
 import time
@@ -133,6 +134,8 @@ def request_new_imports(
             )
 
     service_state.request_imports(filtered_pkgnames, timestamps)
+    print("Requested imports for:")
+    pprint.pprint(filtered_pkgnames)
 
 
 def perform_pending_imports(
@@ -174,6 +177,7 @@ def main(
     phasing_universe=scriptutils.DEFAULTS.phasing_universe,
     num_days_ago=1,
     data_directory=os.getcwd(),
+    only_request_new_imports_once=False,
 ):
     """Main entry point to the script
 
@@ -191,6 +195,8 @@ def main(
     should start iterating Launchpad publishes
     data_directory - the path, as a string, where persistent data on the
     status of the import may be stored
+    only_request_new_imports_once - a bool. If True, add new any requests to
+    the state database only and then return immediately
     """
     scriptutils.setup_git_config()
     service_state = importer_service.State(os.path.join(data_directory, 'db'))
@@ -234,6 +240,8 @@ def main(
 
     while True:
         request_new_imports(pkgnames_to_import, num_days_ago, service_state)
+        if only_request_new_imports_once:
+            break
         imported_srcpkgs, failed_srcpkgs = perform_pending_imports(
             num_workers,
             service_state,
@@ -323,6 +331,12 @@ def cli_main():
         help="Directory to store persistent data",
         default='/var/local/git-ubuntu',
     )
+    parser.add_argument(
+        '--only-request-new-imports-once',
+        help="Request new imports in the database and then exit immediately",
+        default=False,
+        action='store_true',
+    )
 
     args = parser.parse_args()
 
@@ -341,6 +355,7 @@ def cli_main():
         phasing_universe=args.phasing_universe,
         num_days_ago=args.num_days_ago,
         data_directory=args.data_directory,
+        only_request_new_imports_once=args.only_request_new_imports_once,
     )
 
 if __name__ == '__main__':
