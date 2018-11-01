@@ -17,6 +17,7 @@ setup(name='gitubuntu',
         'launchpadlib==1.10.6',
         'petname',
         'setuptools',
+        'keyring<16',  # https://github.com/jaraco/keyrings.alt/issues/28
         'keyrings.alt',
         'lazr.restfulclient==0.14.0',
         'pytest==3.1.3',
