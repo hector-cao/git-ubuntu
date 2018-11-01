@@ -942,28 +942,18 @@ def derive_image_from_codename(codename):
     """Return a default lxd image input to build a package.
 
     Codename is like 'buster', 'sid', 'experimental', 'precise', 'bionic' ...
-    Return value is 'ubuntu-daily:<codename>' or 'images:debian/<codename>'.
+    If codename is known, return ubuntu-daily:<codename>.
+    Otherwise return ubuntu-daily:devel."""
 
-    This is git-ubuntu, so 'unstable' builds in ubuntu."""
-    # WARNING: inside a snap, distro_info_data will not receive updates
-    # through apt, so distro info data will become out of date.
+    fmt = "ubuntu-daily:{codename}"
+    if codename in UbuntuDistroInfo().all:
+        return fmt.format(codename=codename)
 
-    fmt_ubuntu = "ubuntu-daily:{codename}"
-    fmt_debian = "images:debian/{codename}"
-
-    udi = UbuntuDistroInfo()
-    ddi = DebianDistroInfo()
-    if codename in ("unstable", "testing"):
-        codename = "devel"
-        fmt = fmt_ubuntu
-    elif codename in udi.all:
-        fmt = fmt_ubuntu
-    elif codename in ddi.all:
-        fmt = fmt_debian
-    else:
-        raise ValueError("Unknown codename %s" % codename)
-
-    return fmt.format(codename=codename)
+    img = fmt.format(codename="devel")
+    known_debian = list(DebianDistroInfo().all) + ["unstable", "testing"]
+    if codename not in known_debian:
+        logging.info("Unknown codename '%s'. Using image '%s'", codename, img)
+    return img
 
 
 def wait_for_container_boot(name, timeout=180):
@@ -1062,14 +1052,8 @@ def do_build_lxd_exitstack(
     buildd = "/home/%s/build" % user
 
     if not image:
-        try:
-            codename = derive_codename_from_changelog(changelog)
-            image = derive_image_from_codename(codename)
-        except ValueError:
-            logging.error(
-                "Unable to determine image for changelog series '%s'\n"
-                "Please pass --lxd-image to specify what image to use.",
-                codename)
+        codename = derive_codename_from_changelog(changelog)
+        image = derive_image_from_codename(codename)
 
     try:
         run_lxc(['launch', '--ephemeral'] +
