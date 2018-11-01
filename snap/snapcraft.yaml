@@ -182,6 +182,7 @@ parts:
          - -usr/share/*python*
          - -usr/lib/python3.5
          - -usr/lib/python3.6
+         - -lib/python3.6/site-packages/keyring
       after: [python3]
    python2:
       # from http://www.python.org/ftp/python/2.7.14/Python-2.7.14.tar.xz
