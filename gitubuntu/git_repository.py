@@ -2388,10 +2388,12 @@ class GitUbuntuRepository:
                 )
 
                 regenerated_pc_path = os.path.join(tempdir, '.pc')
-                shutil.copytree(
-                    '.pc',
-                    regenerated_pc_path,
-                )
+
+                if os.path.exists(".pc"):
+                    shutil.copytree(
+                        '.pc',
+                        regenerated_pc_path,
+                    )
 
                 os.chdir(oldcwd)
 
@@ -2439,7 +2441,8 @@ class GitUbuntuRepository:
 
                 # do not want the .pc directory in the resulting
                 # treeish
-                shutil.rmtree('.pc')
+                if os.path.exists('.pc'):
+                    shutil.rmtree('.pc')
 
                 if os.path.exists(fixup_patch_path):
                     # dpkg-source uses debian/changelog to generate some
