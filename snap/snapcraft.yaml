@@ -451,6 +451,6 @@ parts:
       source-checksum: sha384/7c9e19fef7f0c11f88d00189ebd83301fa0db1db3c9a5f7d3d1d877e6912062799be0cbfbf50537bb9c3ba74e5520dbb
    ubuntu-keyring:
       plugin: dump
-      source: http://archive.ubuntu.com/ubuntu/pool/main/u/ubuntu-keyring/ubuntu-keyring_2018.02.28_all.deb
+      source: https://launchpad.net/ubuntu/+source/ubuntu-keyring/2018.09.18.1/+build/15467225/+files/ubuntu-keyring_2018.09.18.1_all.deb
       source-type: deb
-      source-checksum: sha384/0890cf90e54d15bb795ef910d4dd75c5b0247ad0cb717368ef174ce93c49e96c80252dd67d5da6dd6ff0671c11fc180f
+      source-checksum: sha384/7dc92ccfeb9bb7fc8e0dfa80b96f9706438fd148683f6df092ba6f1a926aceb0e2aeb0e019625683d84022ba1413e5a4

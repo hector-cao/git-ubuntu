@@ -16,7 +16,6 @@ def test_awk_runnable():
     subprocess.check_call(['awk', ''])
 
 
-@pytest.mark.xfail(reason='LP: #1801725')
 def test_gpg_public_key_list(tmpdir):
     '''Test that some known signing keys are present in our default set of
     keyrings. See LP: #1801725.
