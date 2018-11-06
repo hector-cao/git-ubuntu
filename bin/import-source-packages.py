@@ -154,6 +154,7 @@ def perform_pending_imports(
     service_state.mark_running(pkgnames)
     imported_srcpkgs, failed_srcpkgs = scriptutils.pool_map_import_srcpkg(
         num_workers=num_workers,
+        dry_run=False,
         reimport=False,
         pkgnames=pkgnames,
     )
