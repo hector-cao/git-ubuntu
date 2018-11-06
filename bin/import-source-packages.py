@@ -267,18 +267,15 @@ def main(
                 msg += b"\n".join(
                     map(lambda x: x.encode('utf-8'), mail_failed_srcpkgs)
                 )
-            if dry_run:
-                print("Would send email with contents:\n%s" % msg.decode())
-            else:
-                run(
-                    [
-                        _sendmail_abspath(),
-                        '-F', 'Ubuntu Git Importer',
-                        '-f', 'usd-importer-do-not-mail@canonical.com',
-                        'usd-import-announce@lists.canonical.com',
-                    ],
-                    input=msg,
-                )
+            run(
+                [
+                    _sendmail_abspath(),
+                    '-F', 'Ubuntu Git Importer',
+                    '-f', 'usd-importer-do-not-mail@canonical.com',
+                    'usd-import-announce@lists.canonical.com',
+                ],
+                input=msg,
+            )
             last_mail_timestamp = time.time()
             mail_imported_srcpkgs = set()
             mail_failed_srcpkgs = set()
