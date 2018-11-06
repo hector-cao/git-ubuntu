@@ -956,6 +956,16 @@ def derive_image_from_codename(codename):
     return img
 
 
+@pytest.mark.parametrize('codename, expected', [
+    ('unlikely', 'ubuntu-daily:devel'),
+    ('sid', 'ubuntu-daily:devel'),
+    ('bionic', 'ubuntu-daily:bionic'),
+    ('unstable', 'ubuntu-daily:devel'),
+])
+def test_derive_image_from_codename(codename, expected):
+    assert derive_image_from_codename(codename) == expected
+
+
 def wait_for_container_boot(name, timeout=180):
     """Wait for the container 'name' to finish booting."""
     blob = """\
