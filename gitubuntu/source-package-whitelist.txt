@@ -891,6 +891,7 @@ zerofree
 zlib
 zope.interface
 # Requested by ahasenack
+pgaudit
 skytools3
 pmdk
 ndctl
