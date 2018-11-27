@@ -891,6 +891,7 @@ zerofree
 zlib
 zope.interface
 # Requested by ahasenack
+lmdb
 ndctl
 pgaudit
 pmdk
