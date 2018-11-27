@@ -891,10 +891,10 @@ zerofree
 zlib
 zope.interface
 # Requested by ahasenack
-pgaudit
-skytools3
-pmdk
 ndctl
+pgaudit
+pmdk
+skytools3
 # Requested by mwhudson
 cargo
 rustc
