@@ -353,20 +353,6 @@ parts:
          - -usr/bin/xzless
          - -usr/bin/xzmore
       after: [gnupg2]
-   pylint:
-      plugin: python
-      python-version: python3
-      # from https://github.com/PyCQA/pylint/archive/pylint-1.7.2.tar.gz
-      source: https://people.canonical.com/~rbasak/git-ubuntu/pylint-1.7.2.tar.gz
-      source-type: tar
-      source-checksum: sha384/64b4f1fb40d80eb8cfbaa7aa9bf603e8194a882c2689b9a56157216244d834b0c9998467aeb093c8a3b478a10bfe3be6
-      stage:
-         - -usr/bin/py*
-         - -usr/bin/2to3*
-         - -usr/share/*python*
-         - -usr/lib/python3.5
-         - -usr/lib/python3.6
-      after: [python3]
    git-ubuntu:
       plugin: python
       python-version: python3

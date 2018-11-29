@@ -16,6 +16,7 @@ setup(name='gitubuntu',
         'pygit2==0.24.2',
         'launchpadlib==1.10.6',
         'petname',
+        'pylint',
         'setuptools',
         'keyring<16',  # https://github.com/jaraco/keyrings.alt/issues/28
         'keyrings.alt',
