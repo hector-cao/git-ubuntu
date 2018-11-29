@@ -1,6 +1,8 @@
 #!/snap/core/current/bin/bash
 
-python3 -m pylint --ignored-modules=pygit2,py.path -E $SNAP/lib/python3.6/site-packages/gitubuntu/
+cd $SNAP/lib/python3.6/site-packages
+
+python3 -m pylint --ignored-modules=pygit2,py.path -E gitubuntu/
 PYLINT_RC=$?
 
 if [ $PYLINT_RC == 0 ]; then
@@ -8,7 +10,7 @@ if [ $PYLINT_RC == 0 ]; then
 fi
 
 TMPFILE=$(mktemp)
-COVERAGE_FILE=$TMPFILE python3 -m pytest -p no:cacheprovider --cov=$SNAP/lib/python3.6/site-packages/gitubuntu $SNAP/lib/python3.6/site-packages/gitubuntu/*
+COVERAGE_FILE=$TMPFILE python3 -m pytest -p no:cacheprovider --cov=gitubuntu gitubuntu/*
 PYTEST_RC=$?
 unlink $TMPFILE
 
