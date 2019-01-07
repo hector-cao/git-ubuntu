@@ -893,6 +893,7 @@ zlib
 zope.interface
 # Requested by ahasenack
 bind-dyndb-ldap
+cabextract
 lmdb
 ndctl
 pgaudit
