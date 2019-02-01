@@ -952,6 +952,14 @@ qterminal
 quassel
 sddm
 vlc
+# Certbot-related packages
+python-acme
+python-certbot
+python-certbot-apache
+python-certbot-nginx
+python-josepy
+python-letsencrypt
+python-letsencrypt-apache
 # The following source packages were manually imported but were not
 # added to the whitelist
 389-ds-base
@@ -1071,11 +1079,6 @@ pyqt5
 python-boto3
 python-botocore
 python-cdo
-python-certbot
-python-certbot-apache
-python-certbot-nginx
-python-letsencrypt
-python-letsencrypt-apache
 python-oslo.db
 python-pip
 python-pymysql
