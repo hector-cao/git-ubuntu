@@ -1109,3 +1109,7 @@ zendframework
 zend-framework
 zfs-linux
 zutils
+python-libnacl
+python-nacl
+libsodium
+pymacaroons
