@@ -176,6 +176,8 @@ parts:
       source: https://launchpad.net/ubuntu/+archive/primary/+files/python-launchpadlib_1.10.6.orig.tar.gz
       source-type: tar
       source-checksum: sha384/fd87f3f02e86179e8bc8e07f52ca8aad59db93c7dd53057198b77fe4591593cda4a29d935b6e8a8386f6f6ddb83d4762
+      build-packages:
+         - libffi-dev
       stage:
          - -usr/bin/py*
          - -usr/bin/2to3*
@@ -388,6 +390,9 @@ parts:
          - -usr/bin/mpicalc
          - -usr/include/gcrypt.h
          - -usr/share/aclocal/libgcrypt.m4
+         - -lib/python3.6/site-packages/cryptography/hazmat/bindings/_constant_time.abi3.so
+         - -lib/python3.6/site-packages/cryptography/hazmat/bindings/_openssl.abi3.so
+         - -lib/python3.6/site-packages/cryptography/hazmat/bindings/_padding.abi3.so
       prime:
          - -usr/share/doc
       install: |
