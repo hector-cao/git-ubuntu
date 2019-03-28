@@ -29,8 +29,8 @@ def parse_args(subparsers=None, base_subparsers=None):
     group = parser.add_mutually_exclusive_group()
     group.add_argument('--logical', action='store_true',
                        help='Equivalent to --format=\'logical/%%(version)s\', with version extracted from the commit tagged as old/ubuntu')
-    group.add_argument('--deconstruct', action='store_true',
-                       help='Equivalent to --format=\'deconstruct/%%(version)s\'')
+    group.add_argument('--split', action='store_true',
+                       help='Equivalent to --format=\'split/%%(version)s\'')
     group.add_argument('--reconstruct', action='store_true',
                        help='Equivalent to --format=\'reconstruct/%%(version)s\'')
     group.add_argument('--upload', action='store_true',
@@ -68,7 +68,7 @@ def cli_main(args):
         args.bug,
         args.logical,
         args.reconstruct,
-        args.deconstruct,
+        args.split,
         args.upload,
         args.format,
         args.print_name_only,
@@ -81,7 +81,7 @@ def main(
     bug,
     logical,
     reconstruct,
-    deconstruct,
+    split,
     upload,
     _format,
     print_name_only,
@@ -105,9 +105,9 @@ def main(
     elif reconstruct:
         fmt = '%sreconstruct/%%(version)s' % tag_prefix
         msg_format = 'Reconstruct delta of %(version)s'
-    elif deconstruct:
-        fmt = '%sdeconstruct/%%(version)s' % tag_prefix
-        msg_format = 'Deconstruct delta of %(version)s'
+    elif split:
+        fmt = '%ssplit/%%(version)s' % tag_prefix
+        msg_format = 'split delta of %(version)s'
     elif upload:
         fmt = '%supload/%%(version)s' % tag_prefix
         msg_format = 'Upload of %(version)s to %(dist)s'

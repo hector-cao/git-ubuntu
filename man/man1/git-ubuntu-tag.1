@@ -5,7 +5,7 @@ git-ubuntu tag \- Create Git tags respecting DEP14 and debian/changelog
 .SH "SYNOPSIS"
 .SP
 .NF
-\fIgit ubuntu tag\fR [\-\-logical | \-\-deconstruct | \-\-reconstruct |
+\fIgit ubuntu tag\fR [\-\-logical | \-\-split | \-\-reconstruct |
 \-\-upload | \-\-format <format>] [\-\-bug <bug>]
 [\-d | \-\-directory <directory>] [\-f | \-\-force]
 [\-\-print-name-only] [<commitish>]
@@ -26,12 +26,12 @@ necessarily any others\&.
 .SP
 .SH "OPTIONS"
 .PP
-\-\-logical, \-\-deconstruct, \-\-reconstruct, \-\-upload, \-\-format <format>
+\-\-logical, \-\-split, \-\-reconstruct, \-\-upload, \-\-format <format>
 .RS 4
 Specify a format for the created tag\&.
 The first four forms are standardized for \fBgit-ubuntu\fR usage and
 generate tags, respectively, "logical/%(version)s",
-"deconstruct/%(version)s", "reconstruct/%(version)s",
+"split/%(version)s", "reconstruct/%(version)s",
 "upload/%(versions)s", where "%(versions)" will be replaced by the DEP14
 mangling of the last version in debian/changelog as present in
 \fB<commitish>\fR\&.

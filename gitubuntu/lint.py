@@ -285,10 +285,10 @@ def print_patch(patch):
     for hunk in patch.hunks:
         print_hunk(hunk)
 
-def _check_deconstruct_to_logical_patch(patch):
+def _check_split_to_logical_patch(patch):
     if "debian/changelog" in patch.delta.new_file.path:
         success("Verified debian/changelog is in diff between "
-            "deconstruct and logical"
+            "split and logical"
         )
         return True
     if "debian/control" in patch.delta.new_file.path:
@@ -313,17 +313,17 @@ def _check_deconstruct_to_logical_patch(patch):
                 _ret = False
             if not _ret:
                 error("unexpected differences between logical "
-                    "and deconstruct tags"
+                    "and split tags"
                 )
                 print_hunk(hunk)
             ret = _ret and ret
         if ret:
             success("Verified only update-maintainer changes "
-                "are in diff between deconstruct and logical to "
+                "are in diff between split and logical to "
                 "debian/control"
             )
         return ret
-    error("Unexpected file changed between logical and deconstruct tags")
+    error("Unexpected file changed between logical and split tags")
     print_patch(patch)
     return False
 
@@ -547,15 +547,15 @@ def do_merge_lint(repo, namespace, commitish_string, old, new_base):
        reconstruct_tag,
        import_tag,
     ):
-       # 2b) does deconstruct tag exist?
-       # 2b1) does import tag treeish match deconstruct tag treeish?
-       deconstruct_tag = "%sdeconstruct/%s" % (
+       # 2b) does split tag exist?
+       # 2b1) does import tag treeish match split tag treeish?
+       split_tag = "%ssplit/%s" % (
            namespace, old_ubuntu_tag_version
        )
        ret = _check_commitish_exists_and_same(
            repo,
            import_tag,
-           deconstruct_tag,
+           split_tag,
            import_tag,
        ) and ret
     else:
@@ -567,11 +567,11 @@ def do_merge_lint(repo, namespace, commitish_string, old, new_base):
     )
     if _check_commitish_exists(repo, logical_tag):
         # 3a) is the only diff between logical tag and
-        # deconstruct tag in debian/changelog and
+        # split tag in debian/changelog and
         # update-maintainer in debian/control
-        diff = repo.raw_repo.diff(logical_tag, deconstruct_tag)
+        diff = repo.raw_repo.diff(logical_tag, split_tag)
         for patch in diff:
-            if not _check_deconstruct_to_logical_patch(patch):
+            if not _check_split_to_logical_patch(patch):
                 ret = False
         # 3b) only lint further if 3.0
         # TODO: if 3.0 (quilt), the only changes should be in quilt

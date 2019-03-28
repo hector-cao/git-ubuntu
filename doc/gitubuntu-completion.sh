@@ -177,7 +177,7 @@ _git_ubuntu ()
 			__gitcomp "
 				--bug
 				-d --directory
-				--deconstruct
+				--split
 				--format
 				--logical
 				--print-name-only
