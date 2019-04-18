@@ -1,0 +1,17 @@
+## Setup ##
+
+1. Check out the git repo and install dependencies, as described in
+   README.md
+
+2. Build package
+
+   $ python3 setup.py build
+
+
+## Check ##
+
+Verify the packaging and other static checks that need to pass for packaging:
+
+  $ python3 setup.py check
+
+
