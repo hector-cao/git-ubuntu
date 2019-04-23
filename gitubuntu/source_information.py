@@ -10,6 +10,8 @@ _lp_service = 'production'
 _lp_api_version = 'devel'
 
 try:
+    pkg = 'python3-cachetools'
+    import cachetools
     pkg = 'python3-distro-info'
     from distro_info import DebianDistroInfo, UbuntuDistroInfo
     pkg = 'python3-launchpadlib'
@@ -28,6 +30,39 @@ _udi = UbuntuDistroInfo()
 class SourceExtractionException(Exception):
     """Trivial exception class for source-extracting errors"""
     pass
+
+
+@cachetools.cached(
+    cache=cachetools.LFUCache(maxsize=128),
+    key=lambda lpobj, attr: (lpobj._root, getattr(lpobj, '%s_link' % attr)),
+)
+def _get_cached_lp_link(lpobj, attr):
+    """Fetch an LP object through a cache
+
+    When <lpobj>.<foo>_link exists, this function can be used to fetch
+    <lpobj>.<foo> through a cache keyed on <foo>_link and the logged in object.
+    This is used for optimisation in the case that we need to get the same
+    <foo> across many objects. For example, we fetch 'distribution' and
+    'series' from many different source_package_publishing_history objects, and
+    doing those fetches through this cache saves a very large number of API
+    calls round trips.
+
+    The cache is keyed on (lpobj._root, <lpobj>.<attr>_link) to maintain
+    differing visibilities of objects across different logins.
+
+    lpobj._root is technically private, but seems to be the only sensible
+    option:
+
+        <cjwatson> rbasak: I think using _root is your only option
+        <cjwatson> It's technically private but in practice very stable
+
+    :param lazr.restfulclient.resource.Entry lpobj: the object from Launchpad
+    :param str attr: the key against the Launchpad object to fetch, for which a
+        <lpobj>.<attr>_link entry exists
+    :returns: the equivalent of <lpobj>.<attr>, but cached
+    :rtype: lazr.restfulclient.resource.Entry
+    """
+    return getattr(lpobj, attr)
 
 
 def launchpad_login():
@@ -147,7 +182,7 @@ class GitUbuntuSourcePackageInformation:
             func = functools.partial(GitUbuntuPPASourcePackage,
                                      self._dist_name)
         else:
-            if self.distribution.name.lower() == 'ubuntu':
+            if self.distribution_name.lower() == 'ubuntu':
                 func = LaunchpadUbuntuSourcePackage
             else:
                 func = LaunchpadDebianSourcePackage
@@ -163,6 +198,28 @@ class GitUbuntuSourcePackageInformation:
                                     dscfile=dsc)
         for f in files:
             self._archive_srcpkg._download_file(f, f.split('/')[-1])
+
+    @property
+    def distribution_name(self):
+        # This is the equivalent of self.distribution.name, but accesses
+        # distribution through a cache to prevent excessive API round trips.
+        distro_series = _get_cached_lp_link(self._spphr, 'distro_series')
+        distribution = _get_cached_lp_link(distro_series, 'distribution')
+        return distribution.name
+
+    @property
+    def series_name(self):
+        # This is the equivalent of self.series.name, but accesses
+        # distribution through a cache to prevent excessive API round trips.
+        return _get_cached_lp_link(self._spphr, 'distro_series').name
+
+    @property
+    def parent_series_name(self):
+        # This is the equivalent of self.parent_series.name, but accesses
+        # distribution through a cache to prevent excessive API round trips.
+        distro_series = _get_cached_lp_link(self._spphr, 'distro_series')
+        previous_series = _get_cached_lp_link(distro_series, 'previous_series')
+        return previous_series.name
 
     @property
     def spphr(self):
@@ -208,13 +265,13 @@ class GitUbuntuSourcePackageInformation:
     def pretty_head_name(self):
         if self._spphr.pocket.lower() == 'release':
             head_name = '%s/%s' % (
-            self.distribution.name.lower(),
-            self.series.name.lower(),
+            self.distribution_name.lower(),
+            self.series_name.lower(),
             )
         else:
             head_name = '%s/%s-%s' % (
-            self.distribution.name.lower(),
-            self.series.name.lower(),
+            self.distribution_name.lower(),
+            self.series_name.lower(),
             self.pocket.lower()
             )
         return head_name
@@ -223,14 +280,14 @@ class GitUbuntuSourcePackageInformation:
         if self._spphr.pocket.lower() == 'release':
             head_name = '%s/%s/%s' % (
             prefix,
-            self.distribution.name.lower(),
-            self.series.name.lower(),
+            self.distribution_name.lower(),
+            self.series_name.lower(),
             )
         else:
             head_name = '%s/%s/%s-%s' % (
             prefix,
-            self.distribution.name.lower(),
-            self.series.name.lower(),
+            self.distribution_name.lower(),
+            self.series_name.lower(),
             self.pocket.lower()
             )
         return head_name
@@ -245,15 +302,15 @@ class GitUbuntuSourcePackageInformation:
             # release pockets descend from prior series
             head_name = '%s/%s/%s' % (
             prefix,
-            self.distribution.name.lower(),
-            self.parent_series.name.lower()
+            self.distribution_name.lower(),
+            self.parent_series_name.lower()
             )
         else:
             # non-release pockets descend from release
             head_name = '%s/%s/%s' % (
             prefix,
-            self.distribution.name.lower(),
-            self.series.name.lower()
+            self.distribution_name.lower(),
+            self.series_name.lower()
             )
         return head_name
 
@@ -490,7 +547,8 @@ class GitUbuntuSourceInformation(object):
             # skip carried forward versions between series/pocket
             if (
                 srcpkg.source_package_version,
-                srcpkg.distro_series,
+                # Access through cache to avoid terrible performance
+                _get_cached_lp_link(srcpkg, 'distro_series'),
                 srcpkg.pocket,
                 srcpkg.date_published
                ) \
@@ -502,7 +560,8 @@ class GitUbuntuSourceInformation(object):
             seen_versions.append(
                 (
                 srcpkg.source_package_version,
-                srcpkg.distro_series,
+                # Access through cache to avoid terrible performance
+                _get_cached_lp_link(srcpkg, 'distro_series'),
                 srcpkg.pocket,
                 srcpkg.date_published
                 )

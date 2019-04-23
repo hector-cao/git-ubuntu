@@ -12,6 +12,7 @@ setup(name='gitubuntu',
     include_package_data=True,
     install_requires=[
         'argcomplete==1.8.1',
+        'cachetools',
         'python-debian==0.1.31',
         'pygit2==0.24.2',
         'launchpadlib==1.10.6',
