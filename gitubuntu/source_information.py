@@ -350,6 +350,14 @@ class NoPublicationHistoryException(Exception):
 
 # An abstraction of an information source about source packages
 class GitUbuntuSourceInformation(object):
+    # Some seriess are listed as active in Launchpad but aren't available via
+    # apt, so this is a list of those to exclude as a workaround. See
+    # https://answers.launchpad.net/launchpad/+question/680444
+    BLACKLISTED_ACTIVE_SERIESS = {
+        'debian': frozenset(['wheezy']),
+        'ubuntu': frozenset(),
+    }
+
     _all_series_list = None
     _active_series_list = None
     _stable_series_list = None
@@ -403,13 +411,24 @@ class GitUbuntuSourceInformation(object):
         return self.dist.current_series
 
     @property
+    def blacklisted_active_seriess(self):
+        return self.BLACKLISTED_ACTIVE_SERIESS[self.dist_name]
+
+    @property
     def active_series(self):
         if self.dist_name.startswith('ppa:'):
             return []
         # return a list of series objects sorted with newest first.
         if self._active_series_list is None:
             self._active_series_list = sorted(
-                [r for r in self.dist.series if r.active],
+                [
+                    r
+                    for r in self.dist.series
+                    if (
+                        r.active
+                        and not r.name in self.blacklisted_active_seriess
+                    )
+                ],
                 key=lambda s: float(s.version),
                 reverse=True,
             )
