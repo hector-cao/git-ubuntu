@@ -1,7 +1,15 @@
 ## Running the ubuntu usd importer ##
 This just covers how to run [`git ubuntu import`](https://code.launchpad.net/~usd-import-team/usd-importer/+git/usd-importer) (Ubuntu Git importer).
 
-## Getting via git ##
+## Getting via snap ##
+The preferred installation method is to install via snap:
+
+1. install the snap
+
+        $ snap install --classic git-ubuntu
+
+## [Alternate:]  Getting via git ##
+Less well tested, but in theory this should work as well.
 
 1. Get `git-ubuntu` from git
 
@@ -24,12 +32,6 @@ or
         $ deps="dpkg-dev git-buildpackage python3-argcomplete python3-lazr.restfulclient python3-debian python3-distro-info python3-launchpadlib python3-pygit2 python3-ubuntutools python3-pkg-resources python3-pytest python3-petname quilt"
         $ sudo apt install -qy $deps
 
-## Getting via snap ##
-Untested, but in theory there is a snap.
-
-1. install the snap
-
-        $ snap install --classic git-ubuntu
 
 ## Running ##
 

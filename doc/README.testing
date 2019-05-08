@@ -1,7 +1,6 @@
 ## Setup ##
 
-1. Check out the git repo and install dependencies, as described in
-   README.md
+1. Install git-ubuntu (see README.md for directions)
 
 2. Build package
 
