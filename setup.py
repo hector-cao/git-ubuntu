@@ -11,8 +11,6 @@ setup(name='gitubuntu',
     },
     include_package_data=True,
 	url="https://code.launchpad.net/~usd-import-team/usd-importer/+git/usd-importer",
-	author="Robie Basak",
-	author_email="robie.basak@canonical.com",
 	maintainer="Ubuntu Server Team",
 	maintainer_email="usd-import-team@lists.launchpad.net ",
     install_requires=[
