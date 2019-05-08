@@ -898,6 +898,8 @@ lmdb
 ndctl
 pgaudit
 pmdk
+pmdk-convert
+libpmemobj-cpp
 skytools3
 # Requested by mwhudson
 cargo
