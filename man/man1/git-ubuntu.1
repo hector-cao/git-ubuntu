@@ -13,17 +13,38 @@ git-ubuntu \- use Git with a Launchpad hosted source package repository
 .SP
 .SH "DESCRIPTION"
 .SP
-\fIgit ubuntu\fR is a \fBgit\fR(1) subcommand for interacting with a
-source package repository on Launchpad\&.
-\fIgit ubuntu\fR only 'trusts' the Publishing History of a source
-package as presented by Launchpad to provide source package
-information\&.
-.SP
-Once tracking a Launchpad repository, the Git repository can be
-updated with normal \fIgit\fR commands\&.
-For Ubuntu developers, commands (detailed below) exist for performing
-Ubuntu merges, building source packages and dealing with the unapproved
-queue\&.
+Ubuntu packages often have changes relative to their Debian bases,
+referred to as the "Ubuntu delta"\&.
+\fIgit ubuntu\fR represents a collection of tools for dealing with these
+deltas, implemented as \fIgit\fR(1) subcommands\&.
+.PP
+Part of this work is performed automatically by the "importer", which
+relies on the \fILaunchpad\fR repository as its source of truth about a given
+source package's publishing history\&.
+The remainder of the work needs to be handled manually, and
+\fIgit ubuntu\fR provides a set of commands (detailed below) for doing
+so\&.
+.PP
+A key concept to understand for the git ubuntu workflow is the
+formalized use of git tags to track version states.  These tags will
+look something like "logical/1%2.3.4.1-1ubuntu3"\&.  (Git and debian/changelog
+conflict on the use of certain reserved characters, such as "~", ":"
+and "."\&.  These are resolved following the Debian DEP14 version number
+transformation standard\&.)
+.PP
+The tag types used by git ubuntu are "logical/", "split/",
+'reconstruct/", "upload/", and 'format <format>"\&.
+The first four forms are standardized for git-ubuntu usage and generate
+tags, respectively, "logical/%(version)s", "split/%(version)s",
+"reconstruct/%(version)s", "upload/%(versions)s", where "%(versions)"
+will be replaced by the DEP14 mangling of the last version in
+debian/changelog as present in <commitish>\&.
+The last form allows free-form formatting\&.
+.PP
+The benefit of using these tools and this formalized tagging system is
+to simplify future merges from Debian, allowing them to be done as
+straightforward \fIgit rebase\fR operations\&.
+
 .SP
 .SH "OPTIONS"
 .PP
