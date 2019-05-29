@@ -13,7 +13,7 @@ start|finish <commitish> [<onto>]
 .SH "DESCRIPTION"
 .SP
 Ubuntu packages often have changes relative to their Debian bases,
-called delta\&.
+referred to as the "Ubuntu delta"\&.
 \fIgit ubuntu merge\fR assists with performing an Ubuntu merge, by
 replaying the Ubuntu delta on a newer version from Debian as a
 \fBgit-rebase\fR(1)\&.
@@ -29,7 +29,7 @@ is:
 .RS 4
 Obtain git tree with \fBgit ubuntu clone\fR(1)\&.
 .PP
-split the current Ubuntu delta into a sequence of logical
+Split the current Ubuntu delta into a sequence of logical
 commits suitable for rebasing\&.
 .PP
 Rebase the logical Ubuntu delta onto the new Debian version\&.
