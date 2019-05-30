@@ -1,0 +1,16 @@
+## Setup ##
+
+1. Install git-ubuntu (see README.md for directions)
+
+2. Build package
+
+   $ python3 setup.py build
+
+
+## Check ##
+
+Verify the packaging and other static checks that need to pass for packaging:
+
+  $ python3 setup.py check
+
+
