@@ -907,6 +907,7 @@ rustc
 # Requested by Simon Deziel
 nsd
 # Some packages that Ubuntu Studio care about
+debian-archive-keyring
 qjackctl
 # Ubuntu Desktop team wanted to start on testing git ubuntu with their community on these three packages
 gnome-shell
