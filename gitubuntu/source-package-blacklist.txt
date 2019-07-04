@@ -1,7 +1,10 @@
 linux
+linux-aws
+linux-azure
 linux-base
 linux-firmware
 linux-meta
+linux-oracle
 lxc
 lxcfs
 lxd
