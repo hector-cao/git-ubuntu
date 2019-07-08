@@ -1110,6 +1110,8 @@ xe-guest-utilities
 xserver-xorg-input-libinput
 zendframework
 zend-framework
+# andreas - 2019-07-08
+zeromq3
 zfs-linux
 zutils
 python-libnacl
