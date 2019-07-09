@@ -437,9 +437,9 @@ parts:
    # dropped. LP: #1752656
    debian-archive-keyring:
       plugin: dump
-      source: http://archive.ubuntu.com/ubuntu/pool/universe/d/debian-archive-keyring/debian-archive-keyring_2017.7ubuntu1_all.deb
+      source: https://launchpad.net/ubuntu/+source/debian-archive-keyring/2019.1ubuntu2/+build/17235516/+files/debian-archive-keyring_2019.1ubuntu2_all.deb
       source-type: deb
-      source-checksum: sha384/7c9e19fef7f0c11f88d00189ebd83301fa0db1db3c9a5f7d3d1d877e6912062799be0cbfbf50537bb9c3ba74e5520dbb
+      source-checksum: sha384/907e9ef7db90fdc456906ef4ac52f9e92b36f9528c8c1968ab63a5f0e87ea6bdfbebda66df84ca5265c56a55c68cd78c
    ubuntu-keyring:
       plugin: dump
       source: https://launchpad.net/ubuntu/+source/ubuntu-keyring/2018.09.18.1/+build/15467225/+files/ubuntu-keyring_2018.09.18.1_all.deb
