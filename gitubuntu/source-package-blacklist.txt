@@ -4,6 +4,7 @@ linux-azure
 linux-base
 linux-firmware
 linux-meta
+linux-oem
 linux-oracle
 lxc
 lxcfs
