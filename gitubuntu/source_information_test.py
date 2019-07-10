@@ -86,7 +86,7 @@ def test_derive_codename_from_invalid_series(bad_codename):
 @pytest.mark.parametrize('series,codename', [
     ('unstable', 'sid'),
     ('experimental', 'experimental'),
-    pytest.param('bionic', 'bionic', marks=pytest.mark.xfail(reason="strict codename checking"))
+    ('bionic', 'bionic'),
     ])
 def test_derive_codename_from_broken_distro_info(monkeypatch, series, codename):
     """Test for proper lookup of Ubuntu codenames

@@ -104,7 +104,7 @@ def derive_codename_from_series(series):
     if _ddi.valid(codename=series):
         return _ddi.codename(release=series, default=series)
     if _udi.valid(codename=series):
-        return _ddi.codename(release=series, default=series)
+        return _udi.codename(release=series, default=series)
     raise ValueError("Unable to determine codename from %s" % series)
 
 # The following two classes are trivial wrappers around their
