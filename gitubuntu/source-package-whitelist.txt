@@ -111,6 +111,7 @@ dbus
 dbus-glib
 dbus-python
 debconf
+debian-multimedia
 debianutils
 devio
 dhcp3
