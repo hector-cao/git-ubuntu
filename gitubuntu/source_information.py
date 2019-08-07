@@ -101,10 +101,28 @@ def derive_source_from_series(series):
     raise ValueError("Unable to determine distribution from %s" % series)
 
 def derive_codename_from_series(series):
+    """Determine the release codename from the series name.
+
+    :param str series: The series name from the Debian changelog
+    :rtype str
+    :returns: The corresponding codename for the series.
+    :raises ValueError: If no valid codename could be determined.
+
+    Each entry in a Debian changelog includes a package, version, series
+    (aka 'distribution' in Debian documentation), and urgency in its
+    first line.  The series can refer to either a Debian or Ubuntu
+    release's codename (e.g. 'buster', 'sid', 'bionic', or 'eoan'), or
+    an alias (e.g. 'unstable', 'testing').
+
+    This routine determines whether the given series is valid for Ubuntu
+    or Debian, and translates any aliases into the appropriate codename
+    (e.g. 'stable' to 'buster', 'unstable' to 'sid').  If the codename
+    was not found, a ValueError exception is thrown.
+    """
     if _ddi.valid(codename=series):
         return _ddi.codename(release=series, default=series)
     if _udi.valid(codename=series):
-        return _ddi.codename(release=series, default=series)
+        return _udi.codename(release=series, default=series)
     raise ValueError("Unable to determine codename from %s" % series)
 
 # The following two classes are trivial wrappers around their
