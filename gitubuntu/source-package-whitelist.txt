@@ -91,6 +91,7 @@ commons-vfs
 configobj
 consolekit
 console-setup
+containerd
 convoy
 coreutils
 corosync
@@ -1091,6 +1092,7 @@ ruby-dataobjects-mysql
 ruby-mysql2
 ruby-parslet
 ruby-rmagick
+runc
 schism
 schroot
 scim-chewing
