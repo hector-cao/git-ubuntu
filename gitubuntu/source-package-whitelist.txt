@@ -1106,6 +1106,7 @@ tcpdf
 tryton-modules-production
 ubiquity
 ubuntu-drivers-common
+wireguard
 xdot
 xe-guest-utilities
 xserver-xorg-input-libinput
