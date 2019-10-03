@@ -28,5 +28,6 @@ setup(name='gitubuntu',
         'lazr.restfulclient==0.14.0',
         'pytest==3.1.3',
         'pytest-cov==2.5.1',
+        'systemd',
     ]
 )

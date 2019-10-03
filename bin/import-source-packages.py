@@ -19,6 +19,7 @@ import pprint
 import sys
 import tempfile
 import time
+import systemd.daemon
 
 # We expect to be running from a git repository in master for this
 # script, because the snap's python code is not exposed except within
@@ -229,6 +230,9 @@ def main(
     mail_imported_srcpkgs = set()
     mail_failed_srcpkgs = set()
 
+    # Initialize system notification
+    systemd.daemon.notify('READY=1')
+
     try:
         pkgnames_to_import = scriptutils.srcpkgs_to_import_list(
             whitelist,
@@ -241,6 +245,9 @@ def main(
         sys.exit(1)
 
     while True:
+        # Notify systemd that we're still alive
+        systemd.daemon.notify('WATCHDOG=1')
+
         request_new_imports(pkgnames_to_import, num_days_ago, service_state)
         if only_request_new_imports_once:
             break
@@ -279,8 +286,11 @@ def main(
             last_mail_timestamp = time.time()
             mail_imported_srcpkgs = set()
             mail_failed_srcpkgs = set()
+
         # if we have caught up to the publisher, go to sleep
         if not imported_srcpkgs:
+            # Again notify systemd that we're still alive
+            systemd.daemon.notify('WATCHDOG=1')
             time.sleep(sleep_interval_minutes * 60)
 
 def cli_main():

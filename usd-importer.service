@@ -1,0 +1,15 @@
+[Unit]
+Description=Git Ubuntu USD Importer service
+OnFailure=status-email@%n.service
+
+[Service]
+Type=notify
+ExecStart=/usr/bin/python3 /snap/git-ubuntu/current/bin/import-source-packages.py
+Environment=PYTHONUNBUFFERED=1
+Restart=always
+RestartSec=60
+TimeoutSec=30
+WatchdogSec=21600
+
+[Install]
+WantedBy=multi-user.target
