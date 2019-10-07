@@ -29,8 +29,14 @@ or
 3. Get necessary dependencies
 
         $ sudo apt update -qy
-        $ deps="dpkg-dev git-buildpackage python3-argcomplete python3-lazr.restfulclient python3-debian python3-distro-info python3-launchpadlib python3-pygit2 python3-ubuntutools python3-pkg-resources python3-pytest python3-petname quilt"
-        $ sudo apt install -qy $deps
+
+        $ deps="dpkg-dev git-buildpackage python3-argcomplete \
+          python3-lazr.restfulclient python3-debian python3-distro-info \
+          python3-launchpadlib python3-pygit2 python3-ubuntutools \
+          python3-cachetools python3-pkg-resources python3-pytest \
+          python3-petname quilt"
+
+        $ sudo apt install -qy ${deps}
 
 
 ## Running ##
