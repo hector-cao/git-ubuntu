@@ -44,9 +44,10 @@ or
  * For local usage
 
    `git ubuntu import` will push to launchpad git by default.  If you just want to get a git repo locally of a given package, then:
-   
+
+        $ mkdir ${HOME}/Imports
         $ PKG=uvtool
-        $ git ubuntu import -v --no-push --directory=./$PKG $PKG
+        $ git ubuntu import -v --no-push --directory=${HOME}/Imports/$PKG $PKG
 
  * As member of [usd-import-team](https://launchpad.net/~usd-import-team) for official publishing.
 
