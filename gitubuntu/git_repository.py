@@ -215,9 +215,9 @@ class RenameableDir:
     testing consumers of this class.
 
     One wart around renaming and py.path is that once renamed a py.path object
-    becomes useless as it no longer validly refers to an on-disk path. Instead
-    of supporting a rename method, this wrapper instead provides a basename
-    setter which handles the rename and replacement wrapped string object
+    becomes useless as it no longer validly refers to an on-disk path. Rather
+    than supporting a rename method, this wrapper provides a basename
+    setter to handle the rename and replacement wrapped string object
     transparently. This moves complexity away from the class consumer, allowing
     the consumer to be tested more easily.
     """
@@ -692,9 +692,7 @@ class MultiplePristineTarFoundError(PristineTarError):
 
 
 def git_dep14_tag(version):
-    """Munge a version string according to taken from
-    http://dep.debian.net/deps/dep14/
-    """
+    """Munge a version string according to http://dep.debian.net/deps/dep14/"""
     version = str(version)
     version = version.replace('~', '_')
     version = version.replace(':', '%')
@@ -838,7 +836,6 @@ class GitUbuntuRepository:
 
     To access the underlying pygit2.Repository object, use the raw_repo
     property.
-
     """
 
     def __init__(
@@ -1702,9 +1699,9 @@ class GitUbuntuRepository:
         pointing at a commit, where that commit is the nearest ancestor
         to @commit_hash among the possible commits.
 
-        If not such commit is found, an empty set is returned
+        If no such commit is found, an empty set is returned.
 
-        Only consider remote branches that start with @prefix
+        Only consider remote branches that start with @prefix.
 
         Stop searching beyond the @max_commits'-th ancestor. Usually this method
         is only used as a heuristic that generally will never need to go too far
@@ -1802,7 +1799,7 @@ class GitUbuntuRepository:
         email = m.group('email')
 
         # fallback to Launchpad's information for the name
-        # cannot do this for the email, as it require you are logged in
+        # cannot do this for the email, as it requires you are logged in
         if len(name) == 0 and fallback_author:
             name = fallback_author
 
@@ -1811,7 +1808,7 @@ class GitUbuntuRepository:
             sys.exit(1)
 
         try:
-            # check that is parseable by git-commit
+            # check that date is parseable by git-commit
             time.strptime(date, '%a, %d %b %Y %H:%M:%S %z')
         except ValueError:
             try:
@@ -2229,7 +2226,7 @@ class GitUbuntuRepository:
         debian/patches/series and debian/patches/debian.series may be valid.
         See dpkg-source(1) for details.
 
-        The returned environment includes all necessary environment by
+        The returned environment includes all necessary variables by
         combining self.env with the needed quilt-specific environment.
 
         :param pygit.Object treeish: object that peels to the pygit2.Tree on
@@ -2256,7 +2253,7 @@ class GitUbuntuRepository:
 
     def is_patches_applied(self, commit_hash, regenerated_pc_path):
         # first see if quilt push -a would do anything to
-        # differentiate between applied an unapplied
+        # differentiate between applied and unapplied
         with self.temporary_worktree(commit_hash):
             try:
                 run_quilt(
@@ -2320,7 +2317,7 @@ class GitUbuntuRepository:
         former case, we do not want to copy the regenerated .pc
         directory, as dpkg-source will do this for us, as it applies the
         current patches. We determine if patches are applied or
-        unapplied by relying `quilt push -a`'s exit status at
+        unapplied by relying on `quilt push -a`'s exit status at
         @commit_hash.
 
         This is a common method used by multiple callers.
@@ -2338,7 +2335,7 @@ class GitUbuntuRepository:
         )
         if not is_3_0_quilt(self, commit_hash):
             return commit_tree_hash
-        # the tarballs need to be in the parent directory from where we
+        # the tarballs need to be in the parent directory from where
         # we need the orig tarballs for quilt and dpkg-source
         # but suppress any logging
         logger = logging.getLogger()
