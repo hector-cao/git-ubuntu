@@ -15,12 +15,13 @@ setup(name='gitubuntu',
 	maintainer_email="usd-import-team@lists.launchpad.net ",
     install_requires=[
         'argcomplete==1.8.1',
+        'astroid<2.3',  # https://github.com/PyCQA/pylint/issues/3137
         'cachetools',
         'python-debian==0.1.31',
         'pygit2==0.24.2',
         'launchpadlib==1.10.6',
         'petname',
-        'pylint',
+        'pylint<2.4',  # https://github.com/PyCQA/pylint/issues/3137#issuecomment-542286971
         'setuptools',
         'keyring<16',  # https://github.com/jaraco/keyrings.alt/issues/28
         'keyrings.alt',
