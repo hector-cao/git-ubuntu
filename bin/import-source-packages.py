@@ -13,13 +13,13 @@
 
 import argparse
 import datetime
-import functools
 import os
 import pprint
 import sys
 import tempfile
 import time
 import systemd.daemon
+import smtplib
 
 # We expect to be running from a git repository in master for this
 # script, because the snap's python code is not exposed except within
@@ -36,10 +36,9 @@ sys.path.insert(
 )
 
 import gitubuntu.importer_service as importer_service
-from gitubuntu.run import run, get_cmd_in_origpath
 import gitubuntu.scriptutils as scriptutils
 from gitubuntu.source_information import launchpad_login
-
+from gitubuntu.mailer import Mailer
 
 def request_new_imports(
     pkgnames_to_import,
@@ -164,13 +163,6 @@ def perform_pending_imports(
     return imported_srcpkgs, failed_srcpkgs
 
 
-@functools.lru_cache()
-def _sendmail_abspath():
-    orig_sendmail = get_cmd_in_origpath('sendmail')
-    if orig_sendmail:
-        return orig_sendmail
-    raise RuntimeError("Unable to find a sendmail binary, is it installed?")
-
 def main(
     num_workers=scriptutils.DEFAULTS.num_workers,
     whitelist_path=scriptutils.DEFAULTS.whitelist,
@@ -223,12 +215,7 @@ def main(
         blacklist = list()
 
     sleep_interval_minutes = 20
-    mail_interval_hours = 1
-
-    # pretend we sent an e-mail recently
-    last_mail_timestamp = time.time()
-    mail_imported_srcpkgs = set()
-    mail_failed_srcpkgs = set()
+    mailer = Mailer(smtplib.SMTP('localhost'), mail_interval_hours=1)
 
     # Initialize system notification
     systemd.daemon.notify('READY=1')
@@ -256,36 +243,9 @@ def main(
             service_state,
         )
         print("Imported %d source packages" % len(imported_srcpkgs))
-        mail_imported_srcpkgs |= set(imported_srcpkgs)
-        mail_failed_srcpkgs |= set(failed_srcpkgs)
-        secs_since_last_mail = time.time() - last_mail_timestamp
-        if (
-            secs_since_last_mail >= (mail_interval_hours * 60 * 60) and
-            (mail_imported_srcpkgs or mail_failed_srcpkgs)
-        ):
-            msg = b"Subject: Importer report\n"
-            if mail_imported_srcpkgs:
-                msg += b"Successfully imported the following source packages:\n"
-                msg += b"\n".join(
-                    map(lambda x: x.encode('utf-8'), mail_imported_srcpkgs)
-                )
-            if mail_failed_srcpkgs:
-                msg += b"\nFailed to import the following source packages:\n"
-                msg += b"\n".join(
-                    map(lambda x: x.encode('utf-8'), mail_failed_srcpkgs)
-                )
-            run(
-                [
-                    _sendmail_abspath(),
-                    '-F', 'Ubuntu Git Importer',
-                    '-f', 'usd-importer-do-not-mail@canonical.com',
-                    'usd-import-announce@lists.canonical.com',
-                ],
-                input=msg,
-            )
-            last_mail_timestamp = time.time()
-            mail_imported_srcpkgs = set()
-            mail_failed_srcpkgs = set()
+
+        if not mailer.notify(imported_srcpkgs, failed_srcpkgs):
+            print("Failed to email notification about package status")
 
         # if we have caught up to the publisher, go to sleep
         if not imported_srcpkgs:
