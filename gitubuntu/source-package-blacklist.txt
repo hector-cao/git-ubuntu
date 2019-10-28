@@ -3,6 +3,7 @@ linux-aws
 linux-azure
 linux-base
 linux-firmware
+linux-hwe
 linux-meta
 linux-oem
 linux-oracle
