@@ -3,7 +3,9 @@ parts
 prime
 stage
 *.snap
+snap/.snapcraft
 
 .eggs/
 build/
 gitubuntu.egg-info/
+dist/
