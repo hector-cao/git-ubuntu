@@ -95,6 +95,7 @@ containerd
 convoy
 coreutils
 corosync
+corosync-qdevice
 cpio
 crda
 crmsh
@@ -570,6 +571,7 @@ patch
 pax
 pciutils
 pcre3
+pcs
 pcsc-lite
 pep8
 perl
@@ -746,6 +748,7 @@ samba
 samba4
 sanlock
 sassphp
+sbd
 screen
 seabios
 sed
