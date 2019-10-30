@@ -13,4 +13,7 @@ Verify the packaging and other static checks that need to pass for packaging:
 
   $ python3 setup.py check
 
+Verify installation requirements will be satisfied
+
+  $ pip3 check
 

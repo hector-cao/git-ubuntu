@@ -1,22 +1,95 @@
 #!/snap/core/current/bin/bash
 
-cd $SNAP/lib/python3.6/site-packages
+function die() {
+    echo "Error:  ${*}" 1>&2
+    exit 1
+}
 
-python3 -m pylint --ignored-modules=pygit2,py.path -E gitubuntu/
-PYLINT_RC=$?
+retval=0
+pkg_dir=${SNAP}/lib/python3.6/site-packages
 
-if [ $PYLINT_RC == 0 ]; then
-	echo "pylint passed!"
+# Create temporary directory for test artifacts
+tmp_dir=$(mktemp -d -t "ci-$(date +%Y%m%d)-XXXXXXXXXX")
+[ -d "${tmp_dir}" ] \
+    || die "Could not create ${tmp_dir}"
+
+cd "${pkg_dir}" \
+    || die "Could not chdir to ${pkg_dir}"
+
+ln -s "${pkg_dir}/gitubuntu" "${tmp_dir}" \
+    || die "Could not create link to gitubuntu module in ${tmp_dir}"
+
+function cleanup() {
+    rm "${tmp_dir}/gitubuntu"
+    rm -rf "${tmp_dir}"
+}
+trap cleanup EXIT
+
+# Check dependencies are installed
+if python3 -m pip check
+then
+    echo "pip3 found all required dependencies"
+else
+    retval=1
 fi
 
-TMPFILE=$(mktemp)
-COVERAGE_FILE=$TMPFILE python3 -m pytest -p no:cacheprovider --cov=gitubuntu gitubuntu/*
-PYTEST_RC=$?
-unlink $TMPFILE
-
-if [ $PYTEST_RC == 0 ]; then
-	echo "pytest passed!"
+# Style check python modules
+if python3 -m pylint --ignored-modules=pygit2,py.path -E gitubuntu/
+then
+    echo "pylint passed!"
+else
+    retval=1
 fi
 
-[[ $PYLINT_RC == 0 && $PYTEST_RC == 0 ]]
+# Check python scripts in ${SNAP}/bin
+while IFS= read -r -d '' script_source; do
+    # py_compile will be writing .pyc to a __pycache__ directory adjacent to
+    # the script.  Since we may be testing the script at a read-only location
+    # (as will happen when jenkins tests the snap), we need to move the script
+    # to a read-write location temporarily.
+    #
+    # Note that starting in python 3.8, there is a -B flag which
+    # suppresses the creation of .pyc files; so, once this version of python
+    # can be assumed, this logic can be simplified by avoiding the copying.
+    cp "${script_source}" "${tmp_dir}/"
+    script=$(basename "${script_source}")
 
+    # Python version 3 basic syntax check.  Also catches code that is
+    # valid for python2 but not python3.
+    if python3 -m py_compile "${tmp_dir}/${script}"
+    then
+        echo "PASS (syntax) ${script}"
+    else
+        echo "FAIL (syntax) ${script}"
+        continue
+    fi
+
+    # Smoke test compilation by attempting to import the script as if it
+    # were a module, but only if the script handles __main__.  This catches
+    # errors due to attempted imports of python module dependencies, and may
+    # catch other coding errors not detected by pycompile3.
+    if grep "if __name__ == '__main__':" "${tmp_dir}/${script}" > /dev/null
+    then
+	cd "${tmp_dir}" \
+	   || die "Could not chdir to ${tmp_dir}"
+        if python3 -m "${script%.py}" --help > /dev/null 2>&1
+	then
+            echo "PASS (compilation) ${script}"
+        else
+            echo "FAIL (compilation) ${script}"
+            retval=1
+        fi
+    else
+        echo "SKIP (compilation) ${script}"
+    fi
+done < <(find "${SNAP}/bin" -name "*.py" -print0)
+
+# Run the unit testsuite
+if COVERAGE_FILE="${tmp_dir}/coverage.txt" python3 -m pytest -p no:cacheprovider --cov=gitubuntu gitubuntu/*
+then
+    echo "pytest passed!"
+else
+    retval=1
+fi
+
+exit ${retval}
