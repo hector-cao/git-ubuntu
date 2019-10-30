@@ -23,7 +23,7 @@ setup(name='gitubuntu',
         'petname',
         'pylint<2.4',  # https://github.com/PyCQA/pylint/issues/3137#issuecomment-542286971
         'setuptools',
-        'keyring<16',  # https://github.com/jaraco/keyrings.alt/issues/28
+        'keyring>=16.0.1',  # https://github.com/jaraco/keyrings.alt/issues/28
         'keyrings.alt',
         'lazr.restfulclient==0.14.0',
         'pytest==3.1.3',
