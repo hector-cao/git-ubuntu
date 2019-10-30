@@ -359,18 +359,20 @@ parts:
       plugin: python
       python-version: python3
       source: .
+      build-packages:
+         - libsystemd-dev
       stage-packages:
          - fakeroot
          - libffi-dev
          - libssl-dev
          - libgit2-dev
          - libssh2-1-dev
-         - libsystemd-dev
          - sendmail-bin
          - quilt
          - man-db
          - pbzip2
          - bzip2
+         - python3-systemd
       stage:
          - -usr/bin/py*
          - -usr/bin/2to3*
@@ -378,7 +380,6 @@ parts:
          - -lib/python3.6/site-packages/oauth*
          - -lib/python3.6/site-packages/launchpadlib*
          - -lib/python3.6/site-packages/lazr/restfulclient*
-         - -lib/python3.6/site-packages/systemd*
          - -usr/lib/python3.6
          - -usr/bin/gpg-error*
          - -usr/share/aclocal/gpg-error.m4
