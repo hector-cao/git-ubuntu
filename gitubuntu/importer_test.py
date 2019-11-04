@@ -573,3 +573,633 @@ def test_importer_close_repository_on_exception(main_with_repo_mock):
     with pytest.raises(MockError):
         target.main(pkgname='dummy', owner='dummy', repo=repo)
     repo.close.assert_called()
+
+
+def patch_get_commit_environment(repo):
+    """Patch a repository to use constant metadata
+
+    :param GitUbuntuRepository repo: the repository whose behaviour will be
+        patched.
+    :rtype: contextmanager
+    :returns: a context manager that, when entered, will cause the repository
+        object to use constant metadata for created commits when metadata is
+        looked up against a treeish.
+    """
+    return patch.object(
+        repo,
+        'get_commit_environment',
+        return_value={
+            'GIT_AUTHOR_NAME':'Test Builder',
+            'GIT_AUTHOR_EMAIL':'test@example.com',
+            'GIT_AUTHOR_DATE':'1970-01-01T00:00:00Z',
+            'GIT_COMMITTER_NAME':'Test Builder',
+            'GIT_COMMITTER_EMAIL':'test@example.com',
+            'GIT_COMMITTER_DATE':'1970-01-01T00:00:00Z',
+        },
+    )
+
+
+def MockSPI(dsc_path, version):
+    """Construct a Mock SourcePackageInformation object
+
+    In the following test cases we often need a Mock object with sufficient
+    property information to enable an import. This function constructs such an
+    object.
+
+    :param str dsc_path: the path to a dsc file. This will be returned by the
+        dsc_pathname attribute.
+    :param str version: the package version string. This will be returned by
+        the version attribute.
+    :rtype: Mock
+    :returns: a Mock object ready to use
+    """
+    spi = Mock()
+    spi.dsc_pathname = dsc_path
+    spi.distribution_name = 'Ubuntu'
+    spi.version = version
+    spi.date_published = '1970-01-01T00:00:00Z'
+    head_name = Mock(name='head_name')
+    head_name.return_value = 'importer/ubuntu/trusty'
+    spi.head_name = head_name
+    applied_head_name = Mock(name='applied_head_name')
+    applied_head_name.return_value = 'importer/applied/ubuntu/trusty'
+    spi.applied_head_name = applied_head_name
+    return spi
+
+
+@patch('gitubuntu.importer.get_import_tag_msg')
+@patch('gitubuntu.importer.get_import_commit_msg')
+def test_import_unapplied_spi_quilt_patches(
+    get_import_commit_msg_mock,
+    get_import_tag_msg_mock,
+    repo,
+):
+    """Test that a package with quilt patches is imported with correct
+    unapplied refs
+
+    :param unittest.mock.Mock get_import_commit_msg_mock: mock of the function
+        that determines the commit message to use for a given import
+    :param unittest.mock.Mock get_import_tag_msg_mock: mock of the function
+        that determines the tag message to use for a given import
+    :param repo gitubuntu.git_repository.GitUbuntuRepository: fixture to hold a
+        temporary output repository
+    """
+    # Match the repo_builder objects
+    get_import_tag_msg_mock.return_value = 'Test tag'
+    get_import_commit_msg_mock.return_value = b'Test commit'
+
+    publish_spec = source_builder.SourceSpec(has_patches=True)
+
+    input_repo = repo_builder.Repo()
+    input_repo.write(repo.raw_repo)
+    expected_result = repo_builder.Repo(
+        commits=[
+            repo_builder.Commit(
+                tree=repo_builder.SourceTree(
+                    source_builder.Source(publish_spec)
+                ),
+                name='publish'
+            ),
+        ],
+        tags={'importer/import/1-1': Placeholder('publish')},
+        branches={'importer/ubuntu/trusty': Placeholder('publish')},
+    )
+
+    with patch_get_commit_environment(repo):
+        with source_builder.Source(publish_spec) as dsc_path:
+            # import_unapplied_spi currently assumes it is called from the
+            # repository directory (pristine-tar and other commands rely on
+            # this)
+            target.import_unapplied_spi(
+                repo=repo,
+                spi=MockSPI(dsc_path, publish_spec.version),
+                namespace='importer',
+                skip_orig=False,
+                parent_overrides={},
+            )
+
+    assert repo_comparator.equals(
+        repoA=repo.raw_repo,
+        repoB=expected_result,
+        test_refs=[
+            'refs/heads/importer/ubuntu/trusty',
+            'refs/tags/importer/import/1-1',
+        ],
+    )
+
+
+@pytest.mark.parametrize(
+    [
+        'input_repo',
+        'changelog_versions',
+        'validation_repo_delta',
+        'validation_repo_expected_identical_refs',
+    ],
+    [
+        pytest.param(
+            repo_builder.Repo(
+                commits=[repo_builder.Commit.from_spec(name='import')],
+                tags={'importer/import/1-1': Placeholder('import')},
+            ),
+            ['1-2', '1-1'],
+            {
+                'add_commits': [
+                    repo_builder.Commit.from_spec(
+                        name='publish',
+                        parents=[Placeholder('import')],
+                        changelog_versions=['1-2', '1-1'],
+                    ),
+                ],
+                'update_tags': {'importer/import/1-2': Placeholder('publish')},
+            },
+            [
+                'refs/tags/importer/import/1-1',
+                'refs/tags/importer/import/1-2',
+            ],
+        ),
+        pytest.param(
+            repo_builder.Repo(
+                commits=[repo_builder.Commit.from_spec(name='import')],
+                tags={'importer/import/1-1': Placeholder('import')},
+            ),
+            ['1-3', '1-2', '1-1'],
+            {
+                'add_commits': [
+                    repo_builder.Commit.from_spec(
+                        parents=[Placeholder('import')],
+                        name='publish',
+                        changelog_versions=['1-3', '1-2', '1-1'],
+                    ),
+                ],
+                'update_tags': {'importer/import/1-3': Placeholder('publish')},
+            },
+            [
+                'refs/tags/importer/import/1-1',
+                'refs/tags/importer/import/1-3',
+            ],
+        ),
+        pytest.param(
+            repo_builder.Repo(
+                commits=[
+                    repo_builder.Commit.from_spec(name='import'),
+                    repo_builder.Commit.from_spec(
+                        name='reimport',
+                        mutate='Reimport tag contents',
+                    ),
+                ],
+                tags={
+                    'importer/import/1-1': Placeholder('import'),
+                    'importer/reimport/import/1-1/0': Placeholder('import'),
+                    'importer/reimport/import/1-1/1': Placeholder('reimport'),
+                },
+            ),
+            ['1-2', '1-1'],
+            {
+                'add_commits': [
+                    repo_builder.Commit.from_spec(
+                        parents=[
+                            Placeholder('import'),
+                            Placeholder('reimport'),
+                        ],
+                        name='publish',
+                        changelog_versions=['1-2', '1-1'],
+                    ),
+                ],
+                'update_tags': {'importer/import/1-2': Placeholder('publish')},
+            },
+            [
+                'refs/tags/importer/import/1-1',
+                'refs/tags/importer/reimport/import/1-1/0',
+                'refs/tags/importer/reimport/import/1-1/1',
+                'refs/tags/importer/import/1-2',
+            ],
+            marks=pytest.mark.xfail(reason='LP: #1761332'),
+        ),
+    ]
+)
+@patch('gitubuntu.importer.get_import_tag_msg')
+@patch('gitubuntu.importer.get_import_commit_msg')
+def test_import_unapplied_spi_parenting(
+    get_import_commit_msg_mock,
+    get_import_tag_msg_mock,
+    repo,
+    input_repo,
+    changelog_versions,
+    validation_repo_delta,
+    validation_repo_expected_identical_refs,
+):
+    """Test that unapplied import commits have the correct parents
+
+    :param unittest.mock.Mock get_import_commit_msg_mock: mock of the function
+        that determines the commit message to use for a given import
+    :param unittest.mock.Mock get_import_tag_msg_mock: mock of the function
+        that determines the tag message to use for a given import
+    :param repo gitubuntu.git_repository.GitUbuntuRepository: fixture to hold a
+        temporary output repository
+    :param repo_builder.Repo input_repo: input repository data
+    :param list(str) changelog_versions: the versions in the changelog of a
+        fake package to test import
+    :param dict validation_repo_delta: how to transform the input
+        repository into a "validation repository", expressed as a dict to
+        provide as **kwargs to gitubuntu.repo_builder.Repo.copy() against the
+        input repository. The validation repository is then used for the
+        purposes of comparison against the output repository.
+    :param list(str) validation_repo_expected_identical_refs: refs that must be
+        identical between the validation repository and the output repository
+
+    Verify that if an import of a package is made into input_repo where the
+    package being imported has the given changelog_versions, then the output
+    repository has commits with the parents we expect. This is tested by
+    comparing specific output references against the validation repository.
+    """
+
+    # Match the repo_builder objects
+    get_import_tag_msg_mock.return_value = 'Test tag'
+    get_import_commit_msg_mock.return_value = b'Test commit'
+
+    input_repo.write(repo.raw_repo)
+
+    publish_spec = source_builder.SourceSpec(
+        changelog_versions=changelog_versions,
+    )
+
+    with patch_get_commit_environment(repo):
+        with source_builder.Source(publish_spec) as dsc_path:
+            # import_unapplied_spi currently assumes it is called from the
+            # repository directory (pristine-tar and other commands rely on
+            # this)
+            target.import_unapplied_spi(
+                repo=repo,
+                spi=MockSPI(dsc_path, publish_spec.version),
+                namespace='importer',
+                skip_orig=False,
+                parent_overrides={},
+            )
+
+    # we would like to check the commit hashes, but we cannot
+    # currently, as the commit messages are specific to the importer
+    # and not codified
+    validation_repo = input_repo.copy(**validation_repo_delta)
+    assert repo_comparator.equals(
+        repoA=repo.raw_repo,
+        repoB=validation_repo,
+        test_refs=validation_repo_expected_identical_refs,
+    )
+
+
+@patch('gitubuntu.importer.get_import_tag_msg')
+@patch('gitubuntu.importer.get_import_commit_msg')
+def test_import_unapplied_spi_parent_override(
+    get_import_commit_msg_mock,
+    get_import_tag_msg_mock,
+    repo,
+):
+    """Test import_unapplied_spi() parent_override functionality
+
+    Test that if parent_overrides is used in the import_unapplied_spi call then
+    the resulting commit correctly uses the overridden parents specified.
+
+    :param unittest.mock.Mock get_import_commit_msg_mock: mock of the function
+        that determines the commit message to use for a given import
+    :param unittest.mock.Mock get_import_tag_msg_mock: mock of the function
+        that determines the tag message to use for a given import
+    :param repo gitubuntu.git_repository.GitUbuntuRepository: fixture to hold a
+        temporary output repository
+    :param repo_builder.Repo input_repo: input repository data
+    """
+    # Match the repo_builder objects
+    get_import_tag_msg_mock.return_value = 'Test tag'
+    get_import_commit_msg_mock.return_value = b'Test commit'
+
+    input_repo = repo_builder.Repo(
+        commits=[
+            repo_builder.Commit.from_spec(name='import1-1', version='1-1'),
+            repo_builder.Commit.from_spec(name='import1-2', version='1-2'),
+        ],
+        tags={
+            'importer/import/1-1': Placeholder('import1-1'),
+            'importer/import/1-2': Placeholder('import1-2'),
+        },
+    )
+    input_repo.write(repo.raw_repo)
+
+    publish_spec = source_builder.SourceSpec(
+        changelog_versions=['2-1', '1-1'],
+    )
+
+    with patch_get_commit_environment(repo):
+        with source_builder.Source(publish_spec) as dsc_path:
+            # import_unapplied_spi currently assumes it is called from the
+            # repository directory (pristine-tar and other commands rely on
+            # this)
+            target.import_unapplied_spi(
+                repo=repo,
+                spi=MockSPI(dsc_path, publish_spec.version),
+                namespace='importer',
+                skip_orig=False,
+                parent_overrides={'2-1': {'changelog_parent': '1-2'}},
+            )
+
+    validation_repo = input_repo.copy(
+        add_commits=[
+            repo_builder.Commit.from_spec(
+                parents=[Placeholder('import1-2')],
+                name='publish',
+                changelog_versions=['2-1', '1-1'],
+            ),
+        ],
+        update_tags={
+            'importer/import/2-1': Placeholder('publish'),
+        },
+    )
+    validation_repo_expected_identical_refs = [
+        'refs/tags/importer/import/1-1',
+        'refs/tags/importer/import/1-2',
+        'refs/tags/importer/import/2-1',
+    ]
+    assert repo_comparator.equals(
+        repoA=repo.raw_repo,
+        repoB=validation_repo,
+        test_refs=validation_repo_expected_identical_refs,
+    )
+
+
+def test_import_unapplied_spi_parent_override_failure(repo):
+    """
+    Test override_parents ParentOverrideError raise
+
+    When a parent override is specified but the specified version doesn't have
+    an import tag, an exception should be raised.
+
+    :param repo gitubuntu.git_repository.GitUbuntuRepository: fixture to hold a
+        temporary output repository
+    """
+    repo_builder.Repo(
+        commits=[repo_builder.Commit.from_spec(name='import1-1')],
+        tags={'importer/import/1-1': Placeholder('import1-1')},
+    ).write(repo.raw_repo)
+
+    with pytest.raises(target.ParentOverrideError):
+        target.override_parents(
+            parent_overrides={'2-1': {'changelog_parent': '1-2'}},
+            repo=repo,
+            version='2-1',
+            namespace='importer',
+        )
+
+
+@pytest.mark.parametrize(
+    'input_repo, expected_ancestor_commits, expected_parent_commits', [
+        # In general, these tests do not set applied commit parents in the
+        # input repository since we have no mechanism to do that correctly, but
+        # this doesn't matter for the purposes of these tests.
+
+        # if only one import tag exists, then it is the parent
+        pytest.param(
+            repo_builder.Repo(
+                commits=[
+                    repo_builder.Commit.from_spec(
+                        name='unapplied1',
+                        has_patches=True,
+                    ),
+                    repo_builder.Commit.from_spec(
+                        parents=[Placeholder('unapplied1')],
+                        name='unapplied2',
+                        changelog_versions=['1-2', '1-1'],
+                        has_patches=True,
+                    ),
+                    repo_builder.Commit.from_spec(
+                        name='applied1',
+                        patches_applied=True,
+                    ),
+                ],
+                # no branches: technically not possible but branches are not
+                # relevant to the test
+                branches={},
+                tags={
+                    'importer/import/1-1': Placeholder('unapplied1'),
+                    'importer/import/1-2': Placeholder('unapplied2'),
+                    'importer/applied/1-1': Placeholder('applied1'),
+                },
+            ),
+            ['refs/tags/importer/import/1-2'],
+            ['refs/tags/importer/applied/1-1'],
+        ),
+
+        # if multiple import tags exist, then do they all end up as parents?
+        pytest.param(
+            repo_builder.Repo(
+                commits=[
+                    repo_builder.Commit.from_spec(
+                        name='unapplied1',
+                        has_patches=True,
+                    ),
+                    repo_builder.Commit.from_spec(
+                        parents=[Placeholder('unapplied1')],
+                        name='unapplied2',
+                        changelog_versions=['1-2', '1-1'],
+                        has_patches=True,
+                    ),
+                    repo_builder.Commit.from_spec(
+                        parents=[Placeholder('unapplied1')],
+                        name='unapplied2reimport',
+                        changelog_versions=['1-2', '1-1'],
+                        has_patches=True,
+                        mutate='reimport tag',
+                    ),
+                    repo_builder.Commit.from_spec(
+                        name='applied1',
+                        patches_applied=True,
+                    ),
+                ],
+                # no branches: technically not possible but branches are not
+                # relevant to the test
+                branches={},
+                tags={
+                    'importer/import/1-1':
+                        Placeholder('unapplied1'),
+                    'importer/import/1-2':
+                        Placeholder('unapplied2'),
+                    'importer/reimport/import/1-2/0':
+                        Placeholder('unapplied2'),
+                    'importer/reimport/import/1-2/1':
+                        Placeholder('unapplied2reimport'),
+                    'importer/applied/1-1':
+                        Placeholder('applied1'),
+                },
+            ),
+            [
+                'refs/tags/importer/reimport/import/1-2/0',
+                'refs/tags/importer/reimport/import/1-2/1',
+            ],
+            [
+                'refs/tags/importer/applied/1-1',
+            ],
+            marks=pytest.mark.xfail(reason='LP: #1755247'),
+        ),
+
+        # do we correctly create a reimport tag because a different import
+        # already exists?
+        pytest.param(
+            repo_builder.Repo(
+                commits=[
+                    repo_builder.Commit.from_spec(
+                        name='unapplied1',
+                        has_patches=True,
+                    ),
+                    repo_builder.Commit.from_spec(
+                        name='unapplied1_reimport',
+                        has_patches=True,
+                        mutate='reimport contents',
+                    ),
+                    repo_builder.Commit.from_spec(
+                        parents=[Placeholder('unapplied1')],
+                        name='unapplied2',
+                        changelog_versions=['1-2', '1-1'],
+                        has_patches=True,
+                    ),
+                    repo_builder.Commit.from_spec(
+                        name='applied1',
+                        patches_applied=True,
+                    ),
+                    repo_builder.Commit.from_spec(
+                        name='applied1_reimport',
+                        patches_applied=True,
+                        mutate='reimport contents',
+                    ),
+                ],
+                # no branches: technically not possible but branches are not
+                # relevant to the test
+                branches={},
+                tags={
+                    'importer/import/1-1':
+                        Placeholder('unapplied1'),
+                    'importer/reimport/import/1-1/0':
+                        Placeholder('unapplied1'),
+                    'importer/reimport/import/1-1/1':
+                        Placeholder('unapplied1_reimport'),
+                    'importer/import/1-2':
+                        Placeholder('unapplied2'),
+                    'importer/applied/1-1':
+                        Placeholder('applied1'),
+                    'importer/reimport/applied/1-1/0':
+                        Placeholder('applied1'),
+                    'importer/reimport/applied/1-1/1':
+                        Placeholder('applied1_reimport'),
+                },
+            ),
+            [
+                'refs/tags/importer/reimport/import/1-2/0',
+                'refs/tags/importer/reimport/import/1-2/1',
+            ],
+            [
+                'refs/tags/importer/reimport/applied/1-1/0',
+                'refs/tags/importer/reimport/applied/1-1/1',
+            ],
+            marks=pytest.mark.xfail(reason='LP: #1755247'),
+        ),
+    ],
+)
+@patch('gitubuntu.importer.get_import_tag_msg')
+@patch('gitubuntu.importer.get_import_commit_msg')
+def test_import_applied_spi_parenting(
+    get_import_commit_msg_mock,
+    get_import_tag_msg_mock,
+    repo,
+    input_repo,
+    expected_ancestor_commits,
+    expected_parent_commits,
+):
+    """Test that applied import commits have the right parents
+
+    :param unittest.mock.Mock get_import_commit_msg_mock: mock of the function
+        that determines the commit message to use for a given import
+    :param unittest.mock.Mock get_import_tag_msg_mock: mock of the function
+        that determines the tag message to use for a given import
+    :param repo gitubuntu.git_repository.GitUbuntuRepository: fixture to hold a
+        temporary output repository
+    :param repo_builder.Repo input_repo: input repository data
+    :param list(str) expected_ancestor_commits: list of commit-ish strings that
+        must be ancestors of the 'applied/1-2' tag following the applied import
+    :param list(str) expected_parent_commits: list of commit-ish strings that
+        must be parents of the 'applied/1-2' tag following the applied import.
+
+    A fake package with version '1-2' that has a changelog parent of '1-1' is
+    imported on top of the provided input_repo. The test fails if any
+    of the expected_ancestor_commits or expected_parent_commits are not
+    present.
+
+    This test is ugly because we do not yet have a programmatic way
+    to get the interstitial commits of the patch applications.
+    """
+    # Match the repo_builder objects
+    get_import_tag_msg_mock.return_value = 'Test tag'
+    get_import_commit_msg_mock.return_value = b'Test commit'
+
+    input_repo.write(repo.raw_repo)
+
+    publish_spec = source_builder.SourceSpec(
+        changelog_versions=['1-2', '1-1'],
+        has_patches=True,
+    )
+
+    with patch_get_commit_environment(repo):
+        with source_builder.Source(publish_spec) as dsc_path:
+            target.import_applied_spi(
+                repo=repo,
+                spi=MockSPI(dsc_path, publish_spec.version),
+                namespace='importer',
+                allow_applied_failures=False,
+                parent_overrides={},
+            )
+
+    applied_tag = repo.raw_repo.lookup_reference(
+        'refs/tags/importer/applied/1-2',
+    )
+    applied_commit = applied_tag.peel(pygit2.Commit)
+    applied_commit_parents = applied_commit.parents
+
+    # convert refs to commits
+    expected_ancestor_commit_hashes = [
+        str(
+            repo.raw_repo.lookup_reference(
+                expected_ancestor
+            ).peel(pygit2.Commit).id
+        )
+        for expected_ancestor in expected_ancestor_commits
+    ]
+    expected_parent_commit_hashes = [
+        str(
+            repo.raw_repo.lookup_reference(
+                expected_parent
+            ).peel(pygit2.Commit).id
+        )
+        for expected_parent in expected_parent_commits
+    ]
+
+    missing_ancestor_commit_hashes = []
+    for ancestor_commit_hash in expected_ancestor_commit_hashes:
+        # We use merge_base as an ancestry test. If a merge base against an
+        # expected ancestor isn't the expected ancestor itself, then it isn't
+        # an ancestor.
+        merge_base = repo.raw_repo.merge_base(
+            repo.raw_repo.get(ancestor_commit_hash).id,
+            applied_commit.id,
+        )
+        if str(
+            repo.raw_repo.get(merge_base).peel(pygit2.Commit).id
+        ) != ancestor_commit_hash:
+            missing_ancestor_commit_hashes.append(ancestor_commit_hash)
+
+    missing_parent_commit_hashes = []
+    for parent_commit_hash in expected_parent_commit_hashes:
+        for parent in applied_commit_parents:
+            if str(parent.id) == parent_commit_hash:
+                break
+        else:
+            missing_parent_commit_hashes.append(parent_commit_hash)
+
+    assert (
+        not missing_ancestor_commit_hashes and
+        not missing_parent_commit_hashes
+    )
