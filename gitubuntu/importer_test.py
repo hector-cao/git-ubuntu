@@ -12,6 +12,7 @@ import tempfile
 import pygit2
 
 import gitubuntu.repo_builder as repo_builder
+from gitubuntu.repo_builder import Placeholder
 import gitubuntu.repo_comparator as repo_comparator
 import gitubuntu.source_builder as source_builder
 
@@ -269,7 +270,7 @@ def test_get_existing_applied_tags(repo, input_data, expected):
                     ),
                 ],
                 'tags_to_add': {
-                    'importer/import/1-1': repo_builder.Placeholder('import'),
+                    'importer/import/1-1': Placeholder('import'),
                 },
                 'branches_to_update': {
                 },
@@ -288,7 +289,7 @@ def test_get_existing_applied_tags(repo, input_data, expected):
                 ],
                 branches={},
                 tags={
-                    'importer/import/1-1': repo_builder.Placeholder('import'),
+                    'importer/import/1-1': Placeholder('import'),
                 },
             ),
             {
@@ -299,8 +300,8 @@ def test_get_existing_applied_tags(repo, input_data, expected):
                     ),
                 ],
                 'tags_to_add': {
-                    'importer/reimport/import/1-1/0': repo_builder.Placeholder('import'),
-                    'importer/reimport/import/1-1/1': repo_builder.Placeholder('reimport'),
+                    'importer/reimport/import/1-1/0': Placeholder('import'),
+                    'importer/reimport/import/1-1/1': Placeholder('reimport'),
                 },
                 'branches_to_update': {
                 },
@@ -325,9 +326,9 @@ def test_get_existing_applied_tags(repo, input_data, expected):
                 ],
                 branches={},
                 tags={
-                    'importer/import/1-1': repo_builder.Placeholder('import'),
-                    'importer/reimport/import/1-1/0': repo_builder.Placeholder('import'),
-                    'importer/reimport/import/1-1/1': repo_builder.Placeholder('reimport1'),
+                    'importer/import/1-1': Placeholder('import'),
+                    'importer/reimport/import/1-1/0': Placeholder('import'),
+                    'importer/reimport/import/1-1/1': Placeholder('reimport1'),
                 },
             ),
             {
@@ -338,7 +339,7 @@ def test_get_existing_applied_tags(repo, input_data, expected):
                     ),
                 ],
                 'tags_to_add': {
-                    'importer/reimport/import/1-1/2': repo_builder.Placeholder('reimport2'),
+                    'importer/reimport/import/1-1/2': Placeholder('reimport2'),
                 },
                 'branches_to_update': {
                 },
@@ -387,7 +388,7 @@ def test_create_import_tag(repo, input_data, expected_changes, test_refs):
                     ),
                 ],
                 'tags_to_add': {
-                    'importer/applied/1-1': repo_builder.Placeholder('import'),
+                    'importer/applied/1-1': Placeholder('import'),
                 },
                 'branches_to_update': {
                 },
@@ -406,7 +407,7 @@ def test_create_import_tag(repo, input_data, expected_changes, test_refs):
                 ],
                 branches={},
                 tags={
-                    'importer/applied/1-1': repo_builder.Placeholder('import'),
+                    'importer/applied/1-1': Placeholder('import'),
                 },
             ),
             {
@@ -417,8 +418,8 @@ def test_create_import_tag(repo, input_data, expected_changes, test_refs):
                     ),
                 ],
                 'tags_to_add': {
-                    'importer/reimport/applied/1-1/0': repo_builder.Placeholder('import'),
-                    'importer/reimport/applied/1-1/1': repo_builder.Placeholder('reimport'),
+                    'importer/reimport/applied/1-1/0': Placeholder('import'),
+                    'importer/reimport/applied/1-1/1': Placeholder('reimport'),
                 },
                 'branches_to_update': {
                 },
@@ -443,9 +444,9 @@ def test_create_import_tag(repo, input_data, expected_changes, test_refs):
                 ],
                 branches={},
                 tags={
-                    'importer/applied/1-1': repo_builder.Placeholder('import'),
-                    'importer/reimport/applied/1-1/0': repo_builder.Placeholder('import'),
-                    'importer/reimport/applied/1-1/1': repo_builder.Placeholder('reimport1'),
+                    'importer/applied/1-1': Placeholder('import'),
+                    'importer/reimport/applied/1-1/0': Placeholder('import'),
+                    'importer/reimport/applied/1-1/1': Placeholder('reimport1'),
                 },
             ),
             {
@@ -456,7 +457,7 @@ def test_create_import_tag(repo, input_data, expected_changes, test_refs):
                     ),
                 ],
                 'tags_to_add': {
-                    'importer/reimport/applied/1-1/2': repo_builder.Placeholder('reimport2'),
+                    'importer/reimport/applied/1-1/2': Placeholder('reimport2'),
                 },
                 'branches_to_update': {
                 },
@@ -520,7 +521,7 @@ def test_create_applied_tag(repo, input_data, expected_changes, test_refs):
                 branches={
                 },
                 tags={
-                    'importer/import/1-1': repo_builder.Placeholder('import'),
+                    'importer/import/1-1': Placeholder('import'),
                 },
             ),
             {},
@@ -546,7 +547,7 @@ def test_create_applied_tag(repo, input_data, expected_changes, test_refs):
                 branches={
                 },
                 tags={
-                    'importer/import/1-1': repo_builder.Placeholder('import'),
+                    'importer/import/1-1': Placeholder('import'),
                 },
             ),
             {},
@@ -583,7 +584,7 @@ def test_create_applied_tag(repo, input_data, expected_changes, test_refs):
                 branches={
                 },
                 tags={
-                    'importer/applied/1-1': repo_builder.Placeholder('applied'),
+                    'importer/applied/1-1': Placeholder('applied'),
                 },
             ),
             {},
@@ -609,7 +610,7 @@ def test_create_applied_tag(repo, input_data, expected_changes, test_refs):
                 branches={
                 },
                 tags={
-                    'importer/applied/1-1': repo_builder.Placeholder('applied'),
+                    'importer/applied/1-1': Placeholder('applied'),
                 },
             ),
             {},
