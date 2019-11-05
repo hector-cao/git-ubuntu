@@ -908,6 +908,7 @@ libpmemobj-cpp
 skytools3
 # Requested by mwhudson
 cargo
+pandas
 rustc
 # Requested by Simon Deziel
 nsd
