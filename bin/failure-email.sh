@@ -7,6 +7,13 @@ Subject: Importer system failure: ${1}
 Content-Transfer-Encoding: 8bit
 Content-Type: text/plain; charset=UTF-8
 
+## Service Status ##
+
 $(systemctl --user status --full "usd-importer")
+
+
+## Journal Log Tail ##
+
+$(journalctl --unit=usd-importer.service -n 100 --no-pager)
 EOF
 

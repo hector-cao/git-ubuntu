@@ -120,7 +120,7 @@ def test__is_time_to_notify(smtp_connection, interval, elapsed, is_time_to_notif
     def _static_time():
         return interval + 2
 
-    assert not mailer._is_time_to_notify()
+    assert not mailer._is_time_to_notify(time_func=_static_time)
 
     mailer._last_mail_timestamp = _static_time() - elapsed - 1
     assert mailer._is_time_to_notify(time_func=_static_time) == is_time_to_notify

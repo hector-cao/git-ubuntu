@@ -13,7 +13,7 @@ class Mailer(object):
     FROM_ADDRESS = 'usd-importer-do-not-mail@canonical.com'
 
     def __init__(self, smtp, mail_interval_hours=1):
-        """Create a new Mailer object, using an already configured smpt object
+        """Create a new Mailer object using an already configured smtp object
 
         :param smtplib.SMTP smtp: The configured SMTP object.
         :param int mail_interval_hours: Maximum frequency of email notices.
@@ -23,8 +23,8 @@ class Mailer(object):
         # FIXME: Provide these settings via external configuration
         self.mail_interval_secs = mail_interval_hours * 60 * 60
 
-        # Pretend we sent an email recently.  This parameter will track the last
-        # successfully sent mail timestamp.
+        # Pretend we sent an email recently.  This parameter will track
+        # the last successfully sent mail timestamp.
         self._last_mail_timestamp = time.time()
         self._reset()
 
@@ -60,7 +60,7 @@ class Mailer(object):
         """Calculate if adequate time has passed since the last mail delivery
 
         :rtype: bool
-        :returns: True if the minimum notification time has elapsed, False otherwise.
+        :returns: True if the min notice time has elapsed, False otherwise.
         """
         secs_since_last_mail = time_func() - self._last_mail_timestamp
         return secs_since_last_mail > self.mail_interval_secs
@@ -87,7 +87,7 @@ class Mailer(object):
         try:
             refused = self._smtp.sendmail(sender, [to], body)
         except SMTPHeloError:
-            # The mail server might just be temporarily unavailable; worth retrying
+            # Might just be temporarily unavailable; worth retrying
             print("error: Mail server didn't reply to our HELO")
             return False
         except:
@@ -97,7 +97,8 @@ class Mailer(object):
         assert len(refused) == 0
         return True
 
-    def notify(self, imported_srcpkgs: List[str], failed_srcpkgs: List[str], time_func=time.time) -> bool:
+    def notify(self, imported_srcpkgs: List[str], failed_srcpkgs: List[str],
+               time_func=time.time) -> bool:
         """Add packages to the email list, and triggers email if it is time
 
         :param list(str) imported_srcpkgs: Successful package imports.
@@ -119,7 +120,7 @@ class Mailer(object):
         self._imported_srcpkgs |= set(imported_srcpkgs)
         self._failed_srcpkgs |= set(failed_srcpkgs)
 
-        if not self._is_time_to_notify():
+        if not self._is_time_to_notify(time_func):
             return False
 
         msg = self._format_importer_report()
@@ -136,9 +137,10 @@ class Mailer(object):
             to='usd-import-announce@lists.canonical.com',
             subject=subject,
             message=msg):
-            # We could not send an email for some reason, but since an exception
-            # was not raised it may not be fatal, so just exit without resetting
-            # the package list, and we'll try again for the next notification.
+            # We could not send an email for some reason, but since an
+            # exception was not raised it may not be fatal, so just exit
+            # without resetting the package list, and we'll try again
+            # for the next notification.
             return False
 
         # Since the email was successfully sent, reset for the next email
