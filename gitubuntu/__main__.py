@@ -37,6 +37,21 @@ top_level_defaults = TopLevelDefaults(
     ),
 )
 
+epilog_text = """
+For more information on the commands see:
+
+  $ git ubuntu <command> --help
+  $ man git-ubuntu-<command>
+
+More information about git ubuntu itself is available at:
+
+  $ man git-ubuntu
+
+See also:
+
+  https://wiki.ubuntu.com/UbuntuDevelopment/Merging/GitWorkflow
+"""
+
 def main():
     try:
         import argparse
@@ -73,15 +88,6 @@ def main():
             'export-orig': 'gitubuntu.exportorig',
         }
 
-        help_subcommands = {
-            'build',
-            'build-source',
-            'merge',
-            'clone',
-            'submit',
-            'lint',
-        }
-
         known_network_subcommands = {
             'import',
             'import-local',
@@ -97,17 +103,14 @@ def main():
         }
 
         parser = argparse.ArgumentParser(
-            description='Ubuntu git development tool',
+            description='A git-based Ubuntu package maintenance system',
             formatter_class=argparse.RawTextHelpFormatter,
-            epilog="For a full description of all subcommands and "
-                   "parameter, see the man-page.\nMore information "
-                   "is available at "
-                   "https://wiki.ubuntu.com/UbuntuDevelopment/Merging/GitWorkflow.",
+            epilog='',
         )
         subparsers = parser.add_subparsers(
             dest='subcommand',
-            help='',
-            metavar='%s' % '|'.join(sorted(help_subcommands)),
+            help='See below',
+            metavar='<command>',
         )
         # This help ends up not being very useful to the end user
         # subparsers.required = True
@@ -146,7 +149,8 @@ def main():
         )
 
         width, _ = shutil.get_terminal_size()
-        subhelp_width = width - 30
+        subhelp_width = width - 4
+        subcommand_text = 'Commands:\n'
         for sub in sorted(known_subcommands):
             m = import_module(known_subcommands[sub])
             if sub in known_network_subcommands:
@@ -156,13 +160,15 @@ def main():
                 )
             else:
                 help_text = m.parse_args(subparsers, [base_subparser])
-            if sub in help_subcommands:
-                subparsers.help += '\n'
-                subparsers.help += '\n'.join(
+            if sub in known_subcommands:
+                subcommand_text += '\n'
+                subcommand_text += '\n'.join(
                     textwrap.wrap(
                         help_text,
                         subhelp_width,
                         break_on_hyphens=False,
+                        initial_indent='  ',
+                        subsequent_indent='    ',
                     )
                 )
         parser.add_argument(
@@ -177,6 +183,7 @@ def main():
             help=argparse.SUPPRESS,
             default=top_level_defaults.pullfile,
         )
+        parser.epilog = subcommand_text + "\n" + epilog_text
 
         argcomplete.autocomplete(parser)
         args = parser.parse_args()
