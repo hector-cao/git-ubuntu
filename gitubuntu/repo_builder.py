@@ -206,10 +206,11 @@ class SourceTree(NamedMixin, WriteMixin):
 
 
 class Commit(NamedMixin, WriteMixin):
-    def __init__(self, tree, parents=None, message=None, **kwargs):
+    def __init__(self, tree=None, parents=None, message=None, **kwargs):
         """Construct a Commit object
 
-        :param Tree tree: the tree contained by the commit.
+        :param Tree tree: the tree contained by the commit. If None, an empty
+            tree is used.
         :param list(Commit) parents: the commit objects that are the parents of
             this commit. The list may be empty if the commit is to have no
             parent.
@@ -217,7 +218,7 @@ class Commit(NamedMixin, WriteMixin):
         :param **kwargs: other parameters supplied to superclasses.
         """
         super().__init__(**kwargs)
-        self.tree = tree
+        self.tree = tree or Tree({})
         self.parents = parents or []
         self.message = 'Test commit' if message is None else message
 

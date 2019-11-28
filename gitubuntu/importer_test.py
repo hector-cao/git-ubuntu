@@ -159,7 +159,7 @@ def test_get_import_commit_msg(
                 commit_list=[],
                 branches={},
                 tags={
-                    'importer/import/1-1': repo_builder.Commit(repo_builder.Tree({})),
+                    'importer/import/1-1': repo_builder.Commit(),
                 },
             ),
             ['refs/tags/importer/import/1-1'],
@@ -167,20 +167,14 @@ def test_get_import_commit_msg(
         (
             repo_builder.Repo(
                 commit_list=[
-                    repo_builder.Commit(
-                        tree=repo_builder.Tree({}),
-                        name='import'
-                    ),
-                    repo_builder.Commit(
-                        tree=repo_builder.Tree({}),
-                        name='reimport1'
-                    ),
+                    repo_builder.Commit(name='import'),
+                    repo_builder.Commit(name='reimport1'),
                 ],
                 branches={},
                 tags={
-                    'importer/import/1-1': repo_builder.Commit(repo_builder.Tree({})),
-                    'importer/reimport/import/1-1/0': repo_builder.Commit(repo_builder.Tree({})),
-                    'importer/reimport/import/1-1/1': repo_builder.Commit(repo_builder.Tree({})),
+                    'importer/import/1-1': repo_builder.Commit(),
+                    'importer/reimport/import/1-1/0': repo_builder.Commit(),
+                    'importer/reimport/import/1-1/1': repo_builder.Commit(),
                 },
             ),
             [
@@ -214,7 +208,7 @@ def test_get_existing_import_tags(repo, input_data, expected):
                 commit_list=[],
                 branches={},
                 tags={
-                    'importer/applied/1-1': repo_builder.Commit(repo_builder.Tree({})),
+                    'importer/applied/1-1': repo_builder.Commit(),
                 },
             ),
             ['refs/tags/importer/applied/1-1'],
@@ -222,20 +216,14 @@ def test_get_existing_import_tags(repo, input_data, expected):
         (
             repo_builder.Repo(
                 commit_list=[
-                    repo_builder.Commit(
-                        tree=repo_builder.Tree({}),
-                        name='applied'
-                    ),
-                    repo_builder.Commit(
-                        tree=repo_builder.Tree({}),
-                        name='reimport1'
-                    ),
+                    repo_builder.Commit(name='applied'),
+                    repo_builder.Commit(name='reimport1'),
                 ],
                 branches={},
                 tags={
-                    'importer/applied/1-1': repo_builder.Commit(repo_builder.Tree({})),
-                    'importer/reimport/applied/1-1/0': repo_builder.Commit(repo_builder.Tree({})),
-                    'importer/reimport/applied/1-1/1': repo_builder.Commit(repo_builder.Tree({})),
+                    'importer/applied/1-1': repo_builder.Commit(),
+                    'importer/reimport/applied/1-1/0': repo_builder.Commit(),
+                    'importer/reimport/applied/1-1/1': repo_builder.Commit(),
                 },
             ),
             [
@@ -264,10 +252,7 @@ def test_get_existing_applied_tags(repo, input_data, expected):
             ),
             {
                 'commit_list_to_add': [
-                    repo_builder.Commit(
-                        tree=repo_builder.Tree({}),
-                        name='import'
-                    ),
+                    repo_builder.Commit(name='import'),
                 ],
                 'tags_to_add': {
                     'importer/import/1-1': Placeholder('import'),
@@ -282,10 +267,7 @@ def test_get_existing_applied_tags(repo, input_data, expected):
         (
             repo_builder.Repo(
                 commit_list=[
-                    repo_builder.Commit(
-                        tree=repo_builder.Tree({}),
-                        name='import'
-                    ),
+                    repo_builder.Commit(name='import'),
                 ],
                 branches={},
                 tags={
@@ -294,10 +276,7 @@ def test_get_existing_applied_tags(repo, input_data, expected):
             ),
             {
                 'commit_list_to_add': [
-                    repo_builder.Commit(
-                        tree=repo_builder.Tree({}),
-                        name='reimport'
-                    ),
+                    repo_builder.Commit(name='reimport'),
                 ],
                 'tags_to_add': {
                     'importer/reimport/import/1-1/0': Placeholder('import'),
@@ -315,14 +294,8 @@ def test_get_existing_applied_tags(repo, input_data, expected):
         (
             repo_builder.Repo(
                 commit_list=[
-                    repo_builder.Commit(
-                        tree=repo_builder.Tree({}),
-                        name='import'
-                    ),
-                    repo_builder.Commit(
-                        tree=repo_builder.Tree({}),
-                        name='reimport1'
-                    ),
+                    repo_builder.Commit(name='import'),
+                    repo_builder.Commit(name='reimport1'),
                 ],
                 branches={},
                 tags={
@@ -333,10 +306,7 @@ def test_get_existing_applied_tags(repo, input_data, expected):
             ),
             {
                 'commit_list_to_add': [
-                    repo_builder.Commit(
-                        tree=repo_builder.Tree({}),
-                        name='reimport2'
-                    ),
+                    repo_builder.Commit(name='reimport2'),
                 ],
                 'tags_to_add': {
                     'importer/reimport/import/1-1/2': Placeholder('reimport2'),
@@ -354,9 +324,11 @@ def test_get_existing_applied_tags(repo, input_data, expected):
     ],
 )
 def test_create_import_tag(repo, input_data, expected_changes, test_refs):
-    publish_commit_str = str(repo.raw_repo.get(repo_builder.Commit(
-        repo_builder.Tree({})
-    ).write(repo.raw_repo)).peel(pygit2.Commit).id)
+    publish_commit_str = str(
+        repo.raw_repo.get(
+            repo_builder.Commit().write(repo.raw_repo)
+        ).peel(pygit2.Commit).id
+    )
 
     # copy before write, so that placeholders are still present
     expected_result = input_data.copy(**expected_changes)
@@ -382,10 +354,7 @@ def test_create_import_tag(repo, input_data, expected_changes, test_refs):
             ),
             {
                 'commit_list_to_add': [
-                    repo_builder.Commit(
-                        tree=repo_builder.Tree({}),
-                        name='import'
-                    ),
+                    repo_builder.Commit(name='import'),
                 ],
                 'tags_to_add': {
                     'importer/applied/1-1': Placeholder('import'),
@@ -400,10 +369,7 @@ def test_create_import_tag(repo, input_data, expected_changes, test_refs):
         (
             repo_builder.Repo(
                 commit_list=[
-                    repo_builder.Commit(
-                        tree=repo_builder.Tree({}),
-                        name='import'
-                    ),
+                    repo_builder.Commit(name='import'),
                 ],
                 branches={},
                 tags={
@@ -412,10 +378,7 @@ def test_create_import_tag(repo, input_data, expected_changes, test_refs):
             ),
             {
                 'commit_list_to_add': [
-                    repo_builder.Commit(
-                        tree=repo_builder.Tree({}),
-                        name='reimport'
-                    ),
+                    repo_builder.Commit(name='reimport'),
                 ],
                 'tags_to_add': {
                     'importer/reimport/applied/1-1/0': Placeholder('import'),
@@ -433,14 +396,8 @@ def test_create_import_tag(repo, input_data, expected_changes, test_refs):
         (
             repo_builder.Repo(
                 commit_list=[
-                    repo_builder.Commit(
-                        tree=repo_builder.Tree({}),
-                        name='import'
-                    ),
-                    repo_builder.Commit(
-                        tree=repo_builder.Tree({}),
-                        name='reimport1'
-                    ),
+                    repo_builder.Commit(name='import'),
+                    repo_builder.Commit(name='reimport1'),
                 ],
                 branches={},
                 tags={
@@ -451,10 +408,7 @@ def test_create_import_tag(repo, input_data, expected_changes, test_refs):
             ),
             {
                 'commit_list_to_add': [
-                    repo_builder.Commit(
-                        tree=repo_builder.Tree({}),
-                        name='reimport2'
-                    ),
+                    repo_builder.Commit(name='reimport2'),
                 ],
                 'tags_to_add': {
                     'importer/reimport/applied/1-1/2': Placeholder('reimport2'),
@@ -472,9 +426,11 @@ def test_create_import_tag(repo, input_data, expected_changes, test_refs):
     ],
 )
 def test_create_applied_tag(repo, input_data, expected_changes, test_refs):
-    publish_commit_str = str(repo.raw_repo.get(repo_builder.Commit(
-        repo_builder.Tree({})
-    ).write(repo.raw_repo)).peel(pygit2.Commit).id)
+    publish_commit_str = str(
+        repo.raw_repo.get(
+            repo_builder.Commit().write(repo.raw_repo)
+        ).peel(pygit2.Commit).id
+    )
 
     # copy before write, so that placeholders are still present
     expected_result = input_data.copy(**expected_changes)
