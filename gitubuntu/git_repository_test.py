@@ -559,31 +559,18 @@ def test_repo_derive_env_change(repo):
             'Common case',
             Repo(
                 commits=[
-                    Commit(
-                        tree=SourceTree(Source(SourceSpec())),
-                        name='old/debian',
+                    Commit.from_spec(
+                        name='old/debian'
                     ),
-                    Commit(
-                        tree=SourceTree(
-                            Source(
-                                SourceSpec(
-                                    changelog_versions=['1-1ubuntu1', '1-1'],
-                                )
-                            ),
-                        ),
-                        parents=[Placeholder('old/debian'),],
+                    Commit.from_spec(
+                        parents=[Placeholder('old/debian')],
                         name='old/ubuntu',
+                        changelog_versions=['1-1ubuntu1', '1-1'],
                     ),
-                    Commit(
-                        tree=SourceTree(
-                            Source(
-                                SourceSpec(
-                                    changelog_versions=['2-1', '1-1'],
-                                )
-                            ),
-                        ),
-                        parents=[Placeholder('old/debian'),],
+                    Commit.from_spec(
+                        parents=[Placeholder('old/debian')],
                         name='new/debian',
+                        changelog_versions=['2-1', '1-1'],
                     ),
                 ],
                 tags={
@@ -600,42 +587,23 @@ def test_repo_derive_env_change(repo):
             'Ubuntu delta based on a NMU',
             Repo(
                 commits=[
-                    Commit(
-                        tree=SourceTree(Source(SourceSpec())),
-                        name='fork_point',
+                    Commit.from_spec(
+                        name='fork_point'
                     ),
-                    Commit(
-                        tree=SourceTree(
-                            Source(
-                                SourceSpec(
-                                    changelog_versions=['1-1.1', '1-1'],
-                                )
-                            ),
-                        ),
+                    Commit.from_spec(
                         parents=[Placeholder('fork_point')],
                         name='old/debian',
+                        changelog_versions=['1-1.1', '1-1'],
                     ),
-                    Commit(
-                        tree=SourceTree(
-                            Source(
-                                SourceSpec(
-                                    changelog_versions=['1-1.1ubuntu1', '1-1.1', '1-1'],
-                                )
-                            ),
-                        ),
-                        parents=[Placeholder('old/debian'),],
+                    Commit.from_spec(
+                        parents=[Placeholder('old/debian')],
                         name='old/ubuntu',
+                        changelog_versions=['1-1.1ubuntu1', '1-1.1', '1-1'],
                     ),
-                    Commit(
-                        tree=SourceTree(
-                            Source(
-                                SourceSpec(
-                                    changelog_versions=['2-1', '1-1'],
-                                )
-                            ),
-                        ),
-                        parents=[Placeholder('fork_point'),],
+                    Commit.from_spec(
+                        parents=[Placeholder('fork_point')],
                         name='new/debian',
+                        changelog_versions=['2-1', '1-1'],
                     ),
                 ],
                 tags={
@@ -653,42 +621,23 @@ def test_repo_derive_env_change(repo):
             'Ubuntu upstream version head of Debian',
             Repo(
                 commits=[
-                    Commit(
-                        tree=SourceTree(Source(SourceSpec())),
-                        name='old/debian',
+                    Commit.from_spec(
+                        name='old/debian'
                     ),
-                    Commit(
-                        tree=SourceTree(
-                            Source(
-                                SourceSpec(
-                                    changelog_versions=['1-1ubuntu1', '1-1'],
-                                )
-                            ),
-                        ),
-                        parents=[Placeholder('old/debian'),],
+                    Commit.from_spec(
+                        parents=[Placeholder('old/debian')],
                         name='mid_ubuntu',
+                        changelog_versions=['1-1ubuntu1', '1-1'],
                     ),
-                    Commit(
-                        tree=SourceTree(
-                            Source(
-                                SourceSpec(
-                                    changelog_versions=['2-0ubuntu1', '1-1ubuntu1', '1-1'],
-                                )
-                            ),
-                        ),
-                        parents=[Placeholder('mid_ubuntu'),],
+                    Commit.from_spec(
+                        parents=[Placeholder('mid_ubuntu')],
                         name='old/ubuntu',
+                        changelog_versions=['2-0ubuntu1', '1-1ubuntu1', '1-1'],
                     ),
-                    Commit(
-                        tree=SourceTree(
-                            Source(
-                                SourceSpec(
-                                    changelog_versions=['3-1', '1-1'],
-                                )
-                            ),
-                        ),
-                        parents=[Placeholder('old/debian'),],
+                    Commit.from_spec(
+                        parents=[Placeholder('old/debian')],
                         name='new/debian',
+                        changelog_versions=['3-1', '1-1'],
                     ),
                 ],
                 tags={

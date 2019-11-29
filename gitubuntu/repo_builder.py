@@ -4,7 +4,7 @@ import copy
 import pygit2
 
 import gitubuntu.importer
-from gitubuntu.source_builder import Source
+from gitubuntu.source_builder import Source, SourceSpec
 
 
 """Build test git repositories as data structures
@@ -210,6 +210,46 @@ class Commit(NamedMixin, WriteMixin):
         self.tree = tree or Tree({})
         self.parents = parents or []
         self.message = 'Test commit' if message is None else message
+
+    @classmethod
+    def from_spec(
+        cls,
+        parents=None,
+        message=None,
+        name=None,
+        patches_applied=False,
+        **kwargs,
+    ):
+        """Construct a Commit object containing a test source package
+
+        :param list(Commit) parents: the commit objects that are the parents of
+            this commit. The list may be empty if the commit is to have no
+            parent.
+        :param str message: the commit message.
+        :param str name: the value for the name attribute of the constructed
+            object, used for matching with Placeholder objects after
+            construction.
+        :param bool patches_applied: whether the tree inside the commit should
+            have patches applied. Passed to the SourceTree constructor. If
+            True, then the test source package is generated with patches using
+            the has_patches argument to the SourceSpec constructor, unless
+            overridden by kwargs.
+        :param **kwargs: additional parameters are passed to the SourceSpec
+            constructor to customise the test source package used for the tree
+            of the commit.
+        """
+        spec_args = {'has_patches': patches_applied}
+        spec_args.update(kwargs)
+
+        return cls(
+            tree=SourceTree(
+                Source(SourceSpec(**spec_args)),
+                patches_applied=patches_applied,
+            ),
+            parents=parents,
+            message=message,
+            name=name,
+        )
 
     def replace(self, old, new):
         for i, parent in enumerate(self.parents):

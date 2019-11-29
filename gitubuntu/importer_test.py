@@ -448,14 +448,7 @@ def test_create_applied_tag(
         ),
         (
             repo_builder.Repo(
-                commits=[
-                    repo_builder.Commit(
-                        tree=repo_builder.SourceTree(
-                            source_builder.Source(source_builder.SourceSpec())
-                        ),
-                        name='import',
-                    ),
-                ],
+                commits=[repo_builder.Commit.from_spec(name='import')],
                 tags={'importer/import/1-1': Placeholder('import')},
             ),
             {},
@@ -465,14 +458,7 @@ def test_create_applied_tag(
         ),
         (
             repo_builder.Repo(
-                commits=[
-                    repo_builder.Commit(
-                        tree=repo_builder.SourceTree(
-                            source_builder.Source(source_builder.SourceSpec())
-                        ),
-                        name='import',
-                    ),
-                ],
+                commits=[repo_builder.Commit.from_spec(name='import')],
                 tags={'importer/import/1-1': Placeholder('import')},
             ),
             {},
@@ -489,14 +475,7 @@ def test_create_applied_tag(
         ),
         (
             repo_builder.Repo(
-                commits=[
-                    repo_builder.Commit(
-                        tree=repo_builder.SourceTree(
-                            source_builder.Source(source_builder.SourceSpec())
-                        ),
-                        name='applied',
-                    ),
-                ],
+                commits=[repo_builder.Commit.from_spec(name='applied')],
                 tags={'importer/applied/1-1': Placeholder('applied')},
             ),
             {},
@@ -506,14 +485,7 @@ def test_create_applied_tag(
         ),
         (
             repo_builder.Repo(
-                commits=[
-                    repo_builder.Commit(
-                        tree=repo_builder.SourceTree(
-                            source_builder.Source(source_builder.SourceSpec())
-                        ),
-                        name='applied',
-                    ),
-                ],
+                commits=[repo_builder.Commit.from_spec(name='applied')],
                 tags={'importer/applied/1-1': Placeholder('applied')},
             ),
             {},

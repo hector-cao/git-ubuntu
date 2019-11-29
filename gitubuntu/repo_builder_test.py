@@ -1,6 +1,7 @@
 import functools
 import tempfile
 import unittest
+from unittest.mock import sentinel
 
 import pygit2
 import pytest
@@ -247,3 +248,37 @@ def test_copy():
     assert copy_graph.tags['tag1'] is copy_graph.commit_list[1]
     assert copy_graph.tags['tag2'] is copy_graph.commit_list[2]
     assert copy_graph.tags['tag3'] is copy_graph.commit_list[0]
+
+
+def test_commit_from_spec_parents():
+    """Argument parents should end up in Commit object parents attribute"""
+    commit = Commit.from_spec(parents=sentinel.parents).parents
+    assert commit == sentinel.parents
+
+
+def test_commit_from_spec_message():
+    """Argument message should end up in Commit object message attribute"""
+    commit =  Commit.from_spec(message=sentinel.message).message
+    assert commit == sentinel.message
+
+
+def test_commit_from_spec_name():
+    """Argument name should end up in Commit object name attribute"""
+    assert Commit.from_spec(name=sentinel.name).name == sentinel.name
+
+
+@pytest.mark.parametrize('patches_applied', [True, False])
+def test_commit_from_spec_patches_applied(patches_applied):
+    """Check behaviour of patches_applied argument"""
+    commit = Commit.from_spec(patches_applied=patches_applied)
+    # Underlying SourceTree object should now have a matching patches_applied
+    # attribute
+    assert commit.tree.patches_applied == patches_applied
+    # Underlying SourceSpec object should now have a matching has_patches
+    # attribute
+    assert commit.tree.source.spec.has_patches == patches_applied
+
+
+def test_commit_from_spec_kwargs():
+    """Arbitrary arguments should result in adjusted behaviour in SourceSpec"""
+    assert Commit.from_spec(native=True).tree.source.spec.native
