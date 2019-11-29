@@ -412,6 +412,7 @@ libshadow-ruby
 libsigc++-2.0
 libsigsegv
 libslf4j-java
+libslirp
 libstatgrab
 libsub-name-perl
 libswitch-perl
