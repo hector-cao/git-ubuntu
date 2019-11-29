@@ -67,6 +67,7 @@ class SourceSpec:
     has_patches = False
     changelog_versions = None
     file_contents = None
+    mutate = False
     reserved_files = [
         'debian/changelog',
         'debian/control',
@@ -88,6 +89,8 @@ class SourceSpec:
             package should contain the specified file names with the
             specified contents.  This is used to control the tree hashes
             of generated source packages.
+        :param mutate: if bool(mutate) is True, then this will add a file
+            called debian/mutate containing the data str(mutate).
 
         Keyword arguments to the constructor map directly to class instances
         properties. Properties may be manipulated after construction.
@@ -198,7 +201,10 @@ class SourceFiles:
         :returns: a mapping of filename to content
         :rtype: dict(str, str)
         """
-        return self.spec.file_contents
+        result = dict(self.spec.file_contents)
+        if self.spec.mutate:
+            result['debian/mutate'] = str(self.spec.mutate)
+        return result
 
     @property
     def source_format(self):

@@ -110,6 +110,19 @@ def test_source_create_fails_with_absolute_path(repo):
             pass
 
 
+def test_source_mutate():
+    """mutate kwarg results in a debian/mutate file
+
+    If mutate is used, then a file called 'debian/mutate' should be generated
+    with the same contents.
+    """
+    source = target.Source(target.SourceSpec(mutate='foo'))
+
+    # It is sufficient to just verify spec_files contains what we want here as
+    # the spec_files functionality is checked in a separate test already.
+    assert source.files.spec_files['debian/mutate'] == 'foo'
+
+
 @pytest.mark.parametrize('native,expected', [
     (True, b"3.0 (native)\n"),
     (False, b"3.0 (quilt)\n"),
