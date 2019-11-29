@@ -121,10 +121,7 @@ def test_get_import_commit_msg(
     target.get_changelog_for_commit = Mock()
     target.get_changelog_for_commit.return_value = b''
 
-    publish_spec = source_builder.SourceSpec(
-        version='1-1',
-        native=False,
-    )
+    publish_spec = source_builder.SourceSpec()
     publish_source = source_builder.Source(publish_spec)
 
     publish_oid = repo_builder.SourceTree(publish_source).write(repo.raw_repo)
@@ -464,12 +461,7 @@ def test_create_applied_tag(repo, input_data, expected_changes, test_refs):
                 commit_list=[
                     repo_builder.Commit(
                         tree=repo_builder.SourceTree(
-                            source_builder.Source(
-                                source_builder.SourceSpec(
-                                    version='1-1',
-                                    native=False,
-                                )
-                            )
+                            source_builder.Source(source_builder.SourceSpec())
                         ),
                         name='import',
                     ),
@@ -490,12 +482,7 @@ def test_create_applied_tag(repo, input_data, expected_changes, test_refs):
                 commit_list=[
                     repo_builder.Commit(
                         tree=repo_builder.SourceTree(
-                            source_builder.Source(
-                                source_builder.SourceSpec(
-                                    version='1-1',
-                                    native=False,
-                                )
-                            )
+                            source_builder.Source(source_builder.SourceSpec())
                         ),
                         name='import',
                     ),
@@ -527,12 +514,7 @@ def test_create_applied_tag(repo, input_data, expected_changes, test_refs):
                 commit_list=[
                     repo_builder.Commit(
                         tree=repo_builder.SourceTree(
-                            source_builder.Source(
-                                source_builder.SourceSpec(
-                                    version='1-1',
-                                    native=False,
-                                )
-                            )
+                            source_builder.Source(source_builder.SourceSpec())
                         ),
                         name='applied',
                     ),
@@ -553,12 +535,7 @@ def test_create_applied_tag(repo, input_data, expected_changes, test_refs):
                 commit_list=[
                     repo_builder.Commit(
                         tree=repo_builder.SourceTree(
-                            source_builder.Source(
-                                source_builder.SourceSpec(
-                                    version='1-1',
-                                    native=False,
-                                )
-                            )
+                            source_builder.Source(source_builder.SourceSpec())
                         ),
                         name='applied',
                     ),

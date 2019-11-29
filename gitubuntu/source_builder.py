@@ -62,8 +62,8 @@ NEW_FILE_PATCH_TEMPLATE = """
 
 class SourceSpec:
     """A high level abstraction of the attributes of a test source package"""
-    version = '1'
-    native = True
+    version = '1-1'
+    native = False
     has_patches = False
     changelog_versions = None
     file_contents = None
@@ -112,8 +112,8 @@ class SourceSpec:
 
             # If the version was not explicitly set, toggle the default for
             # non-native packages
-            if 'version' not in kwargs and not self.native:
-                self.version = '1-1'
+            if 'version' not in kwargs and self.native:
+                self.version = '1'
 
             if self.native and '-' in self.version:
                 raise ValueError("Version must not have a '-' in a native package")

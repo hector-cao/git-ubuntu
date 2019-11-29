@@ -53,12 +53,12 @@ def test_source_is_created():
 
 
 def test_source_create_with_version(repo):
-    version = get_spec_changelog_version(repo, version='3')
+    version = get_spec_changelog_version(repo, version='3', native=True)
     assert version == '3'
 
 
 def test_source_create_with_versions(repo):
-    source_spec = target.SourceSpec(changelog_versions=['3', '4'])
+    source_spec = target.SourceSpec(changelog_versions=['3', '4'], native=True)
     with target.Source(source_spec) as f:
         tree_hash = importer.dsc_to_tree_hash(repo.raw_repo, f)
         changelog = repo.get_changelog_from_treeish(tree_hash)
@@ -124,7 +124,7 @@ def test_source_native_source_format(repo, native, expected):
         assert blob.data == expected
 
 def test_source_quilt_no_patches(repo):
-    with target.Source(target.SourceSpec(native=False)) as dsc_path:
+    with target.Source(target.SourceSpec()) as dsc_path:
         top = dsc_path_to_tree(repo, dsc_path)
         debian_entry = top['debian']
         assert debian_entry.type == 'tree'
@@ -134,7 +134,7 @@ def test_source_quilt_no_patches(repo):
 
 
 def test_source_quilt_with_patches(repo):
-    spec = target.SourceSpec(native=False, has_patches=True)
+    spec = target.SourceSpec(has_patches=True)
     with target.Source(spec) as dsc_path:
         top = dsc_path_to_tree(repo, dsc_path)
         expected_files = ['series', 'a', 'b']
@@ -155,7 +155,7 @@ def test_source_quilt_with_patches(repo):
 
 
 def test_source_quilt_with_patches_applied(repo):
-    spec = target.SourceSpec(native=False, has_patches=True)
+    spec = target.SourceSpec(has_patches=True)
     with target.Source(spec) as dsc_path:
         top = dsc_path_to_tree(repo, dsc_path, patches_applied=True)
         expected_files = [

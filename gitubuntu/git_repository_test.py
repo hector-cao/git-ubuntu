@@ -560,22 +560,14 @@ def test_repo_derive_env_change(repo):
             Repo(
                 commit_list=[
                     Commit(
-                        tree=SourceTree(
-                            Source(
-                                SourceSpec(
-                                    version='1-1',
-                                    native=False,
-                                )
-                            ),
-                        ),
+                        tree=SourceTree(Source(SourceSpec())),
                         name='old/debian',
                     ),
                     Commit(
                         tree=SourceTree(
                             Source(
                                 SourceSpec(
-                                    changelog_versions=['1-1ubuntu1', '1-1',],
-                                    native=False,
+                                    changelog_versions=['1-1ubuntu1', '1-1'],
                                 )
                             ),
                         ),
@@ -586,8 +578,7 @@ def test_repo_derive_env_change(repo):
                         tree=SourceTree(
                             Source(
                                 SourceSpec(
-                                    changelog_versions=['2-1', '1-1',],
-                                    native=False,
+                                    changelog_versions=['2-1', '1-1'],
                                 )
                             ),
                         ),
@@ -611,22 +602,14 @@ def test_repo_derive_env_change(repo):
             Repo(
                 commit_list=[
                     Commit(
-                        tree=SourceTree(
-                            Source(
-                                SourceSpec(
-                                    version='1-1',
-                                    native=False,
-                                )
-                            ),
-                        ),
+                        tree=SourceTree(Source(SourceSpec())),
                         name='fork_point',
                     ),
                     Commit(
                         tree=SourceTree(
                             Source(
                                 SourceSpec(
-                                    changelog_versions=['1-1.1', '1-1',],
-                                    native=False,
+                                    changelog_versions=['1-1.1', '1-1'],
                                 )
                             ),
                         ),
@@ -637,8 +620,7 @@ def test_repo_derive_env_change(repo):
                         tree=SourceTree(
                             Source(
                                 SourceSpec(
-                                    changelog_versions=['1-1.1ubuntu1', '1-1.1', '1-1',],
-                                    native=False,
+                                    changelog_versions=['1-1.1ubuntu1', '1-1.1', '1-1'],
                                 )
                             ),
                         ),
@@ -649,8 +631,7 @@ def test_repo_derive_env_change(repo):
                         tree=SourceTree(
                             Source(
                                 SourceSpec(
-                                    changelog_versions=['2-1', '1-1',],
-                                    native=False,
+                                    changelog_versions=['2-1', '1-1'],
                                 )
                             ),
                         ),
@@ -675,22 +656,14 @@ def test_repo_derive_env_change(repo):
             Repo(
                 commit_list=[
                     Commit(
-                        tree=SourceTree(
-                            Source(
-                                SourceSpec(
-                                    version='1-1',
-                                    native=False,
-                                )
-                            ),
-                        ),
+                        tree=SourceTree(Source(SourceSpec())),
                         name='old/debian',
                     ),
                     Commit(
                         tree=SourceTree(
                             Source(
                                 SourceSpec(
-                                    changelog_versions=['1-1ubuntu1', '1-1',],
-                                    native=False,
+                                    changelog_versions=['1-1ubuntu1', '1-1'],
                                 )
                             ),
                         ),
@@ -701,8 +674,7 @@ def test_repo_derive_env_change(repo):
                         tree=SourceTree(
                             Source(
                                 SourceSpec(
-                                    changelog_versions=['2-0ubuntu1', '1-1ubuntu1', '1-1',],
-                                    native=False,
+                                    changelog_versions=['2-0ubuntu1', '1-1ubuntu1', '1-1'],
                                 )
                             ),
                         ),
@@ -713,8 +685,7 @@ def test_repo_derive_env_change(repo):
                         tree=SourceTree(
                             Source(
                                 SourceSpec(
-                                    changelog_versions=['3-1', '1-1',],
-                                    native=False,
+                                    changelog_versions=['3-1', '1-1'],
                                 )
                             ),
                         ),
