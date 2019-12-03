@@ -103,7 +103,7 @@ class TestObjectCreation(unittest.TestCase):
 
     def testRepoBranchesTags(self):
         graph = Repo(
-            commit_list=[
+            commits=[
                 Commit(
                     Tree({}),
                     parents=[Placeholder('parent')],
@@ -164,7 +164,7 @@ def test_replace_placeholders(cls):
 @pytest.mark.parametrize('testobj', [
     Tree({}),
     Commit(Tree({})),
-    Repo(commit_list=[]),
+    Repo(),
 ])
 def test_replace_missing_placeholder(testobj):
     commit = Commit(Tree({}))
@@ -175,7 +175,7 @@ def test_replace_missing_placeholder(testobj):
 def test_repo_placeholder():
     empty_tree = Tree({})
     graph = Repo(
-        commit_list=[
+        commits=[
             Commit(empty_tree, message='top', name='top'),
             Commit(
                 empty_tree,
@@ -203,7 +203,7 @@ def test_repo_placeholder():
 
 def test_copy():
     graph = Repo(
-        commit_list=[
+        commits=[
             Commit(Tree({}), message='top', name='top'),
             Commit(
                 Tree({}),
@@ -221,14 +221,14 @@ def test_copy():
         },
     )
     copy_graph = graph.copy(
-        commit_list_to_add=[
+        add_commits=[
              Commit(Tree({}), message='new', name='new'),
         ],
-        branches_to_update={
+        update_branches={
             'branch2': Placeholder('new'),
             'branch3': Placeholder('new'),
         },
-        tags_to_add={
+        update_tags={
             'tag2': Placeholder('new'),
             'tag3': Placeholder('top'),
         }

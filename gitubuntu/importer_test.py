@@ -142,32 +142,23 @@ def test_get_import_commit_msg(
 
 
 @pytest.mark.parametrize(
-    'input_data, expected', [
+    'input_repo, expected', [
         (
-            repo_builder.Repo(
-                commit_list=[],
-                branches={},
-                tags={},
-            ),
+            repo_builder.Repo(),
             [],
         ),
         (
             repo_builder.Repo(
-                commit_list=[],
-                branches={},
-                tags={
-                    'importer/import/1-1': repo_builder.Commit(),
-                },
+                tags={'importer/import/1-1': repo_builder.Commit()},
             ),
             ['refs/tags/importer/import/1-1'],
         ),
         (
             repo_builder.Repo(
-                commit_list=[
+                commits=[
                     repo_builder.Commit(name='import'),
                     repo_builder.Commit(name='reimport1'),
                 ],
-                branches={},
                 tags={
                     'importer/import/1-1': repo_builder.Commit(),
                     'importer/reimport/import/1-1/0': repo_builder.Commit(),
@@ -181,8 +172,8 @@ def test_get_import_commit_msg(
         ),
     ],
 )
-def test_get_existing_import_tags(repo, input_data, expected):
-    input_data.write(repo.raw_repo)
+def test_get_existing_import_tags(repo, input_repo, expected):
+    input_repo.write(repo.raw_repo)
 
     assert [
         ref.name for ref in
@@ -191,32 +182,23 @@ def test_get_existing_import_tags(repo, input_data, expected):
 
 
 @pytest.mark.parametrize(
-    'input_data, expected', [
+    'input_repo, expected', [
         (
-            repo_builder.Repo(
-                commit_list=[],
-                branches={},
-                tags={},
-            ),
+            repo_builder.Repo(),
             [],
         ),
         (
             repo_builder.Repo(
-                commit_list=[],
-                branches={},
-                tags={
-                    'importer/applied/1-1': repo_builder.Commit(),
-                },
+                tags={'importer/applied/1-1': repo_builder.Commit()},
             ),
             ['refs/tags/importer/applied/1-1'],
         ),
         (
             repo_builder.Repo(
-                commit_list=[
+                commits=[
                     repo_builder.Commit(name='applied'),
                     repo_builder.Commit(name='reimport1'),
                 ],
-                branches={},
                 tags={
                     'importer/applied/1-1': repo_builder.Commit(),
                     'importer/reimport/applied/1-1/0': repo_builder.Commit(),
@@ -230,8 +212,8 @@ def test_get_existing_import_tags(repo, input_data, expected):
         ),
     ],
 )
-def test_get_existing_applied_tags(repo, input_data, expected):
-    input_data.write(repo.raw_repo)
+def test_get_existing_applied_tags(repo, input_repo, expected):
+    input_repo.write(repo.raw_repo)
 
     assert [
         ref.name for ref in
@@ -240,21 +222,20 @@ def test_get_existing_applied_tags(repo, input_data, expected):
 
 
 @pytest.mark.parametrize(
-    'input_data, expected_changes, test_refs', [
+    [
+        'input_repo',
+        'validation_repo_delta',
+        'validation_repo_expected_identical_refs',
+    ],
+    [
         (
-            repo_builder.Repo(
-                commit_list=[],
-                branches={},
-                tags={},
-            ),
+            repo_builder.Repo(),
             {
-                'commit_list_to_add': [
+                'add_commits': [
                     repo_builder.Commit(name='import'),
                 ],
-                'tags_to_add': {
+                'update_tags': {
                     'importer/import/1-1': Placeholder('import'),
-                },
-                'branches_to_update': {
                 },
             },
             [
@@ -263,23 +244,16 @@ def test_get_existing_applied_tags(repo, input_data, expected):
         ),
         (
             repo_builder.Repo(
-                commit_list=[
-                    repo_builder.Commit(name='import'),
-                ],
-                branches={},
-                tags={
-                    'importer/import/1-1': Placeholder('import'),
-                },
+                commits=[repo_builder.Commit(name='import')],
+                tags={'importer/import/1-1': Placeholder('import')},
             ),
             {
-                'commit_list_to_add': [
+                'add_commits': [
                     repo_builder.Commit(name='reimport'),
                 ],
-                'tags_to_add': {
+                'update_tags': {
                     'importer/reimport/import/1-1/0': Placeholder('import'),
                     'importer/reimport/import/1-1/1': Placeholder('reimport'),
-                },
-                'branches_to_update': {
                 },
             },
             [
@@ -290,11 +264,10 @@ def test_get_existing_applied_tags(repo, input_data, expected):
         ),
         (
             repo_builder.Repo(
-                commit_list=[
+                commits=[
                     repo_builder.Commit(name='import'),
                     repo_builder.Commit(name='reimport1'),
                 ],
-                branches={},
                 tags={
                     'importer/import/1-1': Placeholder('import'),
                     'importer/reimport/import/1-1/0': Placeholder('import'),
@@ -302,13 +275,11 @@ def test_get_existing_applied_tags(repo, input_data, expected):
                 },
             ),
             {
-                'commit_list_to_add': [
+                'add_commits': [
                     repo_builder.Commit(name='reimport2'),
                 ],
-                'tags_to_add': {
+                'update_tags': {
                     'importer/reimport/import/1-1/2': Placeholder('reimport2'),
-                },
-                'branches_to_update': {
                 },
             },
             [
@@ -320,7 +291,26 @@ def test_get_existing_applied_tags(repo, input_data, expected):
         ),
     ],
 )
-def test_create_import_tag(repo, input_data, expected_changes, test_refs):
+def test_create_import_tag(
+    repo,
+    input_repo,
+    validation_repo_delta,
+    validation_repo_expected_identical_refs,
+):
+    """
+    Unit test that create_import_tag creates the correct import tag
+
+    :param repo gitubuntu.git_repository.GitUbuntuRepository: fixture to hold a
+        temporary output repository
+    :param repo_builder.Repo input_repo: input repository data
+    :param dict validation_repo_delta: how to transform the input repository
+        into a "validation repository", expressed as a dict to
+        provide as **kwargs to gitubuntu.repo_builder.Repo.copy() against the
+        input repository. The validation repository is then used for the
+        purposes of comparison against the output repository.
+    :param list(str) validation_repo_expected_identical_refs: refs that must be
+        identical between the validation repository and the output repository
+    """
     publish_commit_str = str(
         repo.raw_repo.get(
             repo_builder.Commit().write(repo.raw_repo)
@@ -328,36 +318,31 @@ def test_create_import_tag(repo, input_data, expected_changes, test_refs):
     )
 
     # copy before write, so that placeholders are still present
-    expected_result = input_data.copy(**expected_changes)
+    validation_repo = input_repo.copy(**validation_repo_delta)
 
-    input_data.write(repo.raw_repo)
+    input_repo.write(repo.raw_repo)
 
     target.create_import_tag(repo, publish_commit_str, '1-1', 'importer')
 
     assert repo_comparator.equals(
         repoA=repo.raw_repo,
-        repoB=expected_result,
-        test_refs=test_refs,
+        repoB=validation_repo,
+        test_refs=validation_repo_expected_identical_refs,
     )
 
 
 @pytest.mark.parametrize(
-    'input_data, expected_changes, test_refs', [
+    [
+        'input_repo',
+        'validation_repo_delta',
+        'validation_repo_expected_identical_refs',
+    ],
+    [
         (
-            repo_builder.Repo(
-                commit_list=[],
-                branches={},
-                tags={},
-            ),
+            repo_builder.Repo(),
             {
-                'commit_list_to_add': [
-                    repo_builder.Commit(name='import'),
-                ],
-                'tags_to_add': {
-                    'importer/applied/1-1': Placeholder('import'),
-                },
-                'branches_to_update': {
-                },
+                'add_commits': [repo_builder.Commit(name='import')],
+                'update_tags': {'importer/applied/1-1': Placeholder('import')},
             },
             [
                 'refs/tags/importer/applied/1-1',
@@ -365,23 +350,14 @@ def test_create_import_tag(repo, input_data, expected_changes, test_refs):
         ),
         (
             repo_builder.Repo(
-                commit_list=[
-                    repo_builder.Commit(name='import'),
-                ],
-                branches={},
-                tags={
-                    'importer/applied/1-1': Placeholder('import'),
-                },
+                commits=[repo_builder.Commit(name='import')],
+                tags={'importer/applied/1-1': Placeholder('import')},
             ),
             {
-                'commit_list_to_add': [
-                    repo_builder.Commit(name='reimport'),
-                ],
-                'tags_to_add': {
+                'add_commits': [repo_builder.Commit(name='reimport')],
+                'update_tags': {
                     'importer/reimport/applied/1-1/0': Placeholder('import'),
                     'importer/reimport/applied/1-1/1': Placeholder('reimport'),
-                },
-                'branches_to_update': {
                 },
             },
             [
@@ -392,11 +368,10 @@ def test_create_import_tag(repo, input_data, expected_changes, test_refs):
         ),
         (
             repo_builder.Repo(
-                commit_list=[
+                commits=[
                     repo_builder.Commit(name='import'),
                     repo_builder.Commit(name='reimport1'),
                 ],
-                branches={},
                 tags={
                     'importer/applied/1-1': Placeholder('import'),
                     'importer/reimport/applied/1-1/0': Placeholder('import'),
@@ -404,13 +379,11 @@ def test_create_import_tag(repo, input_data, expected_changes, test_refs):
                 },
             ),
             {
-                'commit_list_to_add': [
-                    repo_builder.Commit(name='reimport2'),
+                'add_commits': [
+                    repo_builder.Commit(name='reimport2')
                 ],
-                'tags_to_add': {
+                'update_tags': {
                     'importer/reimport/applied/1-1/2': Placeholder('reimport2'),
-                },
-                'branches_to_update': {
                 },
             },
             [
@@ -422,7 +395,26 @@ def test_create_import_tag(repo, input_data, expected_changes, test_refs):
         ),
     ],
 )
-def test_create_applied_tag(repo, input_data, expected_changes, test_refs):
+def test_create_applied_tag(
+    repo,
+    input_repo,
+    validation_repo_delta,
+    validation_repo_expected_identical_refs,
+):
+    """
+    Unit test that create_applied_tag creates the correct import tag
+
+    :param repo gitubuntu.git_repository.GitUbuntuRepository: fixture to hold a
+        temporary output repository
+    :param repo_builder.Repo input_repo: input repository data
+    :param dict validation_repo_delta: how to transform the input repository
+        into a "validation repository", expressed as a dict to
+        provide as **kwargs to gitubuntu.repo_builder.Repo.copy() against the
+        input repository. The validation repository is then used for the
+        purposes of comparison against the output repository.
+    :param list(str) validation_repo_expected_identical_refs: refs that must be
+        identical between the validation repository and the output repository
+    """
     publish_commit_str = str(
         repo.raw_repo.get(
             repo_builder.Commit().write(repo.raw_repo)
@@ -430,27 +422,30 @@ def test_create_applied_tag(repo, input_data, expected_changes, test_refs):
     )
 
     # copy before write, so that placeholders are still present
-    expected_result = input_data.copy(**expected_changes)
+    validation_repo = input_repo.copy(**validation_repo_delta)
 
-    input_data.write(repo.raw_repo)
+    input_repo.write(repo.raw_repo)
 
     target.create_applied_tag(repo, publish_commit_str, '1-1', 'importer')
 
     assert repo_comparator.equals(
         repoA=repo.raw_repo,
-        repoB=expected_result,
-        test_refs=test_refs,
+        repoB=validation_repo,
+        test_refs=validation_repo_expected_identical_refs,
     )
 
 
-@pytest.mark.parametrize('input_data, parent_overrides, changelog_versions, patches_applied, expected_ref',
+@pytest.mark.parametrize(
+    [
+        'input_repo',
+        'parent_overrides',
+        'changelog_versions',
+        'patches_applied',
+        'expected_ref',
+    ],
     [
         (
-            repo_builder.Repo(
-                commit_list=[],
-                branches={},
-                tags={},
-            ),
+            repo_builder.Repo(),
             {},
             ['1-2', '1-1',],
             False,
@@ -458,7 +453,7 @@ def test_create_applied_tag(repo, input_data, expected_changes, test_refs):
         ),
         (
             repo_builder.Repo(
-                commit_list=[
+                commits=[
                     repo_builder.Commit(
                         tree=repo_builder.SourceTree(
                             source_builder.Source(source_builder.SourceSpec())
@@ -466,11 +461,7 @@ def test_create_applied_tag(repo, input_data, expected_changes, test_refs):
                         name='import',
                     ),
                 ],
-                branches={
-                },
-                tags={
-                    'importer/import/1-1': Placeholder('import'),
-                },
+                tags={'importer/import/1-1': Placeholder('import')},
             ),
             {},
             ['1-2', '1-1'],
@@ -479,7 +470,7 @@ def test_create_applied_tag(repo, input_data, expected_changes, test_refs):
         ),
         (
             repo_builder.Repo(
-                commit_list=[
+                commits=[
                     repo_builder.Commit(
                         tree=repo_builder.SourceTree(
                             source_builder.Source(source_builder.SourceSpec())
@@ -487,11 +478,7 @@ def test_create_applied_tag(repo, input_data, expected_changes, test_refs):
                         name='import',
                     ),
                 ],
-                branches={
-                },
-                tags={
-                    'importer/import/1-1': Placeholder('import'),
-                },
+                tags={'importer/import/1-1': Placeholder('import')},
             ),
             {},
             ['1-3', '1-2', '1-1'],
@@ -499,11 +486,7 @@ def test_create_applied_tag(repo, input_data, expected_changes, test_refs):
             'refs/tags/importer/import/1-1',
         ),
         (
-            repo_builder.Repo(
-                commit_list=[],
-                branches={},
-                tags={},
-            ),
+            repo_builder.Repo(),
             {},
             ['1-2', '1-1',],
             True,
@@ -511,7 +494,7 @@ def test_create_applied_tag(repo, input_data, expected_changes, test_refs):
         ),
         (
             repo_builder.Repo(
-                commit_list=[
+                commits=[
                     repo_builder.Commit(
                         tree=repo_builder.SourceTree(
                             source_builder.Source(source_builder.SourceSpec())
@@ -519,11 +502,7 @@ def test_create_applied_tag(repo, input_data, expected_changes, test_refs):
                         name='applied',
                     ),
                 ],
-                branches={
-                },
-                tags={
-                    'importer/applied/1-1': Placeholder('applied'),
-                },
+                tags={'importer/applied/1-1': Placeholder('applied')},
             ),
             {},
             ['1-2', '1-1'],
@@ -532,7 +511,7 @@ def test_create_applied_tag(repo, input_data, expected_changes, test_refs):
         ),
         (
             repo_builder.Repo(
-                commit_list=[
+                commits=[
                     repo_builder.Commit(
                         tree=repo_builder.SourceTree(
                             source_builder.Source(source_builder.SourceSpec())
@@ -540,11 +519,7 @@ def test_create_applied_tag(repo, input_data, expected_changes, test_refs):
                         name='applied',
                     ),
                 ],
-                branches={
-                },
-                tags={
-                    'importer/applied/1-1': Placeholder('applied'),
-                },
+                tags={'importer/applied/1-1': Placeholder('applied')},
             ),
             {},
             ['1-3', '1-2', '1-1'],
@@ -555,13 +530,13 @@ def test_create_applied_tag(repo, input_data, expected_changes, test_refs):
 )
 def test_get_changelog_parent_commit(
     repo,
-    input_data,
+    input_repo,
     parent_overrides,
     changelog_versions,
     patches_applied,
     expected_ref,
 ):
-    input_data.write(repo.raw_repo)
+    input_repo.write(repo.raw_repo)
     assert target.get_changelog_parent_commit(
         repo,
         'importer',

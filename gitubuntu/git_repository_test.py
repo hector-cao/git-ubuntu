@@ -558,7 +558,7 @@ def test_repo_derive_env_change(repo):
         (
             'Common case',
             Repo(
-                commit_list=[
+                commits=[
                     Commit(
                         tree=SourceTree(Source(SourceSpec())),
                         name='old/debian',
@@ -586,7 +586,6 @@ def test_repo_derive_env_change(repo):
                         name='new/debian',
                     ),
                 ],
-                branches={},
                 tags={
                     'pkg/import/1-1': Placeholder('old/debian'),
                     'pkg/import/1-1ubuntu1': Placeholder('old/ubuntu'),
@@ -600,7 +599,7 @@ def test_repo_derive_env_change(repo):
         (
             'Ubuntu delta based on a NMU',
             Repo(
-                commit_list=[
+                commits=[
                     Commit(
                         tree=SourceTree(Source(SourceSpec())),
                         name='fork_point',
@@ -639,7 +638,6 @@ def test_repo_derive_env_change(repo):
                         name='new/debian',
                     ),
                 ],
-                branches={},
                 tags={
                     'pkg/import/1-1': Placeholder('fork_point'),
                     'pkg/import/1-1.1': Placeholder('old/debian'),
@@ -654,7 +652,7 @@ def test_repo_derive_env_change(repo):
         (
             'Ubuntu upstream version head of Debian',
             Repo(
-                commit_list=[
+                commits=[
                     Commit(
                         tree=SourceTree(Source(SourceSpec())),
                         name='old/debian',
@@ -693,7 +691,6 @@ def test_repo_derive_env_change(repo):
                         name='new/debian',
                     ),
                 ],
-                branches={},
                 tags={
                     'pkg/import/1-1': Placeholder('old/debian'),
                     'pkg/import/1-1ubuntu1': Placeholder('mid_ubuntu'),

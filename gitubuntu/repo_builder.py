@@ -247,10 +247,10 @@ class Repo:
     This is affectively a commit container that exists for the
     convenience of writing them to a git repository at once.
     """
-    def __init__(self, commit_list, branches=None, tags=None):
+    def __init__(self, commits=None, branches=None, tags=None):
         """Construct a Repo instance
 
-        :param list(Commit) commit_list: the commits this Repo should
+        :param list(Commit) commits: the commits this Repo should
             contain. These may be related to each other with parenting
             relationships, but do not have to be.
         :param dict(str: Commit or Placeholder) branches: the branches
@@ -261,7 +261,7 @@ class Repo:
             should contain. A tag has a name and a target to point to.
             The target can be a Commit object or Placeholder object.
         """
-        self.commit_list = commit_list
+        self.commit_list = commits or list()
         self.branches = branches or dict()
         self.tags = tags or dict()
 
@@ -307,11 +307,28 @@ class Repo:
         for _, tag in self.tags.items():
             yield self, tag
 
-    def copy(self, commit_list_to_add, branches_to_update, tags_to_add):
+    def copy(self, add_commits=None, update_branches=None, update_tags=None):
+        """Clone the Repo, optionally with some changes
+
+        :param list(Commit) add_commits: commits to add to the cloned Repo
+        :param dict(str: Commit or Placeholder) branches: branches to update in
+            the cloned Repo.
+        :param dict(str: Commit or Placeholder) tags: tags to update in the
+            cloned Repo.
+
+        "update" is in the sense of a dict object's update method: this allows
+        for both the definition of new branches and tags, and updates to
+        existing branches and tags.
+
+        There is currently no facility to delete branches or tags.
+        """
         new_repo = copy.deepcopy(self)
-        new_repo.commit_list.extend(commit_list_to_add)
-        new_repo.branches.update(branches_to_update)
-        new_repo.tags.update(tags_to_add)
+        if add_commits:
+            new_repo.commit_list.extend(add_commits)
+        if update_branches:
+            new_repo.branches.update(update_branches)
+        if update_tags:
+            new_repo.tags.update(update_tags)
         return new_repo
 
 
