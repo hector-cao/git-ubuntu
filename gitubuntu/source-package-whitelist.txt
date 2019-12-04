@@ -699,6 +699,7 @@ python-wadllib
 python-ws4py
 python-xstatic
 pyyaml
+pyzmq
 qdox
 qemu
 qemu-kvm
