@@ -316,14 +316,11 @@ def test_create_import_tag(
             repo_builder.Commit().write(repo.raw_repo)
         ).peel(pygit2.Commit).id
     )
-
-    # copy before write, so that placeholders are still present
-    validation_repo = input_repo.copy(**validation_repo_delta)
-
     input_repo.write(repo.raw_repo)
 
     target.create_import_tag(repo, publish_commit_str, '1-1', 'importer')
 
+    validation_repo = input_repo.copy(**validation_repo_delta)
     assert repo_comparator.equals(
         repoA=repo.raw_repo,
         repoB=validation_repo,
@@ -421,13 +418,11 @@ def test_create_applied_tag(
         ).peel(pygit2.Commit).id
     )
 
-    # copy before write, so that placeholders are still present
-    validation_repo = input_repo.copy(**validation_repo_delta)
-
     input_repo.write(repo.raw_repo)
 
     target.create_applied_tag(repo, publish_commit_str, '1-1', 'importer')
 
+    validation_repo = input_repo.copy(**validation_repo_delta)
     assert repo_comparator.equals(
         repoA=repo.raw_repo,
         repoB=validation_repo,
