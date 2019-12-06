@@ -74,7 +74,6 @@ def main():
         known_subcommands = {
             'import': 'gitubuntu.importer',
             'build': 'gitubuntu.build',
-            'build-source': 'gitubuntu.buildsource',
             'merge': 'gitubuntu.merge',
             'clone': 'gitubuntu.clone',
             'tag': 'gitubuntu.tag',
@@ -94,7 +93,6 @@ def main():
             'import-ppa',
             'clone',
             'build',
-            'build-source',
             'export-orig',
             'queue',
             'remote',
@@ -148,6 +146,9 @@ def main():
             default=top_level_defaults.proto,
         )
 
+        # Deprecated commands
+        subparsers.add_parser("build-source")
+
         width, _ = shutil.get_terminal_size()
         subhelp_width = width - 4
         subcommand_text = 'Commands:\n'
@@ -189,6 +190,9 @@ def main():
         args = parser.parse_args()
         if 'subcommand' not in args or args.subcommand is None:
             parser.print_help()
+            sys.exit(1)
+        elif args.subcommand == 'build-source':
+            sys.stderr.write('"build-source" is deprecated, please use "build -S" instead\n')
             sys.exit(1)
 
         # fragile, assumes developers will pass the base_subparser above

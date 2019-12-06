@@ -585,6 +585,11 @@ def parse_args(subparsers=None, base_subparsers=None):
         help="Git commitish to build.",
         default='HEAD',
     )
+    parser.add_argument(
+        '-S', '--source',
+        action='store_true',
+        help="Create a source-only package, no binaries.",
+    )
     parser.add_argument('rem_args', help=argparse.SUPPRESS,
                         nargs=argparse.REMAINDER)
     if not subparsers:
@@ -667,6 +672,9 @@ def cli_main(args, default_rem_args=None):
 
     if args.for_merge:
         rem_args.append('-sa')
+
+    if args.source:
+        rem_args.append('-S')
 
     repo = gitubuntu.git_repository.GitUbuntuRepository('.')
 
