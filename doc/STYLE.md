@@ -30,3 +30,17 @@
 
  * In snapcraft.yaml, cache external dependencies on our infrastructure
    wherever possible.
+
+ * Divide imports into three sections separated by a blank line:
+
+   1) Standard library imports (eg. collections, time, unittest.mock).
+   2) Third party library imports (eg. pytest).
+   3) Project-specific imports (eg. `import gitubuntu.git_repository as
+      git_repository`).
+
+   This avoids hiding a small number of project-specific or third party
+   library imports into a wall of standard library imports, giving the
+   reader an immediately clearer view of the less usual entries being
+   brought into the namespace.
+
+ * Keep imports sorted. This keeps diffs cleaner.
