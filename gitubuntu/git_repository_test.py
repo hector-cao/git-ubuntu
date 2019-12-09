@@ -58,6 +58,22 @@ def test_changelog_date():
     assert test_changelog.date == 'Mon, 12 May 2016 08:14:34 -0700'
 
 
+@pytest.mark.parametrize('changelog_name, expected', [
+    ('test_maintainer_1', 'Test Maintainer <test-maintainer@donotmail.com>'),
+    ('test_maintainer_2', '<test-maintainer@donotmail.com>'),
+])
+def test_changelog_maintainer(changelog_name, expected):
+    test_changelog = get_test_changelog(changelog_name)
+    assert test_changelog.maintainer == expected
+
+
+@pytest.mark.xfail
+def test_changelog_maintainer_invalid():
+    with pytest.raises(ValueError):
+        test_changelog = get_test_changelog('test_maintainer_3')
+        test_changelog.maintainer
+
+
 def test_changelog_utf8():
     test_changelog = get_test_changelog('test_utf8_error')
     assert test_changelog.version == '1.0.3-2'
