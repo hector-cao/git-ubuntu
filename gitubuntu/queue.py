@@ -201,15 +201,12 @@ def _commit_upload(repo, upload, parent_commit):
         )
 
     # Ensure parents contains a string if specified
-    parents = [str(parent_commit)] if parent_commit else []
-    commit_hash = repo.commit_tree_hash(
-        tree_hash=tree_hash,
+    parents = [pygit2.Oid(hex=str(parent_commit))] if parent_commit else []
+    commit_hash = str(repo.commit_source_tree(
+        tree=tree_hash,
         parents=parents,
         log_message='Queue import'.encode(),
-        fallback_author=None,
-        fallback_date=None,
-
-    )
+    ))
 
     return commit_hash
 

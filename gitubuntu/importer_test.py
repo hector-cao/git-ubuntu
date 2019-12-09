@@ -4,6 +4,7 @@ from unittest.mock import (
     sentinel,
 )
 
+import datetime
 import os
 import pytest
 import shutil
@@ -617,7 +618,7 @@ def MockSPI(dsc_path, version):
     spi.dsc_pathname = dsc_path
     spi.distribution_name = 'Ubuntu'
     spi.version = version
-    spi.date_published = '1970-01-01T00:00:00Z'
+    spi.date_created = datetime.datetime(1970, 1, 1)
     head_name = Mock(name='head_name')
     head_name.return_value = 'importer/ubuntu/trusty'
     spi.head_name = head_name
@@ -665,18 +666,17 @@ def test_import_unapplied_spi_quilt_patches(
         branches={'importer/ubuntu/trusty': Placeholder('publish')},
     )
 
-    with patch_get_commit_environment(repo):
-        with source_builder.Source(publish_spec) as dsc_path:
-            # import_unapplied_spi currently assumes it is called from the
-            # repository directory (pristine-tar and other commands rely on
-            # this)
-            target.import_unapplied_spi(
-                repo=repo,
-                spi=MockSPI(dsc_path, publish_spec.version),
-                namespace='importer',
-                skip_orig=False,
-                parent_overrides={},
-            )
+    with source_builder.Source(publish_spec) as dsc_path:
+        # import_unapplied_spi currently assumes it is called from the
+        # repository directory (pristine-tar and other commands rely on
+        # this)
+        target.import_unapplied_spi(
+            repo=repo,
+            spi=MockSPI(dsc_path, publish_spec.version),
+            namespace='importer',
+            skip_orig=False,
+            parent_overrides={},
+        )
 
     assert repo_comparator.equals(
         repoA=repo.raw_repo,
@@ -823,18 +823,17 @@ def test_import_unapplied_spi_parenting(
         changelog_versions=changelog_versions,
     )
 
-    with patch_get_commit_environment(repo):
-        with source_builder.Source(publish_spec) as dsc_path:
-            # import_unapplied_spi currently assumes it is called from the
-            # repository directory (pristine-tar and other commands rely on
-            # this)
-            target.import_unapplied_spi(
-                repo=repo,
-                spi=MockSPI(dsc_path, publish_spec.version),
-                namespace='importer',
-                skip_orig=False,
-                parent_overrides={},
-            )
+    with source_builder.Source(publish_spec) as dsc_path:
+        # import_unapplied_spi currently assumes it is called from the
+        # repository directory (pristine-tar and other commands rely on
+        # this)
+        target.import_unapplied_spi(
+            repo=repo,
+            spi=MockSPI(dsc_path, publish_spec.version),
+            namespace='importer',
+            skip_orig=False,
+            parent_overrides={},
+        )
 
     # we would like to check the commit hashes, but we cannot
     # currently, as the commit messages are specific to the importer
@@ -887,18 +886,17 @@ def test_import_unapplied_spi_parent_override(
         changelog_versions=['2-1', '1-1'],
     )
 
-    with patch_get_commit_environment(repo):
-        with source_builder.Source(publish_spec) as dsc_path:
-            # import_unapplied_spi currently assumes it is called from the
-            # repository directory (pristine-tar and other commands rely on
-            # this)
-            target.import_unapplied_spi(
-                repo=repo,
-                spi=MockSPI(dsc_path, publish_spec.version),
-                namespace='importer',
-                skip_orig=False,
-                parent_overrides={'2-1': {'changelog_parent': '1-2'}},
-            )
+    with source_builder.Source(publish_spec) as dsc_path:
+        # import_unapplied_spi currently assumes it is called from the
+        # repository directory (pristine-tar and other commands rely on
+        # this)
+        target.import_unapplied_spi(
+            repo=repo,
+            spi=MockSPI(dsc_path, publish_spec.version),
+            namespace='importer',
+            skip_orig=False,
+            parent_overrides={'2-1': {'changelog_parent': '1-2'}},
+        )
 
     validation_repo = input_repo.copy(
         add_commits=[
@@ -1143,15 +1141,14 @@ def test_import_applied_spi_parenting(
         has_patches=True,
     )
 
-    with patch_get_commit_environment(repo):
-        with source_builder.Source(publish_spec) as dsc_path:
-            target.import_applied_spi(
-                repo=repo,
-                spi=MockSPI(dsc_path, publish_spec.version),
-                namespace='importer',
-                allow_applied_failures=False,
-                parent_overrides={},
-            )
+    with source_builder.Source(publish_spec) as dsc_path:
+        target.import_applied_spi(
+            repo=repo,
+            spi=MockSPI(dsc_path, publish_spec.version),
+            namespace='importer',
+            allow_applied_failures=False,
+            parent_overrides={},
+        )
 
     applied_tag = repo.raw_repo.lookup_reference(
         'refs/tags/importer/applied/1-2',

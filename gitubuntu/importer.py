@@ -578,8 +578,7 @@ def _commit_import(
     changelog_parent_commit,
     upload_parent_commit,
     unapplied_parent_commit,
-    fallback_author,
-    fallback_date,
+    commit_date,
 ):
     """Commit a tree object into the repository with the specified
     parents
@@ -602,10 +601,7 @@ def _commit_import(
          upload parent. Should be None if patches-applied import.
     :param unapplied_parent_commit str Git commit hash of unapplied
          parent. Should be None if patches-unapplied import.
-    :param fallback_author str If the authorship for @version cannot be
-         parsed, use this value. Can be None.
-    :param fallback_date str If the date for @version cannot be parsed,
-         use this value. Can be None.
+    :param str commit_date: committer date to use for the git commit metadata
 
     :rtype str
     :returns Hash of created commit
@@ -619,16 +615,16 @@ def _commit_import(
     parents = []
 
     if changelog_parent_commit is not None:
-        parents.append(changelog_parent_commit)
+        parents.append(pygit2.Oid(hex=changelog_parent_commit))
     if upload_parent_commit is not None:
-        parents.append(upload_parent_commit)
+        parents.append(pygit2.Oid(hex=upload_parent_commit))
     if unapplied_parent_commit is not None:
-        parents.append(unapplied_parent_commit)
+        parents.append(pygit2.Oid(hex=unapplied_parent_commit))
 
-    commit_hash = repo.commit_tree_hash(
-        tree_hash,
-        parents,
-        get_import_commit_msg(
+    commit_hash = repo.commit_source_tree(
+        tree=pygit2.Oid(hex=tree_hash),
+        parents=parents,
+        log_message=get_import_commit_msg(
             repo=repo,
             version=version,
             target_head_name=target_head_name,
@@ -638,11 +634,10 @@ def _commit_import(
             upload_parent_commit=upload_parent_commit,
             unapplied_parent_commit=unapplied_parent_commit,
         ),
-        fallback_author,
-        fallback_date,
+        commit_date=commit_date,
     )
 
-    return commit_hash
+    return str(commit_hash)
 
 def commit_unapplied_patches_import(
     repo,
@@ -652,8 +647,7 @@ def commit_unapplied_patches_import(
     namespace,
     changelog_parent_commit,
     upload_parent_commit,
-    fallback_author,
-    fallback_date,
+    commit_date,
 ):
     return _commit_import(
         repo,
@@ -665,8 +659,7 @@ def commit_unapplied_patches_import(
         upload_parent_commit,
         # unapplied trees do not have a distinct unapplied parent
         None,
-        fallback_author,
-        fallback_date,
+        commit_date,
     )
 
 def commit_applied_patches_import(
@@ -677,8 +670,7 @@ def commit_applied_patches_import(
     namespace,
     changelog_parent_commit,
     unapplied_parent_commit,
-    fallback_author,
-    fallback_date,
+    commit_date,
 ):
     return _commit_import(
         repo,
@@ -691,8 +683,7 @@ def commit_applied_patches_import(
         # can not have them as direct parents
         None,
         unapplied_parent_commit,
-        fallback_author,
-        fallback_date,
+        commit_date,
     )
 
 def import_dsc(repo, dsc, namespace, version, dist):
@@ -1369,8 +1360,7 @@ def import_unapplied_dsc(
     head_name,
     skip_orig,
     parent_overrides,
-    fallback_author,
-    fallback_date,
+    commit_date=None,
 ):
     """Imports a DSC into a Git repository without patches applied
 
@@ -1387,10 +1377,8 @@ def import_unapplied_dsc(
          tarballs. Useful for debug import runs to make them as fast as
          possible, or to workaround pristine-tar issues.
     :param parent_overrides dict See parse_parentfile.
-    :param fallback_author str If the authorship for @version cannot be
-         parsed, use this value. Can be None.
-    :param fallback_date str If the date for @version cannot be parsed,
-         use this value. Can be None.
+    :param str commit_date: committer date to use for the git commit metadata.
+        If None, use the current date.
 
     :rtype None
     """
@@ -1572,8 +1560,7 @@ def import_unapplied_dsc(
         namespace,
         unapplied_changelog_parent_commit,
         upload_parent_commit,
-        fallback_author,
-        fallback_date,
+        commit_date,
     )
     logging.debug(
         "Committed patches-unapplied import of %s as %s in %s",
@@ -1642,13 +1629,6 @@ def import_unapplied_spi(
 
     repo.clean_repository_state()
 
-    fallback_author = None
-    if spi.spphr.package_creator.display_name:
-        fallback_author = str(spi.spphr.package_creator.display_name)
-    fallback_date = None
-    if spi.date_published:
-        fallback_date = str(spi.date_published)
-
     import_unapplied_dsc(
         repo=repo,
         version=str(spi.version),
@@ -1658,8 +1638,7 @@ def import_unapplied_spi(
         head_name=spi.head_name(namespace),
         skip_orig=skip_orig,
         parent_overrides=parent_overrides,
-        fallback_author=fallback_author,
-        fallback_date=fallback_date,
+        commit_date=spi.date_created,
     )
 
 def import_applied_dsc(
@@ -1671,8 +1650,7 @@ def import_applied_dsc(
     head_name,
     allow_applied_failures,
     parent_overrides,
-    fallback_author,
-    fallback_date,
+    commit_date=None,
 ):
     """Imports a DSC into a Git repository with patches applied
 
@@ -1688,10 +1666,8 @@ def import_applied_dsc(
     :param allow_applied_failures bool If True, failure to apply quilt
          patches is not fatal.
     :param parent_overrides dict See parse_parentfile.
-    :param fallback_author str If the authorship for @version cannot be
-         parsed, use this value. Can be None.
-    :param fallback_date str If the date for @version cannot be parsed,
-         use this value. Can be None.
+    :param str commit_date: committer date to use for the git commit metadata.
+        If None, use the current date.
 
     :rtype None
     """
@@ -1699,7 +1675,7 @@ def import_applied_dsc(
     _, _, pretty_head_name = head_name.partition('%s/' % namespace)
 
     unapplied_parent_tag = repo.get_import_tag(version, namespace)
-    unapplied_parent_commit = str(unapplied_parent_tag.peel().id)
+    unapplied_parent_commit = unapplied_parent_tag.peel().id
     unapplied_import_tree_hash = str(unapplied_parent_tag.peel(pygit2.Tree).id)
 
     # this is the result of all patches being applied
@@ -1712,7 +1688,7 @@ def import_applied_dsc(
     logging.debug(
         "Found patches-unapplied version %s as commit %s",
         version,
-        unapplied_parent_commit,
+        str(unapplied_parent_commit),
     )
 
     import_tree_versions = repo.get_all_changelog_versions_from_treeish(
@@ -1812,17 +1788,16 @@ def import_applied_dsc(
                     patch_name.encode()
                 )
 
-            unapplied_parent_commit = repo.commit_tree_hash(
-                applied_import_tree_hash,
-                [unapplied_parent_commit],
-                msg,
-                fallback_author,
-                fallback_date,
+            unapplied_parent_commit = repo.commit_source_tree(
+                tree=pygit2.Oid(hex=applied_import_tree_hash),
+                parents=[unapplied_parent_commit],
+                log_message=msg,
+                commit_date=commit_date,
             )
 
             logging.debug(
                 "Committed patch-application of %s as %s",
-                patch_name, unapplied_parent_commit
+                patch_name, str(unapplied_parent_commit)
             )
     except CalledProcessError as e:
         if allow_applied_failures:
@@ -1836,9 +1811,8 @@ def import_applied_dsc(
         applied_import_tree_hash,
         namespace,
         applied_changelog_parent_commit,
-        unapplied_parent_commit,
-        fallback_author,
-        fallback_date,
+        str(unapplied_parent_commit),
+        commit_date,
     )
     logging.debug(
         "Committed patches-applied import of %s as %s in %s",
@@ -1902,13 +1876,6 @@ def import_applied_spi(
 
     repo.clean_repository_state()
 
-    fallback_author = None
-    if spi.spphr.package_creator.display_name:
-        fallback_author = str(spi.spphr.package_creator.display_name)
-    fallback_date = None
-    if spi.date_published:
-        fallback_date = str(spi.date_published)
-
     import_applied_dsc(
         repo=repo,
         version=str(spi.version),
@@ -1918,8 +1885,7 @@ def import_applied_spi(
         head_name=spi.applied_head_name(namespace),
         allow_applied_failures=allow_applied_failures,
         parent_overrides=parent_overrides,
-        fallback_author=fallback_author,
-        fallback_date=fallback_date,
+        commit_date=spi.date_created,
     )
 
 

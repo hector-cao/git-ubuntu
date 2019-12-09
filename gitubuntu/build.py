@@ -841,13 +841,11 @@ def do_build(
 
         # Did we do a quiltify/changelogify fixup?
         if commitish_tree_hash != tree_hash:
-            fixup_commit_hash = repo.commit_tree_hash(
-                tree_hash=tree_hash,
-                parents=[commitish],
+            fixup_commit_hash = str(repo.commit_source_tree(
+                tree=pygit2.Oid(hex=tree_hash),
+                parents=[pygit2.Oid(hex=commitish)],
                 log_message=b'Automatically generated git-ubuntu fixup.',
-                fallback_author=None,
-                fallback_date=None,
-            )
+            ))
             logging.info(
 """We automatically generated fixup changes relative to
 %s as commit %s.

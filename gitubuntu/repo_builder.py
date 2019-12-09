@@ -5,6 +5,7 @@ import pygit2
 
 import gitubuntu.importer
 from gitubuntu.source_builder import Source, SourceSpec
+import gitubuntu.spec
 
 
 """Build test git repositories as data structures
@@ -56,10 +57,18 @@ __all__ = [
 # hashes or something?
 
 
-DEFAULT_SIGNATURE = pygit2.Signature(
-    name='Test Builder',
-    email='test@example.com',
+DEFAULT_AUTHOR_SIGNATURE = pygit2.Signature(
+    # Match the default from source_builder.CHANGELOG_TEMPLATE
+    name='USD Import Team',
+    email='usd-import-team@lists.launchpad.net',
     time=0,  # don't default to current time for hash reproducibility
+    offset=0,
+)
+
+DEFAULT_COMMITTER_SIGNATURE = pygit2.Signature(
+    name=gitubuntu.spec.SYNTHESIZED_COMMITTER_NAME,
+    email=gitubuntu.spec.SYNTHESIZED_COMMITTER_EMAIL,
+    time=0,
     offset=0,
 )
 
@@ -267,8 +276,8 @@ class Commit(NamedMixin, WriteMixin):
     def _obj_to_oid(self, repo, record=None):
         return repo.create_commit(
             None,
-            DEFAULT_SIGNATURE,
-            DEFAULT_SIGNATURE,
+            DEFAULT_AUTHOR_SIGNATURE,
+            DEFAULT_COMMITTER_SIGNATURE,
             self.message,
             self.tree.write(repo),
             [parent.write(repo, record=record) for parent in self.parents],
@@ -334,7 +343,7 @@ class Repo:
                 name,
                 target.write(repo),
                 pygit2.GIT_OBJ_COMMIT,
-                DEFAULT_SIGNATURE,
+                DEFAULT_COMMITTER_SIGNATURE,
                 'Tag message',
             )
         return written_commits[0] if written_commits else None

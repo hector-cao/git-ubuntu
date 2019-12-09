@@ -101,8 +101,6 @@ def main(
         head_name=None,
         skip_orig=skip_orig,
         parent_overrides=parent_overrides,
-        fallback_author=None,
-        fallback_date=None,
     )
 
     import_applied_dsc(
@@ -114,8 +112,6 @@ def main(
         head_name=None,
         allow_applied_failures=False,
         parent_overrides=parent_overrides,
-        fallback_author=None,
-        fallback_date=None,
     )
 
     repo.clean_repository_state()

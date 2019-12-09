@@ -276,6 +276,10 @@ class GitUbuntuSourcePackageInformation:
         return self._spphr.date_published
 
     @property
+    def date_created(self):
+        return self._spphr.date_created
+
+    @property
     def pocket(self):
         return self._spphr.pocket
 

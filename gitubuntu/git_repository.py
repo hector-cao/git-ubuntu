@@ -4,6 +4,7 @@
 import collections
 from contextlib import contextmanager
 from copy import copy
+import datetime
 import enum
 from functools import lru_cache
 import itertools
@@ -28,6 +29,7 @@ from gitubuntu.run import (
    run_gbp,
    run_quilt,
 )
+import gitubuntu.spec
 from gitubuntu.test_util import get_test_changelog
 import gitubuntu.versioning
 try:
@@ -1793,102 +1795,6 @@ class GitUbuntuRepository:
         _, _, pretty_name = tag.name.partition('refs/tags/')
         return pretty_name
 
-    def get_commit_authorship(
-        self,
-        ref,
-        fallback_author,
-        fallback_date,
-    ):
-        """Extract last debian/changelog entry's maintainer and date
-
-        :param ref str Reference name to lookup the changelog of
-        :param fallback_author str Name to use as commit author if
-             @ref's debian/changelog fails to parse
-        :param fallback_date str Date to use as commit date if @ref's
-             debian/changelog fails to parse
-
-        :rtype tuple(str, str, str)
-        :returns Tuple of name, email and date
-        """
-        try:
-            changelog = self.get_changelog_from_treeish(ref)
-            author = changelog.maintainer
-            date = changelog.date
-        except:
-            logging.exception('Cannot get commit authorship for %s' % ref)
-            sys.exit(1)
-
-        m = re.match(r'(?P<name>.*)<(?P<email>.*)>', author)
-        name = ''
-        email = ''
-        if m is None:
-            logging.error('Cannot get commit authorship for %s' % ref)
-            sys.exit(1)
-
-        name = m.group('name')
-        email = m.group('email')
-
-        # fallback to Launchpad's information for the name
-        # cannot do this for the email, as it requires you are logged in
-        if len(name) == 0 and fallback_author:
-            name = fallback_author
-
-        if len(name) == 0 or len(email) == 0:
-            logging.error('Cannot get commit authorship for %s' % ref)
-            sys.exit(1)
-
-        try:
-            # check that date is parseable by git-commit
-            time.strptime(date, '%a, %d %b %Y %H:%M:%S %z')
-        except ValueError:
-            try:
-                # date_published can be None
-                if fallback_date:
-                    date = fallback_date
-            except:
-                logging.error('No LP source package publishing date '
-                              'available. Unable to proceed.'
-                             )
-                sys.exit(1)
-
-        return (name, email, date)
-
-    def get_commit_environment(self, ref, fallback_author, fallback_date):
-        """Get a suitable environment hash to force Git commits to match debian/changelog
-
-        :param ref str Reference name to lookup the changelog of
-        :param fallback_author str Name to use as the commit author if
-             @ref's debian/changelog fails to parse
-        :param fallback_date str Date to use as the commit date if
-             @ref's debian/changelog fails to parse
-
-        :rtype dict
-        :returns A hash suitable for passing as the environment to
-             subprocess.* containing GIT_* variables that will force a
-             commit to match values from debian/changelog.
-        """
-        author_name, author_email, author_date = self.get_commit_authorship(
-            ref,
-            fallback_author,
-            fallback_date,
-        )
-        # committer date is the published date if present
-        # if it is not, fall back to the authorship date
-        if fallback_date:
-            committer_date = fallback_date
-        else:
-            # XXX: is this a good fallback?
-            committer_date = author_date
-
-        return {
-            'GIT_AUTHOR_NAME': author_name,
-            'GIT_AUTHOR_EMAIL': author_email,
-            'GIT_AUTHOR_DATE': author_date,
-            'GIT_COMMITTER_NAME': 'usd-importer',
-            'GIT_COMMITTER_EMAIL': 'ubuntu-server@lists.ubuntu.com',
-            'GIT_COMMITTER_DATE': committer_date,
-        }
-
     def create_tracking_branch(self, branch_name, upstream_name, force=False):
         return self.raw_repo.create_branch(
             branch_name,
@@ -1960,51 +1866,60 @@ class GitUbuntuRepository:
                          )
             raise
 
-    def commit_tree_hash(
+    def commit_source_tree(
         self,
-        tree_hash,
+        tree,
         parents,
         log_message,
-        fallback_author,
-        fallback_date,
+        commit_date=None,
     ):
-        """Commit a Git tree with appropriate parents and message
+        """Commit a git tree with appropriate parents and message
 
-        :param tree_hash str Git tree hash
-        :param parents list(str) Git commit hashes of parents
-        :param log_message bytes Commit message
-        :param fallback_author str Git commit author to use if
-             @tree_hash's debian/changelog does not parse
-        :param fallback_date str Git commit date to use if
-             @tree_hash's debian/changelog does not parse
+        Given a git tree that contains a source package, create a matching
+        commit using metadata derived from the tree as required according to
+        the import specification.
+
+        Commit metadata elements that are not specified as derived from the
+        tree itself are required as parameters.
+
+        :param pygit2.Oid tree: reference to the git tree in this repository
+            that contains a debian/changelog file
+        :param list(pygit2.Oid) parents: parent commits of the commit to be
+            created
+        :param bytes log_message: commit message
+        :param datetime.datetime commit_date: the commit date to use (any
+            sub-second part of the timestamp is truncated). If None, use the
+            current date.
+        :returns: reference to the created commit
+        :rtype: pygit2.Oid
         """
-        commit_tree = ['git', 'commit-tree', '--no-gpg-sign', tree_hash]
+        if commit_date is None:
+            commit_date = datetime.datetime.now()
 
-        for parent in parents:
-            commit_tree.extend(['-p', parent])
+        changelog = self.get_changelog_from_treeish(str(tree))
 
-        commit_env = dict(self.env)  # take a copy for modification
-        if fallback_author or fallback_date:
-            commit_env.update(
-                self.get_commit_environment(
-                    tree_hash,
-                    fallback_author,
-                    fallback_date,
-                )
-            )
-        with tempfile.NamedTemporaryFile() as fp:
-            fp.write(log_message)
-            fp.flush()
-            commit_tree += ['-F', fp.name]
-            try:
-                 stdout, _ = run(commit_tree, env=commit_env)
-                 return stdout.strip()
-            except CalledProcessError:
-                 _, t = tempfile.mkstemp()
-                 shutil.copy(fp.name, t)
-                 logging.exception("Unable to commit tree, saved"
-                                   "temp commit message as %s", t)
-                 sys.exit(1)
+        # Divide by 60 for seconds -> minutes
+        commit_date_offset_td = commit_date.utcoffset()
+        commit_date_offset_mins = (
+            int(commit_date_offset_td.total_seconds()) // 60
+            if commit_date_offset_td
+            else 0
+        )
+
+        return self.raw_repo.create_commit(
+            None,  # ref: do not update any ref
+            pygit2.Signature(*changelog.git_authorship),  # author
+            pygit2.Signature(  # committer
+                name=gitubuntu.spec.SYNTHESIZED_COMMITTER_NAME,
+                email=gitubuntu.spec.SYNTHESIZED_COMMITTER_EMAIL,
+                time=int(commit_date.timestamp()),
+                offset=commit_date_offset_mins,
+            ),
+            log_message,  # message
+            tree,  # tree
+            parents,  # parents
+        )
+
 
     @classmethod
     def _create_replacement_tree_builder(cls, repo, treeish, sub_path):

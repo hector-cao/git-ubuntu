@@ -461,15 +461,14 @@ def test_import_unapplied_spi_tags(
         native=False,
     )
 
-    with patch_get_commit_environment(repo):
-        with source_builder.Source(publish_spec) as dsc_path:
-            target.import_unapplied_spi(
-                repo=repo,
-                spi=MockSPI(dsc_path, publish_spec.version),
-                namespace='importer',
-                skip_orig=False,
-                parent_overrides={},
-            )
+    with source_builder.Source(publish_spec) as dsc_path:
+        target.import_unapplied_spi(
+            repo=repo,
+            spi=MockSPI(dsc_path, publish_spec.version),
+            namespace='importer',
+            skip_orig=False,
+            parent_overrides={},
+        )
 
     if reuse:
         # Test that the previous commit was reused. In this case, the
@@ -711,15 +710,14 @@ def test_import_applied_spi_tags(
         has_patches=True,
     )
 
-    with patch_get_commit_environment(repo):
-        with source_builder.Source(publish_spec) as dsc_path:
-            target.import_applied_spi(
-                repo=repo,
-                spi=MockSPI(dsc_path, publish_spec.version),
-                namespace='importer',
-                allow_applied_failures=False,
-                parent_overrides={},
-            )
+    with source_builder.Source(publish_spec) as dsc_path:
+        target.import_applied_spi(
+            repo=repo,
+            spi=MockSPI(dsc_path, publish_spec.version),
+            namespace='importer',
+            allow_applied_failures=False,
+            parent_overrides={},
+        )
 
     if reuse:
         # Test that the previous commit was reused. In this case,
