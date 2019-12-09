@@ -680,6 +680,33 @@ class Changelog:
             return ret
         return self._shell_srcpkg
 
+    @property
+    def git_authorship(self):
+        """Extract last changelog entry's maintainer and timestamp
+
+        Parse the first changelog entry's sign-off line into git's commit
+        authorship metadata model according to the import specification.
+
+        :rtype: tuple(str, str, int, int)
+        :returns: tuple of name, email, time (in seconds since epoch) and
+            offset from UTC (in minutes)
+        :raises ValueError: if the changelog sign-off line cannot be parsed
+        """
+        m = re.match(r'(?P<name>.*)<(?P<email>.*)>', self.maintainer)
+        if m is None:
+            raise ValueError('Cannot get authorship')
+
+        time_tuple = time.strptime(self.date, '%a, %d %b %Y %H:%M:%S %z')
+        epoch_seconds = int(time.mktime(time_tuple))
+        tz_offset = (time_tuple.tm_gmtoff or 0) // 60  # seconds -> minutes
+
+        return (
+            m.group('name').strip(),
+            m.group('email'),
+            epoch_seconds,
+            tz_offset,
+        )
+
 
 class GitUbuntuChangelogError(Exception):
     pass

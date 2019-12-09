@@ -73,6 +73,69 @@ def test_changelog_maintainer_invalid():
         test_changelog.maintainer
 
 
+@pytest.mark.parametrize(
+    'changelog_name, name, email, epoch_seconds, offset', [
+        (
+            'test_maintainer_1',
+            'Test Maintainer',
+            'test-maintainer@donotmail.com',
+            0,
+            0,
+        ),
+        (
+            'test_maintainer_2',
+            '',
+            'test-maintainer@donotmail.com',
+            0,
+            0,
+        ),
+        (
+            'test_date_1',
+            'Test Maintainer',
+            'test-maintainer@donotmail.com',
+            1463040874,
+            -420,
+        ),
+        (
+            'test_date_2',
+            'Test Maintainer',
+            'test-maintainer@donotmail.com',
+            1463040874,
+            -420,
+        ),
+        (
+            'maintainer_name_leading_space',
+            'Test Maintainer',
+            'test-maintainer@example.com',
+            0,
+            0,
+        ),
+        (
+            'maintainer_name_trailing_space',
+            'Test Maintainer',
+            'test-maintainer@example.com',
+            0,
+            0,
+        ),
+        (
+            'maintainer_name_inner_space',
+            'Test  Maintainer',
+            'test-maintainer@example.com',
+            0,
+            0,
+        ),
+])
+def test_changelog_authorship(
+    changelog_name,
+    name,
+    email,
+    epoch_seconds,
+    offset,
+):
+    result = get_test_changelog(changelog_name).git_authorship
+    assert result == (name, email, epoch_seconds, offset)
+
+
 def test_changelog_utf8():
     test_changelog = get_test_changelog('test_utf8_error')
     assert test_changelog.version == '1.0.3-2'
