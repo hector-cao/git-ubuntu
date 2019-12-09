@@ -574,8 +574,11 @@ class Changelog:
                     'Old (%s) and new (%s) changelog values do not agree' %
                     (self._shell_maintainer, ret)
                 )
-            return ret
-        return self._shell_maintainer
+        else:
+            ret = self._shell_maintainer
+        if not ret:
+            raise ValueError("Unable to parse maintainer from changelog")
+        return ret
 
     @property
     def _shell_date(self):

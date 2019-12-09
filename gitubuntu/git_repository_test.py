@@ -67,7 +67,6 @@ def test_changelog_maintainer(changelog_name, expected):
     assert test_changelog.maintainer == expected
 
 
-@pytest.mark.xfail
 def test_changelog_maintainer_invalid():
     with pytest.raises(ValueError):
         test_changelog = get_test_changelog('test_maintainer_3')
