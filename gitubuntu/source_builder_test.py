@@ -53,12 +53,12 @@ def test_source_is_created():
 
 
 def test_source_create_with_version(repo):
-    version = get_spec_changelog_version(repo, version='3')
+    version = get_spec_changelog_version(repo, version='3', native=True)
     assert version == '3'
 
 
 def test_source_create_with_versions(repo):
-    source_spec = target.SourceSpec(changelog_versions=['3', '4'])
+    source_spec = target.SourceSpec(changelog_versions=['3', '4'], native=True)
     with target.Source(source_spec) as f:
         tree_hash = importer.dsc_to_tree_hash(repo.raw_repo, f)
         changelog = repo.get_changelog_from_treeish(tree_hash)
@@ -110,6 +110,19 @@ def test_source_create_fails_with_absolute_path(repo):
             pass
 
 
+def test_source_mutate():
+    """mutate kwarg results in a debian/mutate file
+
+    If mutate is used, then a file called 'debian/mutate' should be generated
+    with the same contents.
+    """
+    source = target.Source(target.SourceSpec(mutate='foo'))
+
+    # It is sufficient to just verify spec_files contains what we want here as
+    # the spec_files functionality is checked in a separate test already.
+    assert source.files.spec_files['debian/mutate'] == 'foo'
+
+
 @pytest.mark.parametrize('native,expected', [
     (True, b"3.0 (native)\n"),
     (False, b"3.0 (quilt)\n"),
@@ -124,7 +137,7 @@ def test_source_native_source_format(repo, native, expected):
         assert blob.data == expected
 
 def test_source_quilt_no_patches(repo):
-    with target.Source(target.SourceSpec(native=False)) as dsc_path:
+    with target.Source(target.SourceSpec()) as dsc_path:
         top = dsc_path_to_tree(repo, dsc_path)
         debian_entry = top['debian']
         assert debian_entry.type == 'tree'
@@ -134,7 +147,7 @@ def test_source_quilt_no_patches(repo):
 
 
 def test_source_quilt_with_patches(repo):
-    spec = target.SourceSpec(native=False, has_patches=True)
+    spec = target.SourceSpec(has_patches=True)
     with target.Source(spec) as dsc_path:
         top = dsc_path_to_tree(repo, dsc_path)
         expected_files = ['series', 'a', 'b']
@@ -155,7 +168,7 @@ def test_source_quilt_with_patches(repo):
 
 
 def test_source_quilt_with_patches_applied(repo):
-    spec = target.SourceSpec(native=False, has_patches=True)
+    spec = target.SourceSpec(has_patches=True)
     with target.Source(spec) as dsc_path:
         top = dsc_path_to_tree(repo, dsc_path, patches_applied=True)
         expected_files = [
