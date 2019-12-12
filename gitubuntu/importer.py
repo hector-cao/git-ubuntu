@@ -1566,14 +1566,14 @@ def import_unapplied_dsc(
                         raise
 
     commit_hash = commit_unapplied_patches_import(
-        repo,
-        version,
-        head_name,
-        unapplied_import_tree_hash,
-        namespace,
-        unapplied_changelog_parent_commit,
-        upload_parent_commit,
-        commit_date,
+        repo=repo,
+        version=version,
+        head_name=head_name,
+        import_tree_hash=unapplied_import_tree_hash,
+        namespace=namespace,
+        changelog_parent_commit=unapplied_changelog_parent_commit,
+        upload_parent_commit=upload_parent_commit,
+        commit_date=commit_date,
     )
     logging.debug(
         "Committed patches-unapplied import of %s as %s in %s",
@@ -1822,14 +1822,14 @@ def import_applied_dsc(
         raise
 
     commit_hash = commit_applied_patches_import(
-        repo,
-        version,
-        head_name,
-        applied_import_tree_hash,
-        namespace,
-        applied_changelog_parent_commit,
-        str(unapplied_parent_commit),
-        commit_date,
+        repo=repo,
+        version=version,
+        head_name=head_name,
+        import_tree_hash=applied_import_tree_hash,
+        namespace=namespace,
+        changelog_parent_commit=applied_changelog_parent_commit,
+        unapplied_parent_commit=str(unapplied_parent_commit),
+        commit_date=commit_date,
     )
     logging.debug(
         "Committed patches-applied import of %s as %s in %s",
