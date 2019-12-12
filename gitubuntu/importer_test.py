@@ -703,6 +703,19 @@ def test_import_unapplied_spi_quilt_patches(
     ],
     [
         pytest.param(
+            repo_builder.Repo(),
+            ['1-1'],
+            {
+                'add_commits': [
+                    repo_builder.Commit.from_spec(name='publish'),
+                ],
+                'update_tags': {'importer/import/1-1': Placeholder('publish')},
+            },
+            [
+                'refs/tags/importer/import/1-1',
+            ]
+        ),
+        pytest.param(
             repo_builder.Repo(
                 commits=[repo_builder.Commit.from_spec(name='import')],
                 tags={'importer/import/1-1': Placeholder('import')},
