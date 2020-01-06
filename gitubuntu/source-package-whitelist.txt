@@ -612,6 +612,7 @@ procps
 psmisc
 puppet
 pwgen
+pyagentx
 pyasn1
 pycparser
 pycurl
