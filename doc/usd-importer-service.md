@@ -65,10 +65,10 @@ here separated by spaces.
 Failure Email Configuration
 ---------------------------
 
-bin/failure-email.sh is run when the importer service has crashed.  You
-may wish to set the to/from addresses for testing, and/or customize the
-mail content for diagnostic purposes.  This script can be run standalone
-for testing.
+failure-email.sh is run when the importer service has crashed.  You may
+wish to set the to/from addresses for testing, and/or customize the mail
+content for diagnostic purposes.  This script can be run directly for
+testing.
 
 This script is invoked by the usd-importer-failure-email@.service systemd
 service when a crash is detected.  You can simulate crashes to test this
@@ -81,6 +81,8 @@ to failure-email.sh will need adjusted, e.g.:
     ExecStart=${HOME}/bin/failure-email.sh %i
     ...
 
+If the path is incorrect the errors will show up in the systemd journal.
+
 
 Service Installation (Userspace)
 --------------------------------
@@ -89,9 +91,11 @@ The import-source-packages.py daemon can be run entirely within
 userspace, which can be beneficial from a security standpoint.  Here is
 how to manually install it to run in userspace:
 
+    ### Database (this is already done in production)
     $ sudo mkdir -p /var/local/git-ubuntu
     $ sudo chown ${USER}:${USER} /var/local/git-ubuntu
 
+    ### Service
     $ cd /snap/git-ubuntu/current/
     $ mkdir -p ${HOME}/.config/systemd/user
     $ cp usd-importer.service ${HOME}/.config/systemd/user/
