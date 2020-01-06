@@ -4,7 +4,7 @@ OnFailure=status-email@%n.service
 
 [Service]
 Type=notify
-ExecStart=/usr/bin/python3 /snap/git-ubuntu/current/bin/import-source-packages.py
+ExecStart=/snap/bin/git-ubuntu.import-source-packages
 Environment=PYTHONUNBUFFERED=1
 Restart=always
 RestartSec=60
