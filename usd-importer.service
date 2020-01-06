@@ -1,6 +1,6 @@
 [Unit]
 Description=Git Ubuntu USD Importer service
-OnFailure=status-email@%n.service
+OnFailure=usd-importer-failure-email@%n.service
 
 [Service]
 Type=notify
