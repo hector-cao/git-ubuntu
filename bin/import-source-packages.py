@@ -244,8 +244,8 @@ def main(
         )
         print("Imported %d source packages" % len(imported_srcpkgs))
 
-        if not mailer.notify(imported_srcpkgs, failed_srcpkgs):
-            print("Failed to email notification about package status")
+        if mailer.notify(imported_srcpkgs, failed_srcpkgs):
+            print("Package status email notification sent")
 
         # if we have caught up to the publisher, go to sleep
         if not imported_srcpkgs:
