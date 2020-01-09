@@ -405,7 +405,7 @@ def test_fake_renameable_dir_repr():
             [target.FakeRenameableDir('..git', None)],
         ),
     ),
-    # .git and ..git both exist
+    # .git contains a .git
     (
         target.FakeRenameableDir(
             None,
@@ -437,7 +437,7 @@ def test_fake_renameable_dir_repr():
             [target.FakeRenameableDir('git', None)],
         ),
     ),
-    # .git contains a .git
+    # .git and ..git both exist
     (
         target.FakeRenameableDir(
             None,
