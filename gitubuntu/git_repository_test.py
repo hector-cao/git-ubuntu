@@ -455,7 +455,7 @@ def test_fake_renameable_dir_repr():
         ),
     ),
     # Ordinary directory contains a .git
-    pytest.param(
+    (
         target.FakeRenameableDir(
             None,
             [
@@ -474,7 +474,6 @@ def test_fake_renameable_dir_repr():
                 )
             ]
         ),
-        marks=pytest.mark.xfail,
     ),
 ])
 def test_escape_dot_git(initial, expected):

@@ -244,7 +244,7 @@ class RenameableDir:
         os.rename(self._path, renamed_path)
         self._path = renamed_path
 
-    def listdir(self, fil):
+    def listdir(self, fil=lambda x: True):
         """Return subdirectory objects.
 
         :param fil: a function that, given a basename, returns a boolean
@@ -330,7 +330,7 @@ class FakeRenameableDir:
         if self._parent:
             self._parent._record_rename(obj)
 
-    def listdir(self, fil):
+    def listdir(self, fil=lambda x: True):
         return (subdir for subdir in self._subdirs if fil(subdir.basename))
 
     @property
@@ -401,6 +401,11 @@ def _escape_unescape_dot_git(path, direction):
             # Drop the leading '.'
             assert entry.basename[0] == '.'
             entry.basename = entry.basename[1:]
+
+    # Traverse the entire directory for recursive escapes;
+    # sorted_subpaths_to_rename is already filtered so is not complete by
+    # itself
+    for entry in path.listdir():
         if entry.recursive:
             _escape_unescape_dot_git(entry, direction=direction)
 
