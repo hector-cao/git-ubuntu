@@ -454,6 +454,28 @@ def test_fake_renameable_dir_repr():
             ],
         ),
     ),
+    # Ordinary directory contains a .git
+    pytest.param(
+        target.FakeRenameableDir(
+            None,
+            [
+                target.FakeRenameableDir(
+                    'foo',
+                    [target.FakeRenameableDir('.git', None)],
+                )
+            ]
+        ),
+        target.FakeRenameableDir(
+            None,
+            [
+                target.FakeRenameableDir(
+                    'foo',
+                    [target.FakeRenameableDir('..git', None)],
+                )
+            ]
+        ),
+        marks=pytest.mark.xfail,
+    ),
 ])
 def test_escape_dot_git(initial, expected):
     state = copy.deepcopy(initial)
