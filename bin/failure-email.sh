@@ -14,6 +14,6 @@ $(systemctl --user status --full "usd-importer")
 
 ## Journal Log Tail ##
 
-$(journalctl --unit=usd-importer.service -n 100 --no-pager)
+$(journalctl --user-unit=usd-importer.service -n 100 --no-pager)
 EOF
 
