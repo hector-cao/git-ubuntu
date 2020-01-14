@@ -12,9 +12,16 @@ class SMTPMock:
     deliver them.  The messages are instead held in an internal queue for
     test verification.
     """
-    def __init__(self, host=None, port=None):
-        """Accepts host and port args like SMTP does, but does nothing with them"""
+    def __init__(self, host='', port=0):
+        """Accept host and port args like SMTP does, but do nothing with them"""
         self.sent_emails = []
+        if host != '':
+            # Pretend to automatically connect, like SMTP does
+            self.status = 'connected'
+            self._host = host
+        else:
+            self._host = None
+            self.status = 'disconnected'
 
     def sendmail(self, sender: str, recipients: List[str], body: str) -> dict:
         """Mocks the call to send a message body from sender to one or more recipients
@@ -32,10 +39,18 @@ class SMTPMock:
         self.sent_emails.append(message)
         return {}
 
+    def connect(self, host='localhost'):
+        if host:
+            self.status = 'connected'
+            self._host = host
+
+    def quit(self):
+        self.status = 'disconnected'
+
 @pytest.fixture
 def smtp_connection():
     """A pretend sendmail service"""
-    return SMTPMock()
+    return SMTPMock('localhost')
 
 def test_create(smtp_connection):
     """Check basic object creation
@@ -46,6 +61,15 @@ def test_create(smtp_connection):
     mailer = Mailer(smtp_connection)
     assert mailer
     assert len(mailer._imported_srcpkgs) == 0
+    assert smtp_connection.status == 'connected'
+
+def test_quit(smtp_connection):
+    def inner_scope():
+        mailer = Mailer(smtp_connection)
+
+    assert smtp_connection.status == 'connected'
+    inner_scope()
+    assert smtp_connection.status == 'disconnected'
 
 @pytest.mark.parametrize('imported,failed', [
     (set(['a', 'b']), None),

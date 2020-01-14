@@ -1,6 +1,6 @@
 import time
 from typing import Text, Set, List
-from smtplib import SMTPHeloError
+from smtplib import SMTPHeloError, SMTPServerDisconnected
 
 class Mailer(object):
     """Manages email notifications about the usd-importer service status
@@ -13,7 +13,7 @@ class Mailer(object):
     FROM_ADDRESS = 'usd-importer-do-not-mail@canonical.com'
 
     def __init__(self, smtp, mail_interval_hours=1):
-        """Create a new Mailer object using an already configured smtp object
+        """Create a new Mailer object wrapping an existing SMTP object
 
         :param smtplib.SMTP smtp: The configured SMTP object.
         :param int mail_interval_hours: Maximum frequency of email notices.
@@ -30,6 +30,15 @@ class Mailer(object):
 
         assert smtp
         self._smtp = smtp
+
+    def __del__(self):
+        try:
+            # If we haven't yet disconnected from the server,
+            # do so now, so any pending emails get sent.
+            self._smtp.quit()
+        except SMTPServerDisconnected:
+            # Already disconnected, nothing else needed.
+            pass
 
     def _reset(self) -> None:
         """Clear internal lists of packages for reporting purposes"""
@@ -85,6 +94,7 @@ class Mailer(object):
         sender = "{} <{}>".format(self.FROM_NAME, self.FROM_ADDRESS)
         body = str.encode("Subject: {}\n\n{}".format(subject, message))
         try:
+            self._smtp.connect(self._smtp._host)
             refused = self._smtp.sendmail(sender, [to], body)
         except SMTPHeloError:
             # Might just be temporarily unavailable; worth retrying
@@ -93,6 +103,8 @@ class Mailer(object):
         except:
             # Anything else should be raised further
             raise
+        finally:
+            self._smtp.quit()
 
         assert len(refused) == 0
         return True

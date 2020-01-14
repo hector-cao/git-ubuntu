@@ -215,7 +215,8 @@ def main(
         blacklist = list()
 
     sleep_interval_minutes = 20
-    mailer = Mailer(smtplib.SMTP('localhost'), mail_interval_hours=24)
+    smtp = smtplib.SMTP('localhost')
+    mailer = Mailer(smtp, mail_interval_hours=24)
 
     # Initialize system notification
     systemd.daemon.notify('READY=1')
