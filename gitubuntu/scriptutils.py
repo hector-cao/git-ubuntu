@@ -57,7 +57,7 @@ DEFAULTS = Defaults(
         'source-package-blacklist.txt',
     ),
     phasing_universe=0,
-    phasing_main=1,
+    phasing_main=100,
     dry_run=False,
     use_whitelist=True,
     reimport=False,
