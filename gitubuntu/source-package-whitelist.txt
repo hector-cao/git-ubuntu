@@ -909,6 +909,8 @@ pmdk
 pmdk-convert
 libpmemobj-cpp
 skytools3
+# Requested by ddstreet
+ubuntu-dev-tools
 # Requested by mwhudson
 cargo
 pandas
