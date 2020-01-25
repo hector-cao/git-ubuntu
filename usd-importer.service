@@ -1,5 +1,7 @@
 [Unit]
 Description=Git Ubuntu USD Importer service
+Wants=network-online.target
+After=network-online.target
 OnFailure=usd-importer-failure-email@%n.service
 
 [Service]
