@@ -1,3 +1,5 @@
+# the kernel packages are typically not handled via
+# git ubuntu, and also use a lot of disk space
 linux
 linux-aws
 linux-azure
@@ -7,9 +9,12 @@ linux-hwe
 linux-meta
 linux-oem
 linux-oracle
+linux-snapdragon
+
 lxc
 lxcfs
 lxd
+
 # uses up too much disk
 firefox
 libreoffice
