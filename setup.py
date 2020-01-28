@@ -34,7 +34,7 @@ setup(name='gitubuntu',
         'setuptools',
         'keyring>=16.0.1',  # https://github.com/jaraco/keyrings.alt/issues/28
         'keyrings.alt',
-        'lazr.restfulclient==0.14.2',
+        'lazr.restfulclient',
         'pytest==3.1.3',
         'pytest-cov==2.5.1',
         'systemd-python',
