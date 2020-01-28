@@ -30,6 +30,7 @@ if python3 -m pip check
 then
     echo "pip3 found all required dependencies"
 else
+    echo "pip check failed; self test will fail"
     retval=1
 fi
 
@@ -38,6 +39,7 @@ if python3 -m pylint --ignored-modules=pygit2,py.path -E gitubuntu/
 then
     echo "pylint passed!"
 else
+    echo "pylint failed; self test will fail"
     retval=1
 fi
 
@@ -76,7 +78,7 @@ while IFS= read -r -d '' script_source; do
 	then
             echo "PASS (compilation) ${script}"
         else
-            echo "FAIL (compilation) ${script}"
+            echo "FAIL (compilation) ${script}; self test will fail"
             retval=1
         fi
     else
@@ -89,6 +91,7 @@ if COVERAGE_FILE="${tmp_dir}/coverage.txt" python3 -m pytest -p no:cacheprovider
 then
     echo "pytest passed!"
 else
+    echo "pytest failed; self test will fail"
     retval=1
 fi
 
