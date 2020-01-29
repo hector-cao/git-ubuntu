@@ -17,3 +17,16 @@ Verify installation requirements will be satisfied
 
   $ pip3 check
 
+
+## Running self test of tree without building snap.
+A complete 'build and install' should be done (and will be done by c-i),
+but for many changes it is acceptable to run the current code inside
+an already-installed snap environment.
+
+You can run the self test (`git-ubuntu.self-test`) using your current
+working tree by executing:
+
+    ./snap-wrappers/wrappers/git-ubuntu-self-test
+
+That will enter into the currently-installed snap environment and
+execute itself.

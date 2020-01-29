@@ -5,8 +5,90 @@ function die() {
     exit 1
 }
 
+error() { echo "$@" 1>&2; }
+get_snap_version_info() {
+    # get_snap_version_info(snap)
+    # set SNAP_VERSION and SNAP_REVISION to the installed 'version' and 'rev'
+    # of the provided 'snap'. The caller must export or scope (using local) if
+    # desired.
+    local name="${1:-git-ubuntu}" out=""
+    command -v snap >/dev/null 2>&1 || {
+        error "no 'snap' command available."
+        return 1
+    }
+    out=$(snap list "$name") || {
+        error "failed 'snap list $name'. Is snap '$name' installed?"
+        return 1;
+    }
+    set -- $(echo "$out" |
+        while read curname ver rev track pub notes other; do
+            [ "$curname" = "$name" ] && echo "$rev" "$ver" && exit 0
+        done
+        exit 1)
+    [ -n "$1" -a -n "$2" ] || {
+        error "Failed reading output of 'snap list $name'"
+        return 1
+    }
+    SNAP_REVISION="$1" SNAP_VERSION="$2"
+}
+
+snap_run() {
+    # snap_run([--exec,] snap, cmd, args...)
+    #  execute the provided command in the snap environment.
+    #  if '--exec' is provided, then use 'exec' (do not return).
+    #
+    # executing 'snap run --shell <snap> cmd arg1 arg2...'
+    # results in snap changing the environment and then executing:
+    #  /bin/sh cmd arg1 arg2 ...
+    # (with cmd, arg1, arg2 as separate argv)
+    #
+    # It was probably only ever intended to be used to invoke an interactive
+    # shell.  But we use it here to invoke arbitrary commands while keeping
+    # positional parameters correct and avoiding any shell interpretation
+    # of cmd or args.  We invoke:
+    #  /bin/sh -c 'exec "$0" "$@"' cmd arg1 arg2...
+    #
+    # The end result is that 'cmd' is correctly invoked with exactly the args
+    # provided and no need to worry about shell interpretation.
+    local exec="" snap=""
+    [ "$1" = "--exec" ] && { exec="exec"; shift; }
+    snap="$1"
+    shift
+    $exec snap run --shell "$snap" -c 'exec "$0" "$@"' "$@"
+}
+
+if [ -n "$SNAP" -a -z "$TEST_TREE" ]; then
+    pkg_dir=${SNAP}/lib/python3.6/site-packages
+    snap_bin_dir="${SNAP}/bin"
+    [ -d "$pkg_dir" ] ||
+        { error "$pkg_dir is not a directory"; exit 1; }
+else
+    if [ -z "$TEST_TREE" ]; then
+        if [ -d "./gitubuntu" ]; then
+            export TEST_TREE="."
+        else
+            error "ERROR: Neither SNAP nor TEST_TREE set in environment."
+            error "And no 'gitubuntu' dir in $PWD" 1>&2
+            exit 3
+        fi
+    fi
+    if [ ! -d "$TEST_TREE/gitubuntu" ]; then
+        error "ERROR: TEST_TREE=$TEST_TREE but no $TEST_TREE/gitubuntu"
+        exit 3
+    fi
+    if [ -z "$SNAP" ]; then
+        if ! get_snap_version_info git-ubuntu; then
+            error "Must have git-ubuntu snap installed to test tree."
+            exit 3
+        fi
+        export SNAP_REVISION SNAP_VERSION
+        snap_run --exec git-ubuntu "$0" "$@"
+    fi
+    pkg_dir=$( cd "${TEST_TREE%/}" && pwd )
+    snap_bin_dir="${pkg_dir}/bin"
+fi
+
 retval=0
-pkg_dir=${SNAP}/lib/python3.6/site-packages
 
 # Create temporary directory for test artifacts
 tmp_dir=$(mktemp -d -t "ci-$(date +%Y%m%d)-XXXXXXXXXX")
@@ -18,6 +100,10 @@ cd "${pkg_dir}" \
 
 ln -s "${pkg_dir}/gitubuntu" "${tmp_dir}" \
     || die "Could not create link to gitubuntu module in ${tmp_dir}"
+
+error "Inside git-ubuntu snap $SNAP_REVISION/$SNAP_VERSION."
+error "Testing tree in $pkg_dir/gitubuntu"
+error "Working dir $PWD"
 
 function cleanup() {
     rm "${tmp_dir}/gitubuntu"
@@ -84,7 +170,7 @@ while IFS= read -r -d '' script_source; do
     else
         echo "SKIP (compilation) ${script}"
     fi
-done < <(find "${SNAP}/bin" -name "*.py" -print0)
+done < <(find "${snap_bin_dir}" -name "*.py" -print0)
 
 # Run the unit testsuite
 if COVERAGE_FILE="${tmp_dir}/coverage.txt" python3 -m pytest -p no:cacheprovider --cov=gitubuntu gitubuntu/*
