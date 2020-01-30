@@ -73,39 +73,39 @@ def test_get_import_tag_msg():
 
 
 @pytest.mark.parametrize(
-    'head_name_value, changelog_parent_commit, upload_parent_commit, unapplied_parent_commit, expected',
+    'head_name_value, changelog_parent_commits, upload_parent_commit, unapplied_parent_commit, expected',
     [
         (
             'importer/ubuntu/trusty',
-            None,
+            [],
             None,
             None,
             b'Import patches-unapplied version 1-1 to ubuntu/trusty\n\nImported using git-ubuntu import.',
         ),
         (
             'importer/ubuntu/trusty',
-            '123456',
+            ['123456'],
             None,
             None,
             b'Import patches-unapplied version 1-1 to ubuntu/trusty\n\nImported using git-ubuntu import.\n\nChangelog parent: 123456',
         ),
         (
             'importer/ubuntu/trusty',
-            None,
+            [],
             '123456',
             None,
             b'Import patches-unapplied version 1-1 to ubuntu/trusty\n\nImported using git-ubuntu import.\n\nUpload parent: 123456',
         ),
         (
             'importer/ubuntu/trusty',
-            None,
+            [],
             None,
             '123456',
             b'Import patches-applied version 1-1 to ubuntu/trusty\n\nImported using git-ubuntu import.\n\nUnapplied parent: 123456',
         ),
         (
             'importer/ubuntu/trusty',
-            '123456',
+            ['123456'],
             '789123',
             '456789',
             b'Import patches-applied version 1-1 to ubuntu/trusty\n\nImported using git-ubuntu import.\n\nChangelog parent: 123456\nUpload parent: 789123\nUnapplied parent: 456789'
@@ -115,7 +115,7 @@ def test_get_import_tag_msg():
 def test_get_import_commit_msg(
     repo,
     head_name_value,
-    changelog_parent_commit,
+    changelog_parent_commits,
     upload_parent_commit,
     unapplied_parent_commit,
     expected,
@@ -137,7 +137,7 @@ def test_get_import_commit_msg(
         head_name_value,
         'importer',
         publish_tree_hash,
-        changelog_parent_commit,
+        changelog_parent_commits,
         upload_parent_commit,
         unapplied_parent_commit,
     ) == expected
@@ -543,7 +543,7 @@ def test_create_applied_tag(
         ),
     ],
 )
-def test_get_changelog_parent_commit(
+def test_get_changelog_parent_commits(
     repo,
     input_repo,
     parent_overrides,
@@ -552,15 +552,15 @@ def test_get_changelog_parent_commit(
     expected_ref,
 ):
     input_repo.write(repo.raw_repo)
-    assert target.get_changelog_parent_commit(
+    assert target.get_changelog_parent_commits(
         repo,
         'importer',
         parent_overrides,
         changelog_versions,
         patches_applied,
     ) == (
-        str(repo.raw_repo.lookup_reference(expected_ref).peel(pygit2.Commit).id)
-        if expected_ref else expected_ref
+        [str(repo.raw_repo.lookup_reference(expected_ref).peel(pygit2.Commit).id)]
+        if expected_ref else []
     )
 
 @patch('gitubuntu.git_repository.GitUbuntuRepository.add_base_remotes')

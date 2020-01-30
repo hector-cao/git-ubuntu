@@ -488,15 +488,19 @@ def main(
 def get_changelog_for_commit(
     repo,
     tree_hash,
-    changelog_parent_commit,
+    changelog_parent_commits,
 ):
     """Extract changes to debian/changelog in this publish
 
     LP: #1633114 -- favor the changelog parent's diff
     """
     raw_clog_entry = b''
-    if changelog_parent_commit is not None:
-        cmd = ['diff-tree', '-p', changelog_parent_commit,
+    # If there is more than one changelog parent then don't attempt to combine
+    # their entries, and instead return nothing (raw_clog_entry will remain
+    # b''). This can be addressed later when the specification better defines
+    # what the commit message should say in this case, but will do for now.
+    if len(changelog_parent_commits) == 1:
+        cmd = ['diff-tree', '-p', changelog_parent_commits[0],
                tree_hash, '--', 'debian/changelog']
         raw_clog_entry, _ = repo.git_run(cmd, decode=False)
 
@@ -529,7 +533,7 @@ def get_import_commit_msg(
     target_head_name,
     namespace,
     tree_hash,
-    changelog_parent_commit,
+    changelog_parent_commits,
     upload_parent_commit,
     unapplied_parent_commit,
 ):
@@ -543,7 +547,7 @@ def get_import_commit_msg(
     changelog_entry = get_changelog_for_commit(
         repo,
         tree_hash,
-        changelog_parent_commit
+        changelog_parent_commits
     )
 
     msg = (
@@ -554,10 +558,10 @@ def get_import_commit_msg(
         )
     )
 
-    if any([changelog_parent_commit, upload_parent_commit, unapplied_parent_commit]):
+    if any([changelog_parent_commits, upload_parent_commit, unapplied_parent_commit]):
         msg += b'\n'
 
-    if changelog_parent_commit is not None:
+    for changelog_parent_commit in changelog_parent_commits:
         msg += b'\nChangelog parent: %b' % changelog_parent_commit.encode()
     if upload_parent_commit is not None:
         msg += b'\nUpload parent: %b' % upload_parent_commit.encode()
@@ -574,7 +578,7 @@ def _commit_import(
     target_head_name,
     tree_hash,
     namespace,
-    changelog_parent_commit,
+    changelog_parent_commits,
     upload_parent_commit,
     unapplied_parent_commit,
     commit_date,
@@ -594,8 +598,8 @@ def _commit_import(
     :param target_head_name str Git branch name to import to
     :param namespace str Namespace under which relevant refs can be
          found.
-    :param changelog_parent_commit str Git commit hash of
-         changelog parent.
+    :param list(str) changelog_parent_commits Git commit hashes of changelog
+         parents.
     :param upload_parent_commit str Git commit hash of
          upload parent. Should be None if patches-applied import.
     :param unapplied_parent_commit str Git commit hash of unapplied
@@ -607,8 +611,10 @@ def _commit_import(
     """
     parents = []
 
-    if changelog_parent_commit is not None:
-        parents.append(pygit2.Oid(hex=changelog_parent_commit))
+    parents.extend(
+        pygit2.Oid(hex=changelog_parent_commit)
+        for changelog_parent_commit in changelog_parent_commits
+    )
     if upload_parent_commit is not None:
         parents.append(pygit2.Oid(hex=upload_parent_commit))
     if unapplied_parent_commit is not None:
@@ -623,7 +629,7 @@ def _commit_import(
             target_head_name=target_head_name,
             namespace=namespace,
             tree_hash=tree_hash,
-            changelog_parent_commit=changelog_parent_commit,
+            changelog_parent_commits=changelog_parent_commits,
             upload_parent_commit=upload_parent_commit,
             unapplied_parent_commit=unapplied_parent_commit,
         ),
@@ -638,7 +644,7 @@ def commit_unapplied_patches_import(
     head_name,
     import_tree_hash,
     namespace,
-    changelog_parent_commit,
+    changelog_parent_commits,
     upload_parent_commit,
     commit_date,
 ):
@@ -648,7 +654,7 @@ def commit_unapplied_patches_import(
         head_name,
         import_tree_hash,
         namespace,
-        changelog_parent_commit,
+        changelog_parent_commits,
         upload_parent_commit,
         # unapplied trees do not have a distinct unapplied parent
         None,
@@ -661,7 +667,7 @@ def commit_applied_patches_import(
     head_name,
     import_tree_hash,
     namespace,
-    changelog_parent_commit,
+    changelog_parent_commits,
     unapplied_parent_commit,
     commit_date,
 ):
@@ -671,7 +677,7 @@ def commit_applied_patches_import(
         head_name,
         import_tree_hash,
         namespace,
-        changelog_parent_commit,
+        changelog_parent_commits,
         # uploads will be unapplied trees currently, so applied trees
         # can not have them as direct parents
         None,
@@ -1000,10 +1006,10 @@ def get_existing_import_tags(
 
 def override_parents(parent_overrides, repo, version, namespace):
     """
-    returns: (unapplied, applied) where both elements of the tuple are commit
-        hash strings of the changelog parent to use, incorporating any defined
-        overrides.
-    rtype: tuple(str, str)
+    returns: (unapplied, applied) where both elements of the tuple are lists of
+        commit hash strings of the changelog parents to use, incorporating any
+        defined overrides.
+    rtype: tuple(list(str), list(str))
     """
     unapplied_changelog_parent_commit = None
     applied_changelog_parent_commit = None
@@ -1055,8 +1061,8 @@ def override_parents(parent_overrides, repo, version, namespace):
                 )
             )
     return (
-        unapplied_changelog_parent_commit,
-        applied_changelog_parent_commit,
+        [unapplied_changelog_parent_commit],
+        [applied_changelog_parent_commit],
     )
 
 def _devel_branch_updates(
@@ -1294,7 +1300,7 @@ def create_import_tag(repo, commit_hash, version, namespace):
         return repo.get_import_tag(version, namespace)
 
 
-def get_changelog_parent_commit(
+def get_changelog_parent_commits(
     repo,
     namespace,
     parent_overrides,
@@ -1311,9 +1317,10 @@ def get_changelog_parent_commit(
     :param patches_applied bool If true, look for patches-applied
         imports
 
-    :rtype str
+    :rtype list(str)
     :returns Git commit hash of the nearest (chronologically) imported
-        changelog version
+        changelog version stored in a list of a single element; if nothing was
+        found, then an empty list is returned.
     """
     # skip current version
     import_tree_versions = import_tree_versions[1:]
@@ -1357,9 +1364,9 @@ def get_changelog_parent_commit(
             logging.debug("Changelog parent (tag) is %s",
                 repo.tag_to_pretty_name(changelog_parent_tag)
             )
-            return changelog_parent_commit
+            return [changelog_parent_commit]
 
-    return None
+    return []
 
 
 def import_unapplied_dsc(
@@ -1461,7 +1468,6 @@ def import_unapplied_dsc(
 
     logging.debug('Tip version is %s', unapplied_tip_version)
 
-    unapplied_changelog_parent_commit = None
     upload_parent_commit = None
 
     if version in parent_overrides:
@@ -1472,7 +1478,7 @@ def import_unapplied_dsc(
 
         try:
             (
-                unapplied_changelog_parent_commit,
+                unapplied_changelog_parent_commits,
                 _
             ) = override_parents(
                 parent_overrides,
@@ -1492,7 +1498,7 @@ def import_unapplied_dsc(
                  unapplied_tip_version,
             )
 
-        unapplied_changelog_parent_commit = get_changelog_parent_commit(
+        unapplied_changelog_parent_commits = get_changelog_parent_commits(
             repo,
             namespace,
             parent_overrides,
@@ -1513,7 +1519,7 @@ def import_unapplied_dsc(
                 "does not match the published version. Will orphan commit.",
                 repo.tag_to_pretty_name(existing_import_tag),
             )
-            unapplied_changelog_parent_commit = None
+            unapplied_changelog_parent_commits = []
         else:
             repo.update_head_to_commit(
                 head_name,
@@ -1547,18 +1553,18 @@ def import_unapplied_dsc(
         else:
             upload_parent_commit = str(existing_upload_tag.peel().id)
 
-            if unapplied_changelog_parent_commit is not None:
+            if unapplied_changelog_parent_commits:
                 try:
                     repo.git_run(
                         [
                             'merge-base',
                             '--is-ancestor',
-                            unapplied_changelog_parent_commit,
+                            unapplied_changelog_parent_commits[0],
                             upload_parent_commit,
                         ],
                         verbose_on_failure=False,
                     )
-                    unapplied_changelog_parent_commit = None
+                    unapplied_changelog_parent_commits = []
                 except CalledProcessError as e:
                     if e.returncode != 1:
                         raise
@@ -1569,7 +1575,7 @@ def import_unapplied_dsc(
         head_name=head_name,
         import_tree_hash=unapplied_import_tree_hash,
         namespace=namespace,
-        changelog_parent_commit=unapplied_changelog_parent_commit,
+        changelog_parent_commits=unapplied_changelog_parent_commits,
         upload_parent_commit=upload_parent_commit,
         commit_date=commit_date,
     )
@@ -1585,7 +1591,7 @@ def import_unapplied_dsc(
         # Not imported before
         tag = import_tag(version, namespace)
     elif (
-        unapplied_changelog_parent_commit is None and
+        not unapplied_changelog_parent_commits and
         upload_parent_commit is None and
         head_name in repo.local_branch_names
     ):
@@ -1724,8 +1730,6 @@ def import_applied_dsc(
 
     logging.debug('Tip version is %s', applied_tip_version)
 
-    applied_changelog_parent_commit = None
-
     if version in parent_overrides:
         logging.debug('%s is specified in the parent override file.' %
                      version
@@ -1733,7 +1737,7 @@ def import_applied_dsc(
 
         (
             _,
-            applied_changelog_parent_commit,
+            applied_changelog_parent_commits,
         ) = override_parents(
             parent_overrides,
             repo,
@@ -1747,7 +1751,7 @@ def import_applied_dsc(
                         )
 
 
-        applied_changelog_parent_commit = get_changelog_parent_commit(
+        applied_changelog_parent_commits = get_changelog_parent_commits(
             repo,
             namespace,
             parent_overrides,
@@ -1772,7 +1776,7 @@ def import_applied_dsc(
         #         "version. Will orphan commit.",
         #        repo.tag_to_pretty_name(applied_tag),
         #    )
-        #    applied_changelog_parent_commit = None
+        #    applied_changelog_parent_commits = []
         #else:
         repo.update_head_to_commit(
             head_name,
@@ -1825,7 +1829,7 @@ def import_applied_dsc(
         head_name=head_name,
         import_tree_hash=applied_import_tree_hash,
         namespace=namespace,
-        changelog_parent_commit=applied_changelog_parent_commit,
+        changelog_parent_commits=applied_changelog_parent_commits,
         unapplied_parent_commit=str(unapplied_parent_commit),
         commit_date=commit_date,
     )
@@ -1841,7 +1845,7 @@ def import_applied_dsc(
         # Not imported before
         tag = import_tag(version, namespace, PatchState.APPLIED)
     elif (
-        applied_changelog_parent_commit is None and
+        not applied_changelog_parent_commits and
         unapplied_parent_commit is None and
         head_name in repo.local_branch_names
     ):
