@@ -903,6 +903,7 @@ zope.interface
 # Requested by ahasenack
 bind-dyndb-ldap
 cabextract
+isc-kea
 lmdb
 pgaudit
 skytools3
