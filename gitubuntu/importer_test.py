@@ -491,7 +491,7 @@ def test_create_applied_tag(
         'parent_overrides',
         'changelog_versions',
         'patches_applied',
-        'expected_ref',
+        'expected_refs',
     ],
     [
         (
@@ -499,7 +499,7 @@ def test_create_applied_tag(
             {},
             ['1-2', '1-1',],
             False,
-            None,
+            [],
         ),
         (
             repo_builder.Repo(
@@ -509,7 +509,7 @@ def test_create_applied_tag(
             {},
             ['1-2', '1-1'],
             False,
-            'refs/tags/importer/import/1-1',
+            ['refs/tags/importer/import/1-1'],
         ),
         (
             repo_builder.Repo(
@@ -519,14 +519,14 @@ def test_create_applied_tag(
             {},
             ['1-3', '1-2', '1-1'],
             False,
-            'refs/tags/importer/import/1-1',
+            ['refs/tags/importer/import/1-1'],
         ),
         (
             repo_builder.Repo(),
             {},
             ['1-2', '1-1',],
             True,
-            None,
+            [],
         ),
         (
             repo_builder.Repo(
@@ -536,7 +536,7 @@ def test_create_applied_tag(
             {},
             ['1-2', '1-1'],
             True,
-            'refs/tags/importer/applied/1-1',
+            ['refs/tags/importer/applied/1-1'],
         ),
         (
             repo_builder.Repo(
@@ -546,7 +546,7 @@ def test_create_applied_tag(
             {},
             ['1-3', '1-2', '1-1'],
             True,
-            'refs/tags/importer/applied/1-1',
+            ['refs/tags/importer/applied/1-1'],
         ),
     ],
 )
@@ -556,8 +556,28 @@ def test_get_changelog_parent_commits(
     parent_overrides,
     changelog_versions,
     patches_applied,
-    expected_ref,
+    expected_refs,
 ):
+    """Test that get_changelog_parent_commits is generally correct
+
+    This is the general parameterised test for the common case uses of
+    target.get_changelog_parent_commits.
+
+    :param GitUbuntuRepository repo: fixture providing a temporary
+        GitUbuntuRepository instance to use
+    :param repo_builder.Repo input_repo: the input repository data to use that
+        will be populated into @repo before @repo is passed through to
+        get_changelog_parent_commits
+    :param dict parent_overrides: passed through to
+        get_changelog_parent_commits.
+    :param bool patches_applied: passed through to get_changelog_parent_commits
+    :param list(str) expected_refs: the expected return value of
+        get_changelog_parent_commits expressed using a list of reference names.
+        Since get_changelog_parent_commits returns a list of commit hash
+        strings, the reference names will need to be dereferenced before
+        comparison; this way the test parameters don't need to be opaque hash
+        strings.
+    """
     input_repo.write(repo.raw_repo)
     assert target.get_changelog_parent_commits(
         repo,
@@ -565,10 +585,10 @@ def test_get_changelog_parent_commits(
         parent_overrides,
         changelog_versions,
         patches_applied,
-    ) == (
-        [str(repo.raw_repo.lookup_reference(expected_ref).peel(pygit2.Commit).id)]
-        if expected_ref else []
-    )
+    ) == ([
+        str(repo.raw_repo.lookup_reference(expected_ref).peel(pygit2.Commit).id)
+        for expected_ref in expected_refs
+    ])
 
 @patch('gitubuntu.git_repository.GitUbuntuRepository.add_base_remotes')
 def test_importer_main_cleanup_on_exception(add_base_remotes_mock):
