@@ -899,16 +899,19 @@ zeroc-ice
 zerofree
 zlib
 zope.interface
+
 # Requested by ahasenack
 bind-dyndb-ldap
 cabextract
 lmdb
-ndctl
 pgaudit
+skytools3
+## persistent memory stack
+libpmemobj-cpp
+ndctl
 pmdk
 pmdk-convert
-libpmemobj-cpp
-skytools3
+
 # Requested by ddstreet
 ubuntu-dev-tools
 # Requested by mwhudson
