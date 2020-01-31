@@ -908,6 +908,7 @@ lmdb
 pgaudit
 skytools3
 ## persistent memory stack
+ipmctl
 libpmemobj-cpp
 ndctl
 pmdk
