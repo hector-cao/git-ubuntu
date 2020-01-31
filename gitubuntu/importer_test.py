@@ -511,6 +511,29 @@ def test_create_applied_tag(
             False,
             ['refs/tags/importer/import/1-1'],
         ),
+        pytest.param(
+            repo_builder.Repo(
+                commits=[
+                    repo_builder.Commit.from_spec(name='import'),
+                    repo_builder.Commit.from_spec(name='reimport', mutate=1),
+                ],
+                tags={
+                    'importer/import/1-1': Placeholder('import'),
+                    'importer/reimport/import/1-1/0': Placeholder('import'),
+                    'importer/reimport/import/1-1/1': Placeholder('reimport'),
+                },
+            ),
+            {},
+            ['1-2', '1-1'],
+            False,
+            [
+                'refs/tags/importer/reimport/import/1-1/0',
+                'refs/tags/importer/reimport/import/1-1/1',
+            ],
+            marks=pytest.mark.xfail(
+                reason='no support for multiple changelog parents',
+            ),
+        ),
         (
             repo_builder.Repo(
                 commits=[repo_builder.Commit.from_spec(name='import')],
@@ -537,6 +560,29 @@ def test_create_applied_tag(
             ['1-2', '1-1'],
             True,
             ['refs/tags/importer/applied/1-1'],
+        ),
+        pytest.param(
+            repo_builder.Repo(
+                commits=[
+                    repo_builder.Commit.from_spec(name='import'),
+                    repo_builder.Commit.from_spec(name='reimport', mutate=1),
+                ],
+                tags={
+                    'importer/applied/1-1': Placeholder('import'),
+                    'importer/reimport/applied/1-1/0': Placeholder('import'),
+                    'importer/reimport/applied/1-1/1': Placeholder('reimport'),
+                },
+            ),
+            {},
+            ['1-2', '1-1'],
+            True,
+            [
+                'refs/tags/importer/reimport/applied/1-1/0',
+                'refs/tags/importer/reimport/applied/1-1/1',
+            ],
+            marks=pytest.mark.xfail(
+                reason='no support for multiple changelog parents',
+            ),
         ),
         (
             repo_builder.Repo(
