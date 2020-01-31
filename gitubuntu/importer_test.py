@@ -98,6 +98,13 @@ def test_get_import_tag_msg():
         ),
         (
             'importer/ubuntu/trusty',
+            ['123456', '234567'],
+            None,
+            None,
+            b'Import patches-unapplied version 1-1 to ubuntu/trusty\n\nImported using git-ubuntu import.\n\nChangelog parent: 123456\nChangelog parent: 234567',
+        ),
+        (
+            'importer/ubuntu/trusty',
             [],
             None,
             '123456',
