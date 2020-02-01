@@ -45,11 +45,11 @@ class Mailer(object):
         self._imported_srcpkgs = set()
         self._failed_srcpkgs = set()
 
-    def _format_importer_report(self) -> Text:
+    def _format_importer_report(self) -> bytes:
         """Generate text for the email report to send about imports
 
-        :rtype: Text
-        :returns: Formatted text detailing status of imported packages.
+        :rtype: bytes
+        :returns: Detailed status of imported packages.
         """
         msg = b''
         if self._imported_srcpkgs:
@@ -74,12 +74,12 @@ class Mailer(object):
         secs_since_last_mail = time_func() - self._last_mail_timestamp
         return secs_since_last_mail > self.mail_interval_secs
 
-    def _send_email(self, to: str, subject: str, message: str) -> bool:
+    def _send_email(self, to: str, subject: str, message: bytes) -> bool:
         """Invoke sendmail to issue an email message.
 
         :param str to: The single email address to send the email.
         :param str subject: The subject line for the email.
-        :param str message: The text body of the email.
+        :param bytes message: The text body of the email.
 
         :rtype: bool
         :returns: True if the email was sent, False if it failed to send
@@ -92,7 +92,9 @@ class Mailer(object):
         :raises SMTPDataError: See python-smtplib
         """
         sender = "{} <{}>".format(self.FROM_NAME, self.FROM_ADDRESS)
-        body = str.encode("Subject: {}\n\n{}".format(subject, message))
+        body = str.encode("Subject: {}".format(subject)) \
+            + b"\n\n" \
+            + message
         try:
             self._smtp.connect(self._smtp._host)
             refused = self._smtp.sendmail(sender, [to], body)

@@ -157,7 +157,7 @@ def test__send_email(smtp_connection):
     """
     mailer = Mailer(smtp_connection)
 
-    assert mailer._send_email(to="nobody@nowhere.com", subject="Test", message="Test")
+    assert mailer._send_email(to="nobody@nowhere.com", subject="Test", message=b"Test")
 
 def test_notify(smtp_connection):
     """Check that notification emails are delivered to the mail program
