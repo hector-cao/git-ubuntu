@@ -216,7 +216,6 @@ def test_get_existing_import_tags(repo, patch_state, input_repo, expected):
     ] == expected
 
 
-@pytest.mark.xfail
 def test_get_existing_import_tags_ordering(repo):
     """Test that get_existing_import_tags returns results in the correct order
 

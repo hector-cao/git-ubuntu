@@ -988,7 +988,11 @@ def get_existing_import_tags(
             patch_state,
         )
         if existing_reimport_tags:
-            return existing_reimport_tags
+            return sorted(
+                existing_reimport_tags,
+                # Sort on the integer of the last '/'-separated component
+                key=lambda tag: int(tag.name.split('/')[-1]),
+            )
         else:
             return [existing_import_tag]
     return []
