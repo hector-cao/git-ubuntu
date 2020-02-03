@@ -511,7 +511,7 @@ def test_create_applied_tag(
             False,
             ['refs/tags/importer/import/1-1'],
         ),
-        pytest.param(
+        (
             repo_builder.Repo(
                 commits=[
                     repo_builder.Commit.from_spec(name='import'),
@@ -530,9 +530,6 @@ def test_create_applied_tag(
                 'refs/tags/importer/reimport/import/1-1/0',
                 'refs/tags/importer/reimport/import/1-1/1',
             ],
-            marks=pytest.mark.xfail(
-                reason='no support for multiple changelog parents',
-            ),
         ),
         (
             repo_builder.Repo(
@@ -561,7 +558,7 @@ def test_create_applied_tag(
             True,
             ['refs/tags/importer/applied/1-1'],
         ),
-        pytest.param(
+        (
             repo_builder.Repo(
                 commits=[
                     repo_builder.Commit.from_spec(name='import'),
@@ -580,9 +577,6 @@ def test_create_applied_tag(
                 'refs/tags/importer/reimport/applied/1-1/0',
                 'refs/tags/importer/reimport/applied/1-1/1',
             ],
-            marks=pytest.mark.xfail(
-                reason='no support for multiple changelog parents',
-            ),
         ),
         (
             repo_builder.Repo(
@@ -871,7 +865,7 @@ def test_import_unapplied_spi_quilt_patches(
                 'refs/tags/importer/import/1-3',
             ],
         ),
-        pytest.param(
+        (
             repo_builder.Repo(
                 commits=[
                     repo_builder.Commit.from_spec(name='import'),
@@ -906,7 +900,6 @@ def test_import_unapplied_spi_quilt_patches(
                 'refs/tags/importer/reimport/import/1-1/1',
                 'refs/tags/importer/import/1-2',
             ],
-            marks=pytest.mark.xfail(reason='LP: #1761332'),
         ),
     ]
 )

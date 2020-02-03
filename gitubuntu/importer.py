@@ -1307,33 +1307,45 @@ def get_changelog_parent_commits(
     import_tree_versions,
     patches_applied,
 ):
-    """Walk changelog backwards until we find an imported version,
-    skipping the current version
+    """Given a changelog history, find the changelog parent commits
 
-    :param repo gitubuntu.git_repository.GitUbuntuRepository The
-        repository to use
-    :param parent_overrides dict See parse_parentfile
-    :param import_tree_versions list(str) List of versions to iterate.
-    :param patches_applied bool If true, look for patches-applied
-        imports
+    "Changelog parents" are defined in the import specification, which refers
+    to source package data instances. Since this importer runs incrementally in
+    Launchpad publication order, the commits associated with the source package
+    data instances can be located by traversing the matching reimport tags in
+    order. If there are no reimport tags, the sole import tag (if it exists)
+    will match the sole corresponding source package data instance. Otherwise
+    we find no changelog parent and return an empty list.
 
-    :rtype list(str)
-    :returns Git commit hash of the nearest (chronologically) imported
-        changelog version stored in a list of a single element; if nothing was
-        found, then an empty list is returned.
+    This function performs this search and returns a list of commit hashes that
+    are the changelog parents.
+
+    :param gitubuntu.git_repository.GitUbuntuRepository repo: the repository to
+        use
+    :param dict parent_overrides: see parse_parentfile
+    :param list(str) import_tree_versions: list of package version strings as
+        parsed from debian/changelog in the same order
+    :param bool patches_applied: if True, look for applied imports instead of
+        unapplied imports
+
+    :rtype: list(str)
+    :returns: a list of commit hashes of any existing imports of the changelog
+        parents as defined by the import specification
     """
     # skip current version
     import_tree_versions = import_tree_versions[1:]
 
     for version in import_tree_versions:
         if patches_applied:
-            changelog_parent_tag = repo.get_import_tag(
+            changelog_parent_tags = get_existing_import_tags(
+                repo,
                 version,
                 namespace,
                 PatchState.APPLIED,
             )
         else:
-            changelog_parent_tag = repo.get_import_tag(
+            changelog_parent_tags = get_existing_import_tags(
+                repo,
                 version,
                 namespace,
                 PatchState.UNAPPLIED,
@@ -1342,29 +1354,38 @@ def get_changelog_parent_commits(
                 namespace,
             )
 
-        if not changelog_parent_tag:
+        if not changelog_parent_tags:
             continue
 
         # sanity check that version from d/changelog of the
         # tagged parent matches ours
-        changelog_parent_version, _ = repo.get_changelog_versions_from_treeish(
-            str(changelog_parent_tag.peel(pygit2.Tree).id)
-        )
+        changelog_parent_versions = [
+            repo.get_changelog_versions_from_treeish(
+                str(tag.peel(pygit2.Tree).id)
+            )[0] for tag in changelog_parent_tags
+        ]
 
         # if the parent was imported via a parent override
         # itself, assume it is valid without checking its
         # tree's debian/changelog, as it wasn't used
         if (version in parent_overrides or
-            changelog_parent_version == version
+            any(
+                [changelog_parent_version == version
+                 for changelog_parent_version in changelog_parent_versions]
+            )
         ):
-            changelog_parent_commit = str(
-                changelog_parent_tag.peel(pygit2.Commit).id
-            )
+            changelog_parent_commits = [
+                str(tag.peel(pygit2.Commit).id)
+                for tag in changelog_parent_tags
+            ]
 
-            logging.debug("Changelog parent (tag) is %s",
-                repo.tag_to_pretty_name(changelog_parent_tag)
+            logging.debug("Changelog parent(s) (tag(s)) are %s",
+                [
+                    repo.tag_to_pretty_name(tag)
+                    for tag in changelog_parent_tags
+                ]
             )
-            return [changelog_parent_commit]
+            return changelog_parent_commits
 
     return []
 
