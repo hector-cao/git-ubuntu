@@ -46,14 +46,13 @@ from gitubuntu.git_repository import (
     GitUbuntuRepository,
     GitUbuntuRepositoryFetchError,
     orphan_tag,
-    applied_tag,
     import_tag,
     reimport_tag,
-    applied_reimport_tag,
     upstream_tag,
     PristineTarError,
     is_dir_3_0_quilt,
 )
+from gitubuntu.patch_state import PatchState
 from gitubuntu.run import (
     decode_binary,
     run,
@@ -980,30 +979,24 @@ def parse_parentfile(parentfile, pkgname):
     return parent_overrides
 
 
-def get_existing_import_tags(repo, version, namespace):
-    existing_import_tag = repo.get_import_tag(version, namespace)
+def get_existing_import_tags(
+    repo,
+    version,
+    namespace,
+    patch_state=PatchState.UNAPPLIED,
+):
+    existing_import_tag = repo.get_import_tag(version, namespace, patch_state)
     if existing_import_tag:
         # check if there are reimports
-        existing_reimport_tags = repo.get_all_reimport_tags(version, namespace)
+        existing_reimport_tags = repo.get_all_reimport_tags(
+            version,
+            namespace,
+            patch_state,
+        )
         if existing_reimport_tags:
             return existing_reimport_tags
         else:
             return [existing_import_tag]
-    return []
-
-
-def get_existing_applied_tags(repo, version, namespace):
-    existing_applied_tag = repo.get_applied_tag(version, namespace)
-    if existing_applied_tag:
-        # check if there are reimports
-        existing_applied_reimport_tags = repo.get_all_applied_reimport_tags(
-            version,
-            namespace,
-        )
-        if existing_applied_reimport_tags:
-            return existing_applied_reimport_tags
-        else:
-            return [existing_applied_tag]
     return []
 
 
@@ -1019,11 +1012,13 @@ def override_parents(parent_overrides, repo, version, namespace):
 
     unapplied_changelog_parent_tag = repo.get_import_tag(
         parent_overrides[version]['changelog_parent'],
-        namespace
+        namespace,
+        PatchState.UNAPPLIED,
     )
-    applied_changelog_parent_tag = repo.get_applied_tag(
+    applied_changelog_parent_tag = repo.get_import_tag(
         parent_overrides[version]['changelog_parent'],
-        namespace
+        namespace,
+        PatchState.APPLIED,
     )
     if unapplied_changelog_parent_tag is not None:
         # sanity check that version from d/changelog of the
@@ -1188,12 +1183,17 @@ def get_import_tag_msg():
 def create_applied_tag(repo, commit_hash, version, namespace):
     tag_msg = get_import_tag_msg()
 
-    existing_applied_tag = repo.get_applied_tag(version, namespace)
+    existing_applied_tag = repo.get_import_tag(
+        version,
+        namespace,
+        PatchState.APPLIED,
+    )
     if existing_applied_tag:
-        base_applied_reimport_tag = repo.get_applied_reimport_tag(
+        base_applied_reimport_tag = repo.get_reimport_tag(
             version,
             namespace,
             reimport=0,
+            patch_state=PatchState.APPLIED,
         )
         if base_applied_reimport_tag:
             assert (
@@ -1203,44 +1203,55 @@ def create_applied_tag(repo, commit_hash, version, namespace):
         else:
             repo.create_tag(
                 str(existing_applied_tag.peel(pygit2.Commit).id),
-                applied_reimport_tag(version, namespace, reimport=0),
+                reimport_tag(
+                    version,
+                    namespace,
+                    reimport=0,
+                    patch_state=PatchState.APPLIED,
+                ),
                 tag_msg,
             )
         num_existing_applied_reimports = len(
-            repo.get_all_applied_reimport_tags(version, namespace)
+            repo.get_all_reimport_tags(version, namespace, PatchState.APPLIED)
         )
-        assert not repo.get_applied_reimport_tag(
+        assert not repo.get_reimport_tag(
             version,
             namespace,
             reimport=num_existing_applied_reimports,
+            patch_state=PatchState.APPLIED,
         )
         repo.create_tag(
             commit_hash,
-            applied_reimport_tag(
+            reimport_tag(
                 version,
                 namespace,
                 reimport=num_existing_applied_reimports,
+                patch_state=PatchState.APPLIED,
             ),
             tag_msg,
         )
-        return repo.get_applied_reimport_tag(
+        return repo.get_reimport_tag(
             version,
             namespace,
             reimport=num_existing_applied_reimports,
+            patch_state=PatchState.APPLIED,
         )
     else:
         repo.create_tag(
             commit_hash,
-            applied_tag(version, namespace),
+            import_tag(version, namespace, PatchState.APPLIED),
             tag_msg,
         )
-        return repo.get_applied_tag(version, namespace)
+        return repo.get_import_tag(version, namespace, PatchState.APPLIED)
 
 
 def create_import_tag(repo, commit_hash, version, namespace):
     tag_msg = get_import_tag_msg()
 
-    existing_import_tag = repo.get_import_tag(version, namespace)
+    existing_import_tag = repo.get_import_tag(
+        version,
+        namespace,
+    )
     if existing_import_tag:
         base_reimport_tag = repo.get_reimport_tag(
             version,
@@ -1311,14 +1322,16 @@ def get_changelog_parent_commit(
 
     for version in import_tree_versions:
         if patches_applied:
-            changelog_parent_tag = repo.get_applied_tag(
+            changelog_parent_tag = repo.get_import_tag(
                 version,
                 namespace,
+                PatchState.APPLIED,
             )
         else:
             changelog_parent_tag = repo.get_import_tag(
                 version,
                 namespace,
+                PatchState.UNAPPLIED,
             ) or repo.get_orphan_tag(
                 version,
                 namespace,
@@ -1744,7 +1757,11 @@ def import_applied_dsc(
             patches_applied=True,
         )
 
-    existing_applied_tag = repo.get_applied_tag(version, namespace)
+    existing_applied_tag = repo.get_import_tag(
+        version,
+        namespace,
+        PatchState.APPLIED,
+    )
     if existing_applied_tag:
         # XXX: What should be checked here? The result of pushing all
         # the patches? How to do it most non-destructively? (Might be
@@ -1822,9 +1839,9 @@ def import_applied_dsc(
     )
 
     tag = None
-    if repo.get_applied_tag(version, namespace) is None:
+    if repo.get_import_tag(version, namespace, PatchState.APPLIED) is None:
         # Not imported before
-        tag = applied_tag(version, namespace)
+        tag = import_tag(version, namespace, PatchState.APPLIED)
     elif (
         applied_changelog_parent_commit is None and
         unapplied_parent_commit is None and

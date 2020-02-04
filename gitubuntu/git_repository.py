@@ -22,6 +22,7 @@ import gitubuntu.lint
 from gitubuntu.__main__ import top_level_defaults
 import gitubuntu.build
 from gitubuntu.dsc import component_tarball_matches
+from gitubuntu.patch_state import PatchState
 from gitubuntu.run import (
    decode_binary,
    run,
@@ -736,35 +737,36 @@ def git_dep14_tag(version):
         version = pre + '.#lock'
     return version
 
-def import_tag(version, namespace):
-    return '%s/import/%s' % (namespace, git_dep14_tag(version))
-
-def reimport_tag_prefix(version, namespace):
-    return '%s/reimport/import/%s' % (
+def import_tag(version, namespace, patch_state=PatchState.UNAPPLIED):
+    return '%s/%s/%s' % (
         namespace,
+        {
+            PatchState.UNAPPLIED: 'import',
+            PatchState.APPLIED: 'applied',
+        }[patch_state],
         git_dep14_tag(version),
     )
 
-def applied_reimport_tag_prefix(version, namespace):
-    return '%s/reimport/applied/%s' % (
+def reimport_tag_prefix(version, namespace, patch_state=PatchState.UNAPPLIED):
+    return '%s/reimport/%s/%s' % (
         namespace,
+        {
+            PatchState.UNAPPLIED: 'import',
+            PatchState.APPLIED: 'applied',
+        }[patch_state],
         git_dep14_tag(version),
     )
 
-def reimport_tag(version, namespace, reimport):
+def reimport_tag(
+    version,
+    namespace,
+    reimport,
+    patch_state=PatchState.UNAPPLIED,
+):
     return '%s/%s' % (
-        reimport_tag_prefix(version, namespace),
+        reimport_tag_prefix(version, namespace, patch_state=patch_state),
         reimport,
     )
-
-def applied_reimport_tag(version, namespace, reimport):
-    return '%s/%s' % (
-        applied_reimport_tag_prefix(version, namespace),
-        reimport,
-    )
-
-def applied_tag(version, namespace):
-    return '%s/applied/%s' % (namespace, git_dep14_tag(version))
 
 def upload_tag(version, namespace):
     return '%s/upload/%s' % (namespace, git_dep14_tag(version))
@@ -1676,31 +1678,40 @@ class GitUbuntuRepository:
         except (KeyError, ValueError):
             return None
 
-    def get_import_tag(self, version, namespace):
-        return self.get_tag_reference(import_tag(version, namespace))
-
-    def get_reimport_tag(self, version, namespace, reimport):
+    def get_import_tag(
+        self,
+        version,
+        namespace,
+        patch_state=PatchState.UNAPPLIED,
+    ):
         return self.get_tag_reference(
-            reimport_tag(version, namespace, reimport)
+            import_tag(version, namespace, patch_state)
         )
 
-    def get_applied_reimport_tag(self, version, namespace, reimport):
+    def get_reimport_tag(
+        self,
+        version,
+        namespace,
+        reimport,
+        patch_state=PatchState.UNAPPLIED,
+    ):
         return self.get_tag_reference(
-            applied_reimport_tag(version, namespace, reimport)
+            reimport_tag(version, namespace, reimport, patch_state)
         )
 
-    def get_all_reimport_tags(self, version, namespace):
+    def get_all_reimport_tags(
+        self,
+        version,
+        namespace,
+        patch_state=PatchState.UNAPPLIED,
+    ):
         return self.references_with_prefix(
-            'refs/tags/%s' % reimport_tag_prefix(version, namespace)
+            'refs/tags/%s' % reimport_tag_prefix(
+                version,
+                namespace,
+                patch_state,
+            )
         )
-
-    def get_all_applied_reimport_tags(self, version, namespace):
-        return self.references_with_prefix(
-            'refs/tags/%s' % applied_reimport_tag_prefix(version, namespace)
-        )
-
-    def get_applied_tag(self, version, namespace):
-        return self.get_tag_reference(applied_tag(version, namespace))
 
     def get_upload_tag(self, version, namespace):
         return self.get_tag_reference(upload_tag(version, namespace))
