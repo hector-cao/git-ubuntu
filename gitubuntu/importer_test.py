@@ -12,6 +12,7 @@ import tempfile
 
 import pygit2
 
+from gitubuntu.patch_state import PatchState
 import gitubuntu.repo_builder as repo_builder
 from gitubuntu.repo_builder import Placeholder
 import gitubuntu.repo_comparator as repo_comparator
@@ -218,7 +219,12 @@ def test_get_existing_applied_tags(repo, input_repo, expected):
 
     assert [
         ref.name for ref in
-        target.get_existing_applied_tags(repo, '1-1', 'importer')
+        target.get_existing_import_tags(
+            repo,
+            '1-1',
+            'importer',
+            PatchState.APPLIED,
+        )
     ] == expected
 
 
