@@ -216,6 +216,60 @@ def test_get_existing_import_tags(repo, patch_state, input_repo, expected):
     ] == expected
 
 
+@pytest.mark.xfail
+def test_get_existing_import_tags_ordering(repo):
+    """Test that get_existing_import_tags returns results in the correct order
+
+    To maintain hash stability, the spec defines that multiple changelog
+    parents must appear in the order that they were published. For this to
+    work, get_existing_import_tags must return the tags in the correct order
+    even if the underlying git repository tags appear in an arbitrary order.
+
+    :param GitUbuntuRepository repo: fixture of a temporary repository to use
+    """
+
+    # Construct a synthetic git repository containing tags
+    repo_builder.Repo(
+        tags={
+            'importer/import/1-1': repo_builder.Commit(),
+            'importer/reimport/import/1-1/0': repo_builder.Commit(),
+            'importer/reimport/import/1-1/1': repo_builder.Commit(),
+        }
+    ).write(repo.raw_repo)
+
+    mock_get_all_reimport_tags_patch = patch.object(
+        repo,
+        'get_all_reimport_tags',
+        autospec=True,
+    )
+    with mock_get_all_reimport_tags_patch as mock_get_all_reimport_tags:
+        # Intentionally arrange for repo.get_all_reimport_tags to return the
+        # expected result but in reverse order
+        mock_get_all_reimport_tags.return_value = [
+            repo.raw_repo.lookup_reference('refs/tags/%s' % name)
+            for name in [
+                'importer/reimport/import/1-1/1',
+                'importer/reimport/import/1-1/0',
+            ]
+        ]
+
+        # Call function under test
+        tags = target.get_existing_import_tags(repo, '1-1', 'importer')
+
+        # Check that our mock was called as expected
+        mock_get_all_reimport_tags.assert_called_once_with(
+            '1-1',
+            'importer',
+            PatchState.UNAPPLIED,
+        )
+
+        # Result tags should be in numeric order
+        assert [ref.name for ref in tags] == [
+            'refs/tags/importer/reimport/import/1-1/0',
+            'refs/tags/importer/reimport/import/1-1/1',
+        ]
+
+
 @pytest.mark.parametrize(
     [
         'input_repo',
