@@ -1305,7 +1305,7 @@ def get_changelog_parent_commits(
     namespace,
     parent_overrides,
     import_tree_versions,
-    patches_applied,
+    patch_state,
 ):
     """Given a changelog history, find the changelog parent commits
 
@@ -1325,8 +1325,8 @@ def get_changelog_parent_commits(
     :param dict parent_overrides: see parse_parentfile
     :param list(str) import_tree_versions: list of package version strings as
         parsed from debian/changelog in the same order
-    :param bool patches_applied: if True, look for applied imports instead of
-        unapplied imports
+    :param PatchState patch_state: whether to look for previous unapplied or
+        applied imports
 
     :rtype: list(str)
     :returns: a list of commit hashes of any existing imports of the changelog
@@ -1336,23 +1336,12 @@ def get_changelog_parent_commits(
     import_tree_versions = import_tree_versions[1:]
 
     for version in import_tree_versions:
-        if patches_applied:
-            changelog_parent_tags = get_existing_import_tags(
-                repo,
-                version,
-                namespace,
-                PatchState.APPLIED,
-            )
-        else:
-            changelog_parent_tags = get_existing_import_tags(
-                repo,
-                version,
-                namespace,
-                PatchState.UNAPPLIED,
-            ) or repo.get_orphan_tag(
-                version,
-                namespace,
-            )
+        changelog_parent_tags = get_existing_import_tags(
+            repo,
+            version,
+            namespace,
+            patch_state,
+        )
 
         if not changelog_parent_tags:
             continue
@@ -1524,7 +1513,7 @@ def import_unapplied_dsc(
             namespace,
             parent_overrides,
             import_tree_versions,
-            patches_applied=False,
+            patch_state=PatchState.UNAPPLIED,
         )
 
     # check if the version to import has already been uploaded to
@@ -1777,7 +1766,7 @@ def import_applied_dsc(
             namespace,
             parent_overrides,
             import_tree_versions,
-            patches_applied=True,
+            patch_state=PatchState.APPLIED,
         )
 
     existing_applied_tag = repo.get_import_tag(

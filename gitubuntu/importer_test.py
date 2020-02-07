@@ -490,7 +490,7 @@ def test_create_applied_tag(
         'input_repo',
         'parent_overrides',
         'changelog_versions',
-        'patches_applied',
+        'patch_state',
         'expected_refs',
     ],
     [
@@ -498,7 +498,7 @@ def test_create_applied_tag(
             repo_builder.Repo(),
             {},
             ['1-2', '1-1',],
-            False,
+            PatchState.UNAPPLIED,
             [],
         ),
         (
@@ -508,7 +508,7 @@ def test_create_applied_tag(
             ),
             {},
             ['1-2', '1-1'],
-            False,
+            PatchState.UNAPPLIED,
             ['refs/tags/importer/import/1-1'],
         ),
         (
@@ -525,7 +525,7 @@ def test_create_applied_tag(
             ),
             {},
             ['1-2', '1-1'],
-            False,
+            PatchState.UNAPPLIED,
             [
                 'refs/tags/importer/reimport/import/1-1/0',
                 'refs/tags/importer/reimport/import/1-1/1',
@@ -538,14 +538,14 @@ def test_create_applied_tag(
             ),
             {},
             ['1-3', '1-2', '1-1'],
-            False,
+            PatchState.UNAPPLIED,
             ['refs/tags/importer/import/1-1'],
         ),
         (
             repo_builder.Repo(),
             {},
             ['1-2', '1-1',],
-            True,
+            PatchState.APPLIED,
             [],
         ),
         (
@@ -555,7 +555,7 @@ def test_create_applied_tag(
             ),
             {},
             ['1-2', '1-1'],
-            True,
+            PatchState.APPLIED,
             ['refs/tags/importer/applied/1-1'],
         ),
         (
@@ -572,7 +572,7 @@ def test_create_applied_tag(
             ),
             {},
             ['1-2', '1-1'],
-            True,
+            PatchState.APPLIED,
             [
                 'refs/tags/importer/reimport/applied/1-1/0',
                 'refs/tags/importer/reimport/applied/1-1/1',
@@ -585,7 +585,7 @@ def test_create_applied_tag(
             ),
             {},
             ['1-3', '1-2', '1-1'],
-            True,
+            PatchState.APPLIED,
             ['refs/tags/importer/applied/1-1'],
         ),
     ],
@@ -595,7 +595,7 @@ def test_get_changelog_parent_commits(
     input_repo,
     parent_overrides,
     changelog_versions,
-    patches_applied,
+    patch_state,
     expected_refs,
 ):
     """Test that get_changelog_parent_commits is generally correct
@@ -610,7 +610,8 @@ def test_get_changelog_parent_commits(
         get_changelog_parent_commits
     :param dict parent_overrides: passed through to
         get_changelog_parent_commits.
-    :param bool patches_applied: passed through to get_changelog_parent_commits
+    :param PatchState patch_state: passed through to
+        get_changelog_parent_commits
     :param list(str) expected_refs: the expected return value of
         get_changelog_parent_commits expressed using a list of reference names.
         Since get_changelog_parent_commits returns a list of commit hash
@@ -624,7 +625,7 @@ def test_get_changelog_parent_commits(
         'importer',
         parent_overrides,
         changelog_versions,
-        patches_applied,
+        patch_state,
     ) == ([
         str(repo.raw_repo.lookup_reference(expected_ref).peel(pygit2.Commit).id)
         for expected_ref in expected_refs
