@@ -905,14 +905,17 @@ bind-dyndb-ldap
 cabextract
 isc-kea
 lmdb
+nsscache
 pgaudit
 skytools3
+volatildap
 ## persistent memory stack
 ipmctl
 libpmemobj-cpp
 ndctl
 pmdk
 pmdk-convert
+vmem
 
 # Requested by ddstreet
 ubuntu-dev-tools
