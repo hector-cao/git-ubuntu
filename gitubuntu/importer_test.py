@@ -144,15 +144,17 @@ def test_get_import_commit_msg(
 
 
 @pytest.mark.parametrize(
-    'input_repo, expected', [
+    'input_repo, patch_state, expected', [
         (
             repo_builder.Repo(),
+            PatchState.UNAPPLIED,
             [],
         ),
         (
             repo_builder.Repo(
                 tags={'importer/import/1-1': repo_builder.Commit()},
             ),
+            PatchState.UNAPPLIED,
             ['refs/tags/importer/import/1-1'],
         ),
         (
@@ -167,32 +169,22 @@ def test_get_import_commit_msg(
                     'importer/reimport/import/1-1/1': repo_builder.Commit(),
                 },
             ),
+            PatchState.UNAPPLIED,
             [
                 'refs/tags/importer/reimport/import/1-1/0',
                 'refs/tags/importer/reimport/import/1-1/1',
             ],
         ),
-    ],
-)
-def test_get_existing_import_tags(repo, input_repo, expected):
-    input_repo.write(repo.raw_repo)
-
-    assert [
-        ref.name for ref in
-        target.get_existing_import_tags(repo, '1-1', 'importer')
-    ] == expected
-
-
-@pytest.mark.parametrize(
-    'input_repo, expected', [
         (
             repo_builder.Repo(),
+            PatchState.APPLIED,
             [],
         ),
         (
             repo_builder.Repo(
                 tags={'importer/applied/1-1': repo_builder.Commit()},
             ),
+            PatchState.APPLIED,
             ['refs/tags/importer/applied/1-1'],
         ),
         (
@@ -207,6 +199,7 @@ def test_get_existing_import_tags(repo, input_repo, expected):
                     'importer/reimport/applied/1-1/1': repo_builder.Commit(),
                 },
             ),
+            PatchState.APPLIED,
             [
                 'refs/tags/importer/reimport/applied/1-1/0',
                 'refs/tags/importer/reimport/applied/1-1/1',
@@ -214,17 +207,12 @@ def test_get_existing_import_tags(repo, input_repo, expected):
         ),
     ],
 )
-def test_get_existing_applied_tags(repo, input_repo, expected):
+def test_get_existing_import_tags(repo, patch_state, input_repo, expected):
     input_repo.write(repo.raw_repo)
 
     assert [
         ref.name for ref in
-        target.get_existing_import_tags(
-            repo,
-            '1-1',
-            'importer',
-            PatchState.APPLIED,
-        )
+        target.get_existing_import_tags(repo, '1-1', 'importer', patch_state)
     ] == expected
 
 
