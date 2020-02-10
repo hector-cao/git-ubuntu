@@ -44,3 +44,24 @@
    brought into the namespace.
 
  * Keep imports sorted. This keeps diffs cleaner.
+
+ * Keep the test suite always passing and tests marked "xfail" always
+   failing. We use CI and `xfail_strict=true` in `pytest.ini` to enforce
+   this.
+
+   If a bugfix comes with a test and the test can be arranged to work
+   without its fix, then a good technique is to add the test first in an
+   earlier commit, decorated with `@pytest.mark.xfail` or the
+   `pytest.param`/`marks` equivalent.
+
+   Commits that cause previously fixed tests to pass (such as bugfix
+   commits with a test added previously as above) should drop the xfail
+   at the same time.
+
+   In other words, where possible we use `xfail` to keep the test suite
+   informed about known problems in the source tree at commit level
+   granularity.
+
+   This helps the reviewer easily check the correctness of any tests
+   being added, as well as their fixes. It also helps to keep CI "always
+   green", making future bisection and other code archaeology easier.
