@@ -537,6 +537,28 @@ def get_import_commit_msg(
     upload_parent_commit,
     unapplied_parent_commit,
 ):
+    """Compose an appropriate commit message
+
+    When the importer synthesizes a commit, it needs to provide an appropriate
+    commit message. This function centralizes the generation of that message
+    based on the parameters given.
+
+    :param GitUbuntuRepository repo: the repository in which the tree being
+        committed can be found
+    :param str version: the package version string being committed
+    :param str target_head_name: the nominal name of the branch to which the
+        commit is being made
+    :param str namespace: the namespace name to prefix to the nominal branch
+        name to determine the final branch name
+    :param str tree_hash: the hash of the tree object being committed
+    :param list(str) changelog_parent_commits: any changelog parents to use in
+        the commit
+    :param str upload_parent_commit: the upload parent to use in the commit, or
+        None if there isn't one
+    :param str unapplied_parent_commit: the unapplied parent to use in the
+        commit, or None if this is an applied branch commit
+
+    """
     if unapplied_parent_commit:
         import_type = 'patches-applied'
     else:
@@ -985,9 +1007,24 @@ def get_existing_import_tags(
     namespace,
     patch_state=PatchState.UNAPPLIED,
 ):
+    """Find and return any import tags that already exist for the given version
+
+    :param GitUbuntuRepository repo: repository to search for import tags
+    :param str version: the package version string to find
+    :param str namespace: the name to prefix to the import tag names searched
+    :param PatchState patch_state: whether to look for unapplied or applied
+        tags
+    :rtype: list(pygit2.Reference)
+    :returns: a list of import tags found. If reimport tags exist, this is the
+        list of matching reimport tags in order; the original import tag is not
+        included as it is already represented by the first reimport tag. If
+        reimport tags do not exist, just the sole import tag is returned. If
+        none of these are found, the empty list is returned.
+    """
     existing_import_tag = repo.get_import_tag(version, namespace, patch_state)
     if existing_import_tag:
-        # check if there are reimports
+        # check if there are reimports; if no import tag exists, then by the
+        # specification there can be no reimports
         existing_reimport_tags = repo.get_all_reimport_tags(
             version,
             namespace,

@@ -127,6 +127,25 @@ def test_get_import_commit_msg(
     unapplied_parent_commit,
     expected,
 ):
+    """Test that get_import_commit_msg is generally correct
+
+    This is the general parameterised test for the common case uses of
+    target.get_import_commit_msg.
+
+    This test uses a default source_builder.SourceSpec() to construct a test
+    source tree to provide to get_import_commit_msg, so defaults from
+    SourceSpec() will be used such as a package version string of '1-1'.
+
+    :param GitUbuntuRepository repo: fixture providing a temporary
+        GitUbuntuRepository instance to use
+    :param str head_name_value: passed through to get_import_commit_msg as
+        target_head_name
+    :param list(str) changelog_parent_commits: passed through to
+        get_import_commit_msg
+    :param str upload_parent_commit: passed through to get_import_commit_msg
+    :param str unapplied_parent_commit: passed through to get_import_commit_msg
+    :param bytes expected: the expected return value from get_import_commit_msg
+    """
     target.get_changelog_for_commit = Mock()
     target.get_changelog_for_commit.return_value = b''
 
@@ -215,6 +234,18 @@ def test_get_import_commit_msg(
     ],
 )
 def test_get_existing_import_tags(repo, patch_state, input_repo, expected):
+    """Test that get_existing_import_tags is generally correct
+
+    This is the general parameterised test for the common case uses of
+    target.get_existing_import_tags.
+
+    :param repo gitubuntu.git_repository.GitUbuntuRepository: fixture to hold a
+        temporary output repository
+    :param PatchState patch_state: passed through to get_existing_import_tags
+    :param repo_builder.Repo input_repo: input repository data
+    :param list(str) expected: the names of the references that are expected to
+        be returned, in order.
+    """
     input_repo.write(repo.raw_repo)
 
     assert [
