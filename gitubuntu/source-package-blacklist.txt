@@ -6,7 +6,9 @@ linux-azure
 linux-base
 linux-firmware
 linux-gcp
+linux-gke
 linux-hwe
+linux-kvm
 linux-meta
 linux-oem
 linux-oracle
