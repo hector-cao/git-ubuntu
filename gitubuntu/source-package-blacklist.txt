@@ -5,6 +5,7 @@ linux-aws
 linux-azure
 linux-base
 linux-firmware
+linux-gcp
 linux-hwe
 linux-meta
 linux-oem
