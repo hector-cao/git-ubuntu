@@ -44,7 +44,6 @@ Or, for a release candidate:
 
 Set it in the git repo:
 
-  $ git checkout -b ${VERSION}-release
   $ echo "VERSION = '${VERSION}'" > gitubuntu/version.py
   $ git commit gitubuntu/version.py  -m "version: bump to ${VERSION}"
   $ git tag --annotate -m "${VERSION} Release" ${VERSION}
@@ -83,6 +82,15 @@ First check there are no unexpected test failures in trunk:
   $ python3 ./setup.py check
   $ python3 ./setup.py build
   $ pytest-3 .
+
+Next, run the self-test against your locally installed snap environment:
+
+  $ ./snap-wrappers/wrappers/git-ubuntu-self-test
+
+Note that if your installed snap version is particularly old, or if the
+new changes are particularly extensive or involve changes to the snap
+build process itself, you may want to run a full snap build.  See
+README.testing for details on how to do this.
 
 Optionally, the full test suite can be directly executed, although since
 it has some rather exacting dependencies, it may not be able to build
@@ -124,7 +132,8 @@ at what Python modules are included:
 4.  Release the new version
 ---------------------------
 
-Once everything looks good, merge the change from your local release branch to master:
+Once everything looks good, merge the change from your local release
+branch to main:
 
   $ git checkout main
   $ git merge --ff-only ${VERSION}-release
