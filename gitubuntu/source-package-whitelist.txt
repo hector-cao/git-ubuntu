@@ -901,14 +901,42 @@ zlib
 zope.interface
 
 # Requested by ahasenack
+argus-clients
 bind-dyndb-ldap
 cabextract
+cppdb
+dballe
+gambas3
+gearmand
+gerbera
+gnokii
+gnunet
+hoel
 isc-kea
+jabberd2
+kannel
+libgda5
+libodb-mysql
 lmdb
+lyricue
+motion
+mysql-ocaml
+mysqltcl
 nsscache
+opendnssec
+opensmtpd-extras
+orthanc-mysql
 pgaudit
+pike8.0
+pvpgn
 skytools3
+tango
+tntdb
 volatildap
+voms-mysql-plugin
+vtk7
+w1retap
+zoneminder
 ## persistent memory stack
 ipmctl
 libpmemobj-cpp
