@@ -53,6 +53,7 @@ blinker
 boost1.46
 boost1.53
 boost1.54
+booth
 bridge-utils
 brotli
 bsd-mailx
@@ -101,6 +102,7 @@ crda
 crmsh
 cron
 cryptsetup
+csync2
 curl
 curtin
 cwidget
@@ -301,6 +303,7 @@ klibc
 kmod
 kopanocore
 krb5
+kronosnet
 kvm
 landscape-client
 langpack-locales
@@ -682,6 +685,7 @@ python-pam
 python-pytyrant
 python-recaptcha
 python-requestbuilder
+python-rtslib-fb
 python-seamicroclient
 python-setuptools
 python-setuptools-git
@@ -803,9 +807,11 @@ systemd-shim
 sysvinit
 taglibs-standard
 tar
+targetcli-fb
 tasksel
 tcpdump
 tcp-wrappers
+tcmu
 tevent
 texinfo
 tftp-hpa
