@@ -166,6 +166,7 @@ expat
 facter
 faketime
 fence-agents
+fence-virt
 fetchmail
 file
 findutils
