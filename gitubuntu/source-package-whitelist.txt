@@ -923,6 +923,7 @@ isc-kea
 jabberd2
 kannel
 libgda5
+libmaxminddb
 libodb-mysql
 lmdb
 lyricue
