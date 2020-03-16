@@ -223,13 +223,21 @@ class RenameableDir:
     setter to handle the rename and replacement wrapped string object
     transparently. This moves complexity away from the class consumer, allowing
     the consumer to be tested more easily.
+
+    Since the underlying purpose of this class is to handle manipulations of a
+    directory tree for adjustments needed during import/export, symlink
+    handling is effectively "turned off" in the specification of this class.
+    Symlinks to directories are not recursed into; they are handled no
+    differently to a regular file, in the same manner as lstat(2).
     """
     def __init__(self, path):
         """Create a new RenameableDir instance.
 
-        :param str path: the on-disk directory to wrap, which must exist.
+        :param str path: the on-disk directory to wrap, which must exist. For
+            symlinks, it is the symlink itself that must exist; the existence
+            of a symlink's target does not matter.
         """
-        assert os.path.exists(path)
+        assert os.path.lexists(path)
         self._path = path
 
     @property
@@ -264,7 +272,8 @@ class RenameableDir:
         An object representing a file will return False. An object representing
         a directory will return True, even if it is empty.
 
-        Symlinks return False even if they point to a directory.
+        Symlinks return False even if they point to a directory. Broken
+        symlinks also always return False.
 
         :rtype: bool
         """
