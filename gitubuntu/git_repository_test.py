@@ -303,6 +303,15 @@ def test_renamable_dir_recursive(tmpdir):
     assert not target.RenameableDir(str(b)).recursive
 
 
+@pytest.mark.xfail
+def test_renameable_dir_recursive_symlink_directory(tmpdir):
+    """A RenameableDir should not treat a broken symlink as recursive"""
+    test_symlink = tmpdir.join('foo')
+    nonexistent_file = tmpdir.join('nonexistent_file')
+    test_symlink.mksymlinkto(nonexistent_file)
+    assert not target.RenameableDir(str(test_symlink)).recursive
+
+
 def test_renameable_dir_str(tmpdir):
     p = tmpdir.join('foo')
     p.ensure()
