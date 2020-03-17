@@ -937,6 +937,8 @@ orthanc-mysql
 pgaudit
 pike8.0
 pvpgn
+python-geoip2
+python-maxminddb
 skytools3
 tango
 tntdb
