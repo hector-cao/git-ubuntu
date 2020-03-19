@@ -1477,6 +1477,144 @@ def get_unapplied_import_parents(
         )
 
 
+def validate_upload_tag(
+    repo,
+    upload_tag,
+    import_tree,
+    changelog_parents,
+    version,
+):
+    """Validate an upload tag according to the spec.
+
+    :param gitubuntu.GitUbuntuRepository repo: the repository that is the
+        target of this import.
+    :param pygit2.Reference upload_tag: the upload tag to be validated.
+    :param pygit2.Tree import_tree: the upload published by Launchpad.
+    :param list(str) changelog_parents: the changelog parent commit hash
+        strings of the upload published by Launchpad.
+    :param str version: the package version string of the upload published by
+        Launchpad.
+    :rtype: bool
+    :returns: True if the upload tag validates; False otherwise.
+    """
+    if upload_tag.peel().tree.id != import_tree.id:
+        logging.warn(
+            "Found upload tag %s, but the corresponding tree "
+            "does not match the published version. Will import %s as "
+            "normal, ignoring the upload tag.",
+            repo.tag_to_pretty_name(upload_tag),
+            version,
+        )
+        return False
+
+    if not changelog_parents:
+        return True
+
+    has_changelog_parent_ancestor = any(
+        repo.descendant_of(upload_tag.peel(), repo.raw_repo.get(commit))
+        for commit in changelog_parents
+    )
+    if not has_changelog_parent_ancestor:
+        logging.warn(
+            "Found upload tag %s, but no changelog parent is its ancestor. "
+            "Will import %s as normal, ignoring the upload tag.",
+            repo.tag_to_pretty_name(upload_tag),
+            version,
+        )
+        return False
+
+    return True
+
+
+def find_or_create_unapplied_commit(
+    repo,
+    version,
+    namespace,
+    import_tree,
+    parent_overrides,
+    commit_date,
+    head_name,
+):
+    """Return the commit to be used for an unapplied import
+
+    If an appropriate commit can already be found in the repository, return it.
+    Otherwise, synthesize a new commit and return that.
+
+    An appropriate commit is either the previous import of this package version
+    (if its source tree matches exactly), or a valid rich history commit left
+    by an uploader.
+
+    If this import previously existed and its commit is being returned, then
+    also return the corresponding import tag. Otherwise no tag is returned.
+    Note that this is the import tag, and not related to upload tags. If a
+    previous import didn't exist and an upload tag exists, this function
+    nevertheless returns no tag.
+
+    :param gitubuntu.GitUbuntuRepository repo: the repository that is the
+        target of this import.
+    :param str version: the changelog version of the package being imported.
+    :param str namespace: the namespace under which relevant refs can be found.
+    :param pygit2.Tree import_tree: the tree object in the repository of the
+        source tree being imported.
+    :param dict parent_overrides: see parse_parentfile()
+    :param str commit_date: committer date to use for the git commit metadata.
+        If None, use the current date.
+    :param str head_name: git branch name that is the target of this import.
+        This is currently used in the generated commit message, but will go
+        away when the commit messages are overhauled to the new spec.
+    :rtype: tuple(pygit2.Commit, pygit2.Reference or None)
+    :returns: the commit that has been found or created, and the import tag
+        corresponding to an existing import if it had previously existed.
+    """
+    import_tags = get_existing_import_tags(repo, version, namespace)
+    for candidate_tag in import_tags:
+        if candidate_tag.peel().tree.id == import_tree.id:
+            # An existing import tag matches our imported tree, so we can use
+            # this tag and corresponding commit instead of creating a new
+            # commit
+            return candidate_tag.peel(), candidate_tag
+
+    changelog_parents = get_unapplied_import_parents(
+        repo=repo,
+        version=version,
+        namespace=namespace,
+        parent_overrides=parent_overrides,
+        unapplied_import_tree_hash=str(import_tree.id),
+    )
+
+    # Try looking for a valid upload tag
+    upload_tag = repo.get_upload_tag(version, namespace)
+    if upload_tag:
+        upload_tag_validates = validate_upload_tag(
+            repo=repo,
+            upload_tag=upload_tag,
+            import_tree=import_tree,
+            changelog_parents=changelog_parents,
+            version=version,
+        )
+        if upload_tag_validates:
+            return upload_tag.peel(), None
+
+    # Create a commit
+    commit = repo.raw_repo.get(commit_unapplied_patches_import(
+        repo=repo,
+        version=version,
+        head_name=head_name,
+        import_tree_hash=str(import_tree.id),
+        namespace=namespace,
+        changelog_parent_commits=changelog_parents,
+        upload_parent_commit=None,
+        commit_date=commit_date,
+    ))
+    logging.debug(
+        "Committed patches-unapplied import of %s as %s in %s",
+        version,
+        str(commit.id),
+        head_name.partition('%s/' % namespace)[2],
+    )
+    return commit, None
+
+
 def import_unapplied_dsc(
     repo,
     version,
@@ -1541,121 +1679,30 @@ def import_unapplied_dsc(
     )
 
     try:
-        unapplied_changelog_parent_commits = get_unapplied_import_parents(
+        commit, tag = find_or_create_unapplied_commit(
             repo=repo,
             version=version,
             namespace=namespace,
+            import_tree=repo.raw_repo.get(unapplied_import_tree_hash),
             parent_overrides=parent_overrides,
-            unapplied_import_tree_hash=unapplied_import_tree_hash,
+            commit_date=commit_date,
+            head_name=head_name,
         )
     except ParentOverrideError as e:
-            logging.error("%s" % e)
-            return
+        logging.error("%s" % e)
+        return
 
-    upload_parent_commit = None
-
-    # check if the version to import has already been uploaded to
-    # this head -- we leverage the above code to perform a 'dry-run'
-    # of the import tree, to obtain the changelog parent
-    existing_upload_tag = repo.get_upload_tag(version, namespace)
-    existing_import_tag = repo.get_import_tag(version, namespace)
-    existing_orphan_tag = repo.get_orphan_tag(version, namespace)
-    if existing_import_tag:
-        if str(existing_import_tag.peel().tree.id) != unapplied_import_tree_hash:
-            logging.error(
-                "Found import tag %s, but the corresponding tree "
-                "does not match the published version. Will orphan commit.",
-                repo.tag_to_pretty_name(existing_import_tag),
-            )
-            unapplied_changelog_parent_commits = []
-        else:
-            repo.update_head_to_commit(
-                head_name,
-                str(existing_import_tag.peel().id),
-            )
-            return
-    elif existing_orphan_tag:
-        if str(existing_orphan_tag.peel().tree.id) != unapplied_import_tree_hash:
-            raise Exception(
-                "Found orphan tag %s, but the corresponding tree "
-                "does not match the published version. We cannot "
-                "currently support multiple orphan tags for the same "
-                "published version and will now exit.",
-                repo.tag_to_pretty_name(existing_orphan_tag),
-            )
-        else:
-            repo.update_head_to_commit(
-                head_name,
-                str(existing_orphan_tag.peel().id),
-            )
-            return
-    elif existing_upload_tag:
-        if str(existing_upload_tag.peel().tree.id) != unapplied_import_tree_hash:
-            logging.warn(
-                "Found upload tag %s, but the corresponding tree "
-                "does not match the published version. Will import %s as "
-                "normal, ignoring the upload tag.",
-                repo.tag_to_pretty_name(existing_upload_tag),
-                version,
-            )
-        else:
-            upload_parent_commit = str(existing_upload_tag.peel().id)
-
-            if unapplied_changelog_parent_commits:
-                try:
-                    repo.git_run(
-                        [
-                            'merge-base',
-                            '--is-ancestor',
-                            unapplied_changelog_parent_commits[0],
-                            upload_parent_commit,
-                        ],
-                        verbose_on_failure=False,
-                    )
-                    unapplied_changelog_parent_commits = []
-                except CalledProcessError as e:
-                    if e.returncode != 1:
-                        raise
-
-    commit_hash = commit_unapplied_patches_import(
-        repo=repo,
-        version=version,
-        head_name=head_name,
-        import_tree_hash=unapplied_import_tree_hash,
-        namespace=namespace,
-        changelog_parent_commits=unapplied_changelog_parent_commits,
-        upload_parent_commit=upload_parent_commit,
-        commit_date=commit_date,
-    )
-    logging.debug(
-        "Committed patches-unapplied import of %s as %s in %s",
-        version,
-        commit_hash,
-        head_name.partition('%s/' % namespace)[2],
-    )
-
-    tag = None
-    if repo.get_import_tag(version, namespace) is None:
-        # Not imported before
-        tag = import_tag(version, namespace)
-    elif (
-        not unapplied_changelog_parent_commits and
-        upload_parent_commit is None and
-        head_name in repo.local_branch_names
-    ):
-        # No parents and not creating a new branch
-        tag = orphan_tag(version, namespace)
-
-    if tag:
-        repo.create_tag(
-            commit_hash=commit_hash,
-            tag_name=tag,
-            tag_msg=get_import_tag_msg(),
+    if not tag:
+        create_import_tag(
+            repo=repo,
+            commit_hash=str(commit.id),
+            version=version,
+            namespace=namespace,
         )
 
     repo.update_head_to_commit(
         head_name,
-        commit_hash,
+        str(commit.id),
     )
 
 # imports a package based upon source package information

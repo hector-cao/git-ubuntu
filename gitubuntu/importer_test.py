@@ -722,6 +722,146 @@ def test_importer_close_repository_on_exception(main_with_repo_mock):
     repo.close.assert_called()
 
 
+@pytest.mark.parametrize(
+    [
+        'input_repo',
+        'published_spec',
+        'expected_result',
+    ],
+    [
+        (
+            # Common case: upload tag has a changelog parent as an ancestor
+            repo_builder.Repo(
+                commits=[
+                    repo_builder.Commit.from_spec(name='import'),
+                    repo_builder.Commit.from_spec(
+                        name='upload',
+                        changelog_versions=['1-2', '1-1'],
+                        parents=[Placeholder('import')],
+                    ),
+                ],
+                tags={
+                    'importer/import/1-1': Placeholder('import'),
+                    'importer/upload/1-2': Placeholder('upload'),
+                },
+            ),
+            {'changelog_versions': ['1-2', '1-1']},
+            True,
+        ),
+        (
+            # Upload tag is the first one, with no parents present
+            repo_builder.Repo(
+                commits=[
+                    repo_builder.Commit.from_spec(
+                        name='upload',
+                        version='1-2',
+                    ),
+                ],
+                tags={
+                    'importer/upload/1-2': Placeholder('upload'),
+                },
+            ),
+            {'changelog_versions': ['1-2']},
+            True,
+        ),
+        (
+            # Upload tag mismatches published tree but is otherwise correct
+            repo_builder.Repo(
+                commits=[
+                    repo_builder.Commit.from_spec(name='import'),
+                    repo_builder.Commit.from_spec(
+                        name='upload',
+                        changelog_versions=['1-2', '1-1'],
+                        parents=[Placeholder('import')],
+                        mutate=True,
+                    ),
+                ],
+                tags={
+                    'importer/import/1-1': Placeholder('import'),
+                    'importer/upload/1-2': Placeholder('upload'),
+                },
+            ),
+            {'changelog_versions': ['1-2', '1-1']},
+            False,
+        ),
+        (
+            # Upload tag doesn't have a changelog parent as an ancestor but is
+            # otherwise correct
+            repo_builder.Repo(
+                commits=[
+                    repo_builder.Commit.from_spec(name='import'),
+                    repo_builder.Commit.from_spec(
+                        name='upload',
+                        changelog_versions=['1-2', '1-1'],
+                    ),
+                ],
+                tags={
+                    'importer/import/1-1': Placeholder('import'),
+                    'importer/upload/1-2': Placeholder('upload'),
+                },
+            ),
+            {'changelog_versions': ['1-2', '1-1']},
+            False,
+        ),
+    ],
+)
+def test_validate_upload_tag(
+    repo,
+    input_repo,
+    published_spec,
+    expected_result,
+):
+    """
+    General test for validate_upload_tag().
+
+    This unit tests validate_upload_tag() for various parameterized cases.
+    Given an input repository and the specification of a Launchpad publication
+    of a source package, we check that validate_upload_tag() correctly accepts
+    or rejects the upload tag named 'importer/upload/1-2'. It is assumed that
+    the package being imported is always of version '1-2' for all parameter
+    sets.
+
+    Since the target function requires an upload tag, the case of there not
+    being an upload tag does not need to be tested here, as it wouldn't be
+    called in this case.
+
+    :param GitUbuntuRepository repo: fixture providing a temporary
+        GitUbuntuRepository instance to use
+    :param repo_builder.Repo input_repo: input repository data
+    :param dict published_spec: the package simulated being imported from the
+        archive, specified as a dict to pass as **kwargs to
+        repo_builder.Commit.from_spec()
+    :param bool expected_result: the expected return value of the call to
+        validate_upload_tag()
+    """
+    input_repo.write(repo.raw_repo)
+
+    upload_tag = repo.raw_repo.lookup_reference(
+        'refs/tags/importer/upload/1-2',
+    )
+    upload_tree = upload_tag.peel(pygit2.Tree)
+
+    published_commit_builder = repo_builder.Commit.from_spec(**published_spec)
+    published_commit_oid = published_commit_builder.write(repo.raw_repo)
+    published_tree = repo.raw_repo.get(published_commit_oid).peel(pygit2.Tree)
+
+    changelog_parents = target.get_unapplied_import_parents(
+        repo=repo,
+        version='1-2',
+        namespace='importer',
+        parent_overrides={},
+        unapplied_import_tree_hash=str(published_tree.id),
+    )
+    result = target.validate_upload_tag(
+        repo=repo,
+        upload_tag=upload_tag,
+        changelog_parents=changelog_parents,
+        import_tree=published_tree,
+        version='1-2',
+    )
+    assert result == expected_result
+
+
 def patch_get_commit_environment(repo):
     """Patch a repository to use constant metadata
 
