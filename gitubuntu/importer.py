@@ -1421,8 +1421,6 @@ def get_unapplied_import_parents(
     version,
     namespace,
     parent_overrides,
-    unapplied_tip_version,
-    pretty_head_name,
     unapplied_import_tree_hash,
 ):
     """
@@ -1433,8 +1431,6 @@ def get_unapplied_import_parents(
     :param str version: the changelog version of the package being imported.
     :param str namespace: the namespace under which relevant refs can be found.
     :param dict parent_overrides: see parse_parentfile()
-    :param str pretty_head_name: the name of the target branch (in git
-        terminology, the "head"), suitable for printing in debug output.
     :param str unapplied_import_tree_hash: the hash of tree object in the
         repository of the source tree being imported.
     :rtype: list(str)
@@ -1456,14 +1452,6 @@ def get_unapplied_import_parents(
             namespace,
         )[0]
     else:
-        if version_compare(version, unapplied_tip_version) <= 0:
-            logging.warn(
-                 "Version to import (%s) is not after %s tip (%s)",
-                 version,
-                 pretty_head_name,
-                 unapplied_tip_version,
-            )
-
         import_tree_versions = repo.get_all_changelog_versions_from_treeish(
             unapplied_import_tree_hash
         )
@@ -1552,34 +1540,12 @@ def import_unapplied_dsc(
         unapplied_import_tree_hash
     )
 
-    unapplied_tip_head = repo.get_head_by_name(head_name)
-    _, _, pretty_head_name = head_name.partition('%s/' % namespace)
-
-    unapplied_tip_version = None
-    # check if the version to import has already been imported to
-    # this head
-    if unapplied_tip_head is not None:
-        if repo.treeishs_identical(
-            unapplied_import_tree_hash, str(unapplied_tip_head.peel().id)
-        ):
-            logging.warn('%s is identical to %s',
-                         pretty_head_name, version
-                        )
-            return
-        unapplied_tip_version, _ = repo.get_changelog_versions_from_treeish(
-                             str(unapplied_tip_head.peel().id),
-                                                                 )
-
-    logging.debug('Tip version is %s', unapplied_tip_version)
-
     try:
         unapplied_changelog_parent_commits = get_unapplied_import_parents(
             repo=repo,
             version=version,
             namespace=namespace,
             parent_overrides=parent_overrides,
-            unapplied_tip_version=unapplied_tip_version,
-            pretty_head_name=pretty_head_name,
             unapplied_import_tree_hash=unapplied_import_tree_hash,
         )
     except ParentOverrideError as e:
@@ -1665,7 +1631,7 @@ def import_unapplied_dsc(
         "Committed patches-unapplied import of %s as %s in %s",
         version,
         commit_hash,
-        pretty_head_name,
+        head_name.partition('%s/' % namespace)[2],
     )
 
     tag = None
