@@ -1447,9 +1447,6 @@ def import_unapplied_dsc(
 
     :rtype None
     """
-    unapplied_tip_head = repo.get_head_by_name(head_name)
-    _, _, pretty_head_name = head_name.partition('%s/' % namespace)
-
     import_dsc(
         repo,
         GitUbuntuDsc(dsc_pathname),
@@ -1482,21 +1479,8 @@ def import_unapplied_dsc(
         unapplied_import_tree_hash
     )
 
-    import_tree_versions = repo.get_all_changelog_versions_from_treeish(
-        unapplied_import_tree_hash
-    )
-    changelog_version = import_tree_versions[0]
-
-    logging.debug(
-        "Found changelog version %s in newly imported tree" %
-        changelog_version
-    )
-
-    # sanity check on spph and d/changelog agreeing on the latest version
-    if version not in parent_overrides:
-        assert version == changelog_version, (
-            'source pkg version: {} != changelog version: {}'.format(
-                version, changelog_version))
+    unapplied_tip_head = repo.get_head_by_name(head_name)
+    _, _, pretty_head_name = head_name.partition('%s/' % namespace)
 
     unapplied_tip_version = None
     # check if the version to import has already been imported to
@@ -1514,8 +1498,6 @@ def import_unapplied_dsc(
                                                                  )
 
     logging.debug('Tip version is %s', unapplied_tip_version)
-
-    upload_parent_commit = None
 
     if version in parent_overrides:
         logging.debug(
@@ -1545,6 +1527,22 @@ def import_unapplied_dsc(
                  unapplied_tip_version,
             )
 
+        import_tree_versions = repo.get_all_changelog_versions_from_treeish(
+            unapplied_import_tree_hash
+        )
+        changelog_version = import_tree_versions[0]
+
+        logging.debug(
+            "Found changelog version %s in newly imported tree" %
+            changelog_version
+        )
+
+        # sanity check on spph and d/changelog agreeing on the latest version
+        if version not in parent_overrides:
+            assert version == changelog_version, (
+                'source pkg version: {} != changelog version: {}'.format(
+                    version, changelog_version))
+
         unapplied_changelog_parent_commits = get_changelog_parent_commits(
             repo,
             namespace,
@@ -1552,6 +1550,8 @@ def import_unapplied_dsc(
             import_tree_versions,
             patch_state=PatchState.UNAPPLIED,
         )
+
+    upload_parent_commit = None
 
     # check if the version to import has already been uploaded to
     # this head -- we leverage the above code to perform a 'dry-run'
