@@ -2,16 +2,20 @@
 # git ubuntu, and also use a lot of disk space
 linux
 linux-aws
+linux-aws-5.3
 linux-azure
+linux-azure-5.3
 linux-base
 linux-firmware
 linux-gcp
 linux-gke
 linux-hwe
+linux-hwe-5.0
 linux-kvm
 linux-meta
 linux-oem
 linux-oracle
+linux-oracle-5.3
 linux-snapdragon
 
 lxc
