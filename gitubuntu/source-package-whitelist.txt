@@ -922,6 +922,8 @@ hoel
 isc-kea
 jabberd2
 kannel
+libcbor
+libfido2
 libgda5
 libmaxminddb
 libodb-mysql
