@@ -191,7 +191,7 @@ from gitubuntu.importer_test import MockSPI, patch_get_commit_environment
                         mutate='The import tag contents',
                     ),
                     Commit.from_spec(
-                        name='import',
+                        name='upload',
                         mutate='The upload tag contents',
                     ),
                 ],
