@@ -236,8 +236,17 @@ class RenameableDir:
         :param str path: the on-disk directory to wrap, which must exist. For
             symlinks, it is the symlink itself that must exist; the existence
             of a symlink's target does not matter.
+        :raises FileNotFoundError: if the path supplied does not exist.
         """
-        assert os.path.lexists(path)
+        # Ignore the return value of os.lstat(); this call is used to raise
+        # FileNotFoundError if the path does not exist (as required in the spec
+        # specified by the docstring), or succeed otherwise. The
+        # call for os.path.lexists() would use the same underlying system call
+        # anyway, so this is equivalent and this way we end up with a full
+        # FileNotFoundError exception created for us with all the correct
+        # parameters.
+        os.lstat(path)
+
         self._path = path
 
     @property
