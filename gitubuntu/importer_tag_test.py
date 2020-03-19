@@ -212,7 +212,10 @@ from gitubuntu.importer_test import MockSPI, patch_get_commit_environment
             ],
             # validation_repo_delta:
             {
-                'add_commits': [Commit.from_spec(name='reimport')],
+                'add_commits': [Commit.from_spec(
+                    name='reimport',
+                    message='Test commit (new)',
+                )],
                 'update_tags': {
                     'importer/reimport/import/1-1/0': Placeholder('import'),
                     'importer/reimport/import/1-1/1': Placeholder('reimport'),
@@ -261,7 +264,10 @@ from gitubuntu.importer_test import MockSPI, patch_get_commit_environment
             ],
             # validation_repo_delta:
             {
-                'add_commits': [Commit.from_spec(name='reimport')],
+                'add_commits': [Commit.from_spec(
+                    name='reimport',
+                    message='Test commit (new)',
+                )],
                 'update_tags': {
                     'importer/reimport/import/1-1/0': Placeholder('import'),
                     'importer/reimport/import/1-1/1': Placeholder('reimport'),
