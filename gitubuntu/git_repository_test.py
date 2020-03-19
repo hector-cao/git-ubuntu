@@ -341,6 +341,13 @@ def test_renameable_dir_hash_eq(tmpdir):
     assert rd1a != rd2
 
 
+@pytest.mark.xfail
+def test_renameable_dir_must_exist(tmpdir):
+    """A RenameableDir should reject a path that doesn't exist"""
+    with pytest.raises(FileNotFoundError):
+        target.RenameableDir(tmpdir.join('a'))
+
+
 def test_fake_renameable_dir_basename():
     path = target.FakeRenameableDir('foo', None)
     assert path.basename == 'foo'
