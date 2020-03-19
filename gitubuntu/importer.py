@@ -1416,6 +1416,79 @@ def get_changelog_parent_commits(
     return []
 
 
+def get_unapplied_import_parents(
+    repo,
+    version,
+    namespace,
+    parent_overrides,
+    unapplied_tip_version,
+    pretty_head_name,
+    unapplied_import_tree_hash,
+):
+    """
+    Determine the parents to be used for a synthesized unapplied import commit.
+
+    :param gitubuntu.GitUbuntuRepository repo: the repository that is the
+        target of this import.
+    :param str version: the changelog version of the package being imported.
+    :param str namespace: the namespace under which relevant refs can be found.
+    :param dict parent_overrides: see parse_parentfile()
+    :param str pretty_head_name: the name of the target branch (in git
+        terminology, the "head"), suitable for printing in debug output.
+    :param str unapplied_import_tree_hash: the hash of tree object in the
+        repository of the source tree being imported.
+    :rtype: list(str)
+    :returns: a list of commit hashes to use as the parents of the unapplied
+        import commit.
+    :raises ParentOverrideError: if there is a problem in finding a parent
+        specified by a parent override.
+    """
+    if version in parent_overrides:
+        logging.debug(
+            '%s is specified in the parent override file.',
+            version
+        )
+
+        return override_parents(
+            parent_overrides,
+            repo,
+            version,
+            namespace,
+        )[0]
+    else:
+        if version_compare(version, unapplied_tip_version) <= 0:
+            logging.warn(
+                 "Version to import (%s) is not after %s tip (%s)",
+                 version,
+                 pretty_head_name,
+                 unapplied_tip_version,
+            )
+
+        import_tree_versions = repo.get_all_changelog_versions_from_treeish(
+            unapplied_import_tree_hash
+        )
+        changelog_version = import_tree_versions[0]
+
+        logging.debug(
+            "Found changelog version %s in newly imported tree" %
+            changelog_version
+        )
+
+        # sanity check on spph and d/changelog agreeing on the latest version
+        if version not in parent_overrides:
+            assert version == changelog_version, (
+                'source pkg version: {} != changelog version: {}'.format(
+                    version, changelog_version))
+
+        return get_changelog_parent_commits(
+            repo,
+            namespace,
+            parent_overrides,
+            import_tree_versions,
+            patch_state=PatchState.UNAPPLIED,
+        )
+
+
 def import_unapplied_dsc(
     repo,
     version,
@@ -1499,57 +1572,19 @@ def import_unapplied_dsc(
 
     logging.debug('Tip version is %s', unapplied_tip_version)
 
-    if version in parent_overrides:
-        logging.debug(
-            '%s is specified in the parent override file.',
-            version
+    try:
+        unapplied_changelog_parent_commits = get_unapplied_import_parents(
+            repo=repo,
+            version=version,
+            namespace=namespace,
+            parent_overrides=parent_overrides,
+            unapplied_tip_version=unapplied_tip_version,
+            pretty_head_name=pretty_head_name,
+            unapplied_import_tree_hash=unapplied_import_tree_hash,
         )
-
-        try:
-            (
-                unapplied_changelog_parent_commits,
-                _
-            ) = override_parents(
-                parent_overrides,
-                repo,
-                version,
-                namespace,
-            )
-        except ParentOverrideError as e:
+    except ParentOverrideError as e:
             logging.error("%s" % e)
             return
-    else:
-        if version_compare(version, unapplied_tip_version) <= 0:
-            logging.warn(
-                 "Version to import (%s) is not after %s tip (%s)",
-                 version,
-                 pretty_head_name,
-                 unapplied_tip_version,
-            )
-
-        import_tree_versions = repo.get_all_changelog_versions_from_treeish(
-            unapplied_import_tree_hash
-        )
-        changelog_version = import_tree_versions[0]
-
-        logging.debug(
-            "Found changelog version %s in newly imported tree" %
-            changelog_version
-        )
-
-        # sanity check on spph and d/changelog agreeing on the latest version
-        if version not in parent_overrides:
-            assert version == changelog_version, (
-                'source pkg version: {} != changelog version: {}'.format(
-                    version, changelog_version))
-
-        unapplied_changelog_parent_commits = get_changelog_parent_commits(
-            repo,
-            namespace,
-            parent_overrides,
-            import_tree_versions,
-            patch_state=PatchState.UNAPPLIED,
-        )
 
     upload_parent_commit = None
 
