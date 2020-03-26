@@ -1647,7 +1647,6 @@ def import_unapplied_dsc(
         tag = orphan_tag(version, namespace)
 
     if tag:
-        logging.debug("Creating tag %s pointing to %s", tag, commit_hash)
         repo.create_tag(
             commit_hash=commit_hash,
             tag_name=tag,

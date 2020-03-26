@@ -1746,6 +1746,7 @@ class GitUbuntuRepository:
         return self.get_tag_reference(orphan_tag(version, namespace))
 
     def create_tag(self, commit_hash, tag_name, tag_msg):
+        logging.debug("Creating tag %s pointing to %s", tag_name, commit_hash)
         self.git_run(
             [
                 'tag',
