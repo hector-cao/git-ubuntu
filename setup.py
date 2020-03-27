@@ -20,7 +20,9 @@ setup(name='gitubuntu',
     #
     # pygit2: when >= 0.27.3, git_repository_test.py::pygit2_signature_tuple
     #     can be removed and callers adjusted. See the docstring in that
-    #     function for details.
+    #     function for details. When >= 0.27.2,
+    #     git_repository.py::GitUbuntuRepository.descendant_of can be removed
+    #     and callers adjusted. See the docstring in that function for details.
 
     install_requires=[
         'argcomplete==1.8.1',
