@@ -959,6 +959,7 @@ vmem
 
 # Requested by ddstreet
 ubuntu-dev-tools
+meson
 # Requested by mwhudson
 cargo
 pandas
