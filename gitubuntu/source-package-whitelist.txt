@@ -1180,3 +1180,6 @@ python-libnacl
 python-nacl
 libsodium
 pymacaroons
+
+# kanashiro
+ruby-em-synchrony
