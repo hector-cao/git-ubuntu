@@ -1746,6 +1746,7 @@ class GitUbuntuRepository:
         return self.get_tag_reference(orphan_tag(version, namespace))
 
     def create_tag(self, commit_hash, tag_name, tag_msg):
+        logging.debug("Creating tag %s pointing to %s", tag_name, commit_hash)
         self.git_run(
             [
                 'tag',
@@ -2683,3 +2684,46 @@ with other relevant fields (see below for details).
             return ''
 
         return merge_base_commit_hash
+
+    def descendant_of(self, a, b):
+        """Report if one commit is a descendant of another
+
+        This is intended to behave identically to a pygit2.Repository method
+        that exists in pygit2 0.27.2 and newer (since upstream pygit2 commit
+        bbaff28), but it is not present in the current git-ubuntu setup.py
+        install_requires version 0.24.2, so we work around that with this
+        implementation here instead.
+
+        After updating pygit2 to >= 0.27.2, it should be possible to change all
+        callers to call the descendant_of method of our raw_repo attribute
+        instead, and then remove this method.
+
+        :param pygit2.Commit a: one commit
+        :param pygit2.Commit b: another commit
+        :rtype: bool
+        :returns: True if a is a descendant of b, False otherwise. A commit is
+            not treated as a descendant of itself.
+        """
+        if a.id == b.id:
+            # The docstring says we should return False in this edge case, but
+            # --is-ancestor returns True in the same (inverted) edge case, so
+            # we explicitly return False here.
+            return False
+
+        try:
+            self.git_run(
+                [
+                    'merge-base',
+                    '--is-ancestor',
+                    str(b.id),
+                    str(a.id),
+                ],
+                verbose_on_failure=False,
+            )
+        except CalledProcessError as e:
+            if e.returncode == 1:
+                return False
+            else:
+                raise
+        else:
+            return True

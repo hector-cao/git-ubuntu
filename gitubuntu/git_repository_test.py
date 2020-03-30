@@ -912,3 +912,65 @@ def test_commit_tree(repo):
             offset=-480,
         )
     )
+
+
+@pytest.mark.parametrize(['a', 'b', 'expected'],
+    [
+        ('root', 'root', False),
+        ('child1', 'root', True),
+        ('root', 'child1', False),
+        ('grandchild1', 'root', True),
+        ('child1', 'child2', False),
+        ('root', 'disjoint', False),
+    ]
+)
+def test_descendant_of(repo, a, b, expected):
+    """
+    General test for GitUbuntuRepository.descendant_of().
+
+    This unit tests validate_upload_tag() for various parameterized cases. The
+    paramater sets assume the repository structure encoded in the Repo() call
+    below.
+
+    :param GitUbuntuRepository repo: fixture providing a temporary
+        GitUbuntuRepository instance to use
+    :param str a: tag name of the first commit to pass to descendant_of()
+    :param str b: tag name of the second commit to pass to descendant_of()
+    :param bool expected: the expected result of descendant_of()
+    """
+    Repo(
+        # Unique message parameters are used in each entry here in order to
+        # ensure that otherwise-identical commits do not end up being the same
+        # commit (with the same hash, etc).
+        commits=[
+            Commit(name='root', message='1'),
+            Commit(name='child1', parents=[Placeholder('root')], message='2'),
+            Commit(name='child2', parents=[Placeholder('root')], message='3'),
+            Commit(
+                name='grandchild1',
+                parents=[Placeholder('child1')],
+                message='4'
+            ),
+            Commit(name='disjoint', message='5'),
+        ],
+        tags={
+            'root': Placeholder('root'),
+            'child1': Placeholder('child1'),
+            'child2': Placeholder('child2'),
+            'grandchild1': Placeholder('grandchild1'),
+            'disjoint': Placeholder('disjoint'),
+        }
+    ).write(repo.raw_repo)
+
+    def find_commit(tag_name):
+        '''
+        Fetch the pygit2.Commit object tagged with the given name
+
+        :param str tag_name: the name of the tag to look up
+        :returns: the commit object tagged with the given name
+        :rtype: pygit2.Commit
+        '''
+        tag = repo.raw_repo.lookup_reference('refs/tags/%s' % tag_name)
+        return tag.peel(pygit2.Commit)
+
+    assert repo.descendant_of(find_commit(a), find_commit(b)) is expected

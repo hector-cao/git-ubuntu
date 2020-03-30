@@ -122,8 +122,6 @@ from gitubuntu.importer_test import MockSPI, patch_get_commit_environment
             ],
             # reuse:
             True,
-
-            marks=pytest.mark.xfail(reason='LP: #1761331'),
         ),
 
         # 2) An existing import tag with a different Git tree and an existing
@@ -175,8 +173,6 @@ from gitubuntu.importer_test import MockSPI, patch_get_commit_environment
             ],
             # reuse:
             True,
-
-            marks=pytest.mark.xfail(reason='LP: #1754194'),
         ),
 
         # 3) An existing import tag with a different Git tree and an existing
@@ -235,8 +231,6 @@ from gitubuntu.importer_test import MockSPI, patch_get_commit_environment
             ],
             # reuse:
             False,
-
-            marks=pytest.mark.xfail(reason='LP: #1754507'),
         ),
 
         # 4) An existing import tag with a different Git tree and no upload tag
@@ -286,8 +280,6 @@ from gitubuntu.importer_test import MockSPI, patch_get_commit_environment
             ],
             # reuse:
             False,
-
-            marks=pytest.mark.xfail(reason='LP: #1754706'),
         ),
 
         # 5) No import tag and an existing upload tag with the same Git tree
@@ -322,8 +314,6 @@ from gitubuntu.importer_test import MockSPI, patch_get_commit_environment
             ],
             # reuse:
             True,
-
-            marks=pytest.mark.xfail(reason='LP: #1734883'),
         ),
 
         # 6) No import tag and an existing upload tag with a different Git tree
