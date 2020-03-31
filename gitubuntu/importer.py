@@ -628,8 +628,8 @@ def _commit_import(
          parent. Should be None if patches-unapplied import.
     :param str commit_date: committer date to use for the git commit metadata
 
-    :rtype str
-    :returns Hash of created commit
+    :rtype: pygit2.Commit
+    :returns: created commit object
     """
     parents = []
 
@@ -658,7 +658,7 @@ def _commit_import(
         commit_date=commit_date,
     )
 
-    return str(commit_hash)
+    return repo.raw_repo.get(str(commit_hash))
 
 
 def import_dsc(repo, dsc, namespace, version, dist):
@@ -1550,7 +1550,7 @@ def find_or_create_unapplied_commit(
             return upload_tag.peel(), None
 
     # Create a commit
-    commit = repo.raw_repo.get(_commit_import(
+    commit = _commit_import(
         repo=repo,
         version=version,
         target_head_name=head_name,
@@ -1561,7 +1561,7 @@ def find_or_create_unapplied_commit(
         # unapplied trees do not have a distinct unapplied parent
         unapplied_parent_commit=None,
         commit_date=commit_date,
-    ))
+    )
     logging.debug(
         "Committed patches-unapplied import of %s as %s in %s",
         version,
@@ -1873,7 +1873,7 @@ def import_applied_dsc(
             return
         raise
 
-    commit_hash = _commit_import(
+    commit_hash = str(_commit_import(
         repo=repo,
         version=version,
         target_head_name=head_name,
@@ -1885,7 +1885,7 @@ def import_applied_dsc(
         upload_parent_commit=None,
         unapplied_parent_commit=str(unapplied_parent_commit),
         commit_date=commit_date,
-    )
+    ).id)
     logging.debug(
         "Committed patches-applied import of %s as %s in %s",
         version,
