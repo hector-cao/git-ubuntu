@@ -229,8 +229,10 @@ parts:
       source: https://people.canonical.com/~rbasak/git-ubuntu/ubuntu-dev-tools-0.161.tar.gz
       source-checksum: sha384/98fe630d6f644155b49b15c57b5d4f9f47bd918cc074359f5b5ac3fa283506b8fc2d557127f1b47dd2bd66e681c17104
       stage:
-         - -usr/bin/py*
-         - -usr/bin/2to3*
+         - -bin/*
+         - -usr/bin/*
+         - -share/man/*
+         - -share/ubuntu-dev-tools/enforced-editing-wrapper
          - -usr/share/*python*
          - -lib/python2.7/site-packages/oauth*
          - -usr/lib/python2.7
@@ -238,11 +240,11 @@ parts:
       plugin: python
       python-version: python3
       # generated with
-      # git clone https://git.launchpad.net/ubuntu-dev-tools -b 0.161
+      # git clone https://git.launchpad.net/ubuntu-dev-tools -b 0.176
       # cd ubuntu-dev-tools
       # git archive --prefix ubuntu-dev-tools-$(git describe)/ -o ../ubuntu-dev-tools-$(git describe).tar.gz HEAD
-      source: https://people.canonical.com/~rbasak/git-ubuntu/ubuntu-dev-tools-0.161.tar.gz
-      source-checksum: sha384/98fe630d6f644155b49b15c57b5d4f9f47bd918cc074359f5b5ac3fa283506b8fc2d557127f1b47dd2bd66e681c17104
+      source: https://people.canonical.com/~rbasak/git-ubuntu/ubuntu-dev-tools-0.176.tar.gz
+      source-checksum: sha384/24c255fcebe48ad6bdc6aa4cf197753b4c1683bb70458c2170593f70e8820911d61632cd99ec48f540eadad3ba5a9f56
       stage:
          - -usr/bin/py*
          - -usr/bin/2to3*
