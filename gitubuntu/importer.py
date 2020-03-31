@@ -660,52 +660,6 @@ def _commit_import(
 
     return str(commit_hash)
 
-def commit_unapplied_patches_import(
-    repo,
-    version,
-    head_name,
-    import_tree_hash,
-    namespace,
-    changelog_parent_commits,
-    upload_parent_commit,
-    commit_date,
-):
-    return _commit_import(
-        repo,
-        version,
-        head_name,
-        import_tree_hash,
-        namespace,
-        changelog_parent_commits,
-        upload_parent_commit,
-        # unapplied trees do not have a distinct unapplied parent
-        None,
-        commit_date,
-    )
-
-def commit_applied_patches_import(
-    repo,
-    version,
-    head_name,
-    import_tree_hash,
-    namespace,
-    changelog_parent_commits,
-    unapplied_parent_commit,
-    commit_date,
-):
-    return _commit_import(
-        repo,
-        version,
-        head_name,
-        import_tree_hash,
-        namespace,
-        changelog_parent_commits,
-        # uploads will be unapplied trees currently, so applied trees
-        # can not have them as direct parents
-        None,
-        unapplied_parent_commit,
-        commit_date,
-    )
 
 def import_dsc(repo, dsc, namespace, version, dist):
     """Imports the dsc file to importer/{debian,ubuntu}/dsc
@@ -1596,14 +1550,16 @@ def find_or_create_unapplied_commit(
             return upload_tag.peel(), None
 
     # Create a commit
-    commit = repo.raw_repo.get(commit_unapplied_patches_import(
+    commit = repo.raw_repo.get(_commit_import(
         repo=repo,
         version=version,
-        head_name=head_name,
-        import_tree_hash=str(import_tree.id),
+        target_head_name=head_name,
+        tree_hash=str(import_tree.id),
         namespace=namespace,
         changelog_parent_commits=changelog_parents,
         upload_parent_commit=None,
+        # unapplied trees do not have a distinct unapplied parent
+        unapplied_parent_commit=None,
         commit_date=commit_date,
     ))
     logging.debug(
@@ -1917,13 +1873,16 @@ def import_applied_dsc(
             return
         raise
 
-    commit_hash = commit_applied_patches_import(
+    commit_hash = _commit_import(
         repo=repo,
         version=version,
-        head_name=head_name,
-        import_tree_hash=applied_import_tree_hash,
+        target_head_name=head_name,
+        tree_hash=applied_import_tree_hash,
         namespace=namespace,
         changelog_parent_commits=applied_changelog_parent_commits,
+        # uploads will be unapplied trees currently, so applied trees
+        # can not have them as direct parents
+        upload_parent_commit=None,
         unapplied_parent_commit=str(unapplied_parent_commit),
         commit_date=commit_date,
     )
