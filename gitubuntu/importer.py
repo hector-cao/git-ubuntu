@@ -66,6 +66,7 @@ from gitubuntu.source_information import (
     SourceExtractionException,
     launchpad_login_auth,
 )
+import gitubuntu.spec as spec
 from gitubuntu.version import VERSION
 from gitubuntu.versioning import version_compare
 try:
@@ -560,37 +561,16 @@ def get_import_commit_msg(
 
     """
     if unapplied_parent_commit:
-        import_type = 'patches-applied'
+        import_type = 'patches applied'
     else:
-        import_type = 'patches-unapplied'
-
-    # Do not show importer/ namespace to user
-    _, _, pretty_head_name = target_head_name.partition('%s/' % namespace)
-    changelog_entry = get_changelog_for_commit(
-        repo,
-        tree_hash,
-        changelog_parent_commits
-    )
+        import_type = 'patches unapplied'
 
     msg = (
-        b'Import %s version %b to %b\n\nImported using git-ubuntu import.' % (
-            import_type.encode(),
+        b'%b (%b)\n\nImported using git-ubuntu import.' % (
             version.encode(),
-            pretty_head_name.encode(),
+            import_type.encode(),
         )
     )
-
-    if any([changelog_parent_commits, upload_parent_commit, unapplied_parent_commit]):
-        msg += b'\n'
-
-    for changelog_parent_commit in changelog_parent_commits:
-        msg += b'\nChangelog parent: %b' % changelog_parent_commit.encode()
-    if upload_parent_commit is not None:
-        msg += b'\nUpload parent: %b' % upload_parent_commit.encode()
-    if unapplied_parent_commit is not None:
-        msg += b'\nUnapplied parent: %b' % unapplied_parent_commit.encode()
-
-    msg += b'%b' % changelog_entry
 
     return msg
 
@@ -1480,6 +1460,61 @@ def validate_upload_tag(
     return True
 
 
+def add_changelog_note_to_commit(
+    repo,
+    namespace,
+    commit,
+    changelog_parents,
+):
+    """Compute and add a changelog note to the given commit.
+
+    For user convenience, changelog notes allow for "git log" and similar tools
+    to display the debian/changelog entry associated with a
+    importer-synthesized commit. See LP #1633114 for details.
+
+    If a changelog note already exists for the given commit, then return
+    without doing anything.
+
+    :param gitubuntu.GitUbuntuRepository repo: the repository that is the
+        target of this import.
+    :param str namespace: the namespace under which relevant refs can be found.
+    :param pygit2.Commit commit: the commit for which the changelog note should
+        be calculated and added.
+    :param list(str) changelog_parents: the list of commit hashes that are the
+        parents of the provided commit, from which the changelog note may be
+        calculated.
+    :returns: None
+    """
+    # If the note already exists, return without doing anything.
+    try:
+        repo.raw_repo.lookup_note(
+            str(commit.id),
+            'refs/notes/%s/changelog' % namespace,
+        )
+    except KeyError:
+        pass
+    else:
+        return
+
+    # The note doesn't exist, so figure out what it should be and add it.
+    changelog_summary = get_changelog_for_commit(
+        repo=repo,
+        tree_hash=str(commit.peel(pygit2.Tree).id),
+        changelog_parent_commits=changelog_parents,
+    )
+    changelog_signature = pygit2.Signature(
+        spec.SYNTHESIZED_COMMITTER_NAME,
+        spec.SYNTHESIZED_COMMITTER_EMAIL,
+    )
+    repo.raw_repo.create_note(
+        changelog_summary.decode(),
+        changelog_signature,
+        changelog_signature,
+        str(commit.id),
+        'refs/notes/%s/changelog' % namespace,
+    )
+
+
 def find_or_create_unapplied_commit(
     repo,
     version,
@@ -1567,6 +1602,12 @@ def find_or_create_unapplied_commit(
         version,
         str(commit.id),
         head_name.partition('%s/' % namespace)[2],
+    )
+    add_changelog_note_to_commit(
+        repo=repo,
+        namespace=namespace,
+        commit=commit,
+        changelog_parents=changelog_parents,
     )
     return commit, None
 

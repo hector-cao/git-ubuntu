@@ -72,7 +72,6 @@ def test_get_import_tag_msg():
     assert target.get_import_tag_msg() == 'git-ubuntu import v1.0'
 
 
-@pytest.mark.skip
 @pytest.mark.parametrize(
     'head_name_value, changelog_parent_commits, upload_parent_commit, unapplied_parent_commit, expected',
     [
@@ -81,42 +80,42 @@ def test_get_import_tag_msg():
             [],
             None,
             None,
-            b'Import patches-unapplied version 1-1 to ubuntu/trusty\n\nImported using git-ubuntu import.',
+            b'1-1 (patches unapplied)\n\nImported using git-ubuntu import.',
         ),
         (
             'importer/ubuntu/trusty',
             ['123456'],
             None,
             None,
-            b'Import patches-unapplied version 1-1 to ubuntu/trusty\n\nImported using git-ubuntu import.\n\nChangelog parent: 123456',
+            b'1-1 (patches unapplied)\n\nImported using git-ubuntu import.',
         ),
         (
             'importer/ubuntu/trusty',
             [],
             '123456',
             None,
-            b'Import patches-unapplied version 1-1 to ubuntu/trusty\n\nImported using git-ubuntu import.\n\nUpload parent: 123456',
+            b'1-1 (patches unapplied)\n\nImported using git-ubuntu import.',
         ),
         (
             'importer/ubuntu/trusty',
             ['123456', '234567'],
             None,
             None,
-            b'Import patches-unapplied version 1-1 to ubuntu/trusty\n\nImported using git-ubuntu import.\n\nChangelog parent: 123456\nChangelog parent: 234567',
+            b'1-1 (patches unapplied)\n\nImported using git-ubuntu import.',
         ),
         (
             'importer/ubuntu/trusty',
             [],
             None,
             '123456',
-            b'Import patches-applied version 1-1 to ubuntu/trusty\n\nImported using git-ubuntu import.\n\nUnapplied parent: 123456',
+            b'1-1 (patches applied)\n\nImported using git-ubuntu import.',
         ),
         (
             'importer/ubuntu/trusty',
             ['123456'],
             '789123',
             '456789',
-            b'Import patches-applied version 1-1 to ubuntu/trusty\n\nImported using git-ubuntu import.\n\nChangelog parent: 123456\nUpload parent: 789123\nUnapplied parent: 456789'
+            b'1-1 (patches applied)\n\nImported using git-ubuntu import.',
         ),
     ],
 )
@@ -858,6 +857,81 @@ def test_validate_upload_tag(
         version='1-2',
     )
     assert result == expected_result
+
+
+def test_add_changelog_note_to_commit(repo):
+    """add_changelog_note_to_commit should add the expected note"""
+    repo_builder.Repo(
+        commits=[
+            repo_builder.Commit.from_spec(name='1-1'),
+            repo_builder.Commit.from_spec(
+                name='1-2',
+                changelog_versions=['1-1', '1-2'],
+                parents=[Placeholder('1-1')],
+            ),
+        ],
+        tags={'1-1': Placeholder('1-1'), '1-2': Placeholder('1-2')},
+    ).write(repo.raw_repo)
+
+    parent_commit_ref = repo.raw_repo.lookup_reference('refs/tags/1-1')
+    parent_commit = parent_commit_ref.peel(pygit2.Commit)
+
+    child_commit_ref = repo.raw_repo.lookup_reference('refs/tags/1-2')
+    child_commit = child_commit_ref.peel(pygit2.Commit)
+
+    target.add_changelog_note_to_commit(
+        repo=repo,
+        namespace='importer',
+        commit=child_commit,
+        changelog_parents=[str(parent_commit.id)],
+    )
+
+    note = repo.raw_repo.lookup_note(
+        str(child_commit.id),
+        'refs/notes/importer/changelog',
+    )
+    assert note.message == (
+        "\n\nNew changelog entries:\n"
+        "    * Test build from source_builder.\n"
+    )
+
+
+def test_double_changelog_note_add_does_not_fail(repo):
+    """add_changelog_note_to_commit shouldn't fail if a note already exists"""
+    repo_builder.Repo(
+        commits=[
+            repo_builder.Commit.from_spec(name='1-1'),
+            repo_builder.Commit.from_spec(
+                name='1-2',
+                changelog_versions=['1-1', '1-2'],
+                parents=[Placeholder('1-1')],
+            ),
+        ],
+        tags={'1-1': Placeholder('1-1'), '1-2': Placeholder('1-2')},
+    ).write(repo.raw_repo)
+
+    parent_commit_ref = repo.raw_repo.lookup_reference('refs/tags/1-1')
+    parent_commit = parent_commit_ref.peel(pygit2.Commit)
+
+    child_commit_ref = repo.raw_repo.lookup_reference('refs/tags/1-2')
+    child_commit = child_commit_ref.peel(pygit2.Commit)
+
+    # The first call should create the note (tested elsewhere)
+    target.add_changelog_note_to_commit(
+        repo=repo,
+        namespace='importer',
+        commit=child_commit,
+        changelog_parents=[str(parent_commit.id)],
+    )
+
+    # The second call should not fail even though the note already exists (as
+    # created by the previous call)
+    target.add_changelog_note_to_commit(
+        repo=repo,
+        namespace='importer',
+        commit=child_commit,
+        changelog_parents=[str(parent_commit.id)],
+    )
 
 
 def patch_get_commit_environment(repo):
