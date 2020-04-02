@@ -531,12 +531,7 @@ def get_changelog_for_commit(
 def get_import_commit_msg(
     repo,
     version,
-    target_head_name,
-    namespace,
-    tree_hash,
-    changelog_parent_commits,
-    upload_parent_commit,
-    unapplied_parent_commit,
+    patch_state,
 ):
     """Compose an appropriate commit message
 
@@ -547,32 +542,23 @@ def get_import_commit_msg(
     :param GitUbuntuRepository repo: the repository in which the tree being
         committed can be found
     :param str version: the package version string being committed
-    :param str target_head_name: the nominal name of the branch to which the
-        commit is being made
-    :param str namespace: the namespace name to prefix to the nominal branch
-        name to determine the final branch name
-    :param str tree_hash: the hash of the tree object being committed
-    :param list(str) changelog_parent_commits: any changelog parents to use in
-        the commit
-    :param str upload_parent_commit: the upload parent to use in the commit, or
-        None if there isn't one
-    :param str unapplied_parent_commit: the unapplied parent to use in the
-        commit, or None if this is an applied branch commit
-
+    :param PatchState patch_state: whether the commit is for an unapplied or
+        applied import
+    :rtype: bytes
+    :returns: the commit message to use
     """
-    if unapplied_parent_commit:
-        import_type = 'patches applied'
-    else:
-        import_type = 'patches unapplied'
+    import_type = {
+        PatchState.UNAPPLIED: 'patches unapplied',
+        PatchState.APPLIED: 'patches applied',
+    }[patch_state]
 
-    msg = (
+    return (
         b'%b (%b)\n\nImported using git-ubuntu import.' % (
             version.encode(),
             import_type.encode(),
         )
     )
 
-    return msg
 
 def _commit_import(
     repo,
@@ -622,18 +608,18 @@ def _commit_import(
     if unapplied_parent_commit is not None:
         parents.append(pygit2.Oid(hex=unapplied_parent_commit))
 
+    if unapplied_parent_commit:
+        patch_state = PatchState.APPLIED
+    else:
+        patch_state = PatchState.UNAPPLIED
+
     commit_hash = repo.commit_source_tree(
         tree=pygit2.Oid(hex=tree_hash),
         parents=parents,
         log_message=get_import_commit_msg(
             repo=repo,
             version=version,
-            target_head_name=target_head_name,
-            namespace=namespace,
-            tree_hash=tree_hash,
-            changelog_parent_commits=changelog_parent_commits,
-            upload_parent_commit=upload_parent_commit,
-            unapplied_parent_commit=unapplied_parent_commit,
+            patch_state=patch_state,
         ),
         commit_date=commit_date,
     )

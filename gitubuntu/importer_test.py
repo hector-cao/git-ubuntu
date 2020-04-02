@@ -73,58 +73,21 @@ def test_get_import_tag_msg():
 
 
 @pytest.mark.parametrize(
-    'head_name_value, changelog_parent_commits, upload_parent_commit, unapplied_parent_commit, expected',
+    'patch_state, expected',
     [
         (
-            'importer/ubuntu/trusty',
-            [],
-            None,
-            None,
+            PatchState.UNAPPLIED,
             b'1-1 (patches unapplied)\n\nImported using git-ubuntu import.',
         ),
         (
-            'importer/ubuntu/trusty',
-            ['123456'],
-            None,
-            None,
-            b'1-1 (patches unapplied)\n\nImported using git-ubuntu import.',
-        ),
-        (
-            'importer/ubuntu/trusty',
-            [],
-            '123456',
-            None,
-            b'1-1 (patches unapplied)\n\nImported using git-ubuntu import.',
-        ),
-        (
-            'importer/ubuntu/trusty',
-            ['123456', '234567'],
-            None,
-            None,
-            b'1-1 (patches unapplied)\n\nImported using git-ubuntu import.',
-        ),
-        (
-            'importer/ubuntu/trusty',
-            [],
-            None,
-            '123456',
-            b'1-1 (patches applied)\n\nImported using git-ubuntu import.',
-        ),
-        (
-            'importer/ubuntu/trusty',
-            ['123456'],
-            '789123',
-            '456789',
+            PatchState.APPLIED,
             b'1-1 (patches applied)\n\nImported using git-ubuntu import.',
         ),
     ],
 )
 def test_get_import_commit_msg(
     repo,
-    head_name_value,
-    changelog_parent_commits,
-    upload_parent_commit,
-    unapplied_parent_commit,
+    patch_state,
     expected,
 ):
     """Test that get_import_commit_msg is generally correct
@@ -138,12 +101,8 @@ def test_get_import_commit_msg(
 
     :param GitUbuntuRepository repo: fixture providing a temporary
         GitUbuntuRepository instance to use
-    :param str head_name_value: passed through to get_import_commit_msg as
-        target_head_name
-    :param list(str) changelog_parent_commits: passed through to
-        get_import_commit_msg
-    :param str upload_parent_commit: passed through to get_import_commit_msg
-    :param str unapplied_parent_commit: passed through to get_import_commit_msg
+    :param PatchState patch_state: whether the commit is for an unapplied or
+        applied import, as passed through to the function under test
     :param bytes expected: the expected return value from get_import_commit_msg
     """
     publish_spec = source_builder.SourceSpec()
@@ -157,12 +116,7 @@ def test_get_import_commit_msg(
     assert target.get_import_commit_msg(
         repo,
         publish_spec.version,
-        head_name_value,
-        'importer',
-        publish_tree_hash,
-        changelog_parent_commits,
-        upload_parent_commit,
-        unapplied_parent_commit,
+        patch_state,
     ) == expected
 
 
