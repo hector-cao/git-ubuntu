@@ -563,7 +563,6 @@ def get_import_commit_msg(
 def _commit_import(
     repo,
     version,
-    target_head_name,
     tree_hash,
     namespace,
     changelog_parent_commits,
@@ -583,7 +582,6 @@ def _commit_import(
          which the source package contents corresponding to @spi should
          be imported.
     :param version str Changelog version
-    :param target_head_name str Git branch name to import to
     :param namespace str Namespace under which relevant refs can be
          found.
     :param list(str) changelog_parent_commits Git commit hashes of changelog
@@ -1508,7 +1506,6 @@ def find_or_create_unapplied_commit(
     import_tree,
     parent_overrides,
     commit_date,
-    head_name,
 ):
     """Return the commit to be used for an unapplied import
 
@@ -1534,9 +1531,6 @@ def find_or_create_unapplied_commit(
     :param dict parent_overrides: see parse_parentfile()
     :param str commit_date: committer date to use for the git commit metadata.
         If None, use the current date.
-    :param str head_name: git branch name that is the target of this import.
-        This is currently used in the generated commit message, but will go
-        away when the commit messages are overhauled to the new spec.
     :rtype: tuple(pygit2.Commit, pygit2.Reference or None)
     :returns: the commit that has been found or created, and the import tag
         corresponding to an existing import if it had previously existed.
@@ -1574,7 +1568,6 @@ def find_or_create_unapplied_commit(
     commit = _commit_import(
         repo=repo,
         version=version,
-        target_head_name=head_name,
         tree_hash=str(import_tree.id),
         namespace=namespace,
         changelog_parent_commits=changelog_parents,
@@ -1584,10 +1577,9 @@ def find_or_create_unapplied_commit(
         commit_date=commit_date,
     )
     logging.debug(
-        "Committed patches-unapplied import of %s as %s in %s",
+        "Committed patches-unapplied import of %s as %s",
         version,
         str(commit.id),
-        head_name.partition('%s/' % namespace)[2],
     )
     add_changelog_note_to_commit(
         repo=repo,
@@ -1669,7 +1661,6 @@ def import_unapplied_dsc(
             import_tree=repo.raw_repo.get(unapplied_import_tree_hash),
             parent_overrides=parent_overrides,
             commit_date=commit_date,
-            head_name=head_name,
         )
     except ParentOverrideError as e:
         logging.error("%s" % e)
@@ -1903,7 +1894,6 @@ def import_applied_dsc(
     commit_hash = str(_commit_import(
         repo=repo,
         version=version,
-        target_head_name=head_name,
         tree_hash=applied_import_tree_hash,
         namespace=namespace,
         changelog_parent_commits=applied_changelog_parent_commits,
