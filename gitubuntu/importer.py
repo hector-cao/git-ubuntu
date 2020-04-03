@@ -566,7 +566,6 @@ def _commit_import(
     tree_hash,
     namespace,
     changelog_parent_commits,
-    upload_parent_commit,
     unapplied_parent_commit,
     commit_date,
 ):
@@ -586,8 +585,6 @@ def _commit_import(
          found.
     :param list(str) changelog_parent_commits Git commit hashes of changelog
          parents.
-    :param upload_parent_commit str Git commit hash of
-         upload parent. Should be None if patches-applied import.
     :param unapplied_parent_commit str Git commit hash of unapplied
          parent. Should be None if patches-unapplied import.
     :param str commit_date: committer date to use for the git commit metadata
@@ -601,8 +598,6 @@ def _commit_import(
         pygit2.Oid(hex=changelog_parent_commit)
         for changelog_parent_commit in changelog_parent_commits
     )
-    if upload_parent_commit is not None:
-        parents.append(pygit2.Oid(hex=upload_parent_commit))
     if unapplied_parent_commit is not None:
         parents.append(pygit2.Oid(hex=unapplied_parent_commit))
 
@@ -1571,7 +1566,6 @@ def find_or_create_unapplied_commit(
         tree_hash=str(import_tree.id),
         namespace=namespace,
         changelog_parent_commits=changelog_parents,
-        upload_parent_commit=None,
         # unapplied trees do not have a distinct unapplied parent
         unapplied_parent_commit=None,
         commit_date=commit_date,
@@ -1897,9 +1891,6 @@ def import_applied_dsc(
         tree_hash=applied_import_tree_hash,
         namespace=namespace,
         changelog_parent_commits=applied_changelog_parent_commits,
-        # uploads will be unapplied trees currently, so applied trees
-        # can not have them as direct parents
-        upload_parent_commit=None,
         unapplied_parent_commit=str(unapplied_parent_commit),
         commit_date=commit_date,
     ).id)
