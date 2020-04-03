@@ -183,7 +183,10 @@ def _main_with_repo(
     if not no_fetch and not reimport:
         try:
             repo.fetch_remote_refspecs('pkg',
-                refspecs=['refs/tags/*:refs/tags/%s/*' % namespace],
+                refspecs=[
+                    'refs/tags/*:refs/tags/%s/*' % namespace,
+                    'refs/notes/commits:refs/notes/%s/changelog' % namespace,
+                ],
             )
         except GitUbuntuRepositoryFetchError:
             pass
@@ -366,6 +369,7 @@ def _main_with_repo(
             'push', '--atomic', 'pkg',
             '+refs/heads/%s/*:refs/heads/*' % namespace,
             'refs/tags/%s/*:refs/tags/*' % namespace,
+            'refs/notes/%s/changelog:refs/notes/commits' % namespace,
         ])
         # update our reference
         lp_git_repo = lp.git_repositories.getByPath(path=repo_path)
