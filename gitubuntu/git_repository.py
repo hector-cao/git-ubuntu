@@ -1305,6 +1305,10 @@ class GitUbuntuRepository:
                 remote_name,
                 '+refs/tags/*:refs/tags/%s/*' % remote_name,
             )
+            self.raw_repo.remotes.add_fetch(
+                remote_name,
+                '+refs/notes/commits:refs/notes/changelog',
+            )
             if push_url:
                 self.raw_repo.remotes.set_push_url(
                     remote_name,
