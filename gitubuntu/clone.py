@@ -114,6 +114,8 @@ def main(
             'pkg/ubuntu/devel branch exist?'
         )
 
+    local_repo.git_run(['config', 'notes.displayRef', 'refs/notes/changelog'])
+
     if os.path.isfile(os.path.join(directory, '.gitignore')):
         logging.warning('A .gitignore file exists in the source '
             'package. This will affect the behavior of git. Consider '
