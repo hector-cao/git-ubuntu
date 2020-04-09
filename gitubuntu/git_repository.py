@@ -1305,6 +1305,9 @@ class GitUbuntuRepository:
                 remote_name,
                 '+refs/tags/*:refs/tags/%s/*' % remote_name,
             )
+            # The changelog notes are kept at refs/notes/commits on
+            # Launchpad due to LP: #1871838 even though our standard place for
+            # them is refs/notes/changelog.
             self.raw_repo.remotes.add_fetch(
                 remote_name,
                 '+refs/notes/commits:refs/notes/changelog',

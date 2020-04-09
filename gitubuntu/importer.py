@@ -182,6 +182,11 @@ def _main_with_repo(
 
     if not no_fetch and not reimport:
         try:
+            # This is a normal import run. Fetch in to the "namespaced" local
+            # refs the tags and changelog notes (the branch fetches are handled
+            # elsewhere). The changelog notes are kept at refs/notes/commits on
+            # Launchpad due to LP: #1871838 even though our standard place for
+            # them is refs/notes/changelog.
             repo.fetch_remote_refspecs('pkg',
                 refspecs=[
                     'refs/tags/*:refs/tags/%s/*' % namespace,
@@ -369,6 +374,7 @@ def _main_with_repo(
             'push', '--atomic', 'pkg',
             '+refs/heads/%s/*:refs/heads/*' % namespace,
             'refs/tags/%s/*:refs/tags/*' % namespace,
+            # Changelog notes go to refs/notes/commits due to LP: #1871838
             'refs/notes/%s/changelog:refs/notes/commits' % namespace,
         ])
         # update our reference
