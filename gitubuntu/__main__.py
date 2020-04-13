@@ -137,7 +137,7 @@ def main():
                 "backoff.",
             default=argparse.SUPPRESS,
         )
-        known_protos = ['git', 'http', 'https']
+        known_protos = ['git', 'http', 'https', 'git+ssh']
         network_base_subparser.add_argument(
             '--proto',
             metavar='[%s]' % '|'.join(known_protos),
