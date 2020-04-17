@@ -289,7 +289,7 @@ def _main_with_repo(
 
     parent_overrides = parse_parentfile(parentfile, pkgname)
 
-    only_debian, history_found = import_publishes(
+    history_found = import_publishes(
         repo=repo,
         pkgname=pkgname,
         namespace=namespace,
@@ -377,14 +377,17 @@ def _main_with_repo(
             # Changelog notes go to refs/notes/commits due to LP: #1871838
             'refs/notes/%s/changelog:refs/notes/commits' % namespace,
         ])
-        # update our reference
+        # Update HEAD on LP to point to our desired default; this is
+        # ubuntu/devel if that exists, or debian/sid otherwise.
+        if ('refs/heads/%s/ubuntu/devel' % namespace) in repo.references:
+            desired_lp_default_branch = 'refs/heads/ubuntu/devel'
+        else:
+            desired_lp_default_branch = 'refs/heads/debian/sid'
         lp_git_repo = lp.git_repositories.getByPath(path=repo_path)
         for i in range(retries):
             try:
-                if only_debian:
-                    lp_git_repo.default_branch = 'refs/heads/debian/sid'
-                else:
-                    lp_git_repo.default_branch = 'refs/heads/ubuntu/devel'
+                logging.debug('Setting LP HEAD to %s' % desired_lp_default_branch)
+                lp_git_repo.default_branch = desired_lp_default_branch
                 lp_git_repo.lp_save()
                 break
             except (NotFound, PreconditionFailed) as e:
@@ -1995,7 +1998,6 @@ def import_publishes(
     parent_overrides,
 ):
     history_found = False
-    only_debian = False
     srcpkg_information = None
     if patches_applied:
         _namespace = namespace
@@ -2035,8 +2037,6 @@ def import_publishes(
             logging.warning("No publication history found for %s in %s.",
                 pkgname, distname
             )
-            if distname == 'ubuntu':
-                only_debian = True
         except Exception as e:
             if srcpkg_information is None:
                 msg = 'Unable to import %s to %s' % (import_type, distname)
@@ -2051,7 +2051,7 @@ def import_publishes(
         else:
             history_found = True
 
-    return (only_debian, history_found)
+    return history_found
 
 
 def parse_args(subparsers=None, base_subparsers=None):
