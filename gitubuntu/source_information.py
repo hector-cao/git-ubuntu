@@ -570,8 +570,10 @@ class GitUbuntuSourceInformation(object):
         # Sanity check that the passed in srcpkg name has a publication
         # history
         if len(spph) == 0:
-            raise NoPublicationHistoryException("Is %s published in %s?" %
-                                                (self.pkgname, self.dist_name))
+            logging.warning("No publication history found for %s in %s.",
+                self.pkgname, self.dist_name
+            )
+            return
         if len(head_versions) > 0:
             _spph = list()
             for spphr in spph:

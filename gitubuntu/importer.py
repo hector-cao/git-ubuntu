@@ -2033,10 +2033,6 @@ def import_publishes(
                     namespace=_namespace,
                     parent_overrides=parent_overrides,
                 )
-        except NoPublicationHistoryException:
-            logging.warning("No publication history found for %s in %s.",
-                pkgname, distname
-            )
         except Exception as e:
             if srcpkg_information is None:
                 msg = 'Unable to import %s to %s' % (import_type, distname)
