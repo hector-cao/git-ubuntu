@@ -1669,6 +1669,13 @@ class GitUbuntuRepository:
         """Extract the last version in debian/changelog of all
         '<namespace>/<head_prefix>/debian/*' and
         '<namespace>/<head_prefix>/ubuntu/*' branches.
+
+        :rtype: dict
+        :returns: a dictionary keyed by branch name (without a 'refs/heads/'
+            prefix). The value is a dictionary with two keys: 'head' and
+            'version'. The 'head' value is a pygit2.Branch object. The
+            'version' value is the package version string found at that branch
+            head.
         """
         versions = dict()
         errors = False

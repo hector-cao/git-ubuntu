@@ -544,12 +544,38 @@ class GitUbuntuSourceInformation(object):
         for srcpkg in spph:
             yield self.get_corrected_spi(srcpkg, workdir)
 
-    def launchpad_versions_published_after(self, head_versions, namespace, workdir=None, active_series_only=False):
+    def launchpad_versions_published_after(
+        self,
+        head_versions,
+        namespace,
+        workdir=None,
+        active_series_only=False,
+    ):
+        """Return a sequence of GitUbuntuSourcePackageInformation instances
+
+        Return a sequence of GitUbuntuSourcePackageInformation instances
+        representing Launchpad publications created in a Launchpad distribution
+        after a particular point, as determined by the head_versions parameter.
+
+        :param dict head_versions: as returned by
+            GitUbuntuRepository.get_heads_and_versions(). This may be empty, in
+            which case all publications are returned. Otherwise, publications
+            are skipped that match a version already found in head_versions, or
+            with a date_created older than what is found in head_versions, is
+            skipped, as well as any publications that have a prior date_created
+            date.
+        :param str namespace: the namespace prefix used in the git repository.
+        :param workdir: passed through to the GitUbuntuSourcePackageInformation
+            constructor.
+        :param bool active_series_only: for Ubuntu, skip any series that is not
+            an active series, as determined by self.active_series_name_list.
+        :rtype: sequence(GitUbuntuSourcePackageInformation)
+        """
         args = {
-                'exact_match':True,
-                'source_name':self.pkgname,
-                'order_by_date':True,
-               }
+            'exact_match': True,
+            'source_name': self.pkgname,
+            'order_by_date': True,
+        }
 
         # we have the date of the commit too, so we can double-check
         # that it matches
