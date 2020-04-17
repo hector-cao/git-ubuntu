@@ -1,7 +1,10 @@
 import collections
+import functools
+from unittest.mock import Mock, sentinel
 
 import keyring
 import pytest
+import gitubuntu.source_information as target
 from gitubuntu.source_information import derive_codename_from_series
 from gitubuntu import source_information
 
@@ -150,3 +153,124 @@ def test_derive_codename_from_broken_distro_info(monkeypatch, series, codename):
     monkeypatch.setattr(source_information, "_ddi", MockDebianDistroInfo())
 
     assert derive_codename_from_series(series) == codename
+
+
+@pytest.mark.parametrize(['debian_input', 'ubuntu_input', 'expected'], [
+    (
+        [],
+        [],
+        [],
+    ),
+    (
+        [0],
+        [0],
+        [(0, 'debian'), (0, 'ubuntu')],
+    ),
+    (
+        [1],
+        [0],
+        [(0, 'ubuntu'), (1, 'debian')],
+    ),
+])
+def test_interleave_launchpad_versions_published_after(
+    debian_input,
+    ubuntu_input,
+    expected,
+):
+    """Test that interleaving works correctly
+
+    We will always ask for Debian before Ubuntu. When date_created is the same,
+    Debian should come first. If date_created is different, the earlier
+    date_created should come first.
+
+    :param list(Any) debian_input: the date_created attributes of the fake
+        Launchpad source_package_publishing_history objects of the fake
+        GitUbuntuSourcePackageInformation objects that will be returned by the
+        faked call to launchpad_versions_published_after() call, for the Debian
+        distribution.
+    :param list(Any) debian_input: the date_created attributes of the fake
+        Launchpad source_package_publishing_history objects of the fake
+        GitUbuntuSourcePackageInformation objects that will be returned by the
+        faked call to launchpad_versions_published_after() call, for the Ubuntu
+        distribution.
+    :param list(tuple(date_created, distribution)): the expected ordering in
+        the return sequence of the
+        interleave_launchpad_versions_published_after() call. date_created
+        corresponds to the input data from debian_input and ubuntu_input.
+        distribution is either the 'debian' string or the 'ubuntu' string
+        depending on whether the return value was supposed to come from the
+        Debian or Ubuntu fake GitUbuntuSourceInformation object.
+    """
+    # Store all fake guspis created, since equivalent guspis will be asserted
+    # for equality later, and Mock objects that are otherwise identical do not
+    # compare equal if they are separate instances. For the same call to
+    # fake_guspi() below, we want to return the same Mock object instance so
+    # that they do compare equal.
+    fake_guspis = {}
+    def fake_guspi(dist_link, date_created):
+        """Return a fake target.GitUbuntuSourcePackageInformation object
+
+        Multiple calls to this function with the same parameters return the
+        same fake objects so that they compare equal.
+
+        :param Any dist_link: a mock distribution_link that can be compared
+            against later (for example, use a unittest.mock.sentinel).
+        :param Any date_created: the fake date_created attribute of the
+            underlying Launchpad source_package_publishing_history object.
+        :rtype: Mock
+        :returns: the fake target.GitUbuntuSourcePackageInformation object.
+        """
+        try:
+            return fake_guspis[(dist_link, date_created)]
+        except KeyError:
+            result = Mock(
+                spec=target.GitUbuntuSourcePackageInformation,
+                _spphr=Mock(
+                    distro_series_link=str(hash(dist_link)) + '_distro_series',
+                    distro_series=Mock(distribution_link=dist_link),
+                    date_created=date_created,
+                )
+            )
+            fake_guspis[(dist_link, date_created)] = result
+            return result
+
+    # A fake target.GitUbuntuSourceInformation object to represent the Debian
+    # distribution.
+    debian = Mock(
+        spec=target.GitUbuntuSourceInformation,
+        dist=Mock(self_link=sentinel.debian_dist_link),
+        launchpad_versions_published_after=Mock(return_value=[
+            fake_guspi(sentinel.debian_dist_link, date_created)
+            for date_created in debian_input
+        ])
+    )
+    # A fake target.GitUbuntuSourceInformation object to represent the Ubuntu
+    # distribution.
+    ubuntu = Mock(
+        spec=target.GitUbuntuSourceInformation,
+        dist=Mock(self_link=sentinel.ubuntu_dist_link),
+        launchpad_versions_published_after=Mock(return_value=[
+            fake_guspi(sentinel.ubuntu_dist_link, date_created)
+            for date_created in ubuntu_input
+        ])
+    )
+
+    gusi_head_versions_tuple_list = [
+        (debian, None),
+        (ubuntu, None),
+    ]
+    result = target.GitUbuntuSourceInformation.interleave_launchpad_versions_published_after(
+        gusi_head_versions_tuple_list=gusi_head_versions_tuple_list,
+        namespace=None,
+    )
+    expanded_result = list(result)
+    assert expanded_result == [
+        fake_guspi(
+            dist_link={
+                'debian': sentinel.debian_dist_link,
+                'ubuntu': sentinel.ubuntu_dist_link,
+            }[dist],
+            date_created=date_created,
+        )
+        for date_created, dist in expected
+    ]

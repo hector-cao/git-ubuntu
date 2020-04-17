@@ -2014,38 +2014,50 @@ def import_publishes(
             import_unapplied_spi,
             skip_orig=skip_orig,
         )
-    for distname, versions, dist_sinfo in (
-            ("debian", debian_head_versions, debian_sinfo),
-            ("ubuntu", ubuntu_head_versions, ubuntu_sinfo)):
-        if active_series_only and distname == "debian":
-            continue
-        try:
-            for srcpkg_information in dist_sinfo.launchpad_versions_published_after(
-                versions,
-                namespace,
-                workdir=workdir,
-                active_series_only=active_series_only
-            ):
-                history_found = True
-                import_func(
-                    repo=repo,
-                    spi=srcpkg_information,
-                    namespace=_namespace,
-                    parent_overrides=parent_overrides,
-                )
-        except Exception as e:
-            if srcpkg_information is None:
-                msg = 'Unable to import %s to %s' % (import_type, distname)
-            else:
-                msg = 'Unable to import %s %s to %s' % (import_type,
-                     str(srcpkg_information.version), distname)
-            if not patches_applied:
-                raise GitUbuntuImportError(msg) from e
-            else:
-                logging.error(msg)
-                logging.error(traceback.format_exc())
-        else:
+    # Always look in Ubuntu for new publications
+    gusi_head_versions_tuple_list = [
+        (ubuntu_sinfo, ubuntu_head_versions),
+    ]
+    # Unless --active-series-only was specified, also look in Debian for new
+    # publications.
+    if not active_series_only:
+        # For hash stability, we must process new Debian publications with the
+        # same date_created before new Ubuntu publications, so we insert the
+        # Debian entry before the Ubuntu entry.
+        gusi_head_versions_tuple_list.insert(
+            0,
+            (debian_sinfo, debian_head_versions),
+        )
+    try:
+        # We must process new publications in order of date_created interleaved
+        # across both distributions (Debian first) in order to maintain hash
+        # stability according to the spec.
+        for srcpkg_information in GitUbuntuSourceInformation.interleave_launchpad_versions_published_after(
+            gusi_head_versions_tuple_list,
+            namespace=namespace,
+            workdir=workdir,
+            active_series_only=active_series_only,
+        ):
             history_found = True
+            import_func(
+                repo=repo,
+                spi=srcpkg_information,
+                namespace=_namespace,
+                parent_overrides=parent_overrides,
+            )
+    except Exception as e:
+        if srcpkg_information is None:
+            msg = 'Unable to import %s' % import_type
+        else:
+            msg = 'Unable to import %s %s' % (import_type,
+                 str(srcpkg_information.version))
+        if not patches_applied:
+            raise GitUbuntuImportError(msg) from e
+        else:
+            logging.error(msg)
+            logging.error(traceback.format_exc())
+    else:
+        history_found = True
 
     return history_found
 

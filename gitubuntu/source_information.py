@@ -1,4 +1,5 @@
 import functools
+import heapq
 import logging
 import os
 import re
@@ -637,6 +638,87 @@ class GitUbuntuSourceInformation(object):
                )
             yield spi
         raise StopIteration()
+
+    @staticmethod
+    def interleave_launchpad_versions_published_after(
+        gusi_head_versions_tuple_list,
+        namespace,
+        workdir=None,
+        active_series_only=False,
+    ):
+        """Interleave multiple calls to launchpad_versions_published_after
+
+        Interleave the result of multiple calls to the
+        launchpad_versions_published_after() method. The specification requires
+        new publications to be processed across the Debian and Ubuntu
+        distributions in order of date_created to establish
+        hash stability. launchpad_versions_published_after() returns the result
+        of one distribution at a time. This method calls any number
+        simultaneously and interleaves the results so that the caller sees a
+        single combined sequence in ascending order of date_created. If
+        date_created is the same, results are provided in the order that the
+        distributions are specified in gusi_head_versions_tuple_list. In other
+        words, the distribution ordering is the secondary sort key.
+
+        :param list(tuple(GitUbuntuSourceInformation, dict))
+            gusi_head_versions_tuple_list: a list of the parameters to use for
+            the underlying launchpad_versions_published_after() method call.
+            The GitUbuntuSourceInformation instance is the object to call the
+            method against. The second element of the tuple is the
+            head_versions parameter to pass to that method. The other
+            parameters are passed through to the underlying call as-is.
+        :param namespace: passed through to
+            launchpad_versions_published_after().
+        :param workdir: passed through to launchpad_versions_published_after().
+        :param bool active_series_only: passed through to
+            launchpad_versions_published_after().
+        :rtype: sequence(GitUbuntuSourcePackageInformation)
+        :returns: the combined return sequences of the underlying calls to
+            launchpad_versions_published_after() interleaved as specified.
+        """
+        # Create a mapping of distribution to priority, where distribution is
+        # the Launchpad distribution_link string representing the distribution,
+        # and priority is an integer (low number=high priority). Then we will
+        # be able to sort according to priority as a secondary key to ensure
+        # that if timestamps of a publication are the same across
+        # distributions, the distribution mentioned first in
+        # gusi_head_versions_tuple_list will appear in the results first.
+        dist_priority = {
+            gusi.dist.self_link: i
+            for i, (gusi, head_version)
+            in enumerate(gusi_head_versions_tuple_list)
+        }
+
+        # Now that we have a mapping of distribution_link to priority, the sort
+        # key function is simple: sort on date created first, and if they are
+        # equal then use the distribution priority. Python will do this for us
+        # if we provide a tuple. The distribution priority is necessary because
+        # there is no guarantee that heapq.merge(), as used below, provides a
+        # stable sort. If it did, then keying on date_created only would be
+        # sufficient.
+        def key_func(spi):
+            distro_series = _get_cached_lp_link(spi._spphr, 'distro_series')
+            distribution_link = distro_series.distribution_link
+            return spi._spphr.date_created, dist_priority[distribution_link]
+
+        # Create one generator per gusi_head_versions_tuple_list entry.
+        spi_generators_to_interleave = [
+            gusi.launchpad_versions_published_after(
+                head_versions=head_versions,
+                namespace=namespace,
+                workdir=workdir,
+                active_series_only=active_series_only,
+            )
+            for gusi, head_versions in gusi_head_versions_tuple_list
+        ]
+
+        # heapq.merge() will now do the interleaving. This relies on the
+        # results of each of the calls to launchpad_versions_published_after()
+        # already being sorted by date_created.
+        return heapq.merge(
+            *spi_generators_to_interleave,
+            key=key_func,
+        )
 
     def parse_pullfile(self, pullfile):
         """Extract source file overrides from a file
