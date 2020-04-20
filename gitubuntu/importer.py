@@ -53,6 +53,7 @@ from gitubuntu.git_repository import (
     is_dir_3_0_quilt,
 )
 from gitubuntu.patch_state import PatchState
+import gitubuntu.rich_history as rich_history
 from gitubuntu.run import (
     decode_binary,
     run,
@@ -150,6 +151,7 @@ def _main_with_repo(
     parentfile=top_level_defaults.parentfile,
     retries=top_level_defaults.retries,
     retry_backoffs=top_level_defaults.retry_backoffs,
+    rich_history_tmpdir=None,
 ):
     """Internal main function of the importer
 
@@ -205,12 +207,20 @@ def _main_with_repo(
                 "supported and --no-fetch will be ignored for upload "
                 "tags."
             )
-        try:
-            repo.fetch_remote_refspecs('pkg',
-                refspecs=['refs/tags/upload/*:refs/tags/%s/upload/*' % namespace],
-            )
-        except GitUbuntuRepositoryFetchError:
-            pass
+        # Fetch previous import and upload tags for rich history export
+        repo.fetch_remote_refspecs('pkg',
+            refspecs=[
+                'refs/tags/upload/*:refs/tags/%s/upload/*' % namespace,
+                'refs/tags/import/*:refs/tags/%s/import/*' % namespace,
+            ],
+        )
+        rich_history.export_all(
+            repo=repo,
+            path=rich_history_tmpdir,
+            namespace=namespace,
+        )
+        # Delete previous tags for reimport
+        repo.delete_tags_in_namespace(namespace)
 
     debian_sinfo = GitUbuntuSourceInformation(
         'debian',
@@ -303,6 +313,7 @@ def _main_with_repo(
         skip_orig=skip_orig,
         allow_applied_failures=allow_applied_failures,
         parent_overrides=parent_overrides,
+        rich_history_tmpdir=rich_history_tmpdir,
     )
 
     if not history_found:
@@ -475,27 +486,29 @@ def main(
         logging.info('Using git repository at %s', repo.local_dir)
 
     try:
-        _main_with_repo(
-            repo=repo,
-            pkgname=pkgname,
-            owner=owner,
-            no_clean=no_clean,
-            no_fetch=no_fetch,
-            no_push=no_push,
-            active_series_only=active_series_only,
-            skip_orig=skip_orig,
-            skip_applied=skip_applied,
-            reimport=reimport,
-            allow_applied_failures=allow_applied_failures,
-            directory=directory,
-            user=user,
-            dl_cache=dl_cache,
-            proto=proto,
-            pullfile=pullfile,
-            parentfile=parentfile,
-            retries=retries,
-            retry_backoffs=retry_backoffs,
-        )
+        with tempfile.TemporaryDirectory() as rich_history_tmpdir:
+            _main_with_repo(
+                repo=repo,
+                pkgname=pkgname,
+                owner=owner,
+                no_clean=no_clean,
+                no_fetch=no_fetch,
+                no_push=no_push,
+                active_series_only=active_series_only,
+                skip_orig=skip_orig,
+                skip_applied=skip_applied,
+                reimport=reimport,
+                allow_applied_failures=allow_applied_failures,
+                directory=directory,
+                user=user,
+                dl_cache=dl_cache,
+                proto=proto,
+                pullfile=pullfile,
+                parentfile=parentfile,
+                retries=retries,
+                retry_backoffs=retry_backoffs,
+                rich_history_tmpdir=rich_history_tmpdir,
+            )
     finally:
         repo.close()
 
@@ -1514,6 +1527,7 @@ def find_or_create_unapplied_commit(
     import_tree,
     parent_overrides,
     commit_date,
+    rich_history_tmpdir=None,
 ):
     """Return the commit to be used for an unapplied import
 
@@ -1558,6 +1572,20 @@ def find_or_create_unapplied_commit(
         parent_overrides=parent_overrides,
         unapplied_import_tree_hash=str(import_tree.id),
     )
+
+    # If reimporting, attempt to import any upload tag that might be importable
+    if rich_history_tmpdir:
+        try:
+            rich_history.import_single(
+                repo=repo,
+                path=rich_history_tmpdir,
+                version=version,
+                namespace=namespace,
+            )
+        except FileNotFoundError:
+            pass
+        except rich_history.BaseNotFoundError:
+            pass
 
     # Try looking for a valid upload tag
     upload_tag = repo.get_upload_tag(version, namespace)
@@ -1607,6 +1635,7 @@ def import_unapplied_dsc(
     skip_orig,
     parent_overrides,
     commit_date=None,
+    rich_history_tmpdir=None,
 ):
     """Imports a DSC into a Git repository without patches applied
 
@@ -1668,6 +1697,7 @@ def import_unapplied_dsc(
             import_tree=repo.raw_repo.get(unapplied_import_tree_hash),
             parent_overrides=parent_overrides,
             commit_date=commit_date,
+            rich_history_tmpdir=rich_history_tmpdir,
         )
     except ParentOverrideError as e:
         logging.error("%s" % e)
@@ -1693,6 +1723,7 @@ def import_unapplied_spi(
     namespace,
     skip_orig,
     parent_overrides,
+    rich_history_tmpdir=None,
 ):
     """Imports a publication record from Launchpad into the git
     repository
@@ -1731,6 +1762,7 @@ def import_unapplied_spi(
         skip_orig=skip_orig,
         parent_overrides=parent_overrides,
         commit_date=spi.date_created,
+        rich_history_tmpdir=rich_history_tmpdir,
     )
 
 def import_applied_dsc(
@@ -1996,6 +2028,7 @@ def import_publishes(
     skip_orig,
     allow_applied_failures,
     parent_overrides,
+    rich_history_tmpdir=None,
 ):
     history_found = False
     srcpkg_information = None
@@ -2013,6 +2046,7 @@ def import_publishes(
         import_func =  functools.partial(
             import_unapplied_spi,
             skip_orig=skip_orig,
+            rich_history_tmpdir=rich_history_tmpdir,
         )
     # Always look in Ubuntu for new publications
     gusi_head_versions_tuple_list = [
