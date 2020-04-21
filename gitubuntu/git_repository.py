@@ -1779,23 +1779,40 @@ class GitUbuntuRepository:
     def get_orphan_tag(self, version, namespace):
         return self.get_tag_reference(orphan_tag(version, namespace))
 
-    def create_tag(self, commit_hash, tag_name, tag_msg):
+    def create_tag(self,
+        commit_hash,
+        tag_name,
+        tag_msg,
+        tagger=None,
+    ):
         """Create a tag in the repository
 
         :param str commit_hash: the commit hash the tag will point to.
         :param str tag_name: the name of the tag to be created.
         :param str tag_msg: the text of the tag annotation.
+        :param pygit2.Signature tagger: if supplied, use this signature in the
+            created tag's "tagger" metadata. If not supplied, an arbitrary name
+            and email address is used with the current time.
         :returns: None
         """
+        if not tagger:
+            tagger_time, tagger_offset = datetime_to_signature_spec(
+                datetime.datetime.now(),
+            )
+            tagger = pygit2.Signature(
+               gitubuntu.spec.SYNTHESIZED_COMMITTER_NAME,
+               gitubuntu.spec.SYNTHESIZED_COMMITTER_EMAIL,
+               tagger_time,
+               tagger_offset,
+            )
+
         logging.debug("Creating tag %s pointing to %s", tag_name, commit_hash)
-        self.git_run(
-            [
-                'tag',
-                '-a',
-                '-m', tag_msg,
-                tag_name,
-                commit_hash,
-            ]
+        self.raw_repo.create_tag(
+            tag_name,
+            pygit2.Oid(hex=commit_hash),
+            pygit2.GIT_OBJ_COMMIT,
+            tagger,
+            tag_msg,
         )
 
     def nearest_remote_branches(self, commit_hash, prefix=None,

@@ -1018,3 +1018,34 @@ def test_descendant_of(repo, a, b, expected):
         return tag.peel(pygit2.Commit)
 
     assert repo.descendant_of(find_commit(a), find_commit(b)) is expected
+
+
+def test_create_tag(repo):
+    """create_tag() should create a tag
+
+    :param GitUbuntuRepository repo: fixture providing a temporary
+        GitUbuntuRepository instance to use
+    """
+    Repo(
+        commits=[Commit(name='root')],
+        tags={'root': Placeholder('root')},
+    ).write(repo.raw_repo)
+    root_ref = repo.raw_repo.lookup_reference('refs/tags/root')
+    root_commit = root_ref.peel(pygit2.Commit)
+    repo.create_tag(
+        commit_hash=str(root_commit.id),
+        tag_name='test',
+        tag_msg='msg',
+        tagger=pygit2.Signature(
+            name='Tagger',
+            email='tagger@example.com',
+            time=1,
+            offset=2,
+        )
+    )
+    result_ref = repo.raw_repo.lookup_reference('refs/tags/test')
+    result_tag = result_ref.peel(pygit2.Tag)
+    assert result_tag.tagger.name == 'Tagger'
+    assert result_tag.tagger.email == 'tagger@example.com'
+    assert result_tag.tagger.time == 1
+    assert result_tag.tagger.offset == 2
