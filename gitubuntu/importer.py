@@ -1213,6 +1213,17 @@ def create_applied_tag(repo, commit_hash, version, namespace):
 
 
 def create_import_tag(repo, commit_hash, version, namespace):
+    """Create an import tag in the repository
+
+    If an import tag for this package version already exists, then a reimport
+    tag is created instead, according to the specification.
+
+    :param GitUbuntuRepository repo: the repository to create the tag in.
+    :param str commit_hash: the commit hash the tag will point to.
+    :param str version: the package version string of the import tag to create.
+    :param str namespace: the namespace under which relevant refs can be found.
+    :returns: None.
+    """
     tag_msg = get_import_tag_msg()
 
     existing_import_tag = repo.get_import_tag(
@@ -1674,6 +1685,10 @@ def import_unapplied_dsc(
         return
 
     if not tag:
+        # find_or_create_unapplied_commit() did not return a tag, which means
+        # that this source hadn't previously been imported. Either rich history
+        # has been adopted, or a new commit has been synthesized. We must
+        # therefore add an import tag pointing to this commit.
         create_import_tag(
             repo=repo,
             commit_hash=str(commit.id),

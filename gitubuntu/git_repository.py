@@ -1760,6 +1760,13 @@ class GitUbuntuRepository:
         return self.get_tag_reference(orphan_tag(version, namespace))
 
     def create_tag(self, commit_hash, tag_name, tag_msg):
+        """Create a tag in the repository
+
+        :param str commit_hash: the commit hash the tag will point to.
+        :param str tag_name: the name of the tag to be created.
+        :param str tag_msg: the text of the tag annotation.
+        :returns: None
+        """
         logging.debug("Creating tag %s pointing to %s", tag_name, commit_hash)
         self.git_run(
             [
