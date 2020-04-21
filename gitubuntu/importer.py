@@ -25,6 +25,7 @@
 #       + the last imported version from debian/changelog
 
 import argparse
+import datetime
 import functools
 import getpass
 import logging
@@ -191,6 +192,7 @@ def _main_with_repo(
                 refspecs=[
                     'refs/tags/*:refs/tags/%s/*' % namespace,
                     'refs/notes/commits:refs/notes/%s/changelog' % namespace,
+                    'refs/notes/importer:refs/notes/%s/importer' % namespace,
                 ],
             )
         except GitUbuntuRepositoryFetchError:
@@ -376,6 +378,7 @@ def _main_with_repo(
             'refs/tags/%s/*:refs/tags/*' % namespace,
             # Changelog notes go to refs/notes/commits due to LP: #1871838
             'refs/notes/%s/changelog:refs/notes/commits' % namespace,
+            'refs/notes/%s/importer:refs/notes/importer' % namespace,
         ])
         # Update HEAD on LP to point to our desired default; this is
         # ubuntu/devel if that exists, or debian/sid otherwise.
@@ -1518,6 +1521,46 @@ def add_changelog_note_to_commit(
     )
 
 
+def create_import_note(
+    repo,
+    commit,
+    namespace,
+    timestamp=None,
+):
+    """Add an import note for the given commit.
+
+    Import notes hold any metadata that we want to store at import time for
+    future diagnostics, for example. For now, we store just the version of the
+    importer that synthesized or adopted the corresponding commit together with
+    a timestamp. This is done outside the commits or tags themselves so as not
+    to affect hash stability.
+
+    :param gitubuntu.GitUbuntuRepository repo: the repository that is the
+        target of this import.
+    :param pygit2.Commit commit: the newly synthesized commit for which the
+        note should be stored.
+    :param str namespace: the namespace under which relevant refs can be found.
+    :param datetime.datetime timestamp: the timestamp of the import to specify
+        in the note. If None, then the current time is used.
+    :returns: None
+    """
+    if timestamp is None:
+        timestamp = datetime.datetime.now()
+
+    signature = pygit2.Signature(
+        spec.SYNTHESIZED_COMMITTER_NAME,
+        spec.SYNTHESIZED_COMMITTER_EMAIL,
+    )
+    repo.raw_repo.create_note(
+        "Imported by git-ubuntu import %s at %s" %
+            (VERSION, timestamp.isoformat()),
+        signature,
+        signature,
+        str(commit.id),
+        'refs/notes/%s/importer' % namespace,
+    )
+
+
 def find_or_create_unapplied_commit(
     repo,
     version,
@@ -1693,6 +1736,12 @@ def import_unapplied_dsc(
             repo=repo,
             commit_hash=str(commit.id),
             version=version,
+            namespace=namespace,
+        )
+        # Add a diagnostic git note to correspond to this new import tag.
+        create_import_note(
+            repo=repo,
+            commit=commit,
             namespace=namespace,
         )
 

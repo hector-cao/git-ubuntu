@@ -151,6 +151,7 @@ from gitubuntu.importer_test import MockSPI, patch_get_commit_environment
                 'refs/tags/importer/upstream/ubuntu/1.gz',
                 'refs/heads/importer/importer/ubuntu/dsc',
                 'refs/heads/importer/importer/ubuntu/pristine-tar',
+                'refs/notes/importer/importer',
             ],
             # validation_repo_delta:
             {
@@ -206,6 +207,7 @@ from gitubuntu.importer_test import MockSPI, patch_get_commit_environment
                 'refs/heads/importer/importer/ubuntu/dsc',
                 'refs/heads/importer/importer/ubuntu/pristine-tar',
                 'refs/notes/importer/changelog',
+                'refs/notes/importer/importer',
             ],
             # validation_repo_delta:
             {
@@ -257,6 +259,7 @@ from gitubuntu.importer_test import MockSPI, patch_get_commit_environment
                 'refs/heads/importer/importer/ubuntu/dsc',
                 'refs/heads/importer/importer/ubuntu/pristine-tar',
                 'refs/notes/importer/changelog',
+                'refs/notes/importer/importer',
             ],
             # validation_repo_delta:
             {
@@ -298,6 +301,7 @@ from gitubuntu.importer_test import MockSPI, patch_get_commit_environment
                 'refs/tags/importer/upstream/ubuntu/1.gz',
                 'refs/heads/importer/importer/ubuntu/dsc',
                 'refs/heads/importer/importer/ubuntu/pristine-tar',
+                'refs/notes/importer/importer',
             ],
             # validation_repo_delta:
             {
@@ -338,6 +342,7 @@ from gitubuntu.importer_test import MockSPI, patch_get_commit_environment
                 'refs/heads/importer/importer/ubuntu/dsc',
                 'refs/heads/importer/importer/ubuntu/pristine-tar',
                 'refs/notes/importer/changelog',
+                'refs/notes/importer/importer',
             ],
             # validation_repo_delta:
             {
@@ -376,6 +381,7 @@ from gitubuntu.importer_test import MockSPI, patch_get_commit_environment
                 'refs/heads/importer/importer/ubuntu/dsc',
                 'refs/heads/importer/importer/ubuntu/pristine-tar',
                 'refs/notes/importer/changelog',
+                'refs/notes/importer/importer',
             ],
             # validation_repo_delta:
             {

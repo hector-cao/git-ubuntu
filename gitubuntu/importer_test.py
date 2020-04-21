@@ -17,6 +17,7 @@ import gitubuntu.repo_builder as repo_builder
 from gitubuntu.repo_builder import Placeholder
 import gitubuntu.repo_comparator as repo_comparator
 import gitubuntu.source_builder as source_builder
+import gitubuntu.version
 
 import gitubuntu.importer as target
 
@@ -886,6 +887,67 @@ def test_double_changelog_note_add_does_not_fail(repo):
         commit=child_commit,
         changelog_parents=[str(parent_commit.id)],
     )
+
+
+def test_create_import_note(repo):
+    """create_import_note() should create a note in the correct ref"""
+    repo_builder.Repo(
+        commits=[repo_builder.Commit(name='root')],
+        tags={'root': repo_builder.Placeholder('root')},
+    ).write(repo.raw_repo)
+    ref = repo.raw_repo.lookup_reference('refs/tags/root')
+    commit = ref.peel(pygit2.Commit)
+    target.create_import_note(repo, commit, 'importer')
+    note = repo.raw_repo.lookup_note(
+        str(commit.id),
+        'refs/notes/importer/importer',
+    )
+    assert gitubuntu.version.VERSION in note.message
+
+
+def test_create_import_note_timestamp(repo):
+    """create_import_note() should include the timestamp in the note"""
+    repo_builder.Repo(
+        commits=[repo_builder.Commit(name='root')],
+        tags={'root': repo_builder.Placeholder('root')},
+    ).write(repo.raw_repo)
+    ref = repo.raw_repo.lookup_reference('refs/tags/root')
+    commit = ref.peel(pygit2.Commit)
+    timestamp = datetime.datetime(2020, 3, 2, tzinfo=datetime.timezone.utc)
+    target.create_import_note(
+        repo=repo,
+        commit=commit,
+        namespace='importer',
+        timestamp=timestamp,
+    )
+    note = repo.raw_repo.lookup_note(
+        str(commit.id),
+        'refs/notes/importer/importer',
+    )
+    assert 'at 2020-03-02' in note.message
+
+
+def test_import_creates_import_note(repo):
+    """When an import runs, the note should appear in the correct ref"""
+    with source_builder.Source() as dsc_pathname:
+        target.import_unapplied_dsc(
+            repo=repo,
+            version='1-1',
+            namespace='importer',
+            dist='ubuntu',
+            dsc_pathname=dsc_pathname,
+            head_name='ubuntu/focal',
+            skip_orig=True,
+            parent_overrides={},
+        )
+
+    ref = repo.raw_repo.lookup_reference('refs/tags/importer/import/1-1')
+    commit = ref.peel(pygit2.Commit)
+    note = repo.raw_repo.lookup_note(
+        str(commit.id),
+        'refs/notes/importer/importer',
+    )
+    assert gitubuntu.version.VERSION in note.message
 
 
 def patch_get_commit_environment(repo):
