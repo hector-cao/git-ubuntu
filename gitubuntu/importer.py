@@ -1147,7 +1147,7 @@ def update_devel_branches(
 
 
 def get_import_tag_msg():
-    return 'git-ubuntu import v%s' % VERSION
+    return 'git-ubuntu import'
 
 
 def create_applied_tag(repo, commit_hash, version, namespace):
@@ -1228,6 +1228,12 @@ def create_import_tag(repo, commit, version, namespace):
     :returns: None.
     """
     tag_msg = get_import_tag_msg()
+    tagger = pygit2.Signature(
+        spec.SYNTHESIZED_COMMITTER_NAME,
+        spec.SYNTHESIZED_COMMITTER_EMAIL,
+        commit.committer.time,
+        commit.committer.offset,
+    )
 
     existing_import_tag = repo.get_import_tag(
         version,
@@ -1249,6 +1255,7 @@ def create_import_tag(repo, commit, version, namespace):
                 str(existing_import_tag.peel(pygit2.Commit).id),
                 reimport_tag(version, namespace, reimport=0),
                 tag_msg,
+                tagger=existing_import_tag.peel(pygit2.Tag).tagger,
             )
         num_existing_reimports = len(
             repo.get_all_reimport_tags(version, namespace)
@@ -1262,6 +1269,7 @@ def create_import_tag(repo, commit, version, namespace):
             str(commit.id),
             reimport_tag(version, namespace, reimport=num_existing_reimports),
             tag_msg,
+            tagger=tagger,
         )
         return repo.get_reimport_tag(
             version,
@@ -1273,6 +1281,7 @@ def create_import_tag(repo, commit, version, namespace):
             str(commit.id),
             import_tag(version, namespace),
             tag_msg,
+            tagger=tagger,
         )
         return repo.get_import_tag(version, namespace)
 

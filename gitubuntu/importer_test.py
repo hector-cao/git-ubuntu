@@ -17,6 +17,7 @@ import gitubuntu.repo_builder as repo_builder
 from gitubuntu.repo_builder import Placeholder
 import gitubuntu.repo_comparator as repo_comparator
 import gitubuntu.source_builder as source_builder
+import gitubuntu.spec as spec
 import gitubuntu.version
 
 import gitubuntu.importer as target
@@ -68,9 +69,8 @@ def test_devel_branch_updates(head_versions, expected):
     assert set(result) == set(expected.items())
 
 
-@patch('gitubuntu.importer.VERSION', '1.0')
 def test_get_import_tag_msg():
-    assert target.get_import_tag_msg() == 'git-ubuntu import v1.0'
+    assert target.get_import_tag_msg() == 'git-ubuntu import'
 
 
 @pytest.mark.parametrize(
@@ -362,6 +362,111 @@ def test_create_import_tag(
         repoB=validation_repo,
         test_refs=validation_repo_expected_identical_refs,
     )
+
+
+def test_create_import_tag_hash_stability_on_first_import(repo):
+    """Created import tags should be hash stable on first import
+
+    :param GitUbuntuRepository repo: fixture providing a temporary
+        GitUbuntuRepository instance to use
+    """
+    publish_commit = repo.raw_repo.get(
+        repo_builder.Commit(
+            author=pygit2.Signature(
+                'Hash stability test author',
+                'newauthor@example.com',
+                1,
+                2,
+            ),
+            committer=pygit2.Signature(
+                'Hash stability test committer',
+                'newcommitter@example.com',
+                3,
+                4,
+            ),
+        ).write(repo.raw_repo)
+    ).peel(pygit2.Commit)
+    target.create_import_tag(repo, publish_commit, '1-1', 'importer')
+    import_ref = repo.raw_repo.lookup_reference(
+        'refs/tags/importer/import/1-1',
+    )
+    import_tag = import_ref.peel(pygit2.Tag)
+    assert import_tag.tagger.name == spec.SYNTHESIZED_COMMITTER_NAME
+    assert import_tag.tagger.email == spec.SYNTHESIZED_COMMITTER_EMAIL
+    assert import_tag.tagger.time == 3
+    assert import_tag.tagger.offset == 4
+
+
+def test_create_import_tag_hash_stability_on_reimport(repo):
+    """Created import tags should be hash stable on reimport
+
+    This includes both the /0 duplicate reimport tag of the original import tag
+    as well as the /1 reimport tag being created.
+
+    :param GitUbuntuRepository repo: fixture providing a temporary
+        GitUbuntuRepository instance to use
+    """
+    repo_builder.Repo(
+        commits=[
+            repo_builder.Commit(
+                name='root',
+                author=pygit2.Signature(
+                    'Hash stability test author',
+                    'author@example.com',
+                    1,
+                    2,
+                ),
+                committer=pygit2.Signature(
+                    'Hash stability test committer',
+                    'committer@example.com',
+                    3,
+                    4,
+                ),
+            ),
+        ],
+        tags={
+            'importer/import/1-1': Placeholder('root'),
+        },
+        tagger=pygit2.Signature(
+            'Hash stability test name',
+            'stability@example.com',
+            5,
+            6,
+        ),
+    ).write(repo.raw_repo)
+    publish_commit = repo.raw_repo.get(
+        repo_builder.Commit(
+            author=pygit2.Signature(
+                'Hash stability test new commit author',
+                'newauthor@example.com',
+                7,
+                8,
+            ),
+            committer=pygit2.Signature(
+                'Hash stability test new commit committer',
+                'newcommitter@example.com',
+                9,
+                10,
+            ),
+        ).write(repo.raw_repo)
+    ).peel(pygit2.Commit)
+    target.create_import_tag(repo, publish_commit, '1-1', 'importer')
+    reimport_0_ref = repo.raw_repo.lookup_reference(
+        'refs/tags/importer/reimport/import/1-1/0',
+    )
+    reimport_0_tag = reimport_0_ref.peel(pygit2.Tag)
+    assert reimport_0_tag.tagger.name == 'Hash stability test name'
+    assert reimport_0_tag.tagger.email == 'stability@example.com'
+    assert reimport_0_tag.tagger.time == 5
+    assert reimport_0_tag.tagger.offset == 6
+    reimport_1_ref = repo.raw_repo.lookup_reference(
+        'refs/tags/importer/reimport/import/1-1/1',
+    )
+    reimport_1_tag = reimport_1_ref.peel(pygit2.Tag)
+    assert reimport_1_tag.tagger.name == spec.SYNTHESIZED_COMMITTER_NAME
+    assert reimport_1_tag.tagger.email == spec.SYNTHESIZED_COMMITTER_EMAIL
+    assert reimport_1_tag.tagger.time == 9
+    assert reimport_1_tag.tagger.offset == 10
 
 
 @pytest.mark.parametrize(
