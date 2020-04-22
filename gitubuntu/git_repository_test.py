@@ -835,6 +835,50 @@ def pygit2_signature_tuple(sig):
     return tuple(getattr(sig, k) for k in ['name', 'email', 'time', 'offset'])
 
 
+@pytest.mark.parametrize(
+    [
+        'year',
+        'month',
+        'day',
+        'hours',
+        'minutes',
+        'seconds',
+        'milliseconds',
+        'hour_delta',
+        'expected',
+    ], [
+        (1970, 1, 1, 0, 0, 0, 0, 0, (0, 0)),
+        (1970, 1, 1, 0, 0, 0, 600, 0, (0, 0)),
+        (1970, 1, 1, 1, 0, 0, 0, 1, (0, 60)),
+        (1970, 1, 1, 0, 0, 0, 0, -1, (3600, -60)),
+        (1971, 2, 3, 4, 5, 6, 7, -8, (34430706, -480)),
+    ]
+)
+def test_datetime_to_signature_spec(
+    year,
+    month,
+    day,
+    hours,
+    minutes,
+    seconds,
+    milliseconds,
+    hour_delta,
+    expected,
+):
+    input_datetime = datetime.datetime(
+        year,
+        month,
+        day,
+        hours,
+        minutes,
+        seconds,
+        milliseconds,
+        datetime.timezone(datetime.timedelta(hours=hour_delta)),
+    )
+    actual = target.datetime_to_signature_spec(input_datetime)
+    assert actual == expected
+
+
 def test_commit_tree(repo):
     # Construct a repository with an initial commit on the master branch so
     # that we can verify later parentage and lack of branch movement

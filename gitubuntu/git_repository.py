@@ -879,6 +879,26 @@ def quilt_env(pygit2_repo, treeish):
     }
 
 
+def datetime_to_signature_spec(datetime):
+    """Convert a datetime to the time and offset required by a pygit2.Signature
+
+    :param datetime datetime: the timezone-aware datetime to convert
+    :rtype: tuple(int, int)
+    :returns: the time since epoch and timezone offset in minutes as suitable
+        for passing to the pygit2.Signature constructor parameters time and
+        offset.
+    """
+    # Divide by 60 for seconds -> minutes
+    offset_td = datetime.utcoffset()
+    offset_mins = (
+        int(offset_td.total_seconds()) // 60
+        if offset_td
+        else 0
+    )
+
+    return int(datetime.timestamp()), offset_mins
+
+
 class GitUbuntuRepository:
     """A class for interacting with an importer git repository
 
@@ -1952,15 +1972,8 @@ class GitUbuntuRepository:
         if commit_date is None:
             commit_date = datetime.datetime.now()
 
+        commit_time, commit_offset = datetime_to_signature_spec(commit_date)
         changelog = self.get_changelog_from_treeish(str(tree))
-
-        # Divide by 60 for seconds -> minutes
-        commit_date_offset_td = commit_date.utcoffset()
-        commit_date_offset_mins = (
-            int(commit_date_offset_td.total_seconds()) // 60
-            if commit_date_offset_td
-            else 0
-        )
 
         return self.raw_repo.create_commit(
             None,  # ref: do not update any ref
@@ -1968,8 +1981,8 @@ class GitUbuntuRepository:
             pygit2.Signature(  # committer
                 name=gitubuntu.spec.SYNTHESIZED_COMMITTER_NAME,
                 email=gitubuntu.spec.SYNTHESIZED_COMMITTER_EMAIL,
-                time=int(commit_date.timestamp()),
-                offset=commit_date_offset_mins,
+                time=commit_time,
+                offset=commit_offset,
             ),
             log_message,  # message
             tree,  # tree
