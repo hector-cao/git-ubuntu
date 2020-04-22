@@ -203,8 +203,39 @@ class SourceTree(NamedMixin, WriteMixin):
         return pygit2.Oid(binascii.unhexlify(oid_str))
 
 
+class _Signature:
+    """Wrapper around pygit2.Signature
+
+    pygit2.Signature doesn't support copy.deepcopy(), which we expect to work
+    for Repo and Commit objects. So provide a wrapper that Repo and Commit
+    objects can use to store pygit2.Signature objects that can be deep-copied.
+    """
+    def __init__(self, signature):
+        self.signature = signature
+
+    @classmethod
+    def from_pygit2_signature(cls, other):
+        return cls(other)
+
+    def __deepcopy__(self, memo):
+        return type(self)(pygit2.Signature(
+            name=self.signature.name,
+            email=self.signature.email,
+            time=self.signature.time,
+            offset=self.signature.offset,
+        ))
+
+
 class Commit(NamedMixin, WriteMixin):
-    def __init__(self, tree=None, parents=None, message=None, **kwargs):
+    def __init__(
+        self,
+        tree=None,
+        parents=None,
+        message=None,
+        author=DEFAULT_AUTHOR_SIGNATURE,
+        committer=DEFAULT_COMMITTER_SIGNATURE,
+        **kwargs,
+    ):
         """Construct a Commit object
 
         :param Tree tree: the tree contained by the commit. If None, an empty
@@ -213,12 +244,16 @@ class Commit(NamedMixin, WriteMixin):
             this commit. The list may be empty if the commit is to have no
             parent.
         :param str message: the commit message.
+        :param pygit2.Signature author: use this author for the commit
+        :param pygit2.Signature committer: use this committer for the commit
         :param **kwargs: other parameters supplied to superclasses.
         """
         super().__init__(**kwargs)
         self.tree = tree or Tree({})
         self.parents = parents or []
         self.message = 'Test commit' if message is None else message
+        self.author = _Signature.from_pygit2_signature(author)
+        self.committer = _Signature.from_pygit2_signature(committer)
 
     @classmethod
     def from_spec(
@@ -276,8 +311,8 @@ class Commit(NamedMixin, WriteMixin):
     def _obj_to_oid(self, repo, record=None):
         return repo.create_commit(
             None,
-            DEFAULT_AUTHOR_SIGNATURE,
-            DEFAULT_COMMITTER_SIGNATURE,
+            self.author.signature,
+            self.committer.signature,
             self.message,
             self.tree.write(repo),
             [parent.write(repo, record=record) for parent in self.parents],
@@ -296,7 +331,13 @@ class Repo:
     This is affectively a commit container that exists for the
     convenience of writing them to a git repository at once.
     """
-    def __init__(self, commits=None, branches=None, tags=None):
+    def __init__(
+        self,
+        commits=None,
+        branches=None,
+        tags=None,
+        tagger=DEFAULT_COMMITTER_SIGNATURE,
+    ):
         """Construct a Repo instance
 
         :param list(Commit) commits: the commits this Repo should
@@ -309,10 +350,13 @@ class Repo:
         :param dict(str: Commit or Placeholder) tags: the tags this Repo
             should contain. A tag has a name and a target to point to.
             The target can be a Commit object or Placeholder object.
+        :param pygit2.Signature tagger: if specified, use this instead of
+            DEFAULT_COMMITTER_SIGNATURE as the tagger of any tags.
         """
         self.commit_list = commits or list()
         self.branches = branches or dict()
         self.tags = tags or dict()
+        self.tagger = _Signature.from_pygit2_signature(tagger)
 
     def replace(self, old, new):
         for name, target in self.branches.items():
@@ -343,7 +387,7 @@ class Repo:
                 name,
                 target.write(repo),
                 pygit2.GIT_OBJ_COMMIT,
-                DEFAULT_COMMITTER_SIGNATURE,
+                self.tagger.signature,
                 'Tag message',
             )
         return written_commits[0] if written_commits else None

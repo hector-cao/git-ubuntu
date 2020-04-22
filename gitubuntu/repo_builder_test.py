@@ -82,6 +82,36 @@ class TestObjectCreation(unittest.TestCase):
         top_commit = self.repo.get(top_ref)
         assert top_commit.parent_ids == []
 
+    def testCommitAuthor(self):
+        """The author parameter should make it through to the commit"""
+        input_commit = Commit(author=pygit2.Signature(
+            'Test Author',
+            'test@example.com',
+            1,
+            2,
+        ))
+        output_commit_ref = input_commit.write(self.repo)
+        output_commit = self.repo.get(output_commit_ref)
+        assert output_commit.author.name == 'Test Author'
+        assert output_commit.author.email == 'test@example.com'
+        assert output_commit.author.time == 1
+        assert output_commit.author.offset == 2
+
+    def testCommitCommitter(self):
+        """The committer parameter should make it through to the commit"""
+        input_commit = Commit(committer=pygit2.Signature(
+            'Test Committer',
+            'test@example.com',
+            1,
+            2,
+        ))
+        output_commit_ref = input_commit.write(self.repo)
+        output_commit = self.repo.get(output_commit_ref)
+        assert output_commit.committer.name == 'Test Committer'
+        assert output_commit.committer.email == 'test@example.com'
+        assert output_commit.committer.time == 1
+        assert output_commit.committer.offset == 2
+
     def testNameSearch(self):
         inner_tree = Tree({'foo': Blob(b'bar', name='blob')}, name='inner')
         outer_tree = Tree({'baz': inner_tree}, name='outer')
@@ -132,6 +162,26 @@ class TestObjectCreation(unittest.TestCase):
         ).peel(pygit2.Commit).id == graph.commit_list[0].write(self.repo)
         assert self.repo.lookup_reference('refs/tags/tag2')
         assert child.parent_ids == [graph.commit_list[1].write(self.repo)]
+
+    def testRepoTagger(self):
+        """The tagger parameter should make it through to the tag"""
+        input_repo = Repo(
+            commits=[Commit(name='root')],
+            tags={'root': Placeholder('root')},
+            tagger=pygit2.Signature(
+                'Test Tagger',
+                'test@example.com',
+                1,
+                2,
+            ),
+        )
+        input_repo.write(self.repo)
+        root_ref = self.repo.lookup_reference('refs/tags/root')
+        root_tag = root_ref.peel(pygit2.Tag)
+        assert root_tag.tagger.name == 'Test Tagger'
+        assert root_tag.tagger.email == 'test@example.com'
+        assert root_tag.tagger.time == 1
+        assert root_tag.tagger.offset == 2
 
 
 def test_source_tree(pygit2_repo):
