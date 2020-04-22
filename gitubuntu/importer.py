@@ -1215,14 +1215,14 @@ def create_applied_tag(repo, commit_hash, version, namespace):
         return repo.get_import_tag(version, namespace, PatchState.APPLIED)
 
 
-def create_import_tag(repo, commit_hash, version, namespace):
+def create_import_tag(repo, commit, version, namespace):
     """Create an import tag in the repository
 
     If an import tag for this package version already exists, then a reimport
     tag is created instead, according to the specification.
 
     :param GitUbuntuRepository repo: the repository to create the tag in.
-    :param str commit_hash: the commit hash the tag will point to.
+    :param pygit2.Commit commit: the commit hash the tag will point to.
     :param str version: the package version string of the import tag to create.
     :param str namespace: the namespace under which relevant refs can be found.
     :returns: None.
@@ -1259,7 +1259,7 @@ def create_import_tag(repo, commit_hash, version, namespace):
             reimport=num_existing_reimports,
         )
         repo.create_tag(
-            commit_hash,
+            str(commit.id),
             reimport_tag(version, namespace, reimport=num_existing_reimports),
             tag_msg,
         )
@@ -1270,7 +1270,7 @@ def create_import_tag(repo, commit_hash, version, namespace):
         )
     else:
         repo.create_tag(
-            commit_hash,
+            str(commit.id),
             import_tag(version, namespace),
             tag_msg,
         )
@@ -1734,7 +1734,7 @@ def import_unapplied_dsc(
         # therefore add an import tag pointing to this commit.
         create_import_tag(
             repo=repo,
-            commit_hash=str(commit.id),
+            commit=commit,
             version=version,
             namespace=namespace,
         )

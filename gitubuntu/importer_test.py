@@ -349,14 +349,12 @@ def test_create_import_tag(
     :param list(str) validation_repo_expected_identical_refs: refs that must be
         identical between the validation repository and the output repository
     """
-    publish_commit_str = str(
-        repo.raw_repo.get(
-            repo_builder.Commit().write(repo.raw_repo)
-        ).peel(pygit2.Commit).id
-    )
+    publish_commit = repo.raw_repo.get(
+        repo_builder.Commit().write(repo.raw_repo)
+    ).peel(pygit2.Commit)
     input_repo.write(repo.raw_repo)
 
-    target.create_import_tag(repo, publish_commit_str, '1-1', 'importer')
+    target.create_import_tag(repo, publish_commit, '1-1', 'importer')
 
     validation_repo = input_repo.copy(**validation_repo_delta)
     assert repo_comparator.equals(
