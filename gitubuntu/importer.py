@@ -363,37 +363,27 @@ def _main_with_repo(
             pkgname,
             pkgname,
         )
-        lp_git_repo = lp.git_repositories.getByPath(path=repo_path)
-        if lp_git_repo and reimport:
-            if not lp_git_repo.canBeDeleted():
-               logging.warning(
-                   "There are linked MPs to the pkg repository, "
-                   "which will be deleted:"
-               )
-               for mp in lp_git_repo.landing_candidates:
-                   logging.warning(
-                       "Adding comment to %s indicating reimport",
-                       mp.web_link
-                   )
-                   mp.createComment(
-                       content="%s has been reimported and this MP "
-                           "must be manually resubmitted." %
-                           pkgname,
-                       subject="%s has been reimported" % pkgname,
-                   )
-                   # repo deletion will delete the MP, but hopefully
-                   # the above comment will be sufficient to explain
-                   # why
-            lp_git_repo.lp_delete()
 
-        repo.git_run([
-            'push', '--atomic', 'pkg',
-            '+refs/heads/%s/*:refs/heads/*' % namespace,
-            'refs/tags/%s/*:refs/tags/*' % namespace,
-            # Changelog notes go to refs/notes/commits due to LP: #1871838
-            'refs/notes/%s/changelog:refs/notes/commits' % namespace,
-            'refs/notes/%s/importer:refs/notes/importer' % namespace,
-        ])
+        # If reimporting, then "--force --prune" is sufficient to replace all
+        # refs with the new ones, as the refspecs provided here is the complete
+        # set that we generate, and are only pushed from this call. Upload tags
+        # during rich history preservation are generated during the reimport so
+        # are also included.
+        repo.git_run(
+            [
+                'push', '--atomic',
+            ] + (
+                ['--force', '--prune'] if reimport else []
+            ) + [
+                'pkg',
+                '+refs/heads/%s/*:refs/heads/*' % namespace,
+                'refs/tags/%s/*:refs/tags/*' % namespace,
+                # Changelog notes go to refs/notes/commits due to LP: #1871838
+                'refs/notes/%s/changelog:refs/notes/commits' % namespace,
+                'refs/notes/%s/importer:refs/notes/importer' % namespace,
+            ]
+        )
+
         # Update HEAD on LP to point to our desired default.
         # If there is an existing reference to a '*/ubuntu/devel' branch
         # within a namespace, use ubuntu/devel. Otherwise, default
