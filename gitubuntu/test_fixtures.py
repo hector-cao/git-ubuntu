@@ -1,3 +1,4 @@
+import contextlib
 import os
 import tempfile
 
@@ -31,6 +32,26 @@ def repo():
         finally:
             if oldcwd:
                 os.chdir(oldcwd)
+
+
+@pytest.fixture
+def repo_factory():
+    """A fixture that generates a series of repo fixtures
+
+    This can be used by tests that require multiple independent repo fixtures.
+    """
+
+    # See https://stackoverflow.com/q/21583833/478206
+    with contextlib.ExitStack() as stack:
+        class Factory:
+            def __iter__(self):
+                return self
+
+            def __next__(self):
+                fixture_generator = repo()
+                stack.callback(fixture_generator.close)
+                return next(fixture_generator)
+        yield Factory()
 
 
 @pytest.fixture
