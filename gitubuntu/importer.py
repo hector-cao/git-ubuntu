@@ -551,8 +551,6 @@ def get_changelog_for_commit(
         line = re.sub(b'^[+]', b'', line)
         if not line.startswith(b'  '):
             continue
-        if not changelog_entry_found:
-            changelog_entry = b'\n\nNew changelog entries:\n'
         changelog_entry += line + b'\n'
         changelog_entry_found = True
     return changelog_entry

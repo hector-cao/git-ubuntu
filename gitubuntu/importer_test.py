@@ -948,10 +948,7 @@ def test_add_changelog_note_to_commit(repo):
         str(child_commit.id),
         'refs/notes/importer/changelog',
     )
-    assert note.message == (
-        "\n\nNew changelog entries:\n"
-        "    * Test build from source_builder.\n"
-    )
+    assert note.message == "    * Test build from source_builder.\n"
 
 
 def test_double_changelog_note_add_does_not_fail(repo):
