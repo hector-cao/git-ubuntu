@@ -65,3 +65,48 @@
    This helps the reviewer easily check the correctness of any tests
    being added, as well as their fixes. It also helps to keep CI "always
    green", making future bisection and other code archaeology easier.
+
+
+Testing Strategy
+----------------
+
+Good test coverage (as reported by `py.test-3 --cov=gitubuntu
+--cov-report=term-missing gitubuntu` for example) is good to catch
+errors in less common code paths. Unit tests can help achieve this.
+However, in this project this usually isn't sufficient.
+
+This project is mostly "glue", connecting git with Launchpad, with
+Debian and Ubuntu source packages, and with various existing CLI
+tooling. There is a risk of "getting the glue wrong" because we've
+misunderstood an external API or the behaviour of these external
+components.
+
+When this happens, unit tests would pass, because we'd be calling the
+external components exactly how we think we should, and correctly
+handling data received back as we fake the form that we think we'd get
+it. But we would be missing testing that we're actually calling these
+components correctly, and that we actually get the data back that we
+expect.
+
+Experience has shown that unit tests are therefore not enough.
+Integration tests are important to catch these problems, and do so
+regularly.
+
+It isn't practical to speak to Launchpad live in a test, but we can
+speak to a local git instance, and to local packaging tooling. So, in
+general, we should do that. Then we will be testing that we are speaking
+to git and to tooling CLIs correctly.
+
+We use [pytest fixtures](https://docs.pytest.org/en/latest/fixture.html)
+to help us with this. Use of pytest's built-in `tmpdir` fixture is very
+common, as is `repo` and `pygit2_repo` as defined in
+`gitubuntu.test_fixtures`.
+
+Sometimes a test needs multiple instances of these fixtures.
+`gitubuntu.test_fixtures.repo_factory` achieves this for the `repo`
+fixture, and
+`gitubuntu.rich_history_test::test_rich_history_preservation` is an
+example of its use. A similar pattern may be used if multiple instances
+of other fixtures become necessary. In time it may make sense to
+refactor this into a generic "make a factory out of this fixture"
+function.
