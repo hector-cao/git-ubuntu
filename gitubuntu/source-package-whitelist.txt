@@ -960,6 +960,8 @@ vmem
 # Requested by ddstreet
 ubuntu-dev-tools
 meson
+# Requested by Rex Tsai
+clevis
 # Requested by mwhudson
 cargo
 pandas
