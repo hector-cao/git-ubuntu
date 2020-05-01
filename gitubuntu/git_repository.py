@@ -1356,10 +1356,23 @@ class GitUbuntuRepository:
         self._add_remote_by_fetch_url(remote_name, fetch_url, push_url)
 
     def add_remote(self, pkgname, repo_owner, remote_name):
+        """Add a remote to the repository configuration
+        :param str pkgname: the name of the source package reflected by this
+            repository.
+        :param str repo_owner: the name of the Launchpad user or team whose
+            repository for the package will be pointed to by this new remote.
+            If None, the default repository for the source package will be
+            used.
+        :param str remote_name: the name of the remote to add.
+        :returns: None
+        """
         if not self._fetch_proto:
             raise Exception('Cannot fetch using an object without a protocol')
-        remote_url = ('git.launchpad.net/~%s/ubuntu/+source/%s' %
-                      (repo_owner, pkgname))
+        if repo_owner:
+            remote_url = ('git.launchpad.net/~%s/ubuntu/+source/%s' %
+                          (repo_owner, pkgname))
+        else:
+            remote_url = ('git.launchpad.net/ubuntu/+source/%s' % pkgname)
 
         self._add_remote(remote_name, remote_url)
 
@@ -1369,7 +1382,17 @@ class GitUbuntuRepository:
 
         self._add_remote_by_fetch_url(remote_name, fetch_url)
 
-    def add_base_remotes(self, pkgname, repo_owner='usd-import-team'):
+    def add_base_remotes(self, pkgname, repo_owner=None):
+        """Add the 'pkg' base remote to the repository configuration
+
+        :param str pkgname: the name of the source package reflected by this
+            repository.
+        :param str repo_owner: the name of the Launchpad user or team whose
+            repository for the package will be pointed to by this new remote.
+            If None, the default repository for the source package will be
+            used.
+        :returns: None
+        """
         self.add_remote(pkgname, repo_owner, 'pkg')
 
     def add_lpuser_remote(self, pkgname):
