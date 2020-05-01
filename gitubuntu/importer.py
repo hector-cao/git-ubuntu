@@ -223,6 +223,9 @@ def _main_with_repo(
         )
         # Delete previous tags for reimport
         repo.delete_tags_in_namespace(namespace)
+        # Delete previous notes for reimport
+        for ref in repo.references_with_prefix('refs/notes/%s/' % (namespace)):
+            ref.delete()
 
     debian_sinfo = GitUbuntuSourceInformation(
         'debian',
