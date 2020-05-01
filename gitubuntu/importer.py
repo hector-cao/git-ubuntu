@@ -394,12 +394,17 @@ def _main_with_repo(
             'refs/notes/%s/changelog:refs/notes/commits' % namespace,
             'refs/notes/%s/importer:refs/notes/importer' % namespace,
         ])
-        # Update HEAD on LP to point to our desired default; this is
-        # ubuntu/devel if that exists, or debian/sid otherwise.
-        if ('refs/heads/%s/ubuntu/devel' % namespace) in repo.references:
-            desired_lp_default_branch = 'refs/heads/ubuntu/devel'
-        else:
+        # Update HEAD on LP to point to our desired default.
+        # If there is an existing reference to a '*/ubuntu/devel' branch
+        # within a namespace, use ubuntu/devel. Otherwise, default
+        # to debian/sid.
+        ubuntu_devel_ref_name = 'refs/heads/%s/ubuntu/devel' % namespace
+        try:
+            repo.raw_repo.lookup_reference(ubuntu_devel_ref_name)
+        except KeyError:
             desired_lp_default_branch = 'refs/heads/debian/sid'
+        else:
+            desired_lp_default_branch = 'refs/heads/ubuntu/devel'
         lp_git_repo = lp.git_repositories.getByPath(path=repo_path)
         for i in range(retries):
             try:
