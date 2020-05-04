@@ -78,7 +78,6 @@ def main():
             'clone': 'gitubuntu.clone',
             'tag': 'gitubuntu.tag',
             'queue': 'gitubuntu.queue',
-            'import-local': 'gitubuntu.importlocal',
             'import-ppa': 'gitubuntu.importppa',
             'remote': 'gitubuntu.remote',
             'submit': 'gitubuntu.submit',
@@ -89,7 +88,6 @@ def main():
 
         known_network_subcommands = {
             'import',
-            'import-local',
             'import-ppa',
             'clone',
             'build',
@@ -148,6 +146,7 @@ def main():
 
         # Deprecated commands
         subparsers.add_parser("build-source")
+        subparsers.add_parser("import-local")
 
         width, _ = shutil.get_terminal_size()
         subhelp_width = width - 4
@@ -193,6 +192,9 @@ def main():
             sys.exit(1)
         elif args.subcommand == 'build-source':
             sys.stderr.write('"build-source" is deprecated, please use "build -S" instead\n')
+            sys.exit(1)
+        elif args.subcommand == 'import-local':
+            sys.stderr.write('"import-local" is not currently available, please use "bin/git-dsc-commit" from the source tree instead\n')
             sys.exit(1)
 
         # fragile, assumes developers will pass the base_subparser above

@@ -31,13 +31,7 @@ repository:
 
 The source package is always provided to these commands.
 
-4) The following command creates or re-uses an existing local
-repository.  No consistency is implied, as we are simply importing a DSC
-file:
-
-	git ubuntu import-local
-
-5) The following commands are run from within a GitUbuntuRepository and
+4) The following commands are run from within a GitUbuntuRepository and
 have a ref to extract a debian/changelog from.
 
 	git ubuntu merge
@@ -46,7 +40,7 @@ have a ref to extract a debian/changelog from.
 The commitish to merge or tag should be examined for debian/changelog as
 the source package name, if needed.
 
-6) The following command(s) are run from within a git repository and
+5) The following command(s) are run from within a git repository and
 requires .git/refs/remotes/pkg/ubuntu/<series>-devel:
 
 	git ubuntu queue 
@@ -54,7 +48,7 @@ requires .git/refs/remotes/pkg/ubuntu/<series>-devel:
 They should use the source package from debian/changelog for each devel
 branch.
 
-7) The following command is run from within a git repository and does
+6) The following command is run from within a git repository and does
 not require any refs to exist to run:
 
 	git ubuntu remote

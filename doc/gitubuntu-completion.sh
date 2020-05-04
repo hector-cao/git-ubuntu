@@ -10,7 +10,6 @@ _git_ubuntu ()
 		build-source
 		clone
 		import
-		import-local
 		import-ppa
 		lint
 		merge
@@ -96,14 +95,6 @@ _git_ubuntu ()
 				--skip-orig
 				$all_opts
 				$net_opts
-				"
-			;;
-		import-local,--*)
-			__gitcomp "
-				-d --directory
-				--skip-applied
-				--skip-orig
-				$all_opts
 				"
 			;;
 		import-ppa,--*)
