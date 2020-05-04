@@ -14,7 +14,6 @@ _git_ubuntu ()
 		merge
 		queue
 		remote
-		review
 		submit
 		tag
 		"
@@ -141,14 +140,6 @@ _git_ubuntu ()
 				--no-fetch
 				--package
 				-r --remote-name
-				$all_opts
-				$net_opts
-				"
-			;;
-		review,--*)
-			__gitcomp "
-				--add-comment
-				--clone
 				$all_opts
 				$net_opts
 				"

@@ -81,7 +81,6 @@ def main():
             'remote': 'gitubuntu.remote',
             'submit': 'gitubuntu.submit',
             'lint': 'gitubuntu.lint',
-            'review': 'gitubuntu.review',
             'export-orig': 'gitubuntu.exportorig',
         }
 
@@ -93,7 +92,6 @@ def main():
             'queue',
             'remote',
             'submit',
-            'review',
         }
 
         parser = argparse.ArgumentParser(
@@ -146,6 +144,7 @@ def main():
         subparsers.add_parser("build-source")
         subparsers.add_parser("import-local")
         subparsers.add_parser("import-ppa")
+        subparsers.add_parser("review")
 
         width, _ = shutil.get_terminal_size()
         subhelp_width = width - 4
@@ -197,6 +196,9 @@ def main():
             sys.exit(1)
         elif args.subcommand == 'import-ppa':
             sys.stderr.write('"import-ppa" is not currently available, please use "bin/git-dsc-commit" from the source tree instead\n')
+            sys.exit(1)
+        elif args.subcommand == 'review':
+            sys.stderr.write('"review" is not currently available\n')
             sys.exit(1)
 
         # fragile, assumes developers will pass the base_subparser above
