@@ -23,11 +23,10 @@ workflows:
 
 The source package is always provided to this command.
 
-3) The following command(s) create or re-use an existing local
+3) The following command creates or re-uses an existing local
 repository:
 
 	git ubuntu import
-	git ubuntu import-ppa
 
 The source package is always provided to these commands.
 

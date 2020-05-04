@@ -10,7 +10,6 @@ _git_ubuntu ()
 		build-source
 		clone
 		import
-		import-ppa
 		lint
 		merge
 		queue
@@ -92,16 +91,6 @@ _git_ubuntu ()
 				--no-push
 				--reimport
 				--skip-applied
-				--skip-orig
-				$all_opts
-				$net_opts
-				"
-			;;
-		import-ppa,--*)
-			__gitcomp "
-				-d --directory
-				--dl-cache
-				-l --lp-user
 				--skip-orig
 				$all_opts
 				$net_opts

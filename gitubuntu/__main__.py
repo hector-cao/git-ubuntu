@@ -78,7 +78,6 @@ def main():
             'clone': 'gitubuntu.clone',
             'tag': 'gitubuntu.tag',
             'queue': 'gitubuntu.queue',
-            'import-ppa': 'gitubuntu.importppa',
             'remote': 'gitubuntu.remote',
             'submit': 'gitubuntu.submit',
             'lint': 'gitubuntu.lint',
@@ -88,7 +87,6 @@ def main():
 
         known_network_subcommands = {
             'import',
-            'import-ppa',
             'clone',
             'build',
             'export-orig',
@@ -147,6 +145,7 @@ def main():
         # Deprecated commands
         subparsers.add_parser("build-source")
         subparsers.add_parser("import-local")
+        subparsers.add_parser("import-ppa")
 
         width, _ = shutil.get_terminal_size()
         subhelp_width = width - 4
@@ -195,6 +194,9 @@ def main():
             sys.exit(1)
         elif args.subcommand == 'import-local':
             sys.stderr.write('"import-local" is not currently available, please use "bin/git-dsc-commit" from the source tree instead\n')
+            sys.exit(1)
+        elif args.subcommand == 'import-ppa':
+            sys.stderr.write('"import-ppa" is not currently available, please use "bin/git-dsc-commit" from the source tree instead\n')
             sys.exit(1)
 
         # fragile, assumes developers will pass the base_subparser above
