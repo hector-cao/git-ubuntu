@@ -96,14 +96,14 @@ def test_changelog_maintainer_invalid():
             'test_date_1',
             'Test Maintainer',
             'test-maintainer@donotmail.com',
-            1463040874,
+            1463066074,
             -420,
         ),
         (
             'test_date_2',
             'Test Maintainer',
             'test-maintainer@donotmail.com',
-            1463040874,
+            1463066074,
             -420,
         ),
         (
@@ -941,7 +941,7 @@ def test_commit_tree(repo):
         pygit2.Signature(
             name='Test Maintainer',
             email='test-maintainer@donotmail.com',
-            time=1463040874,
+            time=1463066074,
             offset=-420,
         )
     )
