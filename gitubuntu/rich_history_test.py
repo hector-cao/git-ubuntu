@@ -145,3 +145,56 @@ def test_rich_history_import_no_base(tmpdir, repo):
     tmpdir.join('2.base').write("1\n")
     with pytest.raises(target.BaseNotFoundError):
         target.import_single(repo, str(tmpdir), '2')
+
+
+@pytest.mark.xfail
+def test_rich_history_preservation_patch_in_message(tmpdir, repo):
+    """Commit messages with patch-like contents should round trip
+
+    If a commit message in rich history contains text in a patch-like
+    format (such as a diff of some file), it should not prevent correct
+    round-tripping. "git format-patch" followed by "git am" fails this
+    test, for example.
+
+    :param py.path tmpdir: the pytest standard tmpdir fixture.
+    :param GitUbuntuRepository repo: our standard repo fixture.
+    """
+    Repo(
+        commits=[
+            Commit(
+                name='1',
+                message='a',
+                tree=Tree({
+                    'a': Blob(b'a'),
+                }),
+            ),
+            Commit(
+                name='2',
+                message='''First line
+
+Inline patch that isn't part of the real patch starts here
+
+--- a/foo
++++ b/foo
+@@ -1 +1,2 @@
+ foo
++bar
+''',
+                tree=Tree({
+                    'a': Blob(b'ab'),
+                }),
+                parents=[Placeholder('1')],
+            ),
+        ],
+        tags={
+            'importer/import/1': Placeholder('1'),
+            'importer/upload/2': Placeholder('2'),
+        }
+    ).write(repo.raw_repo)
+    target.export_all(repo, str(tmpdir))
+    repo.raw_repo.lookup_reference('refs/tags/importer/upload/2').delete()
+
+    # We already test in test_rich_history_preservation() that the import works
+    # correctly; this test solely checks that the following call does not raise
+    # an exception, so no further assertion is required.
+    target.import_single(repo, tmpdir, '2')
