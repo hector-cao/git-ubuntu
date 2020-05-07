@@ -101,12 +101,3 @@ We use [pytest fixtures](https://docs.pytest.org/en/latest/fixture.html)
 to help us with this. Use of pytest's built-in `tmpdir` fixture is very
 common, as is `repo` and `pygit2_repo` as defined in
 `gitubuntu.test_fixtures`.
-
-Sometimes a test needs multiple instances of these fixtures.
-`gitubuntu.test_fixtures.repo_factory` achieves this for the `repo`
-fixture, and
-`gitubuntu.rich_history_test::test_rich_history_preservation` is an
-example of its use. A similar pattern may be used if multiple instances
-of other fixtures become necessary. In time it may make sense to
-refactor this into a generic "make a factory out of this fixture"
-function.

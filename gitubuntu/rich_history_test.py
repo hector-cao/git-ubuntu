@@ -5,12 +5,12 @@ import pytest
 
 from gitubuntu.repo_builder import Blob, Commit, Placeholder, Repo, Tree
 import gitubuntu.spec as spec
-from gitubuntu.test_fixtures import repo, repo_factory
+from gitubuntu.test_fixtures import repo
 
 import gitubuntu.rich_history as target
 
 
-def test_rich_history_preservation(tmpdir, repo_factory):
+def test_rich_history_preservation(tmpdir, repo):
     """An export followed by an import should preserve rich history
 
     Given a minimal repository that should be able to have upload tags be
@@ -19,11 +19,8 @@ def test_rich_history_preservation(tmpdir, repo_factory):
     the result should be a correctly reconstructed upload tag.
 
     :param py.path tmpdir: the pytest standard tmpdir fixture.
-    :param repo_factory: our standard repo_factory fixture.
+    :param repo: our standard repo fixture.
     """
-    source_repo = next(repo_factory)
-    dest_repo = next(repo_factory)
-
     Repo(
         commits=[
             Commit(
@@ -51,8 +48,9 @@ def test_rich_history_preservation(tmpdir, repo_factory):
             'importer/import/1': Placeholder('1'),
             'importer/upload/2': Placeholder('3'),
         }
-    ).write(source_repo.raw_repo)
-    target.export_all(source_repo, str(tmpdir))
+    ).write(repo.raw_repo)
+    target.export_all(repo, str(tmpdir))
+    repo.delete_tags_in_namespace('importer')
     Repo(
         commits=[
             Commit(
@@ -64,9 +62,9 @@ def test_rich_history_preservation(tmpdir, repo_factory):
             )
         ],
         tags={'importer/import/1': Placeholder('1')},
-    ).write(dest_repo.raw_repo)
-    target.import_single(dest_repo, tmpdir, '2')
-    new_tag = dest_repo.raw_repo.lookup_reference(
+    ).write(repo.raw_repo)
+    target.import_single(repo, tmpdir, '2')
+    new_tag = repo.raw_repo.lookup_reference(
         'refs/tags/importer/upload/2',
     ).peel(pygit2.Tag)
     assert new_tag.tagger.name == spec.SYNTHESIZED_COMMITTER_NAME
@@ -75,8 +73,8 @@ def test_rich_history_preservation(tmpdir, repo_factory):
     assert new_commit.committer.name == spec.SYNTHESIZED_COMMITTER_NAME
     assert new_commit.committer.email == spec.SYNTHESIZED_COMMITTER_EMAIL
     new_tree = new_commit.peel(pygit2.Tree)
-    assert dest_repo.raw_repo.get(new_tree['a'].id).data == b'abc'
-    assert dest_repo.raw_repo.get(new_tree['b'].id).data == b'b'
+    assert repo.raw_repo.get(new_tree['a'].id).data == b'abc'
+    assert repo.raw_repo.get(new_tree['b'].id).data == b'b'
 
 
 def test_rich_history_preservation_multiple_parents(tmpdir, repo):
