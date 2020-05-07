@@ -147,7 +147,6 @@ def test_rich_history_import_no_base(tmpdir, repo):
         target.import_single(repo, str(tmpdir), '2')
 
 
-@pytest.mark.xfail
 def test_rich_history_preservation_patch_in_message(tmpdir, repo):
     """Commit messages with patch-like contents should round trip
 

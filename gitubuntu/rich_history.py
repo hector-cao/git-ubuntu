@@ -63,11 +63,13 @@ def export_upload_tag(repo, path, upload_tag, commit_map):
     """Export a single upload tag for later reconstruction
 
     If successful, two files will be created in the output directory: one with
-    extension '.base', and one with extension '.mbox'. The base name of these
+    extension '.base', and one with extension '.pick'. The base name of these
     files is the version string from the upload tag. The '.base' file will
     contain a single LF-terminated string which is the version string from the
-    import tag on which the upload tag patchset is based. The '.mbox' file will
-    contain the patchset as exported using 'git format-patch --stdout'.
+    import tag on which the upload tag patchset is based. The '.pick' file will
+    contain the patchset described as a series of commit hash strings that can
+    be picked in order, one on each line, as described by 'git rev-list
+    --reverse'.
 
     Note that the upload and import tag names are already escaped according to
     dep14, so the output filenames will have their version parts escaped
@@ -81,7 +83,7 @@ def export_upload_tag(repo, path, upload_tag, commit_map):
     :raises BaseNotFoundError: if a base import tag cannot be found.
     :raises MultipleParentError: if multiple parents for a commit are found.
     :raises subprocess.CalledProcessError: if the underlying call to "git
-        format-patch" fails.
+        rev-list" fails.
     :returns: None.
     """
     import_tag = get_upload_tag_base(repo, upload_tag, commit_map)
@@ -96,12 +98,12 @@ def export_upload_tag(repo, path, upload_tag, commit_map):
         initial_env=repo._initial_env,
         update_env=repo.env,
     )
-    with open(os.path.join(path, export_name) + '.mbox', 'w') as f:
+    with open(os.path.join(path, export_name) + '.pick', 'w') as f:
         subprocess.check_call(
             [
                 'git',
-                'format-patch',
-                '--stdout',
+                'rev-list',
+                '--reverse',
                 '%s..%s' % (import_tag.name, upload_tag.name),
             ],
             env=env,
@@ -155,8 +157,8 @@ def import_single(repo, path, version, namespace='importer'):
     :raises FileNotFoundError: if rich history cannot be found for this
         version.
     :raises BaseNotFoundError: if a base import tag cannot be found.
-    :raises subprocess.CalledProcessError: if the underlying call to "git
-        am" or "git tag" fail.
+    :raises subprocess.CalledProcessError: if any of the underlying calls to
+        "git cherry-pick" or "git tag" fail.
     :returns: None.
     """
     version_name = gitubuntu.git_repository.git_dep14_tag(version)
@@ -170,17 +172,17 @@ def import_single(repo, path, version, namespace='importer'):
     except KeyError as e:
         raise BaseNotFoundError() from e
 
-    with open(os.path.join(path, version_name) + '.mbox', 'r') as f:
+    with open(os.path.join(path, version_name) + '.pick', 'r') as pick:
         with repo.temporary_worktree(import_tag_name, 'rich-history-import'):
             env = {
                 'GIT_COMMITTER_NAME': spec.SYNTHESIZED_COMMITTER_NAME,
                 'GIT_COMMITTER_EMAIL': spec.SYNTHESIZED_COMMITTER_EMAIL,
             }
-            subprocess.check_call(
-                ['git', 'am'],
-                stdin=f,
-                env=env,
-            )
+            for commit_string in pick:
+                subprocess.check_call(
+                    ['git', 'cherry-pick', commit_string.strip()],
+                    env=env,
+                )
             upload_tag_name = '%s/upload/%s' % (namespace, version_name)
             subprocess.check_call(
                 [
