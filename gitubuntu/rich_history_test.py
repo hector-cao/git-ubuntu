@@ -87,7 +87,7 @@ def test_rich_history_preservation_multiple_parents(tmpdir, repo):
     code.
 
     :param py.path tmpdir: the pytest standard tmpdir fixture.
-    :param repo_factory: our standard repo_factory fixture.
+    :param repo: our standard repo fixture.
     """
     Repo(
         commits=[
