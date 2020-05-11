@@ -17,7 +17,6 @@ import stat
 from subprocess import CalledProcessError
 import sys
 import tempfile
-import time
 import gitubuntu.lint
 from gitubuntu.__main__ import top_level_defaults
 import gitubuntu.build
@@ -722,9 +721,16 @@ class Changelog:
         if m is None:
             raise ValueError('Cannot get authorship')
 
-        time_tuple = time.strptime(self.date, '%a, %d %b %Y %H:%M:%S %z')
-        epoch_seconds = int(time.mktime(time_tuple))
-        tz_offset = (time_tuple.tm_gmtoff or 0) // 60  # seconds -> minutes
+        # time.strptime ignores time zones, so we must use datetime.strptime()
+        parsed_date = datetime.datetime.strptime(
+            self.date,
+            '%a, %d %b %Y %H:%M:%S %z',
+        )
+
+        epoch_seconds = int(parsed_date.timestamp())
+
+        # seconds -> minutes
+        tz_offset = int(parsed_date.utcoffset().total_seconds()) // 60
 
         return (
             m.group('name').strip(),
