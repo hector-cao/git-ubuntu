@@ -208,17 +208,26 @@ time (e.g. a week or so) copy the snap to STABLE.
 6. Installation to Production
 -----------------------------
 
-Upgrading the software in production is straightforward:
+Upgrading the software in production is straightforward. Preferably
+examine the process listing to ensure that you stop the service at a
+time when no imports are running; otherwise, see LP: #1859042 first.
 
+  $ sudo systemctl --user stop usd-importer
   $ ssh serverstack-gu
   $ sudo snap list
   $ sudo snap refresh git-ubuntu
   $ sudo snap info git-ubuntu
+  $ sudo systemctl --user start usd-importer
 
 In case of trouble of any sort, restore the previous version:
 
+  $ sudo systemctl --user stop usd-importer
   $ sudo snap revert git-ubuntu
   $ sudo snap info git-ubuntu
+  $ sudo systemctl --user start usd-importer
+
+If the importer service code itself (rather than the importer code) has
+not changed, there is no need to restart the service.
 
 If there have been any changes to the systemd scripts or configs, they
 may need to be manually re-installed.  See usd-importer-service.md for
