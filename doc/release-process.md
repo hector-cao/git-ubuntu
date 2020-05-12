@@ -231,7 +231,7 @@ directions.
 
 Email the (gpg signed) announcement to:
 
-  To: ubuntu-server@lists.canonical.com.
+  To: ubuntu-devel@lists.ubuntu.com
   Cc: usd-import-team@lists.launchpad.net
 
 Upload a copy of the announcement to https://launchpad.net/usd-importer/
