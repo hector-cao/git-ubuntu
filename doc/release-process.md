@@ -47,11 +47,10 @@ Set it in the git repo:
   $ git checkout -b ${VERSION}-release
   $ echo "VERSION = '${VERSION}'" > gitubuntu/version.py
   $ git commit gitubuntu/version.py  -m "version: bump to ${VERSION}"
-  $ git tag --annotate ${VERSION}
+  $ git tag --annotate -m "${VERSION} Release" ${VERSION}
 
 The annotated tag is necessary, because the snap build mechanisms
-determine the version to set in the snap based on it.  For the
-annotation message, just say "${VERSION} Release".
+determine the version to set in the snap based on it.
 
 
 2.  Draft release announcement
