@@ -236,22 +236,22 @@ def srcpkgs_to_import_list(
 
     return pkgnames_to_import
 
-def import_srcpkg(pkgname, dry_run, reimport):
-    """Invoke git ubuntu import on @pkgname
+def import_srcpkg(request, dry_run):
+    """Invoke git ubuntu import on an import request
 
-    Arguments:
-    pkgname - string name of a source package
-    dry_run - a boolean to indicate a dry-run operation
-    reimport - a boolean to indicate a reimport operation
+    :param tuple(str, bool) request: the package request in the form returned
+        by importer_service.State.get_pending_imports().
+    :param bool dry_run: a boolean to indicate a dry-run operation
 
-    Returns:
-    A tuple of a string and a boolean, where the boolean is the success
-    or failure of the import and the string is the package name.
+    :rtype: tuple(tuple(str, bool), bool)
+    :returns: a tuple of the original request parameter and a boolean, where
+        the boolean is the success or failure of the import.
     """
     # try up to 3 times before declaring failure, in case of
     # racing with the publisher finalizing files and/or
     # transient download failure
 
+    pkgname, reimport = request
     for attempt in range(3):
         cmd = [
             'git',
@@ -267,7 +267,7 @@ def import_srcpkg(pkgname, dry_run, reimport):
             print(' '.join(cmd))
             if not dry_run:
                 run(cmd, check=True)
-            return pkgname, True
+            return request, True
         except subprocess.CalledProcessError:
             print(
                 "Failed to import %s (attempt %d/3)" % (
@@ -277,7 +277,7 @@ def import_srcpkg(pkgname, dry_run, reimport):
             )
             time.sleep(10)
 
-    return pkgname, False
+    return request, False
 
 def setup_git_config(
     name='Ubuntu Git Importer',
@@ -301,24 +301,21 @@ def setup_git_config(
 def pool_map_import_srcpkg(
     num_workers,
     dry_run,
-    reimport,
-    pkgnames,
+    requests,
 ):
     """Use a multiprocessing.Pool to parallel import source packages
 
-    Arguments:
-    num_workers - integer number of worker processes to use
-    dry_run - a boolean to indicate a dry-run operation
-    reimport- a boolean to indicate a reimport operation
-    pkgnames - a list of string names of source packages
+    :param int num_workers: the number of worker processes to use.
+    :param bool dry_run: whether to do a dry-run operation.
+    :param list(tuple(str, bool)) requests: a list of package import requests
+        in the form returned by importer_service.State.get_pending_imports().
     """
     map_args = [
         functools.partial(
             import_srcpkg,
             dry_run=dry_run,
-            reimport=reimport,
         ),
-        pkgnames,
+        requests,
     ]
 
     if num_workers:
@@ -328,6 +325,6 @@ def pool_map_import_srcpkg(
         results = map(*map_args)
 
     return (
-        [pkg for pkg, success in results if success],
-        [pkg for pkg, success in results if not success],
+        [request for request, success in results if success],
+        [request for request, success in results if not success],
     )

@@ -1,5 +1,10 @@
 import time
-from typing import Text, Set, List
+from typing import (
+    List,
+    Set,
+    Text,
+    Tuple,
+)
 from smtplib import SMTPHeloError, SMTPServerDisconnected
 
 class Mailer(object):
@@ -42,8 +47,23 @@ class Mailer(object):
 
     def _reset(self) -> None:
         """Clear internal lists of packages for reporting purposes"""
-        self._imported_srcpkgs = set()
-        self._failed_srcpkgs = set()
+        self._completed_requests = set()
+        self._failed_requests = set()
+
+    @staticmethod
+    def _format_single_request(request) -> bytes:
+        """Describe a single import request for mailing purposes
+
+        :param tuple(str, bool) request: the import request, as returned by
+            importer_service.State.get_pending_imports().
+        :returns: a human-readable description of the import request.
+        :rtype: bytes
+        """
+        pkgname, reimport = request
+        if reimport:
+            return "{} (reimport)".format(pkgname).encode()
+        else:
+            return pkgname.encode()
 
     def _format_importer_report(self) -> bytes:
         """Generate text for the email report to send about imports
@@ -52,16 +72,16 @@ class Mailer(object):
         :returns: Detailed status of imported packages.
         """
         msg = b''
-        if self._imported_srcpkgs:
+        if self._completed_requests:
             msg += b"Successfully imported the following source packages:\n"
             msg += b"\n".join(
-                map(lambda x: x.encode('utf-8'), self._imported_srcpkgs)
+                map(self._format_single_request, self._completed_requests)
             )
         msg += b''
-        if self._failed_srcpkgs:
+        if self._failed_requests:
             msg += b"\nFailed to import the following source packages:\n"
             msg += b"\n".join(
-                map(lambda x: x.encode('utf-8'), self._failed_srcpkgs)
+                map(self._format_single_request, self._failed_requests)
             )
         return msg
 
@@ -111,12 +131,19 @@ class Mailer(object):
         assert len(refused) == 0
         return True
 
-    def notify(self, imported_srcpkgs: List[str], failed_srcpkgs: List[str],
-               time_func=time.time) -> bool:
+    def notify(
+        self,
+        completed_requests: List[Tuple[str, bool]],
+        failed_requests: List[Tuple[str, bool]],
+        time_func=time.time,
+    ) -> bool:
         """Add packages to the email list, and triggers email if it is time
 
-        :param list(str) imported_srcpkgs: Successful package imports.
-        :param list(str) failed_srcpkgs: Failed package imports.
+        :param list(str, bool) completed_requests: Successful package imports
+            in the form returned by
+            importer_service.State.get_pending_imports().
+        :param list(str, bool) failed_requests: Failed package imports in the
+            form returned by importer_service.State.get_pending_imports().
 
         :rtype: bool
         :returns: True if an email was actually sent, False otherwise.
@@ -131,8 +158,8 @@ class Mailer(object):
         :raises SMTPSenderRefused: See python-smtplib
         :raises SMTPDataError: See python-smtplib
         """
-        self._imported_srcpkgs |= set(imported_srcpkgs)
-        self._failed_srcpkgs |= set(failed_srcpkgs)
+        self._completed_requests |= set(completed_requests)
+        self._failed_requests |= set(failed_requests)
 
         if not self._is_time_to_notify(time_func):
             return False
@@ -141,7 +168,7 @@ class Mailer(object):
         if msg is None:
             return False
 
-        num_failures = len(self._failed_srcpkgs)
+        num_failures = len(self._failed_requests)
         if (num_failures > 0):
             subject = "Importer report ({} failures)".format(num_failures)
         else:

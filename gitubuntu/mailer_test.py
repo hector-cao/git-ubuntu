@@ -60,7 +60,7 @@ def test_create(smtp_connection):
     """
     mailer = Mailer(smtp_connection)
     assert mailer
-    assert len(mailer._imported_srcpkgs) == 0
+    assert len(mailer._completed_requests) == 0
     assert smtp_connection.status == 'connected'
 
 def test_quit(smtp_connection):
@@ -87,15 +87,49 @@ def test_reset(smtp_connection, imported, failed):
     mailer._imported_srcpkgs = imported
     mailer._failed_srcpkgs = failed
     mailer._reset()
-    assert mailer._imported_srcpkgs == set([])
-    assert mailer._failed_srcpkgs == set([])
+    assert mailer._completed_requests == set([])
+    assert mailer._failed_requests == set([])
+
+@pytest.mark.parametrize('package_request, expected_result', [
+    (('foo', False), b'foo'),
+    (('foo', True), b'foo (reimport)'),
+])
+def test_format_single_request(package_request, expected_result):
+    """Check that individual requests are described correctly
+
+    :param tuple(str, bool) package_request: the request as passed to
+        _format_single_request().
+    :param expected_result: the expected result of calling
+        _format_single_request().
+    """
+    assert Mailer._format_single_request(package_request) == expected_result
 
 @pytest.mark.parametrize('imported, failed, output_strings', [
-    (set(['a', 'b', 'ç']),    None, set(['Successfully imported', 'a', 'b', 'ç'])),
-    (set(['a', 'b', 'ç']), set([]), set(['Successfully imported', 'a', 'b', 'ç'])),
-    (None,    set(['a', 'b', 'ç']), set(['Failed to import', 'a', 'b', 'ç'])),
-    (set([]), set(['a', 'b', 'ç']), set(['Failed to import', 'a', 'b', 'ç'])),
-    (None,    set(['a', 'b', 'ç']), set(['Failed to import', 'a', 'b', 'ç'])),
+    (
+        set([('a', False), ('b', False), ('ç', False)]),
+        None,
+        set(['Successfully imported', 'a', 'b', 'ç'])
+    ),
+    (
+        set([('a', False), ('b', False), ('ç', False)]),
+        set([]),
+        set(['Successfully imported', 'a', 'b', 'ç'])
+    ),
+    (
+        None,
+        set([('a', False), ('b', False), ('ç', False)]),
+        set(['Failed to import', 'a', 'b', 'ç'])
+    ),
+    (
+        set([]),
+        set([('a', False), ('b', False), ('ç', False)]),
+        set(['Failed to import', 'a', 'b', 'ç'])
+    ),
+    (
+        None,
+        set([('a', False), ('b', False), ('ç', False)]),
+        set(['Failed to import', 'a', 'b', 'ç']),
+    ),
 ])
 def test_format_importer_report(smtp_connection, imported, failed, output_strings):
     """Check that mailer generates message with correct elements in body
@@ -111,8 +145,8 @@ def test_format_importer_report(smtp_connection, imported, failed, output_string
     msg = mailer._format_importer_report()
     assert msg == b''
 
-    mailer._imported_srcpkgs = imported
-    mailer._failed_srcpkgs = failed
+    mailer._completed_requests = imported
+    mailer._failed_requests = failed
     msg = mailer._format_importer_report().decode('utf-8')
     for s in output_strings:
         assert s in msg
@@ -172,5 +206,8 @@ def test_notify(smtp_connection):
     # Force time until notification to expired
     mailer._last_mail_timestamp = _static_time() - (mailer.mail_interval_secs + 1)
 
-    assert mailer.notify(['a', 'b'], ['c'], time_func=_static_time)
+    assert mailer.notify(
+        [('a', False), ('b', False)], [('c', False)],
+        time_func=_static_time,
+    )
     assert len(smtp_connection.sent_emails) == 1

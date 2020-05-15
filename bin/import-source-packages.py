@@ -143,24 +143,36 @@ def perform_pending_imports(
     service_state,
     start_time=None
 ):
-    """
-    Returns:
-    A tuple of two lists, the first containing the names of all
-    successfully imported source packages, the second containing the
-    names of all source packages that failed to import.
+    """Perform all imports marked as pending
+
+    :param int num_workers: the number of worker processes to use.
+    :param importer_service.State service_state: the state object of the
+        importer service.
+    :param datetime.datetime start_time: the time the imports should be treated
+        as having begun, such that all Launchpad publications made prior to
+        that time will have been imported if the import is successful. If None,
+        the current time is used.
+    :rtype: tuple(list(str, bool), list(str, bool))
+    :returns: a tuple of two lists, where the first list are the requests that
+        succeeded, and the second list are the request that failed. Each list
+        is in the form returned by
+        importer_service.State.get_pending_imports().
     """
     start_time = start_time or time.time()
-    pkgnames = list(service_state.get_pending_imports())
-    service_state.mark_running(pkgnames)
-    imported_srcpkgs, failed_srcpkgs = scriptutils.pool_map_import_srcpkg(
+    requests = list(service_state.get_pending_imports())
+    service_state.mark_running(requests)
+    completed_requests, failed_requests = scriptutils.pool_map_import_srcpkg(
         num_workers=num_workers,
         dry_run=False,
-        reimport=False,
-        pkgnames=pkgnames,
+        requests=requests,
     )
-    service_state.mark_import_outcomes(start_time, imported_srcpkgs, failed_srcpkgs)
+    service_state.mark_import_outcomes(
+        reckoning_time=start_time,
+        completed_requests=completed_requests,
+        failed_requests=failed_requests,
+    )
 
-    return imported_srcpkgs, failed_srcpkgs
+    return completed_requests, failed_requests
 
 
 def main(
@@ -239,17 +251,17 @@ def main(
         request_new_imports(pkgnames_to_import, num_days_ago, service_state)
         if only_request_new_imports_once:
             break
-        imported_srcpkgs, failed_srcpkgs = perform_pending_imports(
+        completed_requests, failed_requests = perform_pending_imports(
             num_workers,
             service_state,
         )
-        print("Imported %d source packages" % len(imported_srcpkgs))
+        print("Imported %d source packages" % len(completed_requests))
 
-        if mailer.notify(imported_srcpkgs, failed_srcpkgs):
+        if mailer.notify(completed_requests, failed_requests):
             print("Package status email notification sent")
 
         # if we have caught up to the publisher, go to sleep
-        if not imported_srcpkgs:
+        if not completed_requests:
             # Again notify systemd that we're still alive
             systemd.daemon.notify('WATCHDOG=1')
             time.sleep(sleep_interval_minutes * 60)
