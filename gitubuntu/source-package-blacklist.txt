@@ -9,6 +9,7 @@ linux-base
 linux-firmware
 linux-gcp
 linux-gke
+linux-gke-4.15
 linux-hwe
 linux-hwe-5.0
 linux-kvm
