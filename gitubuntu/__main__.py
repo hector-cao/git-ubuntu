@@ -73,7 +73,6 @@ def main():
 
         known_subcommands = {
             'import': 'gitubuntu.importer',
-            'build': 'gitubuntu.build',
             'merge': 'gitubuntu.merge',
             'clone': 'gitubuntu.clone',
             'tag': 'gitubuntu.tag',
@@ -87,7 +86,6 @@ def main():
         known_network_subcommands = {
             'import',
             'clone',
-            'build',
             'export-orig',
             'queue',
             'remote',
@@ -141,6 +139,7 @@ def main():
         )
 
         # Deprecated commands
+        subparsers.add_parser("build")
         subparsers.add_parser("build-source")
         subparsers.add_parser("import-local")
         subparsers.add_parser("import-ppa")
@@ -188,8 +187,11 @@ def main():
         if 'subcommand' not in args or args.subcommand is None:
             parser.print_help()
             sys.exit(1)
+        elif args.subcommand == 'build':
+            sys.stderr.write('"build" is no longer available\n')
+            sys.exit(1)
         elif args.subcommand == 'build-source':
-            sys.stderr.write('"build-source" is deprecated, please use "build -S" instead\n')
+            sys.stderr.write('"build-source" is no longer available\n')
             sys.exit(1)
         elif args.subcommand == 'import-local':
             sys.stderr.write('"import-local" is not currently available, please use "bin/git-dsc-commit" from the source tree instead\n')

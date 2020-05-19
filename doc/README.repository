@@ -9,28 +9,20 @@ source package name from -- either from the commandline or a
 debian/changelog file. And additionally, cross-validate the values when
 they should agree.
 
-1) The following commands do not currently use a GitUbuntuRepository
-object, but run from within a repository. They are simple wrappers
-around `dpkg-buildpackage` with good default arguments for our
-workflows:
-
-	git ubuntu build
-	git ubuntu build-source
-
-2) The following commands create an existing local repository:
+1) The following commands create an existing local repository:
 
 	git ubuntu clone
 
 The source package is always provided to this command.
 
-3) The following command creates or re-uses an existing local
+2) The following command creates or re-uses an existing local
 repository:
 
 	git ubuntu import
 
 The source package is always provided to these commands.
 
-4) The following commands are run from within a GitUbuntuRepository and
+3) The following commands are run from within a GitUbuntuRepository and
 have a ref to extract a debian/changelog from.
 
 	git ubuntu merge
@@ -39,7 +31,7 @@ have a ref to extract a debian/changelog from.
 The commitish to merge or tag should be examined for debian/changelog as
 the source package name, if needed.
 
-5) The following command(s) are run from within a git repository and
+4) The following command(s) are run from within a git repository and
 requires .git/refs/remotes/pkg/ubuntu/<series>-devel:
 
 	git ubuntu queue 
@@ -47,7 +39,7 @@ requires .git/refs/remotes/pkg/ubuntu/<series>-devel:
 They should use the source package from debian/changelog for each devel
 branch.
 
-6) The following command is run from within a git repository and does
+5) The following command is run from within a git repository and does
 not require any refs to exist to run:
 
 	git ubuntu remote

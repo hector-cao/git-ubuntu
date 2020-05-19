@@ -6,8 +6,6 @@ fi
 _git_ubuntu ()
 {
 	local subcommands="
-		build
-		build-source
 		clone
 		import
 		lint
@@ -38,38 +36,6 @@ _git_ubuntu ()
 	fi
 
 	case "$subcommand,$cur" in
-		build,--*)
-			__gitcomp "
-				--commit
-				--dl-cache
-				--for-merge
-				--keep-build-env
-				--lxd-profile
-				--lxd-image
-				--no-lxd
-				--no-pristine-tar
-				--sign
-				--
-				$all_opts
-				$net_opts
-				"
-			;;
-		build-source,--*)
-			__gitcomp "
-				--commit
-				--dl-cache
-				--for-merge
-				--keep-build-env
-				--lxd-profile
-				--lxd-image
-				--no-lxd
-				--no-pristine-tar
-				--sign
-				--
-				$all_opts
-				$net_opts
-				"
-			;;
 		clone,--*)
 			__gitcomp "
 				-l --lp-user
