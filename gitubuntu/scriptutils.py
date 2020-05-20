@@ -236,12 +236,16 @@ def srcpkgs_to_import_list(
 
     return pkgnames_to_import
 
-def import_srcpkg(request, dry_run):
+def import_srcpkg(request, dry_run, lp_user, lp_owner):
     """Invoke git ubuntu import on an import request
 
     :param tuple(str, bool) request: the package request in the form returned
         by importer_service.State.get_pending_imports().
     :param bool dry_run: a boolean to indicate a dry-run operation
+    :param str lp_user: the LP user to authenticate against for the import, as
+        passed to "git ubuntu import -l"
+    :param str lp_owner: the LP user or team holding the target imported
+        repository, as passed to "git ubuntu import -o"
 
     :rtype: tuple(tuple(str, bool), bool)
     :returns: a tuple of the original request parameter and a boolean, where
@@ -257,9 +261,11 @@ def import_srcpkg(request, dry_run):
             'git',
             'ubuntu',
             'import',
-            '-l',
-            'usd-importer-bot',
         ]
+        if lp_user:
+            cmd.extend(['-l', lp_user])
+        if lp_owner:
+            cmd.extend(['-o', lp_owner])
         if reimport:
            cmd.append('--reimport')
         cmd.append(pkgname)
@@ -302,6 +308,8 @@ def pool_map_import_srcpkg(
     num_workers,
     dry_run,
     requests,
+    lp_user,
+    lp_owner,
 ):
     """Use a multiprocessing.Pool to parallel import source packages
 
@@ -309,11 +317,17 @@ def pool_map_import_srcpkg(
     :param bool dry_run: whether to do a dry-run operation.
     :param list(tuple(str, bool)) requests: a list of package import requests
         in the form returned by importer_service.State.get_pending_imports().
+    :param str lp_user: the LP user to authenticate against for the import, as
+        passed to "git ubuntu import -l"
+    :param str lp_owner: the LP user or team holding the target imported
+        repositories, as passed to "git ubuntu import -o"
     """
     map_args = [
         functools.partial(
             import_srcpkg,
             dry_run=dry_run,
+            lp_user=lp_user,
+            lp_owner=lp_owner,
         ),
         requests,
     ]

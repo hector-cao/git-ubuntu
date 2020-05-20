@@ -141,7 +141,9 @@ def request_new_imports(
 def perform_pending_imports(
     num_workers,
     service_state,
-    start_time=None
+    lp_user,
+    lp_owner,
+    start_time=None,
 ):
     """Perform all imports marked as pending
 
@@ -152,6 +154,10 @@ def perform_pending_imports(
         as having begun, such that all Launchpad publications made prior to
         that time will have been imported if the import is successful. If None,
         the current time is used.
+    :param str lp_user: the LP user to authenticate against for the import, as
+        passed to "git ubuntu import -l"
+    :param str lp_owner: the LP user or team holding the target imported
+        repository, as passed to "git ubuntu import -o"
     :rtype: tuple(list(str, bool), list(str, bool))
     :returns: a tuple of two lists, where the first list are the requests that
         succeeded, and the second list are the request that failed. Each list
@@ -165,6 +171,8 @@ def perform_pending_imports(
         num_workers=num_workers,
         dry_run=False,
         requests=requests,
+        lp_user=lp_user,
+        lp_owner=lp_owner,
     )
     service_state.mark_import_outcomes(
         reckoning_time=start_time,
@@ -184,25 +192,30 @@ def main(
     num_days_ago=1,
     data_directory=os.getcwd(),
     only_request_new_imports_once=False,
+    lp_user='usd-importer-bot',
+    lp_owner=None,
 ):
     """Main entry point to the script
 
-    Arguments:
-    num_workers - integer number of worker threads to use
-    whitelist_path - string filesystem path to a text file of packages
-    to always import
-    blacklist_path - string filesystem path to a text file of packages
-    to never import
-    phasing_main - a integer percentage of all packages in main to
-    import
-    phasing_universe - a integer percentage of all packages in universe
-    to import
-    num_days_ago - a integer specifying how many days ago the script
-    should start iterating Launchpad publishes
-    data_directory - the path, as a string, where persistent data on the
-    status of the import may be stored
-    only_request_new_imports_once - a bool. If True, add new any requests to
-    the state database only and then return immediately
+    :param int num_workers: number of worker threads to use
+    :param str whitelist_path: filesystem path to a text file of packages
+        to always import
+    :param str blacklist_path: filesystem path to a text file of packages
+        to never import
+    :param int phasing_main: percentage of all packages in main to import
+    :param int phasing_universe: percentage of all packages in universe to
+        import
+    :param int num_days_ago: how many days ago the script should start
+        iterating Launchpad publishes
+    :param str data_directory: the path where persistent data on the status of
+        the import may be stored
+    :param bool only_request_new_imports_once: if True, add new any requests to
+        the state database only and then return immediately
+    :param str lp_user: the LP user to authenticate against for the imports, as
+        passed to "git ubuntu import -l"
+    :param str lp_owner: the LP user or team holding the target imported
+        repositories, as passed to "git ubuntu import -o"
+    :returns: None
     """
     scriptutils.setup_git_config()
     service_state = importer_service.State(os.path.join(data_directory, 'db'))
@@ -252,8 +265,10 @@ def main(
         if only_request_new_imports_once:
             break
         completed_requests, failed_requests = perform_pending_imports(
-            num_workers,
-            service_state,
+            num_workers=num_workers,
+            service_state=service_state,
+            lp_user=lp_user,
+            lp_owner=lp_owner,
         )
         print("Imported %d source packages" % len(completed_requests))
 
@@ -319,6 +334,25 @@ def cli_main():
         default=False,
         action='store_true',
     )
+    parser.add_argument(
+        '-l',
+        '--lp-user',
+        type=str,
+        help=(
+            "The Launchpad user to authenticate against for the imports, as "
+            "passed to 'git ubuntu import -l'"
+        ),
+        default='usd-importer-bot',
+    )
+    parser.add_argument(
+        '-o',
+        '--lp-owner',
+        type=str,
+        help=(
+            "The Launchpad user or team that will own the git repository "
+            "being imported, as passed to 'git ubuntu import -o'"
+        ),
+    )
 
     args = parser.parse_args()
 
@@ -338,6 +372,8 @@ def cli_main():
         num_days_ago=args.num_days_ago,
         data_directory=args.data_directory,
         only_request_new_imports_once=args.only_request_new_imports_once,
+        lp_user=args.lp_user,
+        lp_owner=args.lp_owner,
     )
 
 if __name__ == '__main__':
