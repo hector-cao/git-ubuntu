@@ -17,7 +17,6 @@ import stat
 from subprocess import CalledProcessError
 import sys
 import tempfile
-import gitubuntu.lint
 from gitubuntu.__main__ import top_level_defaults
 import gitubuntu.build
 from gitubuntu.dsc import component_tarball_matches

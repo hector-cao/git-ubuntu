@@ -8,7 +8,6 @@ _git_ubuntu ()
 	local subcommands="
 		clone
 		import
-		lint
 		merge
 		queue
 		remote
@@ -59,14 +58,6 @@ _git_ubuntu ()
 				--skip-orig
 				$all_opts
 				$net_opts
-				"
-			;;
-		lint,--*)
-			__gitcomp "
-				-d --directory
-				--lint-namespace
-				--target-branch
-				$all_opts
 				"
 			;;
 		merge,--*)

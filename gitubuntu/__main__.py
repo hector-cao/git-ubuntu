@@ -79,7 +79,6 @@ def main():
             'queue': 'gitubuntu.queue',
             'remote': 'gitubuntu.remote',
             'submit': 'gitubuntu.submit',
-            'lint': 'gitubuntu.lint',
             'export-orig': 'gitubuntu.exportorig',
         }
 
@@ -143,6 +142,7 @@ def main():
         subparsers.add_parser("build-source")
         subparsers.add_parser("import-local")
         subparsers.add_parser("import-ppa")
+        subparsers.add_parser("lint")
         subparsers.add_parser("review")
 
         width, _ = shutil.get_terminal_size()
@@ -198,6 +198,9 @@ def main():
             sys.exit(1)
         elif args.subcommand == 'import-ppa':
             sys.stderr.write('"import-ppa" is not currently available, please use "bin/git-dsc-commit" from the source tree instead\n')
+            sys.exit(1)
+        elif args.subcommand == 'lint':
+            sys.stderr.write('"lint" is not currently available\n')
             sys.exit(1)
         elif args.subcommand == 'review':
             sys.stderr.write('"review" is not currently available\n')
