@@ -158,7 +158,7 @@ def perform_pending_imports(
         passed to "git ubuntu import -l"
     :param str lp_owner: the LP user or team holding the target imported
         repository, as passed to "git ubuntu import -o"
-    :rtype: tuple(list(str, bool), list(str, bool))
+    :rtype: tuple(list(ImportRequest), list(ImportRequest))
     :returns: a tuple of two lists, where the first list are the requests that
         succeeded, and the second list are the request that failed. Each list
         is in the form returned by

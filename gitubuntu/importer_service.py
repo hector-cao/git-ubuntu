@@ -5,6 +5,7 @@ maintains a set of repositories by repeatedly importing them when required.
 """
 
 import collections
+import enum
 import sqlite3
 import time
 
@@ -12,6 +13,23 @@ import time
 # The 'time' attribute is the publication date, as a timestamp, of the SPPHR
 # corresponding to the URL stored in the 'link' attribute.
 Timestamp = collections.namedtuple('Timestamp', ['time', 'link'])
+
+
+class ImportRequest(
+    collections.namedtuple('ImportRequest', ['package', 'level'])
+):
+    """Representation of an import request from the importer service
+
+    :ivar str package: the name of the source package whose import is requested
+    :ivar Level level: whether the request is for an incremental or full
+        reimport
+    """
+    __slots__ = ()
+    class Level(enum.Enum):
+        # These numbers are hardcoded because they must match what we use in
+        # our database schema.
+        INCREMENTAL = 0
+        REIMPORT = 1
 
 
 class State(object):
@@ -355,33 +373,29 @@ class State(object):
     def get_pending_imports(self):
         """Return a sequence of source package names that are pending import
 
-        Source package names are returned in order of priority. The second
-        element in the returned tuple specifies whether a full reimport is
-        requested (rare) or just a regular incremental import.
+        Source package names are returned in order of priority.
 
-        Requests for reimports are treated as separate for requests for regular
-        imports, but if a package has both types of request marked as 'needed',
-        only the reimport request will be returned. However, if a package has
-        one type of request marked as 'running', this method will currently
-        still return the other type of request as 'needed' if it exists.
+        Requests for reimports are treated as separate for requests for
+        incremental imports, but if a package has both types of request marked
+        as 'needed', only the reimport request will be returned. However, if a
+        package has one type of request marked as 'running', this method will
+        currently still return the other type of request as 'needed' if it
+        exists.
 
-        :rtype: sequence(str, bool)
-        :returns: the package requests that are pending. The string is the
-            package name. If the boolean is True, then the request is for a
-            reimport of that package; if False, then the request is for a
-            regular import of the package.
+        :rtype: sequence(ImportRequest)
+        :returns: the package requests that are pending.
         """
         # FIXME: the current semantics of this method are fine right now
         # because we process imports concurrently in batches with no other form
         # of concurrency. When we expand to individual import runners, we will
         # want to adjust the semantics of this method to avoid returning a
-        # package as "pending" if the "inverse reimport" form is already
-        # running. For example: if a reimport is running for a particular
-        # package, we will not want to return a regular import request for the
-        # same package to avoid the caller dispatching a second concurrent
-        # import of the same package. And vice versa: if a regular import is
-        # running for a particular package, we will not want to return a
-        # reimport request for the same package.
+        # package as "pending" if the "other level" form is already running.
+        # For example: if a reimport is running for a particular package, we
+        # will not want to return an incremental import request for the same
+        # package to avoid the caller dispatching a second concurrent import of
+        # the same package. And vice versa: if an incremental import is running
+        # for a particular package, we will not want to return a reimport
+        # request for the same package.
         cursor = self.db.cursor()
         cursor.execute("""SELECT srcpkg, max(reimport)
             FROM request
@@ -389,7 +403,10 @@ class State(object):
             GROUP BY srcpkg
             ORDER BY priority
         """)
-        return [(pkg, bool(reimport)) for pkg, reimport in cursor]
+        return [
+            ImportRequest(package=package, level=ImportRequest.Level(reimport))
+            for package, reimport in cursor
+        ]
 
     def mark_running(self, requests):
         """Mark packages as being imported
@@ -398,8 +415,7 @@ class State(object):
         This list must be the set or a subset of packages listed by a previous
         call to get_pending_imports().
 
-        :param sequence(str, bool) pkgs: packages to mark as running, in the
-            same form as returned by get_pending_imports()
+        :param sequence(ImportRequest) requests: requests to mark as running
         :returns: None
         """
         # Implementation detail: the state database is committed before this
@@ -409,7 +425,7 @@ class State(object):
             """
                 UPDATE request SET status='running'
                     WHERE srcpkg=? and reimport=?""",
-            ((pkg, int(reimport)) for pkg, reimport in requests),
+            ((request.package, request.level.value) for request in requests),
         )
         self._normalize(self.db)
         self.db.commit()
@@ -440,28 +456,27 @@ class State(object):
             began. Only requests whose timestamps are before this time are
             considered to have been completed by the report made by this method
             call.
-        :param sequence(str, bool) completed_requests: requests whose
-            corresponding imports have completed successfully, specified in the
-            same form as returned by get_pending_imports().
-        :param sequence(str, bool) failed_pkgs: requests whose corresponding
-            imports have failed, specified in the same form as returned by
-            get_pending_imports().
+        :param sequence(ImportRequest) completed_requests: requests whose
+            corresponding imports have completed successfully.
+        :param sequence(ImportRequest) failed_pkgs: requests whose
+            corresponding imports have failed.
         """
         # Implementation detail: the state database is committed before this
         # method returns.
 
-        # A reimport also fulfils a regular import request. However a regular
-        # import does not fulfil a reimport request. Since reimport is an
-        # integer (either 0 or 1) in sqlite3, we can use the '<=' operator to
-        # mark as done any request that is fulfilled but avoid marking a
-        # reimport request as done if we only did a regular import.
+        # A reimport also fulfils an incremental import request. However an
+        # incremental import does not fulfil a reimport request. Since reimport
+        # is an integer (either 0 or 1) in sqlite3, we can use the '<='
+        # operator to mark as done any request that is fulfilled but avoid
+        # marking a reimport request as done if we only completed an
+        # incremental import.
         self.db.executemany(
             """UPDATE request
                 SET status='done'
                 WHERE srcpkg=? AND reimport <= ? AND timestamp < ?""",
             [
-                (pkg, int(reimport), reckoning_time)
-                for pkg, reimport in completed_requests
+                (request.package, request.level.value, reckoning_time)
+                for request in completed_requests
             ],
         )
 
@@ -473,8 +488,8 @@ class State(object):
                 SET status='error'
                 WHERE srcpkg=? AND reimport = ? AND timestamp < ?""",
             [
-                (pkg, int(reimport), reckoning_time)
-                for pkg, reimport in failed_requests
+                (request.package, request.level.value, reckoning_time)
+                for request in failed_requests
             ],
         )
         self._normalize(self.db)

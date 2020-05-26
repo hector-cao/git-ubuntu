@@ -3,7 +3,12 @@ from typing import List
 import pytest
 import unittest.mock
 
+from gitubuntu.importer_service import ImportRequest
 from gitubuntu.mailer import Mailer
+
+# Shortcuts for accessing some enumeration values
+REIMPORT = ImportRequest.Level.REIMPORT
+INCREMENTAL = ImportRequest.Level.INCREMENTAL
 
 class SMTPMock:
     """Stand-in for the python-smtplib SMTP object
@@ -91,13 +96,13 @@ def test_reset(smtp_connection, imported, failed):
     assert mailer._failed_requests == set([])
 
 @pytest.mark.parametrize('package_request, expected_result', [
-    (('foo', False), b'foo'),
-    (('foo', True), b'foo (reimport)'),
+    (ImportRequest('foo', INCREMENTAL), b'foo'),
+    (ImportRequest('foo', REIMPORT), b'foo (reimport)'),
 ])
 def test_format_single_request(package_request, expected_result):
     """Check that individual requests are described correctly
 
-    :param tuple(str, bool) package_request: the request as passed to
+    :param ImportRequest package_request: the request as passed to
         _format_single_request().
     :param expected_result: the expected result of calling
         _format_single_request().
@@ -106,28 +111,48 @@ def test_format_single_request(package_request, expected_result):
 
 @pytest.mark.parametrize('imported, failed, output_strings', [
     (
-        set([('a', False), ('b', False), ('ç', False)]),
+        set([
+            ImportRequest('a', INCREMENTAL),
+            ImportRequest('b', INCREMENTAL),
+            ImportRequest('ç', INCREMENTAL),
+        ]),
         None,
         set(['Successfully imported', 'a', 'b', 'ç'])
     ),
     (
-        set([('a', False), ('b', False), ('ç', False)]),
+        set([
+            ImportRequest('a', INCREMENTAL),
+            ImportRequest('b', INCREMENTAL),
+            ImportRequest('ç', INCREMENTAL),
+        ]),
         set([]),
         set(['Successfully imported', 'a', 'b', 'ç'])
     ),
     (
         None,
-        set([('a', False), ('b', False), ('ç', False)]),
+        set([
+            ImportRequest('a', INCREMENTAL),
+            ImportRequest('b', INCREMENTAL),
+            ImportRequest('ç', INCREMENTAL),
+        ]),
         set(['Failed to import', 'a', 'b', 'ç'])
     ),
     (
         set([]),
-        set([('a', False), ('b', False), ('ç', False)]),
+        set([
+            ImportRequest('a', INCREMENTAL),
+            ImportRequest('b', INCREMENTAL),
+            ImportRequest('ç', INCREMENTAL),
+        ]),
         set(['Failed to import', 'a', 'b', 'ç'])
     ),
     (
         None,
-        set([('a', False), ('b', False), ('ç', False)]),
+        set([
+            ImportRequest('a', INCREMENTAL),
+            ImportRequest('b', INCREMENTAL),
+            ImportRequest('ç', INCREMENTAL),
+        ]),
         set(['Failed to import', 'a', 'b', 'ç']),
     ),
 ])
@@ -136,8 +161,8 @@ def test_format_importer_report(smtp_connection, imported, failed, output_string
 
     :param smtp_connection: A fixture providing an object able to
         receive a sendmail() method call.
-    :param set imported: Packages that succeeded importation.
-    :param set failed: Packages that failed importation.
+    :param set imported: Requests that succeeded importation.
+    :param set failed: Requests that failed importation.
     :param set output_strings: Strings to expect in the email body for the report.
     """
     mailer = Mailer(smtp_connection)
@@ -207,7 +232,11 @@ def test_notify(smtp_connection):
     mailer._last_mail_timestamp = _static_time() - (mailer.mail_interval_secs + 1)
 
     assert mailer.notify(
-        [('a', False), ('b', False)], [('c', False)],
+        completed_requests=[
+            ImportRequest('a', INCREMENTAL),
+            ImportRequest('b', INCREMENTAL),
+        ],
+        failed_requests=[ImportRequest('c', INCREMENTAL)],
         time_func=_static_time,
     )
     assert len(smtp_connection.sent_emails) == 1

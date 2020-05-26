@@ -7,6 +7,8 @@ from typing import (
 )
 from smtplib import SMTPHeloError, SMTPServerDisconnected
 
+from gitubuntu.importer_service import ImportRequest
+
 class Mailer(object):
     """Manages email notifications about the usd-importer service status
 
@@ -54,16 +56,15 @@ class Mailer(object):
     def _format_single_request(request) -> bytes:
         """Describe a single import request for mailing purposes
 
-        :param tuple(str, bool) request: the import request, as returned by
+        :param ImportRequest request: the import request, as returned by
             importer_service.State.get_pending_imports().
         :returns: a human-readable description of the import request.
         :rtype: bytes
         """
-        pkgname, reimport = request
-        if reimport:
-            return "{} (reimport)".format(pkgname).encode()
+        if request.level == request.Level.REIMPORT:
+            return "{} (reimport)".format(request.package).encode()
         else:
-            return pkgname.encode()
+            return request.package.encode()
 
     def _format_importer_report(self) -> bytes:
         """Generate text for the email report to send about imports
@@ -133,17 +134,17 @@ class Mailer(object):
 
     def notify(
         self,
-        completed_requests: List[Tuple[str, bool]],
-        failed_requests: List[Tuple[str, bool]],
+        completed_requests: List[ImportRequest],
+        failed_requests: List[ImportRequest],
         time_func=time.time,
     ) -> bool:
         """Add packages to the email list, and triggers email if it is time
 
-        :param list(str, bool) completed_requests: Successful package imports
-            in the form returned by
+        :param list(ImportRequest) completed_requests: Successful package
+            imports in the form returned by
             importer_service.State.get_pending_imports().
-        :param list(str, bool) failed_requests: Failed package imports in the
-            form returned by importer_service.State.get_pending_imports().
+        :param list(ImportRequest) failed_requests: Failed package imports in
+            the form returned by importer_service.State.get_pending_imports().
 
         :rtype: bool
         :returns: True if an email was actually sent, False otherwise.
