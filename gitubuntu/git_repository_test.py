@@ -30,6 +30,38 @@ from gitubuntu.test_fixtures import (
 from gitubuntu.test_util import get_test_changelog
 
 
+@pytest.mark.parametrize('same_remote_branch_names, different_remote_branch_names, expected', [
+    ([], [], ''),
+    (['pkg/ubuntu/xenial-devel',], [], 'pkg/ubuntu/xenial-devel'),
+    (['pkg/ubuntu/xenial-security',], [], 'pkg/ubuntu/xenial-security'),
+    (['pkg/ubuntu/xenial-updates', 'pkg/ubuntu/xenial-devel'], [],
+        'pkg/ubuntu/xenial-devel'
+    ),
+    ([], ['pkg/ubuntu/xenial-updates', 'pkg/ubuntu/xenial-devel'],
+        ''
+    ),
+    (['pkg/ubuntu/zesty-devel', 'pkg/ubuntu/zesty-proposed', 'pkg/ubuntu/devel'], [], 'pkg/ubuntu/devel'),
+])
+def test__derive_target_branch_string(same_remote_branch_names,
+    different_remote_branch_names, expected
+):
+    remote_branch_objects = []
+    for branch_name in same_remote_branch_names:
+        b = unittest.mock.Mock()
+        b.peel(pygit2.Tree).id = unittest.mock.sentinel.same_id
+        b.branch_name = branch_name
+        remote_branch_objects.append(b)
+    for branch_name in different_remote_branch_names:
+        b = unittest.mock.Mock()
+        b.peel(pygit2.Tree).id = object() # need a different sentinel for each
+        b.branch_name = branch_name
+        remote_branch_objects.append(b)
+    target_branch_string = target._derive_target_branch_string(
+        remote_branch_objects
+    )
+    assert target_branch_string == expected
+
+
 @pytest.mark.parametrize('changelog_name, expected', [
     ('test_versions_1', ['1.0', None]),
     ('test_versions_2', ['2.0', '1.0']),

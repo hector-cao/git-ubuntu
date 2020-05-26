@@ -9,10 +9,10 @@ import tempfile
 import textwrap
 from gitubuntu.__main__ import top_level_defaults
 from gitubuntu.git_repository import (
+    derive_target_branch,
     GitUbuntuRepository,
     git_dep14_tag,
 )
-from gitubuntu.lint import derive_target_branch
 from gitubuntu.run import decode_binary, run
 from gitubuntu.source_information import GitUbuntuSourceInformation, launchpad_login_auth
 
