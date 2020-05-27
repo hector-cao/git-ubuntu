@@ -17,6 +17,7 @@ linux-meta
 linux-oem
 linux-oracle
 linux-oracle-5.3
+linux-raspi
 linux-snapdragon
 
 lxc
