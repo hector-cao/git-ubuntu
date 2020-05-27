@@ -5,6 +5,7 @@ maintains a set of repositories by repeatedly importing them when required.
 """
 
 import collections
+import enum
 import sqlite3
 import time
 
@@ -12,6 +13,23 @@ import time
 # The 'time' attribute is the publication date, as a timestamp, of the SPPHR
 # corresponding to the URL stored in the 'link' attribute.
 Timestamp = collections.namedtuple('Timestamp', ['time', 'link'])
+
+
+class ImportRequest(
+    collections.namedtuple('ImportRequest', ['package', 'level'])
+):
+    """Representation of an import request from the importer service
+
+    :ivar str package: the name of the source package whose import is requested
+    :ivar Level level: whether the request is for an incremental or full
+        reimport
+    """
+    __slots__ = ()
+    class Level(enum.Enum):
+        # These numbers are hardcoded because they must match what we use in
+        # our database schema.
+        INCREMENTAL = 0
+        REIMPORT = 1
 
 
 class State(object):
@@ -37,6 +55,11 @@ class State(object):
     progress, the request timestamp will be after the time the import began.
     Completion of the in progress import will not fulfil the request; an
     additional import run will be needed.
+
+    Requests can be regular import requests, or reimport import requests.
+    Reimport requests are mostly treated as separate requests, except that they
+    can supersede regular import requests and fulfilling a reimport request
+    also fulfils regular import requests (subject to timing of the fulfilment).
 
     Each package import request additionally has a status and a priority.
 
@@ -73,8 +96,8 @@ class State(object):
         self.db = sqlite3.connect(db_path)
         self._init_db(self.db)
 
-    @staticmethod
-    def _init_db(db):
+    @classmethod
+    def _init_db(cls, db):
         """Make sure the database has the schema defined
 
         :param sqlite3.Connection db: sqlite3 connection to use
@@ -90,8 +113,42 @@ class State(object):
             timestamp REAL NOT NULL,
             status TEXT NOT NULL DEFAULT 'needed',
             priority INTEGER NOT NULL,
+            reimport INTEGER NOT NULL DEFAULT 0,
             PRIMARY KEY (srcpkg, timestamp)
         )''')
+
+        # Handle schema migration. This can be dropped after all instances can
+        # be expected to have migrated.
+        cls._ensure_reimport_column(db)
+
+    @staticmethod
+    def _ensure_reimport_column(db):
+        """Add the reimport column to the request table if it doesn't exist
+
+        The reimport column was added later so this method provides the schema
+        migration. It can be dropped after all instances can be expected to
+        have migrated.
+
+        :param sqlite3.Connection db: the database to act upon
+        :returns: None
+        """
+        cursor = db.cursor()
+        cursor.execute('PRAGMA table_info(request)')
+
+        # Determine which column number contains the column name
+        col_name_index = {
+            col[0]: i
+            for i, col in enumerate(cursor.description)
+        }['name']
+
+        # Determine the set of column names present in the table
+        columns = {row[col_name_index] for row in cursor.fetchall()}
+
+        # Add the reimport column if it is not already present
+        if 'reimport' not in columns:
+            db.execute('''ALTER TABLE request ADD COLUMN
+                reimport INTEGER NOT NULL DEFAULT 0
+            ''')
 
     def _dump_request(self):
         """Return the contents of the request table as a frozenset of tuples
@@ -100,7 +157,7 @@ class State(object):
 
         :returns: a set of tuples where the tuple is ordered the same as the
             request table definition.
-        :rtype: set(tuple(str, float, str, int))
+        :rtype: set(tuple(str, float, str, int, int))
         """
         cursor = self.db.cursor()
         # I wouldn't normally use * in case the column definition changes, but
@@ -119,28 +176,54 @@ class State(object):
             needed
         """
         cursor = db.cursor()
+
         # This SQL statement is a little obtuse but does exactly what we want:
-        # mark superseded requests as superseded. The meat is in the outer
-        # join. By joining to ourselves on srcpkg=srcpkg and timestamp <
-        # timestamp, we end up with every element of request on the left and
-        # something on the right only when there exists a higher timestamp. By
-        # WHERE NOT NULL on that, we eliminate rows where the request (on the
-        # left) has a higher timestamp (ie. it isn't superseded). What's left
-        # (on the left) are requests that have been superseded. This result is
-        # then fed to INSERT OR REPLACE but with the status changed to
-        # 'superseded'. In practice every attempted "INSERT" will conflict and
-        # be resolved with "REPLACE" (thanks to the primary key). This has the
-        # effect of changing all the rows that are superseded to having status
-        # set to 'superseded'.
+        # mark superseded requests as superseded. For the purposes of this
+        # statement, we're treating a request for a regular import for a
+        # package and a request for a reimport for the same package as two
+        # distinct requests.
+        #
+        # The meat is in the outer join. By joining to ourselves on
+        # srcpkg=srcpkg, reimport=reimport and timestamp < timestamp, we end up
+        # with every element of request on the left and something on the right
+        # only when there exists a higher timestamp. By WHERE NOT NULL on that,
+        # we eliminate rows where the request (on the left) has a higher
+        # timestamp (ie. it isn't superseded). What's left (on the left) are
+        # requests that have been superseded. This result is then fed to INSERT
+        # OR REPLACE but with the status changed to 'superseded'. In practice
+        # every attempted "INSERT" will conflict and be resolved with "REPLACE"
+        # (thanks to the primary key). This has the effect of changing all the
+        # rows that are superseded to having status set to 'superseded'.
         cursor.execute("""
-        INSERT OR REPLACE INTO request (srcpkg, timestamp, status, priority)
+        INSERT OR REPLACE INTO request
+            (srcpkg, timestamp, status, priority, reimport)
             SELECT
                 req_left.srcpkg, req_left.timestamp, 'superseded',
-                    req_left.priority
+                    req_left.priority, req_left.reimport
+                FROM request AS req_left LEFT OUTER JOIN request AS req_right
+                ON req_left.srcpkg = req_right.srcpkg AND
+                    req_left.reimport = req_right.reimport AND
+                    req_left.timestamp < req_right.timestamp
+                WHERE req_right.timestamp IS NOT NULL
+        """)
+        assert not assert_no_action or not cursor.rowcount
+
+        # If a regular import request for a package precedes (based on
+        # timestamp) a reimport request for the same package, we can treat the
+        # former request as superseded. This SQL statement marks such requests
+        # as superseded using the same technique as the statement above.
+        cursor.execute("""
+        INSERT OR REPLACE INTO request
+            (srcpkg, timestamp, status, priority, reimport)
+            SELECT
+                req_left.srcpkg, req_left.timestamp, 'superseded',
+                    req_left.priority, req_left.reimport
                 FROM request AS req_left LEFT OUTER JOIN request AS req_right
                 ON req_left.srcpkg = req_right.srcpkg AND
                     req_left.timestamp < req_right.timestamp
-                WHERE req_right.timestamp IS NOT NULL
+                WHERE req_right.timestamp IS NOT NULL AND
+                    req_left.reimport = 0 AND
+                    req_right.reimport = 1
         """)
         assert not assert_no_action or not cursor.rowcount
 
@@ -292,31 +375,57 @@ class State(object):
 
         Source package names are returned in order of priority.
 
-        :rtype: sequence(str)
+        Requests for reimports are treated as separate for requests for
+        incremental imports, but if a package has both types of request marked
+        as 'needed', only the reimport request will be returned. However, if a
+        package has one type of request marked as 'running', this method will
+        currently still return the other type of request as 'needed' if it
+        exists.
+
+        :rtype: sequence(ImportRequest)
+        :returns: the package requests that are pending.
         """
+        # FIXME: the current semantics of this method are fine right now
+        # because we process imports concurrently in batches with no other form
+        # of concurrency. When we expand to individual import runners, we will
+        # want to adjust the semantics of this method to avoid returning a
+        # package as "pending" if the "other level" form is already running.
+        # For example: if a reimport is running for a particular package, we
+        # will not want to return an incremental import request for the same
+        # package to avoid the caller dispatching a second concurrent import of
+        # the same package. And vice versa: if an incremental import is running
+        # for a particular package, we will not want to return a reimport
+        # request for the same package.
         cursor = self.db.cursor()
-        cursor.execute("""SELECT srcpkg
+        cursor.execute("""SELECT srcpkg, max(reimport)
             FROM request
             WHERE status = 'needed'
+            GROUP BY srcpkg
             ORDER BY priority
         """)
-        return [pkg for (pkg,) in cursor]
+        return [
+            ImportRequest(package=package, level=ImportRequest.Level(reimport))
+            for package, reimport in cursor
+        ]
 
-    def mark_running(self, pkgs):
+    def mark_running(self, requests):
         """Mark packages as being imported
 
-        Change the status to 'running' for each of the listed packages. This
-        list must be the set or a subset of packages listed by a previous call
-        to get_pending_imports() given.
+        Change the status to 'running' for each of the listed import requests.
+        This list must be the set or a subset of packages listed by a previous
+        call to get_pending_imports().
 
-        :param sequence(str) pkgs: packages to mark as running
+        :param sequence(ImportRequest) requests: requests to mark as running
+        :returns: None
         """
         # Implementation detail: the state database is committed before this
         # method returns.
 
         self.db.executemany(
-            "UPDATE request SET status='running' WHERE srcpkg=?",
-            ((pkg,) for pkg in pkgs),
+            """
+                UPDATE request SET status='running'
+                    WHERE srcpkg=? and reimport=?""",
+            ((request.package, request.level.value) for request in requests),
         )
         self._normalize(self.db)
         self.db.commit()
@@ -338,8 +447,8 @@ class State(object):
     def mark_import_outcomes(
             self,
             reckoning_time,
-            completed_pkgs,
-            failed_pkgs
+            completed_requests,
+            failed_requests,
         ):
         """Mark some package import requests as complete
 
@@ -347,25 +456,41 @@ class State(object):
             began. Only requests whose timestamps are before this time are
             considered to have been completed by the report made by this method
             call.
-        :param sequence(completed_pkgs): source package names whose imports
-            have completed successfully.
-        :param sequence(failed_pkgs): source package names whose imports
-            failed.
+        :param sequence(ImportRequest) completed_requests: requests whose
+            corresponding imports have completed successfully.
+        :param sequence(ImportRequest) failed_pkgs: requests whose
+            corresponding imports have failed.
         """
         # Implementation detail: the state database is committed before this
         # method returns.
 
+        # A reimport also fulfils an incremental import request. However an
+        # incremental import does not fulfil a reimport request. Since reimport
+        # is an integer (either 0 or 1) in sqlite3, we can use the '<='
+        # operator to mark as done any request that is fulfilled but avoid
+        # marking a reimport request as done if we only completed an
+        # incremental import.
         self.db.executemany(
             """UPDATE request
                 SET status='done'
-                WHERE srcpkg=? AND timestamp < ?""",
-            [(pkg, reckoning_time) for pkg in completed_pkgs],
+                WHERE srcpkg=? AND reimport <= ? AND timestamp < ?""",
+            [
+                (request.package, request.level.value, reckoning_time)
+                for request in completed_requests
+            ],
         )
+
+        # To mark failed requests as errored, we don't need do any "one type
+        # fulfils the other type" thinking like above. We just match exactly
+        # against the request and mark that one as errored.
         self.db.executemany(
             """UPDATE request
                 SET status='error'
-                WHERE srcpkg=? AND timestamp < ?""",
-            [(pkg, reckoning_time) for pkg in failed_pkgs],
+                WHERE srcpkg=? AND reimport = ? AND timestamp < ?""",
+            [
+                (request.package, request.level.value, reckoning_time)
+                for request in failed_requests
+            ],
         )
         self._normalize(self.db)
         self.db.commit()
