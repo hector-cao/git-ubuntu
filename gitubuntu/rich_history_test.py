@@ -10,7 +10,7 @@ from gitubuntu.test_fixtures import repo
 import gitubuntu.rich_history as target
 
 
-def test_rich_history_preservation(tmpdir, repo):
+def test_preservation(tmpdir, repo):
     """An export followed by an import should preserve rich history
 
     Given a minimal repository that should be able to have upload tags be
@@ -77,7 +77,7 @@ def test_rich_history_preservation(tmpdir, repo):
     assert repo.raw_repo.get(new_tree['b'].id).data == b'b'
 
 
-def test_rich_history_preservation_multiple_parents(tmpdir, repo):
+def test_preservation_multiple_parents(tmpdir, repo):
     """An export of rich history should omit multiple parent cases
 
     If an upload tag leads to multiple parents before we reach an import tag,
@@ -105,7 +105,7 @@ def test_rich_history_preservation_multiple_parents(tmpdir, repo):
     assert not os.path.exists(tmpdir.join('2.base'))
 
 
-def test_rich_history_preservation_no_parents(tmpdir, repo):
+def test_preservation_no_parents(tmpdir, repo):
     """An export of rich history should omit no parent cases
 
     If an upload tag leads to no parents before we reach an import tag,
@@ -132,7 +132,7 @@ def test_rich_history_preservation_no_parents(tmpdir, repo):
     assert not os.path.exists(tmpdir.join('2.base'))
 
 
-def test_rich_history_import_no_base(tmpdir, repo):
+def test_import_no_base(tmpdir, repo):
     """An import of rich history with a missing base should fail
 
     If a rich history export uses a base that doesn't exist in the target
@@ -147,7 +147,7 @@ def test_rich_history_import_no_base(tmpdir, repo):
         target.import_single(repo, str(tmpdir), '2')
 
 
-def test_rich_history_preservation_patch_in_message(tmpdir, repo):
+def test_preservation_patch_in_message(tmpdir, repo):
     """Commit messages with patch-like contents should round trip
 
     If a commit message in rich history contains text in a patch-like
