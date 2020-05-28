@@ -180,7 +180,11 @@ def import_single(repo, path, version, namespace='importer'):
             }
             for commit_string in pick:
                 subprocess.check_call(
-                    ['git', 'cherry-pick', commit_string.strip()],
+                    [
+                        'git',
+                        'cherry-pick',
+                        commit_string.strip(),
+                    ],
                     env=env,
                 )
             upload_tag_name = '%s/upload/%s' % (namespace, version_name)
