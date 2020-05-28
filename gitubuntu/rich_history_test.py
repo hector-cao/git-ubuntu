@@ -147,29 +147,20 @@ def test_import_no_base(tmpdir, repo):
         target.import_single(repo, str(tmpdir), '2')
 
 
-def test_preservation_patch_in_message(tmpdir, repo):
-    """Commit messages with patch-like contents should round trip
+@pytest.mark.parametrize(['before_export', 'before_import'], [
+    (
+        # Commit messages with patch-like contents should not fail
 
-    If a commit message in rich history contains text in a patch-like
-    format (such as a diff of some file), it should not prevent correct
-    round-tripping. "git format-patch" followed by "git am" fails this
-    test, for example.
-
-    :param py.path tmpdir: the pytest standard tmpdir fixture.
-    :param GitUbuntuRepository repo: our standard repo fixture.
-    """
-    Repo(
-        commits=[
-            Commit(
-                name='1',
-                message='a',
-                tree=Tree({
-                    'a': Blob(b'a'),
-                }),
-            ),
-            Commit(
-                name='2',
-                message='''First line
+        # If a commit message in rich history contains text in a patch-like
+        # format (such as a diff of some file), it should not prevent correct
+        # round-tripping. "git format-patch" followed by "git am" fails this
+        # test, for example.
+        {
+            'commits': [
+                Commit(name='1', message='a', tree=Tree({'a': Blob(b'a')})),
+                Commit(
+                    name='2',
+                    message='''First line
 
 Inline patch that isn't part of the real patch starts here
 
@@ -179,108 +170,99 @@ Inline patch that isn't part of the real patch starts here
  foo
 +bar
 ''',
-                tree=Tree({
-                    'a': Blob(b'ab'),
-                }),
-                parents=[Placeholder('1')],
-            ),
-        ],
-        tags={
-            'importer/import/1': Placeholder('1'),
-            'importer/upload/2': Placeholder('2'),
-        }
-    ).write(repo.raw_repo)
-    target.export_all(repo, str(tmpdir))
-    repo.delete_tags_in_namespace('importer')
-    Repo(
-        commits=[Commit(
-            name='b1',
-            message='c',
-            tree=Tree({'a': Blob(b'a')}),
-        )],
-        tags={'importer/import/1': Placeholder('b1')},
-    ).write(repo.raw_repo)
+                    tree=Tree({'a': Blob(b'ab')}),
+                    parents=[Placeholder('1')],
+                ),
+            ],
+            'tags': {
+                'importer/import/1': Placeholder('1'),
+                'importer/upload/2': Placeholder('2'),
+            }
+        },
+        {
+            'commits': [
+                Commit(name='b1', message='c', tree=Tree({'a': Blob(b'a')})),
+            ],
+            'tags': {'importer/import/1': Placeholder('b1')},
+        },
+    ),
+    pytest.param(
+        # Commits that have no changes should round trip
+        {
+            'commits': [
+                Commit(
+                    name='1',
+                    message='a',
+                ),
+                Commit(
+                    name='2',
+                    message='b',
+                    parents=[Placeholder('1')],
+                ),
+            ],
+            'tags': {
+                'importer/import/1': Placeholder('1'),
+                'importer/upload/2': Placeholder('2'),
+            },
+        },
+        {
+            'commits':  [Commit(name='b1', message='c')],
+            'tags': {'importer/import/1': Placeholder('b1')},
+        },
+        marks=pytest.mark.xfail,
+    ),
+    pytest.param(
+        # Commits that have no commit message should round trip
+        {
+            'commits': [
+                Commit(
+                    name='1',
+                    message='a',
+                ),
+                Commit(
+                    name='2',
+                    message='',
+                    tree=Tree({'a': Blob(b'a')}),
+                    parents=[Placeholder('1')],
+                ),
+            ],
+            'tags': {
+                'importer/import/1': Placeholder('1'),
+                'importer/upload/2': Placeholder('2'),
+            }
+        },
+        {
+            'commits': [Commit(name='b1', message='c')],
+            'tags': {'importer/import/1': Placeholder('b1')},
+        },
+        marks=pytest.mark.xfail,
+    ),
+])
+def test_input_edge_cases(tmpdir, repo, before_export, before_import):
+    """
+    Edge cases in input rich history should reimport without failure
 
-    # We already test in test_rich_history_preservation() that the import works
-    # correctly; this test solely checks that the following call does not raise
-    # an exception, so no further assertion is required.
-    target.import_single(repo, tmpdir, '2')
+    Check that rich history preservation completes without an exception in
+    various cases. Details of each case are described in comments in the test
+    parameters above.
 
-
-@pytest.mark.xfail
-def test_preservation_empty_commit(tmpdir, repo):
-    """Commits that have no changes should round trip
+    Since these tests generally cover the mutated case (where rich history has
+    to be ported forward because parent commits have mutated), we must remove
+    and recreate the 'importer/import/1' tag so that it is different before
+    attempting reimport. This is done by deleting all ('importer/*') tags and
+    then using the before_import parameter to recreate it again.
 
     :param py.path tmpdir: the pytest standard tmpdir fixture.
     :param GitUbuntuRepository repo: our standard repo fixture.
+    :param dict before_export: the parameters to supply to Repo() to construct
+        the repository that will be exported.
+    :param dict before_import: the parametsrs to supply to Repo() to add to the
+        repository before attempting reimport.
     """
-    Repo(
-        commits=[
-            Commit(
-                name='1',
-                message='a',
-            ),
-            Commit(
-                name='2',
-                message='b',
-                parents=[Placeholder('1')],
-            ),
-        ],
-        tags={
-            'importer/import/1': Placeholder('1'),
-            'importer/upload/2': Placeholder('2'),
-        }
-    ).write(repo.raw_repo)
+    Repo(**before_export).write(repo.raw_repo)
     target.export_all(repo, str(tmpdir))
     repo.delete_tags_in_namespace('importer')
-    Repo(
-        commits=[Commit(
-            name='b1',
-            message='c',
-        )],
-        tags={'importer/import/1': Placeholder('b1')},
-    ).write(repo.raw_repo)
-
-    # We already test in test_rich_history_preservation() that the import works
-    # correctly; this test solely checks that the following call does not raise
-    # an exception, so no further assertion is required.
-    target.import_single(repo, tmpdir, '2')
-
-
-@pytest.mark.xfail
-def test_preservation_empty_commit_message(tmpdir, repo):
-    """Commits that have no commit message should round trip
-
-    :param py.path tmpdir: the pytest standard tmpdir fixture.
-    :param GitUbuntuRepository repo: our standard repo fixture.
-    """
-    Repo(
-        commits=[
-            Commit(
-                name='1',
-                message='a',
-            ),
-            Commit(
-                name='2',
-                message='',
-                tree=Tree({'a': Blob(b'a')}),
-                parents=[Placeholder('1')],
-            ),
-        ],
-        tags={
-            'importer/import/1': Placeholder('1'),
-            'importer/upload/2': Placeholder('2'),
-        }
-    ).write(repo.raw_repo)
-    target.export_all(repo, str(tmpdir))
-    repo.delete_tags_in_namespace('importer')
-    Repo(
-        commits=[Commit(
-            name='b1',
-            message='c',
-        )],
-        tags={'importer/import/1': Placeholder('b1')},
-    ).write(repo.raw_repo)
+    Repo(**before_import).write(repo.raw_repo)
 
     # We already test in test_rich_history_preservation() that the import works
     # correctly; this test solely checks that the following call does not raise
