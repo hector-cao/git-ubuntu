@@ -268,7 +268,6 @@ def test_input_edge_cases(tmpdir, repo, before_export, before_import):
     target.import_single(repo, tmpdir, '2')
 
 
-@pytest.mark.xfail(reason='LP: #1876329')
 def test_preservation_fast_forwards(tmpdir, repo):
     """Rich history that can be fast forwarded should not mutate
 
