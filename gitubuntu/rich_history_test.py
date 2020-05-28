@@ -191,9 +191,137 @@ Inline patch that isn't part of the real patch starts here
         }
     ).write(repo.raw_repo)
     target.export_all(repo, str(tmpdir))
-    repo.raw_repo.lookup_reference('refs/tags/importer/upload/2').delete()
+    repo.delete_tags_in_namespace('importer')
+    Repo(
+        commits=[Commit(
+            name='b1',
+            message='c',
+            tree=Tree({'a': Blob(b'a')}),
+        )],
+        tags={'importer/import/1': Placeholder('b1')},
+    ).write(repo.raw_repo)
 
     # We already test in test_rich_history_preservation() that the import works
     # correctly; this test solely checks that the following call does not raise
     # an exception, so no further assertion is required.
     target.import_single(repo, tmpdir, '2')
+
+
+@pytest.mark.xfail
+def test_preservation_empty_commit(tmpdir, repo):
+    """Commits that have no changes should round trip
+
+    :param py.path tmpdir: the pytest standard tmpdir fixture.
+    :param GitUbuntuRepository repo: our standard repo fixture.
+    """
+    Repo(
+        commits=[
+            Commit(
+                name='1',
+                message='a',
+            ),
+            Commit(
+                name='2',
+                message='b',
+                parents=[Placeholder('1')],
+            ),
+        ],
+        tags={
+            'importer/import/1': Placeholder('1'),
+            'importer/upload/2': Placeholder('2'),
+        }
+    ).write(repo.raw_repo)
+    target.export_all(repo, str(tmpdir))
+    repo.delete_tags_in_namespace('importer')
+    Repo(
+        commits=[Commit(
+            name='b1',
+            message='c',
+        )],
+        tags={'importer/import/1': Placeholder('b1')},
+    ).write(repo.raw_repo)
+
+    # We already test in test_rich_history_preservation() that the import works
+    # correctly; this test solely checks that the following call does not raise
+    # an exception, so no further assertion is required.
+    target.import_single(repo, tmpdir, '2')
+
+
+@pytest.mark.xfail
+def test_preservation_empty_commit_message(tmpdir, repo):
+    """Commits that have no commit message should round trip
+
+    :param py.path tmpdir: the pytest standard tmpdir fixture.
+    :param GitUbuntuRepository repo: our standard repo fixture.
+    """
+    Repo(
+        commits=[
+            Commit(
+                name='1',
+                message='a',
+            ),
+            Commit(
+                name='2',
+                message='',
+                tree=Tree({'a': Blob(b'a')}),
+                parents=[Placeholder('1')],
+            ),
+        ],
+        tags={
+            'importer/import/1': Placeholder('1'),
+            'importer/upload/2': Placeholder('2'),
+        }
+    ).write(repo.raw_repo)
+    target.export_all(repo, str(tmpdir))
+    repo.delete_tags_in_namespace('importer')
+    Repo(
+        commits=[Commit(
+            name='b1',
+            message='c',
+        )],
+        tags={'importer/import/1': Placeholder('b1')},
+    ).write(repo.raw_repo)
+
+    # We already test in test_rich_history_preservation() that the import works
+    # correctly; this test solely checks that the following call does not raise
+    # an exception, so no further assertion is required.
+    target.import_single(repo, tmpdir, '2')
+
+
+@pytest.mark.xfail(reason='LP: #1876329')
+def test_preservation_fast_forwards(tmpdir, repo):
+    """Rich history that can be fast forwarded should not mutate
+
+    :param py.path tmpdir: the pytest standard tmpdir fixture.
+    :param GitUbuntuRepository repo: our standard repo fixture.
+    """
+    Repo(
+        commits=[
+            Commit(
+                name='1',
+                message='a',
+            ),
+            Commit(
+                name='2',
+                message='',
+                tree=Tree({'a': Blob(b'a')}),
+                parents=[Placeholder('1')],
+            ),
+        ],
+        tags={
+            'importer/import/1': Placeholder('1'),
+            'importer/upload/2': Placeholder('2'),
+        }
+    ).write(repo.raw_repo)
+    target.export_all(repo, str(tmpdir))
+    old_upload_ref = repo.raw_repo.lookup_reference(
+        'refs/tags/importer/upload/2',
+    )
+    old_upload_id = old_upload_ref.peel().id
+    old_upload_ref.delete()
+    target.import_single(repo, tmpdir, '2')
+    new_upload_ref = repo.raw_repo.lookup_reference(
+        'refs/tags/importer/upload/2',
+    )
+    new_upload_id = new_upload_ref.peel().id
+    assert old_upload_id == new_upload_id
