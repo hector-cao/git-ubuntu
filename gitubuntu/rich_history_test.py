@@ -186,7 +186,7 @@ Inline patch that isn't part of the real patch starts here
             'tags': {'importer/import/1': Placeholder('b1')},
         },
     ),
-    pytest.param(
+    (
         # Commits that have no changes should round trip
         {
             'commits': [
@@ -209,9 +209,8 @@ Inline patch that isn't part of the real patch starts here
             'commits':  [Commit(name='b1', message='c')],
             'tags': {'importer/import/1': Placeholder('b1')},
         },
-        marks=pytest.mark.xfail,
     ),
-    pytest.param(
+    (
         # Commits that have no commit message should round trip
         {
             'commits': [
@@ -235,7 +234,6 @@ Inline patch that isn't part of the real patch starts here
             'commits': [Commit(name='b1', message='c')],
             'tags': {'importer/import/1': Placeholder('b1')},
         },
-        marks=pytest.mark.xfail,
     ),
 ])
 def test_input_edge_cases(tmpdir, repo, before_export, before_import):

@@ -183,6 +183,8 @@ def import_single(repo, path, version, namespace='importer'):
                     [
                         'git',
                         'cherry-pick',
+                        '--allow-empty',
+                        '--allow-empty-message',
                         commit_string.strip(),
                     ],
                     env=env,
