@@ -932,6 +932,7 @@ lyricue
 motion
 mysql-ocaml
 mysqltcl
+nodejs
 nsscache
 opendnssec
 opensmtpd-extras
