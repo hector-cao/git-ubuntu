@@ -908,6 +908,7 @@ zlib
 zope.interface
 
 # Requested by ahasenack
+adcli
 argus-clients
 bind-dyndb-ldap
 cabextract
@@ -942,6 +943,7 @@ pike8.0
 pvpgn
 python-geoip2
 python-maxminddb
+realmd
 skytools3
 tango
 tntdb
