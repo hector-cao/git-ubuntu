@@ -1570,7 +1570,7 @@ def create_import_note(
         spec.SYNTHESIZED_COMMITTER_EMAIL,
     )
     repo.raw_repo.create_note(
-        "Imported by git-ubuntu import %s at %s" %
+        "Imported by git-ubuntu import %s at %s\n" %
             (VERSION, timestamp.isoformat()),
         signature,
         signature,
