@@ -369,6 +369,7 @@ parts:
          - libssl-dev
          - libgit2-dev
          - libssh2-1-dev
+         - libzmq3-dev
          - sendmail-bin
          - quilt
          - man-db

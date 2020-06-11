@@ -39,5 +39,6 @@ setup(name='gitubuntu',
         'pytest==3.1.3',
         'pytest-cov==2.5.1',
         'systemd-python',
+        'zmq',
     ]
 )
