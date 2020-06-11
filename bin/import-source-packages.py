@@ -12,9 +12,7 @@
 #   If no srcpkgs: sleep for some time to let publisher run
 
 import argparse
-import datetime
 import os
-import pprint
 import sys
 import tempfile
 import time
@@ -37,105 +35,7 @@ sys.path.insert(
 
 import gitubuntu.importer_service as importer_service
 import gitubuntu.scriptutils as scriptutils
-from gitubuntu.source_information import launchpad_login
 from gitubuntu.mailer import Mailer
-
-def request_new_imports(
-    pkgnames_to_import,
-    num_days_ago,
-    service_state,
-):
-    """Import all new publishes since a prior execution
-
-    Arguments:
-    pkgnames_to_import - list of source package names that should be
-    considered for import, if publish records are found
-    num_days_ago - a integer of how many days ago to start iterating
-    Launchpad publishes at
-    service_state - the importer_service.State object where persistent data on
-    the status of the import may be stored
-
-    Returns: nothing. The purpose of this function is the side-effect of moving
-    along service_state's last_seen_publication timestamps, sweeping any
-    publications found along the way into pending imports as required.
-
-    """
-    timestamps = service_state.read_timestamps(num_days_ago)
-    launchpad = launchpad_login()
-
-    # filtered_pkgnames is the list of source package names across all
-    # distributions we will want to process, based upon
-    # scriptutils.should_import_srcpkg
-    filtered_pkgnames = set()
-
-    for dist_name in ['debian', 'ubuntu']:
-        timestamp = timestamps[dist_name]
-
-        # dist_newest_spphr is the most recent publication record with a
-        # valid published date in the distribution
-        dist_newest_spphr = None
-
-        # dist_filtered_pkgnames is the set of source package names in
-        # the dist_name distribution that qualify for import according to our
-        # whitelists, blacklists and phasing requirements
-        dist_filtered_pkgnames = set()
-
-        print(
-            "Examining publishes in %s since %s" % (
-                dist_name,
-                datetime.datetime.fromtimestamp(
-                    timestamp.time,
-                ).strftime("%Y-%m-%d %H:%M:%S"),
-            )
-        )
-
-        # spph is the raw publication history for a distribution from
-        # Launchpad, sorted by publication date in reverse chronological order
-        dist = launchpad.distributions[dist_name]
-        spph = dist.main_archive.getPublishedSources(order_by_date=True)
-        if not spph:
-            print("No publishing data found in %s" % dist_name)
-            continue
-
-        for spphr in spph:
-            # this is the matching upload to the last publish seen
-            if str(spphr) == timestamp.link:
-                break
-
-            # only check if we should stop iterating due to the
-            # timestamps if there is a timestamp to compare to, which
-            # means the source package is actually published.
-            if spphr.date_published:
-                if not dist_newest_spphr:
-                    dist_newest_spphr = spphr
-                # stop iterating (backwards chronologically) when we see
-                # a publish timestamp before the last run
-                if spphr.date_published.timestamp() < timestamp.time:
-                    break
-                if spphr.source_package_name in pkgnames_to_import:
-                    dist_filtered_pkgnames.add(spphr.source_package_name)
-
-        if not dist_filtered_pkgnames:
-            print(
-                "No new relevant publishes found in %s relative to %s" % (
-                    dist_name,
-                    datetime.datetime.fromtimestamp(
-                        timestamp.time
-                    ).strftime("%Y-%m-%d %H:%M:%S"),
-                )
-            )
-
-        filtered_pkgnames = filtered_pkgnames | dist_filtered_pkgnames
-        if dist_newest_spphr:
-            # Update timestamp
-            timestamps[dist_name] = timestamp = importer_service.Timestamp(
-                time=dist_newest_spphr.date_published.timestamp(),
-                link=str(dist_newest_spphr),
-            )
-
-    service_state.request_imports(filtered_pkgnames, timestamps)
-    print("Requested imports for:")
-    pprint.pprint(filtered_pkgnames)
 
 
 def perform_pending_imports(
@@ -261,7 +161,11 @@ def main(
         # Notify systemd that we're still alive
         systemd.daemon.notify('WATCHDOG=1')
 
-        request_new_imports(pkgnames_to_import, num_days_ago, service_state)
+        importer_service.request_new_imports(
+            pkgnames_to_import=pkgnames_to_import,
+            num_days_ago=num_days_ago,
+            service_state=service_state,
+        )
         if only_request_new_imports_once:
             break
         completed_requests, failed_requests = perform_pending_imports(

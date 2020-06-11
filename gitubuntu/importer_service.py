@@ -5,9 +5,14 @@ maintains a set of repositories by repeatedly importing them when required.
 """
 
 import collections
+import datetime
 import enum
+import functools
+import pprint
 import sqlite3
 import time
+
+from gitubuntu.source_information import launchpad_login
 
 
 # The 'time' attribute is the publication date, as a timestamp, of the SPPHR
@@ -494,3 +499,100 @@ class State(object):
         )
         self._normalize(self.db)
         self.db.commit()
+
+
+def request_new_imports(
+    pkgnames_to_import,
+    num_days_ago,
+    service_state,
+):
+    """Import all new publications since a prior execution
+
+    The purpose of this function is the side-effect of moving along
+    service_state's last_seen_publication timestamps, sweeping any publications
+    found along the way into import requests as required.
+
+    :param list(str) pkgnames_to_import: list of source package names that
+        should be considered for import if publish records are found
+    :param int num_days_ago: how many days ago to start iterating Launchpad
+        publications at if we've never looked at Launchpad publications before
+    :param importer_service.State service_state: the persistent data on
+        the status of the import
+    :returns: None
+    """
+    timestamps = service_state.read_timestamps(num_days_ago)
+    launchpad = launchpad_login()
+
+    # filtered_pkgnames is the list of source package names across all
+    # distributions we will want to process, based upon
+    # scriptutils.should_import_srcpkg
+    filtered_pkgnames = set()
+
+    for dist_name in ['debian', 'ubuntu']:
+        timestamp = timestamps[dist_name]
+
+        # dist_newest_spphr is the most recent publication record with a
+        # valid published date in the distribution
+        dist_newest_spphr = None
+
+        # dist_filtered_pkgnames is the set of source package names in
+        # the dist_name distribution that qualify for import according to our
+        # whitelists, blacklists and phasing requirements
+        dist_filtered_pkgnames = set()
+
+        print(
+            "Examining publications in %s since %s" % (
+                dist_name,
+                datetime.datetime.fromtimestamp(
+                    timestamp.time,
+                ).strftime("%Y-%m-%d %H:%M:%S"),
+            )
+        )
+
+        # spph is the raw publication history for a distribution from
+        # Launchpad, sorted by publication date in reverse chronological order
+        dist = launchpad.distributions[dist_name]
+        spph = dist.main_archive.getPublishedSources(order_by_date=True)
+        if not spph:
+            print("No publishing data found in %s" % dist_name)
+            continue
+
+        for spphr in spph:
+            # this is the matching upload to the last publish seen
+            if str(spphr) == timestamp.link:
+                break
+
+            # only check if we should stop iterating due to the
+            # timestamps if there is a timestamp to compare to, which
+            # means the source package is actually published.
+            if spphr.date_published:
+                if not dist_newest_spphr:
+                    dist_newest_spphr = spphr
+                # stop iterating (backwards chronologically) when we see
+                # a publish timestamp before the last run
+                if spphr.date_published.timestamp() < timestamp.time:
+                    break
+                if spphr.source_package_name in pkgnames_to_import:
+                    dist_filtered_pkgnames.add(spphr.source_package_name)
+
+        if not dist_filtered_pkgnames:
+            print(
+                "No new relevant publications found in %s relative to %s" % (
+                    dist_name,
+                    datetime.datetime.fromtimestamp(
+                        timestamp.time
+                    ).strftime("%Y-%m-%d %H:%M:%S"),
+                )
+            )
+
+        filtered_pkgnames = filtered_pkgnames | dist_filtered_pkgnames
+        if dist_newest_spphr:
+            # Update timestamp
+            timestamps[dist_name] = timestamp = Timestamp(
+                time=dist_newest_spphr.date_published.timestamp(),
+                link=str(dist_newest_spphr),
+            )
+
+    service_state.request_imports(filtered_pkgnames, timestamps)
+    print("Requested imports for:")
+    pprint.pprint(filtered_pkgnames)
