@@ -121,23 +121,8 @@ def main(
     service_state = importer_service.State(os.path.join(data_directory, 'db'))
     service_state.unmark_running()
 
-    try:
-        with open(whitelist_path, 'r') as whitelist_file:
-            whitelist = [
-                line.strip() for line in whitelist_file
-                if not line.startswith('#')
-            ]
-    except (FileNotFoundError, IOError):
-        whitelist = list()
-
-    try:
-        with open(blacklist_path, 'r') as blacklist_file:
-            blacklist = [
-                line.strip() for line in blacklist_file
-                if not line.startswith('#')
-            ]
-    except (FileNotFoundError, IOError):
-        blacklist = list()
+    whitelist = importer_service.read_package_list(whitelist_path)
+    blacklist = importer_service.read_package_list(blacklist_path)
 
     sleep_interval_minutes = 20
     smtp = smtplib.SMTP('localhost')

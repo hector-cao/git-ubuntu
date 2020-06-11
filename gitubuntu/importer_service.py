@@ -501,6 +501,29 @@ class State(object):
         self.db.commit()
 
 
+def read_package_list(path):
+    """Read a list of package names from a text file
+
+    The file must contain one package name per line. Whitespace is stripped.
+    Blank lines are permitted. '#' is the comment character: lines that begin
+    with '#' (ignoring whitespace) are ignored. Comments are not currently
+    permitted on the same line as a package name.
+
+    :param str path: the path to the text file
+    :rtype: list(str)
+    :returns: the list of packages in the given file
+    """
+    try:
+        fobj = open(path, 'r')
+    except FileNotFoundError:
+        return []
+    with fobj:
+        return [
+            line.strip() for line in fobj
+            if not line.startswith('#')
+        ]
+
+
 def request_new_imports(
     pkgnames_to_import,
     num_days_ago,
