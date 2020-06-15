@@ -238,7 +238,7 @@ def test_correct_request_gets_marked_running(state, level):
     ])
 
 
-def test_superseding(state):
+def test_normalize_superseding(state):
     state.request_imports(['a', 'b'], request_time=1)
     state.request_imports(['a'], request_time=2)
     assert state._dump_request() == set([
@@ -246,6 +246,16 @@ def test_superseding(state):
         ('b', 1.0, 'needed', 20, 0),
     ])
     state._normalize(state.db, assert_no_action=True)
+
+
+def test_superseding_with_running(state):
+    state.request_imports(['a'], request_time=1)
+    state.mark_running([ImportRequest('a', INCREMENTAL)])
+    state.request_imports(['a'], request_time=2)
+    assert state._dump_request() == set([
+        ('a', 2.0, 'needed', 20, 0),
+        ('a', 1.0, 'running', 20, 0),
+    ])
 
 
 @pytest.mark.parametrize(['request_list', 'expected_result'], [

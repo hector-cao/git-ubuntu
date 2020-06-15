@@ -380,7 +380,8 @@ class State(object):
                 ON req_left.srcpkg = req_right.srcpkg AND
                     req_left.reimport = req_right.reimport AND
                     req_left.timestamp < req_right.timestamp
-                WHERE req_right.timestamp IS NOT NULL
+                WHERE req_right.timestamp IS NOT NULL AND
+                    req_left.status != 'running'
         """)
         assert not assert_no_action or not cursor.rowcount
 
@@ -398,6 +399,7 @@ class State(object):
                 ON req_left.srcpkg = req_right.srcpkg AND
                     req_left.timestamp < req_right.timestamp
                 WHERE req_right.timestamp IS NOT NULL AND
+                    req_left.status != 'running' AND
                     req_left.reimport = 0 AND
                     req_right.reimport = 1
         """)
