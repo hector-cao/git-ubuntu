@@ -94,6 +94,10 @@ def test_request_imports_updates_timestamps(state):
     ([(0, 'needed'), (1, 'needed')], [ImportRequest('a', REIMPORT)]),
     # reimport then incremental -> request the reimport
     ([(1, 'needed'), (0, 'needed')], [ImportRequest('a', REIMPORT)]),
+    # incremental already running then reimport -> nothing
+    ([(0, 'running'), (1, 'needed')], []),
+    # reimport already running then incremental -> nothing
+    ([(0, 'needed'), (1, 'running')], []),
 ])
 def test_get_pending_imports(state, request_list, expected_result):
     """State.get_pending_imports() should behave correctly

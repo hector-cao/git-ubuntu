@@ -556,23 +556,26 @@ class State(object):
         :rtype: sequence(ImportRequest)
         :returns: the package requests that are pending.
         """
-        # FIXME: the current semantics of this method are fine right now
-        # because we process imports concurrently in batches with no other form
-        # of concurrency. When we expand to individual import runners, we will
-        # want to adjust the semantics of this method to avoid returning a
-        # package as "pending" if the "other level" form is already running.
-        # For example: if a reimport is running for a particular package, we
-        # will not want to return an incremental import request for the same
-        # package to avoid the caller dispatching a second concurrent import of
-        # the same package. And vice versa: if an incremental import is running
-        # for a particular package, we will not want to return a reimport
-        # request for the same package.
+        # The LEFT OUTER JOIN serves to "disqualify" any request that has a
+        # matching request (one with the same srcpkg) that is already running.
+        # Requests on the left are attempted to be matched with a disqualifying
+        # request on the right. If a request on the left has no matching
+        # disqualifying request, then the right side will be NULL. So filtering
+        # the result where the right side is NULL gives us the qualifying
+        # requests only.
+        #
+        # We then GROUP BY to collapse multiple requests for the same package
+        # into one, such as if there is both a reimport and an incremental
+        # import pending. max(req_left.reimport) causes us to favour reimport
+        # (reimport=1) over incremental (reimport=0).
         cursor = self.db.cursor()
-        cursor.execute("""SELECT srcpkg, max(reimport)
-            FROM request
-            WHERE status = 'needed'
-            GROUP BY srcpkg
-            ORDER BY priority
+        cursor.execute("""SELECT req_left.srcpkg, max(req_left.reimport)
+            FROM request AS req_left LEFT OUTER JOIN request AS req_right
+            ON req_left.srcpkg = req_right.srcpkg AND
+                req_right.status == 'running'
+            WHERE req_right.srcpkg IS NULL AND req_left.status = 'needed'
+            GROUP BY req_left.srcpkg
+            ORDER BY req_left.priority
         """)
         return [
             ImportRequest(package=package, level=ImportRequest.Level(reimport))
