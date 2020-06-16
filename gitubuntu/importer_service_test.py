@@ -17,7 +17,7 @@ def state():
     return target.State(':memory:')
 
 
-def inject_import_request(state, timestamp, reimport):
+def inject_import_request(state, timestamp, reimport, status='needed'):
     """Inject a request into a state instance's database
 
     Since we haven't implemented requesting reimport via the API, this function
@@ -35,8 +35,8 @@ def inject_import_request(state, timestamp, reimport):
     cursor.execute(
         '''INSERT INTO request
             (srcpkg, timestamp, status, priority, reimport)
-            VALUES ('a', ?, 'needed', 20, ?)''',
-        (timestamp, bool(reimport))
+            VALUES ('a', ?, ?, 20, ?)''',
+        (timestamp, status, bool(reimport))
     )
     # No need to commit for our tests in general
 
@@ -87,30 +87,31 @@ def test_request_imports_updates_timestamps(state):
 
 @pytest.mark.parametrize(['request_list', 'expected_result'], [
     # incremental import -> request one incremental import
-    ([0], ImportRequest('a', INCREMENTAL)),
+    ([(0, 'needed')], [ImportRequest('a', INCREMENTAL)]),
     # reimport -> request one reimport
-    ([1], ImportRequest('a', REIMPORT)),
+    ([(1, 'needed')], [ImportRequest('a', REIMPORT)]),
     # incremental then reimport -> request the reimport
-    ([0, 1], ImportRequest('a', REIMPORT)),
+    ([(0, 'needed'), (1, 'needed')], [ImportRequest('a', REIMPORT)]),
     # reimport then incremental -> request the reimport
-    ([1, 0], ImportRequest('a', REIMPORT)),
+    ([(1, 'needed'), (0, 'needed')], [ImportRequest('a', REIMPORT)]),
 ])
 def test_get_pending_imports(state, request_list, expected_result):
     """State.get_pending_imports() should behave correctly
 
     :param target.State state: our pytest fixture that provides a target.State
         instance to test.
-    :param list(int) request_list: for each monotonic pretend clock tick,
-        whether a request at that time is for a reimport or an incremental
-        import. 0 means incremental; 1 means reimport, as mapped to the
-        database reimport column.
+    :param list(tuple(int, str)) request_list: for each monotonic pretend clock
+        tick, whether a request at that time is for a reimport or an
+        incremental import and the status of the request. 0 means incremental;
+        1 means reimport, as mapped to the database reimport column. The status
+        is mapped directly to the database status column.
     :param ImportRequest expected_result: the expected sole entry of the
         returned list of the get_pending_imports() method.
     """
-    for request in enumerate(request_list):
-        inject_import_request(state, *request)
+    for timestamp, (reimport, needed) in enumerate(request_list):
+        inject_import_request(state, timestamp, reimport, needed)
     state._normalize(state.db)
-    assert list(state.get_pending_imports()) == [expected_result]
+    assert list(state.get_pending_imports()) == expected_result
 
 
 def test_completed_request_removed_successfully(state):
