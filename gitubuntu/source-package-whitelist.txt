@@ -919,6 +919,9 @@ gearmand
 gerbera
 gnokii
 gnunet
+golang-go.uber-zap
+golang-testify
+golang-yaml.v2
 hoel
 isc-kea
 jabberd2
