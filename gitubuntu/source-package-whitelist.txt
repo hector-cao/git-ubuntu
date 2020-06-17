@@ -919,6 +919,7 @@ gearmand
 gerbera
 gnokii
 gnunet
+golang-github-fsouza-go-dockerclient
 golang-go.uber-zap
 golang-testify
 golang-yaml.v2
