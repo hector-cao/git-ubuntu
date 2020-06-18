@@ -261,6 +261,13 @@ class State(object):
             reimport INTEGER NOT NULL DEFAULT 0,
             PRIMARY KEY (srcpkg, timestamp)
         )''')
+        db.execute('''CREATE TABLE IF NOT EXISTS ipc_worker (
+            identity TEXT NOT NULL,
+            package TEXT NOT NULL,
+            reimport INTEGER NOT NULL,
+            reckoning_time INTEGER NOT NULL,
+            PRIMARY KEY (identity)
+        )''')
 
         # Handle schema migration. This can be dropped after all instances can
         # be expected to have migrated.
@@ -297,6 +304,23 @@ class State(object):
             ''')
 
     @_read_lock
+    def _dump(self, table_name):
+        """Return the contents of a table as a frozenset of tuples
+
+        This is useful for testing.
+
+        :returns: a set of tuples where the tuple is ordered the same as the
+            request table definition.
+        :rtype: depends on the table
+        """
+        cursor = self.db.cursor()
+        # I wouldn't normally use * in case the column definition changes, but
+        # in this case this method is defined to be identical to the table
+        # definition and we will detect any mismatch by tests failing, so I
+        # think in this case it makes sense.
+        cursor.execute('SELECT * FROM %s' % table_name)
+        return frozenset([tuple(row) for row in cursor.fetchall()])
+
     def _dump_request(self):
         """Return the contents of the request table as a frozenset of tuples
 
@@ -306,13 +330,18 @@ class State(object):
             request table definition.
         :rtype: set(tuple(str, float, str, int, int))
         """
-        cursor = self.db.cursor()
-        # I wouldn't normally use * in case the column definition changes, but
-        # in this case this method is defined to be identical to the table
-        # definition and we will detect any mismatch by tests failing, so I
-        # think in this case it makes sense.
-        cursor.execute('SELECT * FROM request')
-        return frozenset([tuple(row) for row in cursor.fetchall()])
+        return self._dump('request')
+
+    def _dump_ipc_worker(self):
+        """Return the contents of the request table as a frozenset of tuples
+
+        This is useful for testing.
+
+        :returns: a set of tuples where the tuple is ordered the same as the
+            request table definition.
+        :rtype: set(tuple(str, str, int, float))
+        """
+        return self._dump('ipc_worker')
 
     @staticmethod
     def _mark_superseded(db, assert_no_action=False):
@@ -631,6 +660,93 @@ class State(object):
             ],
         )
         self._normalize(self.db)
+
+    @_write_lock
+    def assign_ipc_worker(self, identity, request, reckoning_time=None):
+        """Mark a request as in progress by an IPC worker
+
+        This will mark the request as "running" in the request table and also
+        add an entry to the ipc_worker table in a single transaction.
+
+        :param str identity: the identity of the worker (an arbitrary string)
+        :param ImportRequest request: the import request the worker will work
+            on
+        :param float reckoning_time: the latest point in time that is
+            definitely before the worker begins work on this request. If None,
+            then the current time is used.
+        :returns: None
+        """
+        if reckoning_time is None:
+            reckoning_time = time.time()
+        self.db.execute(
+            '''INSERT INTO ipc_worker
+                (identity, package, reimport, reckoning_time)
+                VALUES (?, ?, ?, ?)''',
+            (identity, request.package, request.level.value, reckoning_time),
+        )
+        self._mark_running([request])
+
+    @_read_lock
+    def lookup_ipc_worker(self, identity):
+        """Find details of a request that is in progress by an IPC worker
+
+        The request must exist in the ipc_worker table.
+
+        :param str identity: the identity of the worker (an arbitrary string)
+        :rtype: tuple(str, ImportRequest.Level, float)
+        :returns: a tuple of the package name, the import request level, and
+            the reckoning time, as previously stored in the ipc_worker table.
+        """
+        cursor = self.db.cursor()
+        cursor.execute('''
+                SELECT package, reimport, reckoning_time
+                FROM ipc_worker
+                WHERE identity=?''',
+            (identity,),
+        )
+        row = cursor.fetchone()
+        assert row
+        package, reimport, reckoning_time = row
+        return package, ImportRequest.Level(reimport), reckoning_time
+
+    @_write_lock
+    def clear_ipc_worker(self, identity):
+        """Clear our record of work being done by a particular worker
+
+        Unmark a worker from working on a particular request. If the request is
+        complete, it is assumed that the request itself has been marked as
+        'done' already.
+
+        If we knew about the given worker and it is recorded as still working
+        on a request, mark the worker as no longer working on that request and
+        that request as having errored. This provides a "self-healing" property
+        in case the worker and broker end up out-of-sync (eg. if one or the
+        other is restarted).
+
+        If the given worker is not recorded as currently doing any work, then
+        this method does nothing and succeeds.
+
+        :param str identity: the identity of the worker (an arbitrary string)
+        :returns: None
+        """
+        cursor = self.db.cursor()
+        cursor.execute(
+            'SELECT package, reimport FROM ipc_worker WHERE identity=?',
+            (identity,),
+        )
+        row = cursor.fetchone()
+        if row:
+            package, reimport = row
+            cursor.execute("""
+                    UPDATE request
+                    SET status='error'
+                    WHERE srcpkg=? AND status='running' AND reimport=?""",
+                (package, reimport),
+            )
+            cursor.execute(
+                'DELETE FROM ipc_worker WHERE identity=?',
+                (identity,),
+            )
 
 
 def read_package_list(path):

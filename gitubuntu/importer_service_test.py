@@ -339,3 +339,70 @@ def test_ensure_reimport_column_when_present():
     # There should still only be one column
     # https://www.python.org/dev/peps/pep-0249/#description
     assert len(cursor.description) == 1
+
+
+def test_empty_dump_ipc_worker(state):
+    """_dump_ipc_worker() should return an empty set when the table is empty"""
+    assert state._dump_ipc_worker() == set()
+
+
+def test_assign_ipc_worker(state):
+    """assign_ipc_worker() should update the request and ipc_worker tables
+
+    :param target.State state: our pytest fixture that provides a target.State
+        instance to test.
+    """
+    inject_import_request(state, 1, False)
+    state.assign_ipc_worker('worker1', ImportRequest('a', INCREMENTAL), 1)
+    assert state._dump_request() == {('a', 1.0, 'running', 20, 0)}
+    assert state._dump_ipc_worker() == {('worker1', 'a', 0, 1)}
+
+
+def test_lookup_ipc_worker(state):
+    """lookup_ipc_worker() should return details of an assigned worker
+
+    :param target.State state: our pytest fixture that provides a target.State
+        instance to test.
+    """
+    inject_import_request(state, 1, False)
+    state.assign_ipc_worker('worker1', ImportRequest('a', INCREMENTAL), 1)
+    state.lookup_ipc_worker('worker1') == ('a', INCREMENTAL, 1)
+
+
+def test_clear_ipc_worker(state):
+    """clear_ipc_worker() should correctly update tables in the normal case
+
+    :param target.State state: our pytest fixture that provides a target.State
+        instance to test.
+    """
+    inject_import_request(state, 0, False)
+    request = ImportRequest('a', INCREMENTAL)
+    state.assign_ipc_worker('worker1', request, 1)
+    state.mark_import_outcomes(1, [request], [])
+    state.clear_ipc_worker('worker1')
+    assert state._dump_request() == set()
+    assert state._dump_ipc_worker() == set()
+
+
+def test_clear_ipc_worker_when_not_assigned(state):
+    """clear_ipc_worker() should do nothing if a worker isn't assigned
+
+    :param target.State state: our pytest fixture that provides a target.State
+        instance to test.
+    """
+    state.clear_ipc_worker('worker1')
+    assert state._dump_ipc_worker() == set()
+
+
+def test_clear_ipc_worker_that_never_finished(state):
+    """clear_ipc_worker() should mark a request as errored if it isn't done
+
+    :param target.State state: our pytest fixture that provides a target.State
+        instance to test.
+    """
+    inject_import_request(state, 0, False)
+    request = ImportRequest('a', INCREMENTAL)
+    state.assign_ipc_worker('worker1', request, 1)
+    state.clear_ipc_worker('worker1')
+    assert state._dump_request() == {('a', 0.0, 'error', 20, 0)}
+    assert state._dump_ipc_worker() == set()
