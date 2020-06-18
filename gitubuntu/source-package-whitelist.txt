@@ -920,7 +920,9 @@ gerbera
 gnokii
 gnunet
 golang-github-fsouza-go-dockerclient
+golang-github-go-ldap-ldap
 golang-go.uber-zap
+golang-gopkg-asn1-ber.v1
 golang-testify
 golang-yaml.v2
 hoel
