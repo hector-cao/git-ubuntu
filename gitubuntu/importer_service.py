@@ -37,6 +37,125 @@ class ImportRequest(
         REIMPORT = 1
 
 
+def is_database_locked_exception(e):
+    """Determine if a given exception is sqlite3's "database locked" exception
+
+    :param Exception e: the exception to examine
+    :rtype: bool
+    :returns: True if the exception is sqlite3's "database is locked"
+        exception, or False otherwise
+    """
+    # There doesn't seem to be any better way to detect the sqlite "locked"
+    # exception than this.
+    return (
+        isinstance(e, sqlite3.OperationalError) and
+            e.args[0] == 'database is locked'
+    )
+
+
+def _read_lock(method):
+    """Method decorator to wrap database reads into a transaction
+
+    To permit deadlock-free concurrency, all sqlite3 database operations need
+    to be within explicit transactions. Transactions must not be left open as
+    this will block other instances.
+
+    Since the transactions implemented here cannot be reentrant, nothing
+    inside the wrapped method can call a similarly decorated function. To
+    prevent accidents, this is asserted using a "lock".
+
+    The class that uses methods decorated by this function must initialize
+    self._locked to False and provide a self.db attribute of type
+    sqlite3.Connection that is the open sqlite3 connection constructed with
+    sqlite3.connect(..., isolation_level=None).
+
+    :param callable method: the method to decorate.
+    :raises AssertionError: (at wrapped method runtime) if a decorated
+        method has already begun a transaction.
+    :returns: the wrapped method
+    """
+    @functools.wraps(method)
+    def wrapper(self, *args, **kwargs):
+        # Detect accidental reentrancy: a _read_lock or _write_lock
+        # -decorated method must only appear once in the call stack.
+        assert not self._locked
+        self._locked = True
+        try:
+            while True:
+                try:
+                    self.db.execute('BEGIN DEFERRED')
+                    break
+                except sqlite3.OperationalError as e:
+                    if is_database_locked_exception(e):
+                        continue
+                    raise e
+            try:
+                return method(self, *args, **kwargs)
+            finally:
+                self.db.execute('ROLLBACK')
+        finally:
+            self._locked = False
+    return wrapper
+
+
+def _write_lock(method):
+    """Method decorator to wrap database writes into a transaction
+
+    To permit deadlock-free concurrency, all sqlite3 database access need
+    to be within explicit transactions and those transactions completed
+    when not used. Further, transactions that write must begin with 'BEGIN
+    IMMEDIATE'. This decorator makes this simple to do for methods in this
+    class.
+
+    Since the transactions implemented here cannot be reentrant, nothing
+    inside the wrapped method can call a similarly decorated function. To
+    prevent accidents, this is asserted using a "lock".
+
+    The class that uses methods decorated by this function must initialize
+    self._locked to False and provide a self.db attribute of type
+    sqlite3.Connection that is the open sqlite3 connection constructed with
+    sqlite3.connect(..., isolation_level=None).
+
+    :param callable method: the method to decorate.
+    :raises AssertionError: (at wrapped method runtime) if a decorated
+        method has already begun a transaction.
+    :returns: the wrapped method
+    """
+    @functools.wraps(method)
+    def wrapper(self, *args, **kwargs):
+        # Detect accidental reentrancy: a _read_lock or _write_lock
+        # -decorated method must only appear once in the call stack.
+        assert not self._locked
+        self._locked = True
+        try:
+            while True:
+                try:
+                    self.db.execute('BEGIN IMMEDIATE')
+                    break
+                except sqlite3.OperationalError as e:
+                    if is_database_locked_exception(e):
+                        continue
+                    raise e
+            try:
+                result = method(self, *args, **kwargs)
+            except:
+                self.db.execute('ROLLBACK')
+                raise
+            else:
+                # We call 'COMMIT' explicitly instead of using
+                # self.db.commit(). The latter is integrated with the
+                # sqlite3's built-in transaction handling, which we've
+                # disabled. How it behaves is therefore not precisely
+                # defined, but what we do know is that it's safe for us to
+                # take over all transaction-related commands explicitly
+                # ourselves.
+                self.db.execute('COMMIT')
+                return result
+        finally:
+            self._locked = False
+    return wrapper
+
+
 class State(object):
     """Hold all persisted importer service state
 
@@ -94,12 +213,29 @@ class State(object):
     # committed normalized rests with this class. It is a bug in this class if
     # there exists any set of public method calls that results in changes
     # having been committed to the database without normalization.
+    #
+    # isolation_level=None, _read_lock() and _write_lock() are used to ensure
+    # that concurrent database access (ie. multiple instances of this class;
+    # one for the poller and one for the broker in the IPC case) works
+    # deadlock-free. All database accesses must be wrapped in an explicit
+    # transaction. See https://www.sqlite.org/lockingv3.html,
+    # https://www.sqlite.org/isolation.html (particularly the "Isolation and
+    # Concurrency" section) and https://sqlite.org/lang_transaction.html for
+    # details. The transaction wrapping decorators are used on all public
+    # methods. They are never used for internal methods, which assume that
+    # transactions are already in progress as necessary. Tests may call
+    # internal methods directly without transaction wrapping if they aren't
+    # testing the transaction wrapping.
 
     LAST_SEEN_DISTROS = frozenset(['debian', 'ubuntu'])
 
     def __init__(self, db_path):
-        self.db = sqlite3.connect(db_path)
+        # isolation_level=None, together with use of our _read_lock() and
+        # _write_lock() decorators, is required to make concurrency work
+        # deadlock-free
+        self.db = sqlite3.connect(db_path, isolation_level=None)
         self._init_db(self.db)
+        self._locked = False
 
     @classmethod
     def _init_db(cls, db):
@@ -107,6 +243,10 @@ class State(object):
 
         :param sqlite3.Connection db: sqlite3 connection to use
         """
+        # Instead of using the _write_lock() decorator, we wrap the transaction
+        # manually in this method for this special case. self would be
+        # unavailable anyway because this is a classmethod.
+        db.execute('BEGIN IMMEDIATE')
         db.execute('''CREATE TABLE IF NOT EXISTS last_seen_publication (
             distro TEXT PRIMARY KEY,
             timestamp REAL NOT NULL,
@@ -125,6 +265,7 @@ class State(object):
         # Handle schema migration. This can be dropped after all instances can
         # be expected to have migrated.
         cls._ensure_reimport_column(db)
+        db.execute('COMMIT')
 
     @staticmethod
     def _ensure_reimport_column(db):
@@ -155,6 +296,7 @@ class State(object):
                 reimport INTEGER NOT NULL DEFAULT 0
             ''')
 
+    @_read_lock
     def _dump_request(self):
         """Return the contents of the request table as a frozenset of tuples
 
@@ -276,7 +418,7 @@ class State(object):
         cls._delete_superseded(db=db, assert_no_action=assert_no_action)
         cls._delete_done(db=db, assert_no_action=assert_no_action)
 
-    def write_timestamps(self, timestamps, _commit=True):
+    def _write_timestamps(self, timestamps):
         """Write timestamp values to data_directory
 
         This method is symmetrical to read_timestamps().
@@ -285,10 +427,6 @@ class State(object):
             'debian' and 'ubuntu' keys, each of which is a Timestamp
             namedtuple that corresponds to where we are up to in Launchpad
             against that distribution's publication history
-        :param bool _commit: if True (the default), commit before returning. If
-            False, then committing the database is the caller's reponsibility.
-            No public API is provided for this, which means that this parameter
-            is effectively for internal use only.
         """
         assert set(timestamps.keys()) == self.LAST_SEEN_DISTROS
         for distro in self.LAST_SEEN_DISTROS:
@@ -298,9 +436,8 @@ class State(object):
                     VALUES (?, ?, ?)''',
                 [distro, timestamps[distro].time, timestamps[distro].link],
             )
-        if _commit:
-            self.db.commit()
 
+    @_read_lock
     def read_timestamps(self, num_days_ago=1, current_time=None):
         """Read saved timestamp values from data_directory
 
@@ -334,6 +471,7 @@ class State(object):
             }
         return timestamps
 
+    @_write_lock
     def request_imports(
             self,
             pkgnames,
@@ -360,9 +498,6 @@ class State(object):
         of the request instead of acquiring it using time.time(). This is
         useful for testing.
         """
-        # Implementation detail: the state database is committed before this
-        # method returns.
-
         request_time = request_time or time.time()  # default: now
         self.db.executemany(
             '''INSERT OR REPLACE INTO request
@@ -372,9 +507,9 @@ class State(object):
         )
         self._normalize(self.db)
         if timestamps:
-            self.write_timestamps(timestamps, _commit=False)
-        self.db.commit()
+            self._write_timestamps(timestamps)
 
+    @_read_lock
     def get_pending_imports(self):
         """Return a sequence of source package names that are pending import
 
@@ -413,7 +548,11 @@ class State(object):
             for package, reimport in cursor
         ]
 
+    @_write_lock
     def mark_running(self, requests):
+        self._mark_running(requests)
+
+    def _mark_running(self, requests):
         """Mark packages as being imported
 
         Change the status to 'running' for each of the listed import requests.
@@ -423,9 +562,6 @@ class State(object):
         :param sequence(ImportRequest) requests: requests to mark as running
         :returns: None
         """
-        # Implementation detail: the state database is committed before this
-        # method returns.
-
         self.db.executemany(
             """
                 UPDATE request SET status='running'
@@ -433,8 +569,8 @@ class State(object):
             ((request.package, request.level.value) for request in requests),
         )
         self._normalize(self.db)
-        self.db.commit()
 
+    @_write_lock
     def unmark_running(self):
         """Mark packages marked as running as failed
 
@@ -447,8 +583,8 @@ class State(object):
             "UPDATE request SET status='error' WHERE status='running'"
         )
         self._normalize(self.db)
-        self.db.commit()
 
+    @_write_lock
     def mark_import_outcomes(
             self,
             reckoning_time,
@@ -466,9 +602,6 @@ class State(object):
         :param sequence(ImportRequest) failed_pkgs: requests whose
             corresponding imports have failed.
         """
-        # Implementation detail: the state database is committed before this
-        # method returns.
-
         # A reimport also fulfils an incremental import request. However an
         # incremental import does not fulfil a reimport request. Since reimport
         # is an integer (either 0 or 1) in sqlite3, we can use the '<='
@@ -498,7 +631,6 @@ class State(object):
             ],
         )
         self._normalize(self.db)
-        self.db.commit()
 
 
 def read_package_list(path):

@@ -48,7 +48,7 @@ def test_can_instantiate_state():
 def test_state_persists(tmpdir):
     state_path = os.path.join(tmpdir, 'db')
     state = target.State(state_path)
-    state.write_timestamps({
+    state._write_timestamps({
         'debian': target.Timestamp(time=4, link=None),
         'ubuntu': target.Timestamp(time=4, link=None),
     })
