@@ -926,6 +926,7 @@ golang-gopkg-asn1-ber.v1
 golang-testify
 golang-yaml.v2
 hoel
+influxdb
 isc-kea
 jabberd2
 kannel
