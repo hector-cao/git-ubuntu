@@ -8,4 +8,4 @@ jobs=2
 disable=len-as-condition
 
 [TYPECHECK]
-ignored-modules=pygit2
+ignored-modules=pygit2,py.path
