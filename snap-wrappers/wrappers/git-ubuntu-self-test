@@ -60,6 +60,7 @@ snap_run() {
 if [ -n "$SNAP" -a -z "$TEST_TREE" ]; then
     pkg_dir=${SNAP}/lib/python3.6/site-packages
     snap_bin_dir="${SNAP}/bin"
+    pylintrc_path="${SNAP}/etc/pylintrc"
     [ -d "$pkg_dir" ] ||
         { error "$pkg_dir is not a directory"; exit 1; }
 else
@@ -86,6 +87,7 @@ else
     fi
     pkg_dir=$( cd "${TEST_TREE%/}" && pwd )
     snap_bin_dir="${pkg_dir}/bin"
+    pylintrc_path="$TEST_TREE/.pylintrc"
 fi
 
 retval=0
@@ -121,7 +123,7 @@ else
 fi
 
 # Style check python modules
-if python3 -m pylint --ignored-modules=pygit2,py.path -E gitubuntu/
+if python3 -m pylint --rcfile "$pylintrc_path" -E gitubuntu/
 then
     echo "pylint passed!"
 else
