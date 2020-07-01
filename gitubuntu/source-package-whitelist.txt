@@ -947,6 +947,8 @@ opensmtpd-extras
 orthanc-mysql
 pgaudit
 pike8.0
+prometheus
+prometheus-alertmanager
 pvpgn
 python-geoip2
 python-maxminddb
