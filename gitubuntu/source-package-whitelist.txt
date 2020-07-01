@@ -921,6 +921,8 @@ gnokii
 gnunet
 golang-github-fsouza-go-dockerclient
 golang-github-go-ldap-ldap
+golang-github-gophercloud-gophercloud
+golang-github-prometheus-client-golang
 golang-go.uber-zap
 golang-gopkg-asn1-ber.v1
 golang-testify
