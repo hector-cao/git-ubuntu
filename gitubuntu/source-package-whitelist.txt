@@ -926,6 +926,7 @@ golang-github-prometheus-client-golang
 golang-github-prometheus-client-model
 golang-github-prometheus-common
 golang-go.uber-zap
+golang-gogoprotobuf
 golang-gopkg-asn1-ber.v1
 golang-testify
 golang-yaml.v2
