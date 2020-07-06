@@ -1,4 +1,4 @@
-#!/snap/core/current/bin/bash
+#!/snap/git-ubuntu/current/bin/bash
 
 function die() {
     echo "Error:  ${*}" 1>&2

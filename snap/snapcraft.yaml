@@ -364,6 +364,7 @@ parts:
       build-packages:
          - libsystemd-dev
       stage-packages:
+         - bash
          - fakeroot
          - libffi-dev
          - libssl-dev
