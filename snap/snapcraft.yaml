@@ -419,6 +419,7 @@ parts:
          wrappers/gbp: usr/local/bin/gbp
          wrappers/quilt: usr/local/bin/quilt
          wrappers/awk: usr/local/bin/awk
+         wrappers/ssh: usr/local/bin/ssh
    manpages:
       source: man/
       plugin: dump
