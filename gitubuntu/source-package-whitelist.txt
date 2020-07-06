@@ -940,6 +940,7 @@ libfido2
 libgda5
 libmaxminddb
 libodb-mysql
+liburing
 lmdb
 lyricue
 motion
