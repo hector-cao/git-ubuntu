@@ -17,7 +17,7 @@ def state():
     return target.State(':memory:')
 
 
-def inject_import_request(state, timestamp, reimport):
+def inject_import_request(state, timestamp, reimport, status='needed'):
     """Inject a request into a state instance's database
 
     Since we haven't implemented requesting reimport via the API, this function
@@ -35,8 +35,8 @@ def inject_import_request(state, timestamp, reimport):
     cursor.execute(
         '''INSERT INTO request
             (srcpkg, timestamp, status, priority, reimport)
-            VALUES ('a', ?, 'needed', 20, ?)''',
-        (timestamp, bool(reimport))
+            VALUES ('a', ?, ?, 20, ?)''',
+        (timestamp, status, bool(reimport))
     )
     # No need to commit for our tests in general
 
@@ -48,7 +48,7 @@ def test_can_instantiate_state():
 def test_state_persists(tmpdir):
     state_path = os.path.join(tmpdir, 'db')
     state = target.State(state_path)
-    state.write_timestamps({
+    state._write_timestamps({
         'debian': target.Timestamp(time=4, link=None),
         'ubuntu': target.Timestamp(time=4, link=None),
     })
@@ -87,30 +87,35 @@ def test_request_imports_updates_timestamps(state):
 
 @pytest.mark.parametrize(['request_list', 'expected_result'], [
     # incremental import -> request one incremental import
-    ([0], ImportRequest('a', INCREMENTAL)),
+    ([(0, 'needed')], [ImportRequest('a', INCREMENTAL)]),
     # reimport -> request one reimport
-    ([1], ImportRequest('a', REIMPORT)),
+    ([(1, 'needed')], [ImportRequest('a', REIMPORT)]),
     # incremental then reimport -> request the reimport
-    ([0, 1], ImportRequest('a', REIMPORT)),
+    ([(0, 'needed'), (1, 'needed')], [ImportRequest('a', REIMPORT)]),
     # reimport then incremental -> request the reimport
-    ([1, 0], ImportRequest('a', REIMPORT)),
+    ([(1, 'needed'), (0, 'needed')], [ImportRequest('a', REIMPORT)]),
+    # incremental already running then reimport -> nothing
+    ([(0, 'running'), (1, 'needed')], []),
+    # reimport already running then incremental -> nothing
+    ([(0, 'needed'), (1, 'running')], []),
 ])
 def test_get_pending_imports(state, request_list, expected_result):
     """State.get_pending_imports() should behave correctly
 
     :param target.State state: our pytest fixture that provides a target.State
         instance to test.
-    :param list(int) request_list: for each monotonic pretend clock tick,
-        whether a request at that time is for a reimport or an incremental
-        import. 0 means incremental; 1 means reimport, as mapped to the
-        database reimport column.
+    :param list(tuple(int, str)) request_list: for each monotonic pretend clock
+        tick, whether a request at that time is for a reimport or an
+        incremental import and the status of the request. 0 means incremental;
+        1 means reimport, as mapped to the database reimport column. The status
+        is mapped directly to the database status column.
     :param ImportRequest expected_result: the expected sole entry of the
         returned list of the get_pending_imports() method.
     """
-    for request in enumerate(request_list):
-        inject_import_request(state, *request)
+    for timestamp, (reimport, needed) in enumerate(request_list):
+        inject_import_request(state, timestamp, reimport, needed)
     state._normalize(state.db)
-    assert list(state.get_pending_imports()) == [expected_result]
+    assert list(state.get_pending_imports()) == expected_result
 
 
 def test_completed_request_removed_successfully(state):
@@ -238,7 +243,7 @@ def test_correct_request_gets_marked_running(state, level):
     ])
 
 
-def test_superseding(state):
+def test_normalize_superseding(state):
     state.request_imports(['a', 'b'], request_time=1)
     state.request_imports(['a'], request_time=2)
     assert state._dump_request() == set([
@@ -246,6 +251,16 @@ def test_superseding(state):
         ('b', 1.0, 'needed', 20, 0),
     ])
     state._normalize(state.db, assert_no_action=True)
+
+
+def test_superseding_with_running(state):
+    state.request_imports(['a'], request_time=1)
+    state.mark_running([ImportRequest('a', INCREMENTAL)])
+    state.request_imports(['a'], request_time=2)
+    assert state._dump_request() == set([
+        ('a', 2.0, 'needed', 20, 0),
+        ('a', 1.0, 'running', 20, 0),
+    ])
 
 
 @pytest.mark.parametrize(['request_list', 'expected_result'], [
@@ -339,3 +354,70 @@ def test_ensure_reimport_column_when_present():
     # There should still only be one column
     # https://www.python.org/dev/peps/pep-0249/#description
     assert len(cursor.description) == 1
+
+
+def test_empty_dump_ipc_worker(state):
+    """_dump_ipc_worker() should return an empty set when the table is empty"""
+    assert state._dump_ipc_worker() == set()
+
+
+def test_assign_ipc_worker(state):
+    """assign_ipc_worker() should update the request and ipc_worker tables
+
+    :param target.State state: our pytest fixture that provides a target.State
+        instance to test.
+    """
+    inject_import_request(state, 1, False)
+    state.assign_ipc_worker('worker1', ImportRequest('a', INCREMENTAL), 1)
+    assert state._dump_request() == {('a', 1.0, 'running', 20, 0)}
+    assert state._dump_ipc_worker() == {('worker1', 'a', 0, 1)}
+
+
+def test_lookup_ipc_worker(state):
+    """lookup_ipc_worker() should return details of an assigned worker
+
+    :param target.State state: our pytest fixture that provides a target.State
+        instance to test.
+    """
+    inject_import_request(state, 1, False)
+    state.assign_ipc_worker('worker1', ImportRequest('a', INCREMENTAL), 1)
+    state.lookup_ipc_worker('worker1') == ('a', INCREMENTAL, 1)
+
+
+def test_clear_ipc_worker(state):
+    """clear_ipc_worker() should correctly update tables in the normal case
+
+    :param target.State state: our pytest fixture that provides a target.State
+        instance to test.
+    """
+    inject_import_request(state, 0, False)
+    request = ImportRequest('a', INCREMENTAL)
+    state.assign_ipc_worker('worker1', request, 1)
+    state.mark_import_outcomes(1, [request], [])
+    state.clear_ipc_worker('worker1')
+    assert state._dump_request() == set()
+    assert state._dump_ipc_worker() == set()
+
+
+def test_clear_ipc_worker_when_not_assigned(state):
+    """clear_ipc_worker() should do nothing if a worker isn't assigned
+
+    :param target.State state: our pytest fixture that provides a target.State
+        instance to test.
+    """
+    state.clear_ipc_worker('worker1')
+    assert state._dump_ipc_worker() == set()
+
+
+def test_clear_ipc_worker_that_never_finished(state):
+    """clear_ipc_worker() should mark a request as errored if it isn't done
+
+    :param target.State state: our pytest fixture that provides a target.State
+        instance to test.
+    """
+    inject_import_request(state, 0, False)
+    request = ImportRequest('a', INCREMENTAL)
+    state.assign_ipc_worker('worker1', request, 1)
+    state.clear_ipc_worker('worker1')
+    assert state._dump_request() == {('a', 0.0, 'error', 20, 0)}
+    assert state._dump_ipc_worker() == set()

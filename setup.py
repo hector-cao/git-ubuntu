@@ -26,13 +26,12 @@ setup(name='gitubuntu',
 
     install_requires=[
         'argcomplete==1.8.1',
-        'astroid<2.3',  # https://github.com/PyCQA/pylint/issues/3137
         'cachetools',
         'python-debian==0.1.31',
         'pygit2==0.24.2',  # see pinning notes above
         'launchpadlib==1.10.6',
         'petname',
-        'pylint<2.4',  # https://github.com/PyCQA/pylint/issues/3137#issuecomment-542286971
+        'pylint',
         'setuptools',
         'keyring>=16.0.1',  # https://github.com/jaraco/keyrings.alt/issues/28
         'keyrings.alt',
@@ -40,5 +39,6 @@ setup(name='gitubuntu',
         'pytest==3.1.3',
         'pytest-cov==2.5.1',
         'systemd-python',
+        'zmq',
     ]
 )

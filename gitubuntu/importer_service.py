@@ -5,9 +5,14 @@ maintains a set of repositories by repeatedly importing them when required.
 """
 
 import collections
+import datetime
 import enum
+import functools
+import pprint
 import sqlite3
 import time
+
+from gitubuntu.source_information import launchpad_login
 
 
 # The 'time' attribute is the publication date, as a timestamp, of the SPPHR
@@ -30,6 +35,125 @@ class ImportRequest(
         # our database schema.
         INCREMENTAL = 0
         REIMPORT = 1
+
+
+def is_database_locked_exception(e):
+    """Determine if a given exception is sqlite3's "database locked" exception
+
+    :param Exception e: the exception to examine
+    :rtype: bool
+    :returns: True if the exception is sqlite3's "database is locked"
+        exception, or False otherwise
+    """
+    # There doesn't seem to be any better way to detect the sqlite "locked"
+    # exception than this.
+    return (
+        isinstance(e, sqlite3.OperationalError) and
+            e.args[0] == 'database is locked'
+    )
+
+
+def _read_lock(method):
+    """Method decorator to wrap database reads into a transaction
+
+    To permit deadlock-free concurrency, all sqlite3 database operations need
+    to be within explicit transactions. Transactions must not be left open as
+    this will block other instances.
+
+    Since the transactions implemented here cannot be reentrant, nothing
+    inside the wrapped method can call a similarly decorated function. To
+    prevent accidents, this is asserted using a "lock".
+
+    The class that uses methods decorated by this function must initialize
+    self._locked to False and provide a self.db attribute of type
+    sqlite3.Connection that is the open sqlite3 connection constructed with
+    sqlite3.connect(..., isolation_level=None).
+
+    :param callable method: the method to decorate.
+    :raises AssertionError: (at wrapped method runtime) if a decorated
+        method has already begun a transaction.
+    :returns: the wrapped method
+    """
+    @functools.wraps(method)
+    def wrapper(self, *args, **kwargs):
+        # Detect accidental reentrancy: a _read_lock or _write_lock
+        # -decorated method must only appear once in the call stack.
+        assert not self._locked
+        self._locked = True
+        try:
+            while True:
+                try:
+                    self.db.execute('BEGIN DEFERRED')
+                    break
+                except sqlite3.OperationalError as e:
+                    if is_database_locked_exception(e):
+                        continue
+                    raise e
+            try:
+                return method(self, *args, **kwargs)
+            finally:
+                self.db.execute('ROLLBACK')
+        finally:
+            self._locked = False
+    return wrapper
+
+
+def _write_lock(method):
+    """Method decorator to wrap database writes into a transaction
+
+    To permit deadlock-free concurrency, all sqlite3 database access need
+    to be within explicit transactions and those transactions completed
+    when not used. Further, transactions that write must begin with 'BEGIN
+    IMMEDIATE'. This decorator makes this simple to do for methods in this
+    class.
+
+    Since the transactions implemented here cannot be reentrant, nothing
+    inside the wrapped method can call a similarly decorated function. To
+    prevent accidents, this is asserted using a "lock".
+
+    The class that uses methods decorated by this function must initialize
+    self._locked to False and provide a self.db attribute of type
+    sqlite3.Connection that is the open sqlite3 connection constructed with
+    sqlite3.connect(..., isolation_level=None).
+
+    :param callable method: the method to decorate.
+    :raises AssertionError: (at wrapped method runtime) if a decorated
+        method has already begun a transaction.
+    :returns: the wrapped method
+    """
+    @functools.wraps(method)
+    def wrapper(self, *args, **kwargs):
+        # Detect accidental reentrancy: a _read_lock or _write_lock
+        # -decorated method must only appear once in the call stack.
+        assert not self._locked
+        self._locked = True
+        try:
+            while True:
+                try:
+                    self.db.execute('BEGIN IMMEDIATE')
+                    break
+                except sqlite3.OperationalError as e:
+                    if is_database_locked_exception(e):
+                        continue
+                    raise e
+            try:
+                result = method(self, *args, **kwargs)
+            except:
+                self.db.execute('ROLLBACK')
+                raise
+            else:
+                # We call 'COMMIT' explicitly instead of using
+                # self.db.commit(). The latter is integrated with the
+                # sqlite3's built-in transaction handling, which we've
+                # disabled. How it behaves is therefore not precisely
+                # defined, but what we do know is that it's safe for us to
+                # take over all transaction-related commands explicitly
+                # ourselves.
+                self.db.execute('COMMIT')
+                return result
+        finally:
+            self._locked = False
+    return wrapper
 
 
 class State(object):
@@ -89,12 +213,29 @@ class State(object):
     # committed normalized rests with this class. It is a bug in this class if
     # there exists any set of public method calls that results in changes
     # having been committed to the database without normalization.
+    #
+    # isolation_level=None, _read_lock() and _write_lock() are used to ensure
+    # that concurrent database access (ie. multiple instances of this class;
+    # one for the poller and one for the broker in the IPC case) works
+    # deadlock-free. All database accesses must be wrapped in an explicit
+    # transaction. See https://www.sqlite.org/lockingv3.html,
+    # https://www.sqlite.org/isolation.html (particularly the "Isolation and
+    # Concurrency" section) and https://sqlite.org/lang_transaction.html for
+    # details. The transaction wrapping decorators are used on all public
+    # methods. They are never used for internal methods, which assume that
+    # transactions are already in progress as necessary. Tests may call
+    # internal methods directly without transaction wrapping if they aren't
+    # testing the transaction wrapping.
 
     LAST_SEEN_DISTROS = frozenset(['debian', 'ubuntu'])
 
     def __init__(self, db_path):
-        self.db = sqlite3.connect(db_path)
+        # isolation_level=None, together with use of our _read_lock() and
+        # _write_lock() decorators, is required to make concurrency work
+        # deadlock-free
+        self.db = sqlite3.connect(db_path, isolation_level=None)
         self._init_db(self.db)
+        self._locked = False
 
     @classmethod
     def _init_db(cls, db):
@@ -102,6 +243,10 @@ class State(object):
 
         :param sqlite3.Connection db: sqlite3 connection to use
         """
+        # Instead of using the _write_lock() decorator, we wrap the transaction
+        # manually in this method for this special case. self would be
+        # unavailable anyway because this is a classmethod.
+        db.execute('BEGIN IMMEDIATE')
         db.execute('''CREATE TABLE IF NOT EXISTS last_seen_publication (
             distro TEXT PRIMARY KEY,
             timestamp REAL NOT NULL,
@@ -116,10 +261,18 @@ class State(object):
             reimport INTEGER NOT NULL DEFAULT 0,
             PRIMARY KEY (srcpkg, timestamp)
         )''')
+        db.execute('''CREATE TABLE IF NOT EXISTS ipc_worker (
+            identity TEXT NOT NULL,
+            package TEXT NOT NULL,
+            reimport INTEGER NOT NULL,
+            reckoning_time INTEGER NOT NULL,
+            PRIMARY KEY (identity)
+        )''')
 
         # Handle schema migration. This can be dropped after all instances can
         # be expected to have migrated.
         cls._ensure_reimport_column(db)
+        db.execute('COMMIT')
 
     @staticmethod
     def _ensure_reimport_column(db):
@@ -150,6 +303,24 @@ class State(object):
                 reimport INTEGER NOT NULL DEFAULT 0
             ''')
 
+    @_read_lock
+    def _dump(self, table_name):
+        """Return the contents of a table as a frozenset of tuples
+
+        This is useful for testing.
+
+        :returns: a set of tuples where the tuple is ordered the same as the
+            request table definition.
+        :rtype: depends on the table
+        """
+        cursor = self.db.cursor()
+        # I wouldn't normally use * in case the column definition changes, but
+        # in this case this method is defined to be identical to the table
+        # definition and we will detect any mismatch by tests failing, so I
+        # think in this case it makes sense.
+        cursor.execute('SELECT * FROM %s' % table_name)
+        return frozenset([tuple(row) for row in cursor.fetchall()])
+
     def _dump_request(self):
         """Return the contents of the request table as a frozenset of tuples
 
@@ -159,13 +330,18 @@ class State(object):
             request table definition.
         :rtype: set(tuple(str, float, str, int, int))
         """
-        cursor = self.db.cursor()
-        # I wouldn't normally use * in case the column definition changes, but
-        # in this case this method is defined to be identical to the table
-        # definition and we will detect any mismatch by tests failing, so I
-        # think in this case it makes sense.
-        cursor.execute('SELECT * FROM request')
-        return frozenset([tuple(row) for row in cursor.fetchall()])
+        return self._dump('request')
+
+    def _dump_ipc_worker(self):
+        """Return the contents of the request table as a frozenset of tuples
+
+        This is useful for testing.
+
+        :returns: a set of tuples where the tuple is ordered the same as the
+            request table definition.
+        :rtype: set(tuple(str, str, int, float))
+        """
+        return self._dump('ipc_worker')
 
     @staticmethod
     def _mark_superseded(db, assert_no_action=False):
@@ -204,7 +380,8 @@ class State(object):
                 ON req_left.srcpkg = req_right.srcpkg AND
                     req_left.reimport = req_right.reimport AND
                     req_left.timestamp < req_right.timestamp
-                WHERE req_right.timestamp IS NOT NULL
+                WHERE req_right.timestamp IS NOT NULL AND
+                    req_left.status != 'running'
         """)
         assert not assert_no_action or not cursor.rowcount
 
@@ -222,6 +399,7 @@ class State(object):
                 ON req_left.srcpkg = req_right.srcpkg AND
                     req_left.timestamp < req_right.timestamp
                 WHERE req_right.timestamp IS NOT NULL AND
+                    req_left.status != 'running' AND
                     req_left.reimport = 0 AND
                     req_right.reimport = 1
         """)
@@ -271,7 +449,7 @@ class State(object):
         cls._delete_superseded(db=db, assert_no_action=assert_no_action)
         cls._delete_done(db=db, assert_no_action=assert_no_action)
 
-    def write_timestamps(self, timestamps, _commit=True):
+    def _write_timestamps(self, timestamps):
         """Write timestamp values to data_directory
 
         This method is symmetrical to read_timestamps().
@@ -280,10 +458,6 @@ class State(object):
             'debian' and 'ubuntu' keys, each of which is a Timestamp
             namedtuple that corresponds to where we are up to in Launchpad
             against that distribution's publication history
-        :param bool _commit: if True (the default), commit before returning. If
-            False, then committing the database is the caller's reponsibility.
-            No public API is provided for this, which means that this parameter
-            is effectively for internal use only.
         """
         assert set(timestamps.keys()) == self.LAST_SEEN_DISTROS
         for distro in self.LAST_SEEN_DISTROS:
@@ -293,9 +467,8 @@ class State(object):
                     VALUES (?, ?, ?)''',
                 [distro, timestamps[distro].time, timestamps[distro].link],
             )
-        if _commit:
-            self.db.commit()
 
+    @_read_lock
     def read_timestamps(self, num_days_ago=1, current_time=None):
         """Read saved timestamp values from data_directory
 
@@ -329,6 +502,7 @@ class State(object):
             }
         return timestamps
 
+    @_write_lock
     def request_imports(
             self,
             pkgnames,
@@ -355,9 +529,6 @@ class State(object):
         of the request instead of acquiring it using time.time(). This is
         useful for testing.
         """
-        # Implementation detail: the state database is committed before this
-        # method returns.
-
         request_time = request_time or time.time()  # default: now
         self.db.executemany(
             '''INSERT OR REPLACE INTO request
@@ -367,9 +538,9 @@ class State(object):
         )
         self._normalize(self.db)
         if timestamps:
-            self.write_timestamps(timestamps, _commit=False)
-        self.db.commit()
+            self._write_timestamps(timestamps)
 
+    @_read_lock
     def get_pending_imports(self):
         """Return a sequence of source package names that are pending import
 
@@ -385,30 +556,37 @@ class State(object):
         :rtype: sequence(ImportRequest)
         :returns: the package requests that are pending.
         """
-        # FIXME: the current semantics of this method are fine right now
-        # because we process imports concurrently in batches with no other form
-        # of concurrency. When we expand to individual import runners, we will
-        # want to adjust the semantics of this method to avoid returning a
-        # package as "pending" if the "other level" form is already running.
-        # For example: if a reimport is running for a particular package, we
-        # will not want to return an incremental import request for the same
-        # package to avoid the caller dispatching a second concurrent import of
-        # the same package. And vice versa: if an incremental import is running
-        # for a particular package, we will not want to return a reimport
-        # request for the same package.
+        # The LEFT OUTER JOIN serves to "disqualify" any request that has a
+        # matching request (one with the same srcpkg) that is already running.
+        # Requests on the left are attempted to be matched with a disqualifying
+        # request on the right. If a request on the left has no matching
+        # disqualifying request, then the right side will be NULL. So filtering
+        # the result where the right side is NULL gives us the qualifying
+        # requests only.
+        #
+        # We then GROUP BY to collapse multiple requests for the same package
+        # into one, such as if there is both a reimport and an incremental
+        # import pending. max(req_left.reimport) causes us to favour reimport
+        # (reimport=1) over incremental (reimport=0).
         cursor = self.db.cursor()
-        cursor.execute("""SELECT srcpkg, max(reimport)
-            FROM request
-            WHERE status = 'needed'
-            GROUP BY srcpkg
-            ORDER BY priority
+        cursor.execute("""SELECT req_left.srcpkg, max(req_left.reimport)
+            FROM request AS req_left LEFT OUTER JOIN request AS req_right
+            ON req_left.srcpkg = req_right.srcpkg AND
+                req_right.status == 'running'
+            WHERE req_right.srcpkg IS NULL AND req_left.status = 'needed'
+            GROUP BY req_left.srcpkg
+            ORDER BY req_left.priority
         """)
         return [
             ImportRequest(package=package, level=ImportRequest.Level(reimport))
             for package, reimport in cursor
         ]
 
+    @_write_lock
     def mark_running(self, requests):
+        self._mark_running(requests)
+
+    def _mark_running(self, requests):
         """Mark packages as being imported
 
         Change the status to 'running' for each of the listed import requests.
@@ -418,9 +596,6 @@ class State(object):
         :param sequence(ImportRequest) requests: requests to mark as running
         :returns: None
         """
-        # Implementation detail: the state database is committed before this
-        # method returns.
-
         self.db.executemany(
             """
                 UPDATE request SET status='running'
@@ -428,8 +603,8 @@ class State(object):
             ((request.package, request.level.value) for request in requests),
         )
         self._normalize(self.db)
-        self.db.commit()
 
+    @_write_lock
     def unmark_running(self):
         """Mark packages marked as running as failed
 
@@ -442,8 +617,8 @@ class State(object):
             "UPDATE request SET status='error' WHERE status='running'"
         )
         self._normalize(self.db)
-        self.db.commit()
 
+    @_write_lock
     def mark_import_outcomes(
             self,
             reckoning_time,
@@ -461,9 +636,6 @@ class State(object):
         :param sequence(ImportRequest) failed_pkgs: requests whose
             corresponding imports have failed.
         """
-        # Implementation detail: the state database is committed before this
-        # method returns.
-
         # A reimport also fulfils an incremental import request. However an
         # incremental import does not fulfil a reimport request. Since reimport
         # is an integer (either 0 or 1) in sqlite3, we can use the '<='
@@ -493,4 +665,210 @@ class State(object):
             ],
         )
         self._normalize(self.db)
-        self.db.commit()
+
+    @_write_lock
+    def assign_ipc_worker(self, identity, request, reckoning_time=None):
+        """Mark a request as in progress by an IPC worker
+
+        This will mark the request as "running" in the request table and also
+        add an entry to the ipc_worker table in a single transaction.
+
+        :param str identity: the identity of the worker (an arbitrary string)
+        :param ImportRequest request: the import request the worker will work
+            on
+        :param float reckoning_time: the latest point in time that is
+            definitely before the worker begins work on this request. If None,
+            then the current time is used.
+        :returns: None
+        """
+        if reckoning_time is None:
+            reckoning_time = time.time()
+        self.db.execute(
+            '''INSERT INTO ipc_worker
+                (identity, package, reimport, reckoning_time)
+                VALUES (?, ?, ?, ?)''',
+            (identity, request.package, request.level.value, reckoning_time),
+        )
+        self._mark_running([request])
+
+    @_read_lock
+    def lookup_ipc_worker(self, identity):
+        """Find details of a request that is in progress by an IPC worker
+
+        The request must exist in the ipc_worker table.
+
+        :param str identity: the identity of the worker (an arbitrary string)
+        :rtype: tuple(str, ImportRequest.Level, float)
+        :returns: a tuple of the package name, the import request level, and
+            the reckoning time, as previously stored in the ipc_worker table.
+        """
+        cursor = self.db.cursor()
+        cursor.execute('''
+                SELECT package, reimport, reckoning_time
+                FROM ipc_worker
+                WHERE identity=?''',
+            (identity,),
+        )
+        row = cursor.fetchone()
+        assert row
+        package, reimport, reckoning_time = row
+        return package, ImportRequest.Level(reimport), reckoning_time
+
+    @_write_lock
+    def clear_ipc_worker(self, identity):
+        """Clear our record of work being done by a particular worker
+
+        Unmark a worker from working on a particular request. If the request is
+        complete, it is assumed that the request itself has been marked as
+        'done' already.
+
+        If we knew about the given worker and it is recorded as still working
+        on a request, mark the worker as no longer working on that request and
+        that request as having errored. This provides a "self-healing" property
+        in case the worker and broker end up out-of-sync (eg. if one or the
+        other is restarted).
+
+        If the given worker is not recorded as currently doing any work, then
+        this method does nothing and succeeds.
+
+        :param str identity: the identity of the worker (an arbitrary string)
+        :returns: None
+        """
+        cursor = self.db.cursor()
+        cursor.execute(
+            'SELECT package, reimport FROM ipc_worker WHERE identity=?',
+            (identity,),
+        )
+        row = cursor.fetchone()
+        if row:
+            package, reimport = row
+            cursor.execute("""
+                    UPDATE request
+                    SET status='error'
+                    WHERE srcpkg=? AND status='running' AND reimport=?""",
+                (package, reimport),
+            )
+            cursor.execute(
+                'DELETE FROM ipc_worker WHERE identity=?',
+                (identity,),
+            )
+
+
+def read_package_list(path):
+    """Read a list of package names from a text file
+
+    The file must contain one package name per line. Whitespace is stripped.
+    Blank lines are permitted. '#' is the comment character: lines that begin
+    with '#' (ignoring whitespace) are ignored. Comments are not currently
+    permitted on the same line as a package name.
+
+    :param str path: the path to the text file
+    :rtype: list(str)
+    :returns: the list of packages in the given file
+    """
+    try:
+        fobj = open(path, 'r')
+    except FileNotFoundError:
+        return []
+    with fobj:
+        return [
+            line.strip() for line in fobj
+            if not line.startswith('#')
+        ]
+
+
+def request_new_imports(
+    pkgnames_to_import,
+    num_days_ago,
+    service_state,
+):
+    """Import all new publications since a prior execution
+
+    The purpose of this function is the side-effect of moving along
+    service_state's last_seen_publication timestamps, sweeping any publications
+    found along the way into import requests as required.
+
+    :param list(str) pkgnames_to_import: list of source package names that
+        should be considered for import if publish records are found
+    :param int num_days_ago: how many days ago to start iterating Launchpad
+        publications at if we've never looked at Launchpad publications before
+    :param importer_service.State service_state: the persistent data on
+        the status of the import
+    :returns: None
+    """
+    timestamps = service_state.read_timestamps(num_days_ago)
+    launchpad = launchpad_login()
+
+    # filtered_pkgnames is the list of source package names across all
+    # distributions we will want to process, based upon
+    # scriptutils.should_import_srcpkg
+    filtered_pkgnames = set()
+
+    for dist_name in ['debian', 'ubuntu']:
+        timestamp = timestamps[dist_name]
+
+        # dist_newest_spphr is the most recent publication record with a
+        # valid published date in the distribution
+        dist_newest_spphr = None
+
+        # dist_filtered_pkgnames is the set of source package names in
+        # the dist_name distribution that qualify for import according to our
+        # whitelists, blacklists and phasing requirements
+        dist_filtered_pkgnames = set()
+
+        print(
+            "Examining publications in %s since %s" % (
+                dist_name,
+                datetime.datetime.fromtimestamp(
+                    timestamp.time,
+                ).strftime("%Y-%m-%d %H:%M:%S"),
+            )
+        )
+
+        # spph is the raw publication history for a distribution from
+        # Launchpad, sorted by publication date in reverse chronological order
+        dist = launchpad.distributions[dist_name]
+        spph = dist.main_archive.getPublishedSources(order_by_date=True)
+        if not spph:
+            print("No publishing data found in %s" % dist_name)
+            continue
+
+        for spphr in spph:
+            # this is the matching upload to the last publish seen
+            if str(spphr) == timestamp.link:
+                break
+
+            # only check if we should stop iterating due to the
+            # timestamps if there is a timestamp to compare to, which
+            # means the source package is actually published.
+            if spphr.date_published:
+                if not dist_newest_spphr:
+                    dist_newest_spphr = spphr
+                # stop iterating (backwards chronologically) when we see
+                # a publish timestamp before the last run
+                if spphr.date_published.timestamp() < timestamp.time:
+                    break
+                if spphr.source_package_name in pkgnames_to_import:
+                    dist_filtered_pkgnames.add(spphr.source_package_name)
+
+        if not dist_filtered_pkgnames:
+            print(
+                "No new relevant publications found in %s relative to %s" % (
+                    dist_name,
+                    datetime.datetime.fromtimestamp(
+                        timestamp.time
+                    ).strftime("%Y-%m-%d %H:%M:%S"),
+                )
+            )
+
+        filtered_pkgnames = filtered_pkgnames | dist_filtered_pkgnames
+        if dist_newest_spphr:
+            # Update timestamp
+            timestamps[dist_name] = timestamp = Timestamp(
+                time=dist_newest_spphr.date_published.timestamp(),
+                link=str(dist_newest_spphr),
+            )
+
+    service_state.request_imports(filtered_pkgnames, timestamps)
+    print("Requested imports for:")
+    pprint.pprint(filtered_pkgnames)

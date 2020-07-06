@@ -369,6 +369,7 @@ parts:
          - libssl-dev
          - libgit2-dev
          - libssh2-1-dev
+         - libzmq3-dev
          - sendmail-bin
          - quilt
          - man-db
@@ -401,6 +402,9 @@ parts:
       prime:
          - -usr/share/doc
       install: |
+         # Make $SNAP/etc/pylintrc available to git-ubuntu.self-test
+         cp ../../../.pylintrc $SNAPCRAFT_PART_INSTALL/etc/pylintrc
+
          cp $SNAPCRAFT_PART_INSTALL/usr/bin/fakeroot-sysv $SNAPCRAFT_PART_INSTALL/usr/bin/fakeroot
       after:
          - gbp

@@ -73,6 +73,9 @@ def main():
 
         known_subcommands = {
             'import': 'gitubuntu.importer',
+            'importer-service-broker': 'gitubuntu.importer_service_broker',
+            'importer-service-poller': 'gitubuntu.importer_service_poller',
+            'importer-service-worker': 'gitubuntu.importer_service_worker',
             'merge': 'gitubuntu.merge',
             'clone': 'gitubuntu.clone',
             'tag': 'gitubuntu.tag',
