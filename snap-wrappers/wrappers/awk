@@ -1,4 +1,4 @@
-#!/snap/core/current/bin/bash
+#!/snap/git-ubuntu/current/bin/bash
 
 CORE_SNAP="/snap/core/current"
 CORE_SNAP_PATH="$CORE_SNAP/usr/local/sbin:$CORE_SNAP/usr/local/bin:$CORE_SNAP/usr/sbin:$CORE_SNAP/usr/bin:$CORE_SNAP/sbin:$CORE_SNAP/bin"
