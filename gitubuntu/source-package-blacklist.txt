@@ -13,12 +13,15 @@ linux-gke-4.15
 linux-hwe
 linux-hwe-5.0
 linux-kvm
+linux-lts-xenial
 linux-meta
 linux-oem
 linux-oracle
 linux-oracle-5.3
 linux-raspi
+linux-raspi2
 linux-snapdragon
+linux-ti-omap4
 
 lxc
 lxcfs
