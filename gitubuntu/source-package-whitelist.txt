@@ -1208,3 +1208,7 @@ ruby-em-synchrony
 sshuttle
 sbuild-launchpad-chroot
 squashfs-tools-ng
+
+# rafaeldtinoco
+uftrace
+capstone
