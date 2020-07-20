@@ -952,7 +952,6 @@ def test_add_changelog_note_to_commit(repo):
     assert note.message == "    * Test build from source_builder.\n"
 
 
-@pytest.mark.xfail
 def test_add_changelog_note_to_commit_utf8(repo):
     """A changelog file with non-UTF8 should have such characters substituted
 

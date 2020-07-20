@@ -1530,8 +1530,36 @@ def add_changelog_note_to_commit(
         spec.SYNTHESIZED_COMMITTER_NAME,
         spec.SYNTHESIZED_COMMITTER_EMAIL,
     )
+
+    # pygit2 only accepts a str as the message of the note, but we have
+    # historical changelog entries that used non-unicode encodings from prior
+    # to Debian defining that the file must be UTF-8. Ideally we'd just pass
+    # through the unknown encoding since git doesn't care, but pygit2 doesn't
+    # support this. Instead, for now we can work around by replacing the
+    # un-decodable characters. This does lose fidelity, but since it's in a git
+    # note it does not impact on anything apart from the individual affected
+    # note and such notes can be updated later if required. See
+    # https://github.com/libgit2/pygit2/issues/1021 for the upstream pygit2
+    # issue. The loss in fidelity here is tracked in LP: #1888254.
+    #
+    # Examples of affected changelog entries:
+    #     autoconf2.13 2.13-55
+    #     autogen 1:5.8.3-2
+    #     dbconfig-common 1.8.17
+    #     dpatch 2.0.10
+    #     dput 0.9.2.16ubuntu1
+    #     emacs-goodies-el 24.9-2
+    #     evolution 2.10.1-0ubuntu2
+    #     gmp 2:4.2.2+dfsg-3ubuntu1
+    #     gnome-session 2.17.92-0ubuntu2
+    #     gnupg 1.4.3-2ubuntu1
+    #     iptables 1.3.5.0debian1-1ubuntu1
+    #     jadetex 3.13-2.1ubuntu2
+    #     llvm-toolchain-3.9 1:3.9.1-4ubuntu3~14.04.2
+    changelog_summary_string = changelog_summary.decode(errors='replace')
+
     repo.raw_repo.create_note(
-        changelog_summary.decode(),
+        changelog_summary_string,
         changelog_signature,
         changelog_signature,
         str(commit.id),
