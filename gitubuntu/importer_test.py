@@ -10,6 +10,7 @@ import pytest
 import shutil
 import tempfile
 
+import pkg_resources
 import pygit2
 
 from gitubuntu.patch_state import PatchState
@@ -949,6 +950,55 @@ def test_add_changelog_note_to_commit(repo):
         'refs/notes/importer/changelog',
     )
     assert note.message == "    * Test build from source_builder.\n"
+
+
+@pytest.mark.xfail
+def test_add_changelog_note_to_commit_utf8(repo):
+    """A changelog file with non-UTF8 should have such characters substituted
+
+    :param repo gitubuntu.git_repository.GitUbuntuRepository: fixture to hold a
+        temporary output repository
+    """
+    test_utf8_error_changelog_path = os.path.join(
+        pkg_resources.resource_filename('gitubuntu', 'changelog_tests'),
+        'test_utf8_error',
+    )
+    with open(test_utf8_error_changelog_path, 'rb') as f:
+        utf8_changelog_blob = f.read()
+
+    # We only need an example child commit with a debian/changelog file since
+    # this is the only file accessed by add_changelog_note_to_commit().
+    # Further, the parent need only exist and can be empty.
+    repo_builder.Repo(
+        commits=[
+            repo_builder.Commit(name='parent'),
+            repo_builder.Commit(
+                tree=repo_builder.Tree({'debian': repo_builder.Tree(
+                    {'changelog': repo_builder.Blob(utf8_changelog_blob)}
+                )}),
+                name='child',
+            )
+        ],
+        tags={'parent': Placeholder('parent'), 'child': Placeholder('child')},
+    ).write(repo.raw_repo)
+
+    parent_commit_ref = repo.raw_repo.lookup_reference('refs/tags/parent')
+    parent_commit = parent_commit_ref.peel(pygit2.Commit)
+
+    child_commit_ref = repo.raw_repo.lookup_reference('refs/tags/child')
+    child_commit = child_commit_ref.peel(pygit2.Commit)
+
+    target.add_changelog_note_to_commit(
+        repo=repo,
+        namespace='importer',
+        commit=child_commit,
+        changelog_parents=[str(parent_commit.id)],
+    )
+    note = repo.raw_repo.lookup_note(
+        str(child_commit.id),
+        'refs/notes/importer/changelog',
+    )
+    assert "Nicol\N{REPLACEMENT CHARACTER}s" in note.message
 
 
 def test_double_changelog_note_add_does_not_fail(repo):
