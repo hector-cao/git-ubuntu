@@ -108,6 +108,29 @@ def test_changelog_maintainer_invalid():
         test_changelog.maintainer
 
 
+@pytest.mark.parametrize(['input_date_string', 'expected_result'], [
+    # The normal complete form
+    ('Mon, 12 May 2016 08:14:34 -0700', (2016, 5, 12, 8, 14, 34, -7)),
+])
+def test_parse_changelog_date(input_date_string, expected_result):
+    """_parse_changelog_date should parse a basic date string correctly
+
+    :param str input_date_string: the timestamp part of the changelog signoff
+        line
+    :param tuple(int, int, int, int, int, int, int) expected_result: the
+        expected parse result in (year, month, day, hour, minute, second,
+        timezone_offset_in_hours) form. The actual expected result needs to be
+        a datetime.datetime object; to avoid duplication in test parameters
+        this will be instantiated within the test.
+    """
+    actual_result = target.Changelog._parse_changelog_date(input_date_string)
+    expected_result_datetime = datetime.datetime(
+        *expected_result[:6],
+        tzinfo=datetime.timezone(datetime.timedelta(hours=expected_result[6])),
+    )
+    assert actual_result == expected_result_datetime
+
+
 @pytest.mark.parametrize(
     'changelog_name, name, email, epoch_seconds, offset', [
         (

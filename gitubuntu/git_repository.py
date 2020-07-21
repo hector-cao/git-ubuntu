@@ -773,6 +773,21 @@ class Changelog:
             return ret
         return self._shell_srcpkg
 
+    @staticmethod
+    def _parse_changelog_date(changelog_timestamp_string):
+        """Convert changelog timestamp into datetime object
+
+        :param str changelog_timestamp_string: the timestamp part of the the
+            signoff line from a changelog entry
+        :rtype: datetime.datetime
+        :returns: the timestamp as a datetime object
+        """
+        # time.strptime ignores time zones, so we must use datetime.strptime()
+        return datetime.datetime.strptime(
+            changelog_timestamp_string,
+            '%a, %d %b %Y %H:%M:%S %z',
+        )
+
     @property
     def git_authorship(self):
         """Extract last changelog entry's maintainer and timestamp
@@ -789,12 +804,7 @@ class Changelog:
         if m is None:
             raise ValueError('Cannot get authorship')
 
-        # time.strptime ignores time zones, so we must use datetime.strptime()
-        parsed_date = datetime.datetime.strptime(
-            self.date,
-            '%a, %d %b %Y %H:%M:%S %z',
-        )
-
+        parsed_date = self._parse_changelog_date(self.date)
         epoch_seconds = int(parsed_date.timestamp())
 
         # seconds -> minutes
