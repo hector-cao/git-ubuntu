@@ -111,6 +111,24 @@ def test_changelog_maintainer_invalid():
 @pytest.mark.parametrize(['input_date_string', 'expected_result'], [
     # The normal complete form
     ('Mon, 12 May 2016 08:14:34 -0700', (2016, 5, 12, 8, 14, 34, -7)),
+    # Day of week missing, such as in:
+    #     datefudge 1.12
+    ('12 May 2016 08:14:34 -0700', (2016, 5, 12, 8, 14, 34, -7)),
+    # Full (not abbreviated) month name, such as in:
+    #     dnsmasq 2.32-2
+    #     dropbear 0.42-1
+    #     e2fsprogs 1.42.11-1
+    #     efibootmgr 0.5.4-7
+    #     hunspell-br 0.11-1
+    #     kubuntu-default-settings 1:6.06-22
+    #     libvformat 1.13-4
+    ('12 June 2016 08:14:34 -0700', (2016, 6, 12, 8, 14, 34, -7)),
+    # Full (not abbreviated) day of week name, such as in:
+    #     logcheck 1.2.22a
+    ('Thursday, 15 May 2016 08:14:34 -0700', (2016, 5, 15, 8, 14, 34, -7)),
+    # Part-abbreviated day of week name, such as in:
+    #     kubuntu-meta 1.76
+    ('Thur, 15 May 2016 08:14:34 -0700', (2016, 5, 15, 8, 14, 34, -7)),
 ])
 def test_parse_changelog_date(input_date_string, expected_result):
     """_parse_changelog_date should parse a basic date string correctly
@@ -129,6 +147,24 @@ def test_parse_changelog_date(input_date_string, expected_result):
         tzinfo=datetime.timezone(datetime.timedelta(hours=expected_result[6])),
     )
     assert actual_result == expected_result_datetime
+
+
+@pytest.mark.parametrize(['input_date_string'], [
+    ('Mon, 30 Feb 2020 15:50:58 +0200',),  # ghostscript 9.50~dfsg-5ubuntu4
+    ('Mon, 03 Sep 2018 00:43:25 -7000',),  # lxqt-config 0.13.0-0ubuntu4
+    ('Tue, 17 May 2008 10:93:55 -0500',),  # iscsitarget
+                                           #     0.4.15+svn148-2.1ubuntu1
+    ('Monu, 22 Jan 2007 22:10:50 -0500',), # mail-spf-perl 2.004-0ubuntu1
+    ('Wed, 29 Augl 2007 16:14:11 +0200',), # nut 2.2.0-2
+])
+def test_changelog_date_parse_errors(input_date_string):
+    """_parse_changelog_date should raise ValueError on illegal dates
+
+    :param str input_date_string: the timestamp part of the changelog signoff
+        line
+    """
+    with pytest.raises(ValueError):
+        target.Changelog._parse_changelog_date(input_date_string)
 
 
 @pytest.mark.parametrize(

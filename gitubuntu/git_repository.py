@@ -777,16 +777,57 @@ class Changelog:
     def _parse_changelog_date(changelog_timestamp_string):
         """Convert changelog timestamp into datetime object
 
+        This function currently requires the locale to have been set to C.UTF-8
+        by the caller. This would typically be done at the main entry point to
+        the importer.
+
         :param str changelog_timestamp_string: the timestamp part of the the
             signoff line from a changelog entry
         :rtype: datetime.datetime
         :returns: the timestamp as a datetime object
+        :raises ValueError: if the string could not be parsed
         """
+        # We avoid using something like dateutil.parser here because the
+        # parsing behaviour of malformed or unusually formatted dates must be
+        # precisely as specified and not ever change behaviour. If it did, then
+        # imports would no longer be reproducible.
+        #
+        # However, adding new a form of parsing an unambigious date is
+        # acceptable if the spec is first updated accordingly since that would
+        # only introduce new imports that would have previously failed.
+        #
         # time.strptime ignores time zones, so we must use datetime.strptime()
-        return datetime.datetime.strptime(
+
+        # strptime doesn't support anything other than standard locale names
+        # for days of the week, so handle the "Thur" abbreviation as a special
+        # case as defined in the spec as it is unambiguous.
+        adjusted_changelog_timestamp_string = re.sub(
+            r'^Thur,',
+            'Thu,',
             changelog_timestamp_string,
-            '%a, %d %b %Y %H:%M:%S %z',
         )
+
+        acceptable_date_formats = [
+            '%a, %d %b %Y %H:%M:%S %z',  # standard
+            '%A, %d %b %Y %H:%M:%S %z',  # full day of week
+            '%d %b %Y %H:%M:%S %z',      # missing day of week
+            '%a, %d %B %Y %H:%M:%S %z',  # full month name
+            '%A, %d %B %Y %H:%M:%S %z',  # full day of week and month name
+            '%d %B %Y %H:%M:%S %z',      # missing day of week with full month
+                                         # name
+        ]
+        for date_format in acceptable_date_formats:
+            try:
+                return datetime.datetime.strptime(
+                    adjusted_changelog_timestamp_string,
+                    date_format,
+                )
+            except ValueError:
+                pass
+        else:
+            raise ValueError(
+                "Could not parse date %r" % changelog_timestamp_string,
+            )
 
     @property
     def git_authorship(self):
