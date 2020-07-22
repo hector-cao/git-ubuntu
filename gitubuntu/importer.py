@@ -28,6 +28,7 @@ import argparse
 import datetime
 import functools
 import getpass
+import locale
 import logging
 import os
 import re
@@ -474,6 +475,10 @@ def main(
     Returns 0 on successful import (which includes non-fatal failures);
     1 otherwise.
     """
+    # For import reproduciblity, we must use the C.UTF-8 locale to parse dates,
+    # etc.
+    locale.setlocale(locale.LC_ALL, 'C.UTF-8')
+
     logging.info('Ubuntu Server Team importer v%s' % VERSION)
 
     if not repo:
