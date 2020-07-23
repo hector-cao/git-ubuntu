@@ -119,7 +119,7 @@ def test_changelog_maintainer_invalid():
         ),
         (
             'test_maintainer_2',
-            '',
+            'Unnamed',  # git won't handle empty names; see the spec
             'test-maintainer@donotmail.com',
             0,
             0,
