@@ -640,6 +640,7 @@ python-cffi
 python-cl
 python-cloudfiles
 python-coffin
+python-configshell-fb
 python-crypto
 python-cryptography
 python-cryptography-vectors
