@@ -923,6 +923,7 @@ gnunet
 golang-github-fsouza-go-dockerclient
 golang-github-go-ldap-ldap
 golang-github-gophercloud-gophercloud
+golang-github-pkg-errors
 golang-github-prometheus-client-golang
 golang-github-prometheus-client-model
 golang-github-prometheus-common
