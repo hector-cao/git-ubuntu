@@ -2,6 +2,7 @@
 
 import argparse
 import os
+import sys
 import time
 
 import systemd.daemon
@@ -63,6 +64,9 @@ def main(
 
     # Initialize system notification
     systemd.daemon.notify('READY=1')
+
+    print("Monitoring %r packages" % len(pkgnames_to_import), file=sys.stderr)
+    sys.stderr.flush()  # systemd-run services buffer stderr by default
 
     main_loop(
         service_state=service_state,
