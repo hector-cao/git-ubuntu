@@ -178,7 +178,7 @@ def test_changelog_date_parse_errors(input_date_string):
         ),
         (
             'test_maintainer_2',
-            '',
+            'Unnamed',  # git won't handle empty names; see the spec
             'test-maintainer@donotmail.com',
             0,
             0,

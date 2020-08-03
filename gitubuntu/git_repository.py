@@ -866,7 +866,13 @@ class Changelog:
         tz_offset = int(parsed_date.utcoffset().total_seconds()) // 60
 
         return (
-            m.group('name').strip(),
+            # If the author name is empty, then it must be
+            # EMPTY_GIT_AUTHOR_NAME because git will not accept an empty author
+            # name. See the specification for details.
+            (
+                m.group('name').strip()
+                or gitubuntu.spec.EMPTY_GIT_AUTHOR_NAME
+            ),
             m.group('email'),
             epoch_seconds,
             tz_offset,
