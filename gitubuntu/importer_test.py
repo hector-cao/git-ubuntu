@@ -1735,3 +1735,76 @@ def test_import_applied_spi_parenting(
         not missing_ancestor_commit_hashes and
         not missing_parent_commit_hashes
     )
+
+
+def test_parse_changelog_date_overrides_none():
+    """parse_changelog_date_overrides returns empty on path that is None
+
+    """
+    result = frozenset(target.parse_changelog_date_overrides(None, None))
+    assert result == frozenset()
+
+
+def test_parse_changelog_date_overrides(tmpdir):
+    """parse_changelog_date_overrides parses a standard file correctly
+
+    :param py.path tmpdir: the pytest standard tmpdir fixture.
+    """
+    test_file_path = tmpdir.join('test_changelog_date_override_file')
+    test_file_path.write('''# a test comment
+# deliberately include some whitespace in the next line
+ package1 1.1 
+package2 1.2
+package1 1.3
+''')
+    result = frozenset(
+        target.parse_changelog_date_overrides(test_file_path, 'package1')
+    )
+    assert result == frozenset({'1.1', '1.3'})
+
+
+@pytest.mark.parametrize(['override', 'input_string', 'expected_result'], [
+    # Standard date that should parse and be used
+    (False, 'Fri, 2 Feb 1971 12:34:56 +0100', (1971, 2, 2, 11, 34, 56, 60)),
+    # Deliberately illegal date that cannot be parsed
+    (True, 'Failday, 30 Feb 1971 99:99:99 +9999', (1972, 3, 3, 12, 45, 57, 0)),
+])
+def test_authorship_date(repo, override, input_string, expected_result):
+    """Synthesized commit should use changelog or override when provided
+
+    A synthesized commit should use the date of the changelog entry in the
+    usual case, or commit_date when an override is requested.
+
+    :param GitUbuntuRepository repo: fixture providing a temporary
+        GitUbuntuRepository instance to use
+    :param bool override: whether a changelog date override should be requested
+        from import_unapplied_dsc()
+    :param str input_string: the timestamp part of the changelog entry to use
+    :param tuple expected_result: the expected author date of the synthesized
+        commit, specified as six parameters to datetime.datetime() followed by
+        the expected tz offset in minutes.
+    """
+    spec = source_builder.SourceSpec(changelog_date=input_string)
+    with source_builder.Source(spec) as dsc_pathname:
+        target.import_unapplied_dsc(
+            repo=repo,
+            version='1-1',
+            namespace='importer',
+            dist='ubuntu',
+            dsc_pathname=dsc_pathname,
+            head_name='ubuntu/focal',
+            skip_orig=True,
+            parent_overrides={},
+            commit_date=datetime.datetime(1972, 3, 3, 12, 45, 57),
+            changelog_date_overrides=(
+                frozenset({'1-1'}) if override else frozenset()
+            ),
+        )
+    import_ref = repo.raw_repo.lookup_reference(
+        'refs/tags/importer/import/1-1',
+    )
+    commit = import_ref.peel(pygit2.Commit)
+    assert commit.author.time == int(
+        datetime.datetime(*expected_result[:6]).timestamp()
+    )
+    assert commit.author.offset == expected_result[6]

@@ -20,6 +20,7 @@ TopLevelDefaults = namedtuple(
         'proto',
         'parentfile',
         'pullfile',
+        'changelog_date_override_file',
     ],
 )
 top_level_defaults = TopLevelDefaults(
@@ -34,6 +35,10 @@ top_level_defaults = TopLevelDefaults(
     pullfile=pkg_resources.resource_filename(
         'gitubuntu',
         'pull_overrides.txt',
+    ),
+    changelog_date_override_file=pkg_resources.resource_filename(
+        'gitubuntu',
+        'changelog_date_overrides.txt',
     ),
 )
 
@@ -182,6 +187,12 @@ def main():
             type=str,
             help=argparse.SUPPRESS,
             default=top_level_defaults.pullfile,
+        )
+        parser.add_argument(
+            '--changelog-date-override-file',
+            type=str,
+            help=argparse.SUPPRESS,
+            default=top_level_defaults.changelog_date_override_file,
         )
         parser.epilog = subcommand_text + "\n" + epilog_text
 

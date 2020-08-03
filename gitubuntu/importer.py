@@ -154,6 +154,7 @@ def _main_with_repo(
     retries=top_level_defaults.retries,
     retry_backoffs=top_level_defaults.retry_backoffs,
     rich_history_tmpdir=None,
+    changelog_date_override_file=None,
 ):
     """Internal main function of the importer
 
@@ -304,6 +305,10 @@ def _main_with_repo(
     os.makedirs(workdir, exist_ok=True)
 
     parent_overrides = parse_parentfile(parentfile, pkgname)
+    changelog_date_overrides = frozenset(parse_changelog_date_overrides(
+        changelog_date_override_file,
+        pkgname,
+    ))
 
     history_found = import_publishes(
         repo=repo,
@@ -320,6 +325,7 @@ def _main_with_repo(
         allow_applied_failures=allow_applied_failures,
         parent_overrides=parent_overrides,
         rich_history_tmpdir=rich_history_tmpdir,
+        changelog_date_overrides=changelog_date_overrides,
     )
 
     if not history_found:
@@ -431,6 +437,7 @@ def main(
     retries=top_level_defaults.retries,
     retry_backoffs=top_level_defaults.retry_backoffs,
     repo=None,
+    changelog_date_override_file=None,
 ):
     """Main entry point to the importer
 
@@ -463,6 +470,11 @@ def main(
     GitUbuntuRepository instance will be created using the provided parameters.
     Regardless of whether it was specified or not, the instance will be closed
     before this function returns.
+    :param str changelog_date_override_file: if specified, the path to a file
+        specifying versions of packages with changelog dates that should be
+        ignored. The publishing date of the source package data instance should
+        be used instead. See parse_changelog_date_overrides() for the required
+        format of the file.
 
     If directory is None, a temporary directory is created and used.
 
@@ -514,6 +526,7 @@ def main(
                 retries=retries,
                 retry_backoffs=retry_backoffs,
                 rich_history_tmpdir=rich_history_tmpdir,
+                changelog_date_override_file=changelog_date_override_file,
             )
     finally:
         repo.close()
@@ -598,6 +611,7 @@ def _commit_import(
     changelog_parent_commits,
     unapplied_parent_commit,
     commit_date,
+    author_date=None,
 ):
     """Commit a tree object into the repository with the specified
     parents
@@ -618,7 +632,9 @@ def _commit_import(
     :param unapplied_parent_commit str Git commit hash of unapplied
          parent. Should be None if patches-unapplied import.
     :param str commit_date: committer date to use for the git commit metadata
-
+    :param datetime.datetime author_date: overrides the author date normally
+        parsed from the changelog entry (i.e. for handling date parsing edge
+        cases). Any sub-second part of the timestamp is truncated.
     :rtype: pygit2.Commit
     :returns: created commit object
     """
@@ -645,6 +661,7 @@ def _commit_import(
             patch_state=patch_state,
         ),
         commit_date=commit_date,
+        author_date=author_date,
     )
 
     return repo.raw_repo.get(str(commit_hash))
@@ -942,6 +959,42 @@ def parse_parentfile(parentfile, pkgname):
         pass
 
     return parent_overrides
+
+
+def parse_changelog_date_overrides(file_path, package):
+    """Extract changelog date overrides from a file
+
+    Given a changelog date override file path and a package name, return the
+    version strings whose changelog dates are to be overridden for that
+    package.
+
+    When a changelog date is overridden, the timestamp of the source package
+    data instance is used for the author timestamp metadata in a synthesized
+    commit, same as the commit timestamp metadata. This is only to be done when
+    explicitly listed in the specification and is used to work around invalid
+    dates in changelog files. See the specification for details.
+
+    File format: space-separated lines, where each line contains a package name
+    and version string. Extra whitespace is ignored. Any line starting with a
+    '#' is ignored.
+
+    If file_path is None, then an empty sequence is returned.
+
+    :param str file_path: the path to the changelog date overrides file
+    :param str package: the name of the package for which to report overrides
+    :rtype: sequence(str)
+    :returns: version strings whose changelog dates are to be overridden
+    """
+    if not file_path:
+        return
+    with open(file_path) as fobj:
+        for line in fobj:
+            stripped_line = line.strip()
+            if not stripped_line or stripped_line.startswith('#'):
+                continue
+            line_package, line_version = stripped_line.split()
+            if line_package == package:
+                yield line_version
 
 
 def get_existing_import_tags(
@@ -1620,6 +1673,7 @@ def find_or_create_unapplied_commit(
     parent_overrides,
     commit_date,
     rich_history_tmpdir=None,
+    changelog_date_overrides=frozenset(),
 ):
     """Return the commit to be used for an unapplied import
 
@@ -1645,6 +1699,10 @@ def find_or_create_unapplied_commit(
     :param dict parent_overrides: see parse_parentfile()
     :param str commit_date: committer date to use for the git commit metadata.
         If None, use the current date.
+    :param frozenset(str) changelog_date_overrides: versions from the changelog
+        where the changelog's date should be ignored, and the commit date to be
+        used instead. See the docstring of parse_changelog_date_overrides() for
+        details.
     :rtype: tuple(pygit2.Commit, pygit2.Reference or None)
     :returns: the commit that has been found or created, and the import tag
         corresponding to an existing import if it had previously existed.
@@ -1702,6 +1760,13 @@ def find_or_create_unapplied_commit(
         # unapplied trees do not have a distinct unapplied parent
         unapplied_parent_commit=None,
         commit_date=commit_date,
+        author_date=(
+            # If being overridden, use commit_date for the authorship date.
+            # Otherwise use None, which means that the author date should be
+            # derived from the changelog of the tree being committed. See
+            # parse_changelog_date_overrides() for details.
+            commit_date if version in changelog_date_overrides else None
+        ),
     )
     logging.debug(
         "Committed patches-unapplied import of %s as %s",
@@ -1728,6 +1793,7 @@ def import_unapplied_dsc(
     parent_overrides,
     commit_date=None,
     rich_history_tmpdir=None,
+    changelog_date_overrides=frozenset(),
 ):
     """Imports a DSC into a Git repository without patches applied
 
@@ -1746,7 +1812,10 @@ def import_unapplied_dsc(
     :param parent_overrides dict See parse_parentfile.
     :param str commit_date: committer date to use for the git commit metadata.
         If None, use the current date.
-
+    :param frozenset(str) changelog_date_overrides: versions from the changelog
+        where the changelog's date should be ignored, and the commit date to be
+        used instead. See the docstring of parse_changelog_date_overrides() for
+        details.
     :rtype None
     """
     import_dsc(
@@ -1790,6 +1859,7 @@ def import_unapplied_dsc(
             parent_overrides=parent_overrides,
             commit_date=commit_date,
             rich_history_tmpdir=rich_history_tmpdir,
+            changelog_date_overrides=changelog_date_overrides,
         )
     except ParentOverrideError as e:
         logging.error("%s" % e)
@@ -1826,6 +1896,7 @@ def import_unapplied_spi(
     skip_orig,
     parent_overrides,
     rich_history_tmpdir=None,
+    changelog_date_overrides=frozenset(),
 ):
     """Imports a publication record from Launchpad into the git
     repository
@@ -1841,7 +1912,10 @@ def import_unapplied_spi(
          tarballs. Useful for debug import runs to make them as fast as
          possible, or to workaround pristine-tar issues.
     :param parent_overrides dict See parse_parentfile.
-
+    :param frozenset(str) changelog_date_overrides: versions from the changelog
+        where the changelog's date should be ignored, and the commit date to be
+        used instead. See the docstring of parse_changelog_date_overrides() for
+        details.
     :rtype None
     """
     pretty_head_name = spi.pretty_head_name
@@ -1865,6 +1939,7 @@ def import_unapplied_spi(
         parent_overrides=parent_overrides,
         commit_date=spi.date_created,
         rich_history_tmpdir=rich_history_tmpdir,
+        changelog_date_overrides=changelog_date_overrides,
     )
 
 def import_applied_dsc(
@@ -2131,7 +2206,14 @@ def import_publishes(
     allow_applied_failures,
     parent_overrides,
     rich_history_tmpdir=None,
+    changelog_date_overrides=frozenset(),
 ):
+    """
+    :param frozenset(str) changelog_date_overrides: versions from the changelog
+        where the changelog's date should be ignored, and the commit date to be
+        used instead. See the docstring of parse_changelog_date_overrides() for
+        details.
+    """
     history_found = False
     srcpkg_information = None
     if patches_applied:
@@ -2149,6 +2231,7 @@ def import_publishes(
             import_unapplied_spi,
             skip_orig=skip_orig,
             rich_history_tmpdir=rich_history_tmpdir,
+            changelog_date_overrides=changelog_date_overrides,
         )
     # Always look in Ubuntu for new publications
     gusi_head_versions_tuple_list = [
@@ -2298,4 +2381,5 @@ def cli_main(args):
         parentfile=args.parentfile,
         retries=args.retries,
         retry_backoffs=args.retry_backoffs,
+        changelog_date_override_file=args.changelog_date_override_file,
     )
