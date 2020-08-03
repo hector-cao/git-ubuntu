@@ -843,13 +843,16 @@ class Changelog:
                 "Could not parse date %r" % changelog_timestamp_string,
             )
 
-    @property
-    def git_authorship(self):
+    def git_authorship(self, author_date=None):
         """Extract last changelog entry's maintainer and timestamp
 
         Parse the first changelog entry's sign-off line into git's commit
         authorship metadata model according to the import specification.
 
+        :param datetime.datetime author_date: overrides the author date
+            normally parsed from the changelog entry (i.e. for handling date
+            parsing edge cases). Any sub-second part of the timestamp is
+            truncated.
         :rtype: tuple(str, str, int, int)
         :returns: tuple of name, email, time (in seconds since epoch) and
             offset from UTC (in minutes)
@@ -859,11 +862,11 @@ class Changelog:
         if m is None:
             raise ValueError('Cannot get authorship')
 
-        parsed_date = self._parse_changelog_date(self.date)
-        epoch_seconds = int(parsed_date.timestamp())
-
-        # seconds -> minutes
-        tz_offset = int(parsed_date.utcoffset().total_seconds()) // 60
+        author_epoch_seconds, author_tz_offset = datetime_to_signature_spec(
+            self._parse_changelog_date(self.date)
+            if author_date is None
+            else author_date
+        )
 
         return (
             # If the author name is empty, then it must be
@@ -874,8 +877,8 @@ class Changelog:
                 or gitubuntu.spec.EMPTY_GIT_AUTHOR_NAME
             ),
             m.group('email'),
-            epoch_seconds,
-            tz_offset,
+            author_epoch_seconds,
+            author_tz_offset,
         )
 
 
@@ -2185,6 +2188,7 @@ class GitUbuntuRepository:
         parents,
         log_message,
         commit_date=None,
+        author_date=None,
     ):
         """Commit a git tree with appropriate parents and message
 
@@ -2203,6 +2207,10 @@ class GitUbuntuRepository:
         :param datetime.datetime commit_date: the commit date to use (any
             sub-second part of the timestamp is truncated). If None, use the
             current date.
+        :param datetime.datetime author_date: overrides the author date
+            normally parsed from the changelog entry (i.e. for handling date
+            parsing edge cases). Any sub-second part of the timestamp is
+            truncated.
         :returns: reference to the created commit
         :rtype: pygit2.Oid
         """
@@ -2214,7 +2222,7 @@ class GitUbuntuRepository:
 
         return self.raw_repo.create_commit(
             None,  # ref: do not update any ref
-            pygit2.Signature(*changelog.git_authorship),  # author
+            pygit2.Signature(*changelog.git_authorship(author_date)),  # author
             pygit2.Signature(  # committer
                 name=gitubuntu.spec.SYNTHESIZED_COMMITTER_NAME,
                 email=gitubuntu.spec.SYNTHESIZED_COMMITTER_EMAIL,
