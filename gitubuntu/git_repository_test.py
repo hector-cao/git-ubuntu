@@ -108,7 +108,6 @@ def test_changelog_maintainer_invalid():
         test_changelog.maintainer
 
 
-@pytest.mark.xfail
 def test_changelog_multiple_angle_brackets():
     """An email address with extra angle brackets should still parse"""
     test_changelog = get_test_changelog('test_multiple_angle_brackets')
