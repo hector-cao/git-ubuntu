@@ -48,8 +48,11 @@ clean:	true
 CHANGELOG_TEMPLATE = """source-builder-package ({version}) unstable; urgency=low
     * Test build from source_builder.
 
- -- USD Import Team <usd-import-team@lists.launchpad.net>  Thu, 1 Jan 1970 00:00:00 +0000
+ -- USD Import Team <usd-import-team@lists.launchpad.net> {date}
 """
+
+
+DEFAULT_CHANGELOG_DATE = 'Thu, 1 Jan 1970 00:00:00 +0000'
 
 
 NEW_FILE_PATCH_TEMPLATE = """
@@ -68,6 +71,7 @@ class SourceSpec:
     changelog_versions = None
     file_contents = None
     mutate = False
+    changelog_date = DEFAULT_CHANGELOG_DATE
     reserved_files = [
         'debian/changelog',
         'debian/control',
@@ -190,7 +194,10 @@ class SourceFiles:
         versions = self.spec.changelog_versions or [self.spec.version]
 
         return "\n".join(
-            CHANGELOG_TEMPLATE.format(version=version)
+            CHANGELOG_TEMPLATE.format(
+                version=version,
+                date=self.spec.changelog_date,
+            )
             for version in versions
         )
 
