@@ -915,6 +915,7 @@ bind-dyndb-ldap
 cabextract
 cppdb
 dballe
+fish
 gambas3
 gearmand
 gerbera
