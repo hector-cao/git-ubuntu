@@ -1,0 +1,6 @@
+puppet (0.24.4-6) unstable; urgency=low
+
+  * Remove bashisms in puppetmaster.init
+  * Add puppetlast script
+
+ -- Micah Anderson <micah@debian.org>>  Wed, 30 Apr 2008 07:37:04 -0400

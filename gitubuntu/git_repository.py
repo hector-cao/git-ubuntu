@@ -855,7 +855,7 @@ class Changelog:
             offset from UTC (in minutes)
         :raises ValueError: if the changelog sign-off line cannot be parsed
         """
-        m = re.match(r'(?P<name>.*)<(?P<email>.*)>', self.maintainer)
+        m = re.match(r'(?P<name>.*)<+(?P<email>.*?)>+', self.maintainer)
         if m is None:
             raise ValueError('Cannot get authorship')
 

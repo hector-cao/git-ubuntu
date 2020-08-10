@@ -108,6 +108,12 @@ def test_changelog_maintainer_invalid():
         test_changelog.maintainer
 
 
+def test_changelog_multiple_angle_brackets():
+    """An email address with extra angle brackets should still parse"""
+    test_changelog = get_test_changelog('test_multiple_angle_brackets')
+    assert test_changelog.git_authorship[1] == 'micah@debian.org'
+
+
 @pytest.mark.parametrize(['input_date_string', 'expected_result'], [
     # The normal complete form
     ('Mon, 12 May 2016 08:14:34 -0700', (2016, 5, 12, 8, 14, 34, -7)),
