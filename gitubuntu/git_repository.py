@@ -8,7 +8,6 @@ import datetime
 import enum
 from functools import lru_cache
 import itertools
-import locale
 import logging
 import os
 import posixpath
@@ -807,19 +806,6 @@ class Changelog:
             'Thu,',
             changelog_timestamp_string,
         )
-
-        # Ensure that strptime will parse using the standard English names for
-        # weekdays and months. We actually want to check for C.UTF-8, but
-        # something seems to convert that to en_US.UTF-8. Either will do. It
-        # would be an improvement for this function to become
-        # locale-setting-independent, but that would mean finding some other
-        # way to reproducibly parse changelog timestamps and finding that isn't
-        # a priority right now.
-        assert any([
-            locale.getlocale(locale.LC_TIME) == ('C', 'UTF-8'),
-            locale.getlocale(locale.LC_TIME) == ('en_US', 'UTF-8'),
-            locale.getlocale(locale.LC_TIME) == (None, None)
-        ])
 
         acceptable_date_formats = [
             '%a, %d %b %Y %H:%M:%S %z',  # standard
