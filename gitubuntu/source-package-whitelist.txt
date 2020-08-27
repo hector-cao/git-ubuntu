@@ -1206,6 +1206,46 @@ pymacaroons
 
 # kanashiro
 ruby-em-synchrony
+rclone
+golang-bazil-fuse
+golang-github-a8m-tree
+golang-github-abbot-go-http-auth
+golang-github-anacrolix-dms
+golang-github-atotto-clipboard
+golang-github-aws-aws-sdk-go
+golang-github-azure-azure-pipeline-go
+golang-github-azure-azure-storage-blob-go
+golang-github-coreos-bbolt
+golang-github-djherbis-times
+golang-github-dropbox-dropbox-sdk-go-unofficial
+golang-github-jlaffaye-ftp
+golang-github-jzelinskie-whirlpool
+golang-github-koofr-go-httpclient
+golang-github-koofr-go-koofrclient
+golang-github-mattn-go-colorable
+golang-github-ncw-go-acd
+golang-github-ncw-swift
+golang-github-nsf-termbox-go
+golang-github-okzk-sdnotify
+golang-github-patrickmn-go-cache
+golang-github-pkg-errors
+golang-github-putdotio-go-putio
+golang-github-rfjakob-eme
+golang-github-sevlyar-go-daemon
+golang-github-skratchdot-open-golang
+golang-github-spf13-cobra
+golang-github-spf13-pflag
+golang-github-stretchr-testify
+golang-github-unknwon-goconfig
+golang-github-xanzy-ssh-agent
+golang-github-youmark-pkcs8
+golang-golang-x-crypto
+golang-golang-x-net
+golang-golang-x-oauth2-google
+golang-golang-x-sys
+golang-golang-x-text
+golang-golang-x-time
+golang-google-api
 
 # smoser
 sshuttle
