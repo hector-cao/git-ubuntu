@@ -981,6 +981,8 @@ vmem
 # Requested by ddstreet
 ubuntu-dev-tools
 meson
+haveged
+
 # Requested by Rex Tsai
 clevis
 # Requested by mwhudson
