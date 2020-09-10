@@ -1,4 +1,1 @@
 # pkgname version dsc-url file-url...
-pcre3 2:8.35-3.2 https://launchpadlibrarian.net/192002399/pcre3_8.35-3.2.dsc https://launchpadlibrarian.net/192002401/pcre3_8.35-3.2.debian.tar.gz
-netty 1:3.1.0.CR1-1 - https://launchpadlibrarian.net/38886650/netty_3.1.0.CR1.orig.tar.gz
-ipvsadm 1:1.24-2 - https://launchpadlibrarian.net/15550377/ipvsadm_1.24.orig.tar.gz
