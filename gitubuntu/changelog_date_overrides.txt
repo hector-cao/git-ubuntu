@@ -7,4 +7,4 @@ iscsitarget 0.4.15+svn148-2.1ubuntu1
 lxqt-config 0.13.0-0ubuntu4
 mail-spf-perl 2.004-0ubuntu1
 nut 2.2.0-2
-software-properties 0.8
+software-properties 0.80
