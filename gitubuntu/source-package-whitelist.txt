@@ -1237,17 +1237,17 @@ golang-github-sevlyar-go-daemon
 golang-github-skratchdot-open-golang
 golang-github-spf13-cobra
 golang-github-spf13-pflag
-golang-github-stretchr-testify
 golang-github-unknwon-goconfig
 golang-github-xanzy-ssh-agent
 golang-github-youmark-pkcs8
-golang-golang-x-crypto
+golang-go.crypto
 golang-golang-x-net
-golang-golang-x-oauth2-google
+golang-golang-x-oauth2
 golang-golang-x-sys
 golang-golang-x-text
 golang-golang-x-time
 golang-google-api
+golang-testify
 
 # smoser
 sshuttle
