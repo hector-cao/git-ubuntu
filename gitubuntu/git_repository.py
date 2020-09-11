@@ -1950,6 +1950,16 @@ class GitUbuntuRepository:
         namespace,
         patch_state=PatchState.UNAPPLIED,
     ):
+        """
+        Return the import tag matching the given specification.
+
+        :param str version: the package version string to match
+        :param str namespace: the namespace under which git refs are found
+        :param PatchState patch_state: whether to look for unapplied or applied
+            tags
+        :returns: the matching import tag, or None if there is no match
+        :rtype: pygit2.Reference or None
+        """
         return self.get_tag_reference(
             import_tag(version, namespace, patch_state)
         )
@@ -1961,6 +1971,17 @@ class GitUbuntuRepository:
         reimport,
         patch_state=PatchState.UNAPPLIED,
     ):
+        """
+        Return the reimport tag matching the given specification.
+
+        :param str version: the package version string to match
+        :param str namespace: the namespace under which git refs are found
+        :param int reimport: the sequence number of the reimport tag
+        :param PatchState patch_state: whether to look for unapplied or applied
+            tags
+        :returns: the matching reimport tag, or None if there is no match
+        :rtype: pygit2.Reference or None
+        """
         return self.get_tag_reference(
             reimport_tag(version, namespace, reimport, patch_state)
         )
@@ -1971,6 +1992,16 @@ class GitUbuntuRepository:
         namespace,
         patch_state=PatchState.UNAPPLIED,
     ):
+        """
+        Return all reimport tags matching the given specification.
+
+        :param str version: the package version string to match
+        :param str namespace: the namespace under which git refs are found
+        :param PatchState patch_state: whether to look for unapplied or applied
+            tags
+        :returns: matching reimport tags
+        :rtype: sequence(pygit2.Reference)
+        """
         return self.references_with_prefix(
             'refs/tags/%s/' % reimport_tag_prefix(
                 version,
@@ -1980,12 +2011,36 @@ class GitUbuntuRepository:
         )
 
     def get_upload_tag(self, version, namespace):
+        """
+        Return the upload tag matching the given specification.
+
+        :param str version: the package version string to match
+        :param str namespace: the namespace under which git refs are found
+        :returns: the matching upload tag, or None if there is no match
+        :rtype: pygit2.Reference or None
+        """
         return self.get_tag_reference(upload_tag(version, namespace))
 
     def get_upstream_tag(self, version, namespace):
+        """
+        Return the upstream tag matching the given specification.
+
+        :param str version: the package version string to match
+        :param str namespace: the namespace under which git refs are found
+        :returns: the matching upstream tag, or None if there is no match
+        :rtype: pygit2.Reference or None
+        """
         return self.get_tag_reference(upstream_tag(version, namespace))
 
     def get_orphan_tag(self, version, namespace):
+        """
+        Return the orphan tag matching the given specification.
+
+        :param str version: the package version string to match
+        :param str namespace: the namespace under which git refs are found
+        :returns: the matching orphan tag, or None if there is no match
+        :rtype: pygit2.Reference or None
+        """
         return self.get_tag_reference(orphan_tag(version, namespace))
 
     def create_tag(self,
