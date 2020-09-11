@@ -1972,7 +1972,7 @@ class GitUbuntuRepository:
         patch_state=PatchState.UNAPPLIED,
     ):
         return self.references_with_prefix(
-            'refs/tags/%s' % reimport_tag_prefix(
+            'refs/tags/%s/' % reimport_tag_prefix(
                 version,
                 namespace,
                 patch_state,

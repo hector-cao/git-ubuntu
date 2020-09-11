@@ -1148,7 +1148,6 @@ def test_create_tag(repo):
     assert result_tag.tagger.offset == 2
 
 
-@pytest.mark.xfail
 def test_get_all_reimport_tags(repo):
     """get_all_reimport_tags() should return only matching reimport tags
 
