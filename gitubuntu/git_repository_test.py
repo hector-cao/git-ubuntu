@@ -1146,3 +1146,29 @@ def test_create_tag(repo):
     assert result_tag.tagger.email == 'tagger@example.com'
     assert result_tag.tagger.time == 1
     assert result_tag.tagger.offset == 2
+
+
+@pytest.mark.xfail
+def test_get_all_reimport_tags(repo):
+    """get_all_reimport_tags() should return only matching reimport tags
+
+    :param GitUbuntuRepository repo: fixture providing a temporary
+        GitUbuntuRepository instance to use
+    """
+    Repo(
+        commits=[Commit(name='root')],
+        tags={
+            'importer/reimport/import/1/0': Placeholder('root'),
+            'importer/reimport/import/1/1': Placeholder('root'),
+
+            # This entry must not be identified as one of version 1's reimport
+            # tags, even though it shares the same base prefix.
+            'importer/reimport/import/11/0': Placeholder('root'),
+        },
+    ).write(repo.raw_repo)
+    tags = repo.get_all_reimport_tags('1', 'importer')
+    tag_names = set([tag.name for tag in tags])
+    assert tag_names == {
+        'refs/tags/importer/reimport/import/1/0',
+        'refs/tags/importer/reimport/import/1/1',
+    }
