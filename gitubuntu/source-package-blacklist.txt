@@ -42,3 +42,7 @@ texlive-base
 texlive-extra
 texlive-lang
 thunderbird
+
+# LP: #1858653
+# pkgbinarymangler 70~lucid1 is affected
+pkgbinarymangler
