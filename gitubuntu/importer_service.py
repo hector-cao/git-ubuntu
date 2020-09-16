@@ -69,6 +69,10 @@ def _read_lock(method):
     sqlite3.Connection that is the open sqlite3 connection constructed with
     sqlite3.connect(..., isolation_level=None).
 
+    This decorator may retry the wrapped method multiple times in case of
+    database locking timeouts. The wrapped method must accept this without
+    error - for example by avoiding side effects or by being idempotent.
+
     :param callable method: the method to decorate.
     :raises AssertionError: (at wrapped method runtime) if a decorated
         method has already begun a transaction.
@@ -81,18 +85,27 @@ def _read_lock(method):
         assert not self._locked
         self._locked = True
         try:
+            # From https://sqlite.org/lang_transaction.html: "Internally, the
+            # BEGIN DEFERRED statement merely sets a flag on the database
+            # connection that turns off the automatic commit that would
+            # normally occur when the last statement finishes."
+            # This command should therefore never fail and so doesn't need
+            # retrying on lock acquisition failure. We do explicitly call
+            # BEGIN/ROLLBACK though in order to be robust against being wrapped
+            # around a database modification by accident.
+            self.db.execute('BEGIN DEFERRED')
             while True:
                 try:
-                    self.db.execute('BEGIN DEFERRED')
-                    break
+                    # We may get a "Database is locked" against the database
+                    # during times of heavy system I/O when we called the
+                    # wrapped function. In this case, retry the entire query.
+                    return method(self, *args, **kwargs)
                 except sqlite3.OperationalError as e:
                     if is_database_locked_exception(e):
                         continue
                     raise e
-            try:
-                return method(self, *args, **kwargs)
-            finally:
-                self.db.execute('ROLLBACK')
+                finally:
+                    self.db.execute('ROLLBACK')
         finally:
             self._locked = False
     return wrapper
