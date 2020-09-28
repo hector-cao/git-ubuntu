@@ -245,7 +245,27 @@ Email the (gpg signed) announcement to:
 Upload a copy of the announcement to https://launchpad.net/usd-importer/
 
 
-8. Update Trello Card
+8. Close bugs
+-------------
+
+Close all bugs fixed by this release. Here's an example that can be run
+from `lp-shell` to close all bug tasks marked "Fix Committed". If you
+use this, remember to change `VERSION` appropriately:
+
+    VERSION = '1.0'
+    tasks = list(lp.projects['usd-importer'].searchTasks(status='Fix Committed'))
+    bugs = [lp.load(bug_link) for bug_link in set(task.bug_link for task in tasks)]
+    for bug in bugs:
+        bug.newMessage(
+            subject=f'Fix released in git-ubuntu',
+            content=f'Fix released in git-ubuntu version {VERSION}',
+        )
+    for task in tasks:
+        task.status = 'Fix Released'
+        task.lp_save()
+
+
+9. Update Trello Card
 ---------------------
 
 If a card hasn't been created in the daily-ubuntu-server board for the
@@ -254,7 +274,7 @@ of the card, and add labels 'git-ubuntu' and 'highlight'.  The latter
 label flags it to be mentioned in the week's Ubuntu Server Developer Summary.
 
 
-9. Discourse Blogging (Optional)
+10. Discourse Blogging (Optional)
 --------------------------------
 
 If desired, follow up with one or more topics/posts to
