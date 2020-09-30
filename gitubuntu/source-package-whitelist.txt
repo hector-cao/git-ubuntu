@@ -1141,14 +1141,6 @@ php-doctrine-common
 php-doctrine-data-fixtures
 php-gearman
 php-guzzlehttp-psr7
-php-horde-crypt
-php-horde-db
-php-horde-http
-php-horde-imp
-php-horde-ingo
-php-horde-mnemo
-php-horde-nag
-php-horde-turba
 php-imagick
 phpldapadmin
 php-monolog
