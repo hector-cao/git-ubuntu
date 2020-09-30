@@ -585,10 +585,13 @@ php7.0
 php7.1
 php7.2
 php7.3
+php7.4
 php-defaults
 php-json
+php-parser
 php-pear
 php-pecl-http
+php-yaml
 pinentry
 pkg-php-tools
 plymouth
@@ -1143,8 +1146,10 @@ php-gearman
 php-guzzlehttp-psr7
 php-imagick
 phpldapadmin
+php-luasandbox
 php-monolog
 phpmyadmin
+phpmyadmin-sql-parser
 php-net-ldap2
 php-proxy-manager
 php-sabredav
