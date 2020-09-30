@@ -1249,6 +1249,9 @@ golang-golang-x-time
 golang-google-api
 golang-testify
 
+# sergiodj
+redis
+
 # smoser
 sshuttle
 sbuild-launchpad-chroot
