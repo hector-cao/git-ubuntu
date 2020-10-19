@@ -946,6 +946,7 @@ libfido2
 libgda5
 libmaxminddb
 libodb-mysql
+libtpms
 liburing
 lmdb
 lyricue
