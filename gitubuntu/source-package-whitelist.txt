@@ -170,6 +170,7 @@ fence-virt
 fetchmail
 file
 findutils
+fish
 flash-kernel
 freeipmi
 freeradius
