@@ -1149,6 +1149,7 @@ php-gearman
 php-guzzlehttp-psr7
 php-imagick
 phpldapadmin
+php-league-commonmark
 php-luasandbox
 php-monolog
 phpmyadmin
