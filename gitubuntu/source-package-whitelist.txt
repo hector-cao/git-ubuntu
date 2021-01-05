@@ -1262,3 +1262,8 @@ squashfs-tools-ng
 # rafaeldtinoco
 uftrace
 capstone
+
+# for the mdevctl MIR (LP: #1889248)
+jq
+libonig
+mdevctl
