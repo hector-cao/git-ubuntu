@@ -1,5 +1,8 @@
+import datetime
 import os
 import sqlite3
+import unittest.mock
+from unittest.mock import Mock
 
 import pytest
 
@@ -421,3 +424,70 @@ def test_clear_ipc_worker_that_never_finished(state):
     state.clear_ipc_worker('worker1')
     assert state._dump_request() == {('a', 0.0, 'error', 20, 0)}
     assert state._dump_ipc_worker() == set()
+
+
+def mock_call_request_new_imports(
+    state,
+    filter_func,
+):
+    """Helper to make a mock call to request_new_imports()
+
+    request_new_imports() will be called a single mock publication in Ubuntu
+    appearing at time 1 called test-package.
+
+    :param target.State state: must be passed in by the caller: the "state"
+        pytest fixture that provides a target.State instance to test.
+    :param filter_func: parameter to pass through to the request_new_imports()
+        call.
+    :returns: None
+    """
+    lp = Mock(distributions={
+        'debian': Mock(
+            main_archive=Mock(getPublishedSources=Mock(return_value=[])),
+        ),
+        'ubuntu': Mock(main_archive=Mock(getPublishedSources=Mock(
+            return_value=[
+                Mock(
+                    date_published=datetime.datetime.fromtimestamp(1),
+                    source_package_name='test-package',
+                ),
+            ],
+        ))),
+    })
+    state._write_timestamps({
+        'debian': target.Timestamp(0, None),
+        'ubuntu': target.Timestamp(0, None),
+    })
+    target.request_new_imports(
+        lp=lp,
+        num_days_ago=None,
+        service_state=state,
+        filter_func=filter_func,
+        request_time=2.0,
+    )
+
+
+def test_request_new_imports_filter_func_true(state):
+    """Package is requested when filter_func agrees
+
+    :param target.State state: our pytest fixture that provides a target.State
+        instance to test.
+    """
+    filter_func=Mock(return_value=False)
+    mock_call_request_new_imports(state=state, filter_func=filter_func)
+    filter_func.assert_called_once_with('test-package')
+    assert state._dump_request() == frozenset()
+
+
+def test_request_new_imports_filter_func_false(state):
+    """Package is not requested when filter_func disagrees
+
+    :param target.State state: our pytest fixture that provides a target.State
+        instance to test.
+    """
+    filter_func=Mock(return_value=True)
+    mock_call_request_new_imports(state=state, filter_func=filter_func)
+    filter_func.assert_called_once_with('test-package')
+    assert state._dump_request() == frozenset({
+        ('test-package', 2.0, 'needed', 20, 0),
+    })

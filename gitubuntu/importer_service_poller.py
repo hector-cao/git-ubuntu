@@ -9,31 +9,85 @@ import systemd.daemon
 
 import gitubuntu.importer_service as importer_service
 import gitubuntu.scriptutils as scriptutils
+from gitubuntu.source_information import launchpad_login
 
-def main_loop(service_state, pkgnames_to_import, poll_interval):
+def main_loop(
+    lp,
+    service_state,
+    poll_interval,
+    filter_func=None,
+):
     """Main loop for the importer service poller process
 
     :param importer_service.State service_state: the state object of the
         importer service.
-    :param list(str) pkgnames_to_import: list of source package names that
-        should be considered for import if publish records are found.
     :param int poll_interval: how often to poll, in seconds.
+    :param filter_func: a function that when called with a sole parameter
+        string providing a package name, returns a bool that specifies whether
+        or not that package should be imported.
     """
     while True:
         # Notify systemd that we're still alive
         systemd.daemon.notify('WATCHDOG=1')
 
         importer_service.request_new_imports(
-            pkgnames_to_import=pkgnames_to_import,
+            lp=lp,
             num_days_ago=1,
             service_state=service_state,
+            filter_func=filter_func,
         )
         time.sleep(poll_interval)
+
+
+def create_filter_func(
+    lp,
+    pkgnames_to_import=frozenset(),
+    blacklist=frozenset(),
+    whitelist=frozenset(),
+    whitelist_team=None,
+):
+    """Create a function to filter imported packages
+
+    Return a function that, when called with a package name string as its sole
+    parameter, returns a bool specifying if that package should be imported.
+
+    This is split out to faciliate testing.
+
+    :param frozenset(pkgnames_to_import): the set of packages selected for
+        import by default, except when overriden by the following parameters.
+    :param frozenset(blacklist): packages to never import. This overrides the
+        following parameters.
+    :param frozenset(whitelist): packages to always import.
+    :param str whitelist_team: treat as whitelisted any package that this team
+        has already imported.
+    :rtype: function
+    :returns: a function that accepts a single package string parameter and
+        returns a bool that specifies whether that package should be imported.
+    """
+    def filter_func(package):
+        return bool(
+            package not in blacklist
+            and (
+                package in pkgnames_to_import
+                or package in whitelist
+                or (
+                    whitelist_team
+                    and importer_service.has_import_repository(
+                        lp=lp,
+                        team=whitelist_team,
+                        package=package,
+                    )
+                )
+            )
+        )
+    return filter_func
+
 
 def main(
     data_directory,
     whitelist_path,
     blacklist_path,
+    whitelist_team,
     phasing_main,
     phasing_universe,
     poll_interval,
@@ -46,18 +100,18 @@ def main(
         to always import
     :param str blacklist_path: filesystem path to a text file of packages
         to never import
+    :param str whitelist_team: treat as whitelisted any package that this team
+        has already imported.
     :param int phasing_main: percentage of all packages in main to import
     :param int phasing_universe: percentage of all packages in universe to
         import
     :param int poll_interval: how often to poll, in seconds.
     """
     service_state = importer_service.State(os.path.join(data_directory, 'db'))
-    whitelist = importer_service.read_package_list(whitelist_path)
-    blacklist = importer_service.read_package_list(blacklist_path)
+    whitelist = frozenset(importer_service.read_package_list(whitelist_path))
+    blacklist = frozenset(importer_service.read_package_list(blacklist_path))
 
     pkgnames_to_import = scriptutils.srcpkgs_to_import_list(
-        whitelist=whitelist,
-        blacklist=blacklist,
         phasing_main=phasing_main,
         phasing_universe=phasing_universe,
     )
@@ -68,10 +122,19 @@ def main(
     print("Monitoring %r packages" % len(pkgnames_to_import), file=sys.stderr)
     sys.stderr.flush()  # systemd-run services buffer stderr by default
 
+    lp = launchpad_login()
+
     main_loop(
+        lp=lp,
         service_state=service_state,
-        pkgnames_to_import=pkgnames_to_import,
         poll_interval=poll_interval,
+        filter_func=create_filter_func(
+            lp=lp,
+            pkgnames_to_import=pkgnames_to_import,
+            blacklist=blacklist,
+            whitelist=whitelist,
+            whitelist_team=whitelist_team,
+        ),
     )  # never returns
 
 def parse_args(subparsers=None, base_subparsers=None):
@@ -108,6 +171,12 @@ def parse_args(subparsers=None, base_subparsers=None):
         default=scriptutils.DEFAULTS.blacklist,
     )
     parser.add_argument(
+        '--whitelist-team',
+        type=str,
+        help="Launchpad team whose Ubuntu git package repositories to add to "
+            "the whitelist",
+    )
+    parser.add_argument(
         '--phasing-universe',
         type=int,
         help="Percentage of universe packages to phase",
@@ -138,6 +207,7 @@ def cli_main(args):
         data_directory=args.data_directory,
         whitelist_path=args.whitelist,
         blacklist_path=args.blacklist,
+        whitelist_team=args.whitelist_team,
         phasing_main=args.phasing_main,
         phasing_universe=args.phasing_universe,
         poll_interval=args.poll_interval,

@@ -12,8 +12,6 @@ import pprint
 import sqlite3
 import time
 
-from gitubuntu.source_information import launchpad_login
-
 
 # The 'time' attribute is the publication date, as a timestamp, of the SPPHR
 # corresponding to the URL stored in the 'link' attribute.
@@ -790,10 +788,28 @@ def read_package_list(path):
         ]
 
 
+def has_import_repository(lp, team, package):
+    """Determine if an import repository exists for a given package
+
+    :param launchpadlib.launchpad.Launchpad lp: Launchpad object
+    :param str team: name of Launchpad team that contains imported repositories
+    :param str package: source package name
+    :rtype: bool
+    :returns: True if the import repository exists, or False otherwise
+    """
+    return bool(
+        lp.git_repositories.getByPath(
+            path='~%s/ubuntu/+source/%s' % (team, package),
+        ),
+    )
+
+
 def request_new_imports(
-    pkgnames_to_import,
+    lp,
     num_days_ago,
     service_state,
+    filter_func=None,
+    request_time=None,
 ):
     """Import all new publications since a prior execution
 
@@ -801,16 +817,20 @@ def request_new_imports(
     service_state's last_seen_publication timestamps, sweeping any publications
     found along the way into import requests as required.
 
-    :param list(str) pkgnames_to_import: list of source package names that
-        should be considered for import if publish records are found
+    :param launchpadlib.launchpad.Launchpad lp: the Launchpad connection to use
+        to query Launchpad.
     :param int num_days_ago: how many days ago to start iterating Launchpad
         publications at if we've never looked at Launchpad publications before
     :param importer_service.State service_state: the persistent data on
         the status of the import
+    :param filter_func: a function that when called with a sole parameter
+        string providing a package name, returns a bool that specifies whether
+        or not that package should be imported.
+    :param float request_time: the reckoning time of the generated requests. If
+        this evaluates to False, use the current time. Useful for testing.
     :returns: None
     """
     timestamps = service_state.read_timestamps(num_days_ago)
-    launchpad = launchpad_login()
 
     # filtered_pkgnames is the list of source package names across all
     # distributions we will want to process, based upon
@@ -840,7 +860,7 @@ def request_new_imports(
 
         # spph is the raw publication history for a distribution from
         # Launchpad, sorted by publication date in reverse chronological order
-        dist = launchpad.distributions[dist_name]
+        dist = lp.distributions[dist_name]
         spph = dist.main_archive.getPublishedSources(order_by_date=True)
         if not spph:
             print("No publishing data found in %s" % dist_name)
@@ -861,8 +881,10 @@ def request_new_imports(
                 # a publish timestamp before the last run
                 if spphr.date_published.timestamp() < timestamp.time:
                     break
-                if spphr.source_package_name in pkgnames_to_import:
-                    dist_filtered_pkgnames.add(spphr.source_package_name)
+
+                package = spphr.source_package_name
+                if filter_func and filter_func(package):
+                    dist_filtered_pkgnames.add(package)
 
         if not dist_filtered_pkgnames:
             print(
@@ -882,6 +904,10 @@ def request_new_imports(
                 link=str(dist_newest_spphr),
             )
 
-    service_state.request_imports(filtered_pkgnames, timestamps)
+    service_state.request_imports(
+        pkgnames=filtered_pkgnames,
+        timestamps=timestamps,
+        request_time=request_time,
+    )
     print("Requested imports for:")
     pprint.pprint(filtered_pkgnames)

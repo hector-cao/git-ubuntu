@@ -69,8 +69,6 @@ DEBIAN_SOURCES_ROOT = 'http://cdn-fastly.deb.debian.org/debian'
 def should_import_srcpkg(
     pkgname,
     component,
-    whitelist,
-    blacklist,
     phasing_main,
     phasing_universe,
 ):
@@ -84,18 +82,12 @@ def should_import_srcpkg(
     Arguments:
     pkgname - string name of a source package
     component - string archive component of @pgkname
-    whitelist - a list of of packages to always import
-    blacklist - a list of packages to never import
     phasing_main - a integer percentage of all packages in main to import
     phasing_universe - a integer percentage of all packages in universe to import
 
     Returns:
     True if @pkgname should be imported, False if not.
     """
-    if pkgname in blacklist:
-        return False
-    if pkgname in whitelist:
-        return True
     md5sum = int(
         hashlib.md5(
             pkgname.encode('utf-8')
@@ -161,16 +153,12 @@ def _iter_source_paragraphs(
         )
 
 def srcpkgs_to_import_list(
-    whitelist,
-    blacklist,
     phasing_main,
     phasing_universe,
 ):
     """Obtain a list of source package names satisfying some criteria
 
     Arguments:
-    whitelist - a list of of packages to always import
-    blacklist - a list of packages to never import
     phasing_main - a integer percentage of all packages in main to import
     phasing_universe - a integer percentage of all packages in universe to import
 
@@ -204,8 +192,6 @@ def srcpkgs_to_import_list(
                     if should_import_srcpkg(
                         pkgname=pkgname,
                         component=component,
-                        whitelist=whitelist,
-                        blacklist=blacklist,
                         phasing_main=phasing_main,
                         phasing_universe=phasing_universe,
                     ):
@@ -227,8 +213,6 @@ def srcpkgs_to_import_list(
                 if should_import_srcpkg(
                     pkgname=pkgname,
                     component='universe',
-                    whitelist=whitelist,
-                    blacklist=blacklist,
                     phasing_main=phasing_main,
                     phasing_universe=phasing_universe,
                 ):
