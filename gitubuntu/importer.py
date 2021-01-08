@@ -1501,37 +1501,49 @@ class RichHistoryHasNoChangelogParentAncestor(RichHistoryError):
     pass
 
 
-def validate_upload_tag(
+def validate_rich_history(
     repo,
-    upload_tag,
+    rich_history_commit,
     import_tree,
     changelog_parents,
 ):
-    """Validate an upload tag according to the spec.
+    """Validate rich history according to the spec.
+
+    The spec requires that:
+
+    1. The tree of the upload matches the tree of the supplied rich history
+       commit exactly.
+
+    2. If there is a changelog parent, then at least one changelog parent is an
+       ancestor of the supplied rich history commit (see the spec for the
+       definition of a changelog ancestor).
 
     :param gitubuntu.GitUbuntuRepository repo: the repository that is the
         target of this import.
-    :param pygit2.Reference upload_tag: the upload tag to be validated.
+    :param pygit2.Commit rich_history_commit: the rich history to be validated.
     :param pygit2.Tree import_tree: the upload published by Launchpad.
     :param list(str) changelog_parents: the changelog parent commit hash
         strings of the upload published by Launchpad.
-    :raises RichHistoryTreeMismatch: if the upload tag fails to validate
+    :raises RichHistoryTreeMismatch: if the rich history fails to validate
         because the tree provided doesn't match the Launchpad upload.
-    :raises RichHistoryHasNoChangelogParentAncestor: if the upload tag fails to
-        validate because no changelog parent is its ancestor.
+    :raises RichHistoryHasNoChangelogParentAncestor: if the rich history fails
+        to validate because no changelog parent is its ancestor.
     :rtype: bool
-    :returns: True if the upload tag validates. If validation fails, then an
+    :returns: True if the rich history validates. If validation fails, then an
         exception is raised so the function never returns.
     """
-    if upload_tag.peel().tree.id != import_tree.id:
+    if rich_history_commit.tree.id != import_tree.id:
         raise RichHistoryTreeMismatch()
 
     if not changelog_parents:
         return True
 
     has_changelog_parent_ancestor = any(
-        repo.raw_repo.descendant_of(upload_tag.peel().id, commit)
-        for commit in changelog_parents
+        repo.raw_repo.descendant_of(
+            rich_history_commit.id,
+            changelog_parent_commit,
+        )
+        for changelog_parent_commit in changelog_parents
     )
     if not has_changelog_parent_ancestor:
         raise RichHistoryHasNoChangelogParentAncestor()
@@ -1738,9 +1750,9 @@ def find_or_create_unapplied_commit(
     upload_tag = repo.get_upload_tag(version, namespace)
     if upload_tag:
         try:
-            validate_upload_tag(
+            validate_rich_history(
                 repo=repo,
-                upload_tag=upload_tag,
+                rich_history_commit=upload_tag.peel(),
                 import_tree=import_tree,
                 changelog_parents=changelog_parents,
             )

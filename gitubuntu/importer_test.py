@@ -861,25 +861,30 @@ def test_importer_close_repository_on_exception(main_with_repo_mock):
         ),
     ],
 )
-def test_validate_upload_tag(
+def test_validate_rich_history(
     repo,
     input_repo,
     published_spec,
     expected_result,
 ):
     """
-    General test for validate_upload_tag().
+    General test for validate_rich_history().
 
-    This unit tests validate_upload_tag() for various parameterized cases.
+    This unit tests validate_rich_history() for various parameterized cases.
     Given an input repository and the specification of a Launchpad publication
-    of a source package, we check that validate_upload_tag() correctly accepts
-    or rejects the upload tag named 'importer/upload/1-2'. It is assumed that
-    the package being imported is always of version '1-2' for all parameter
-    sets.
+    of a source package, we check that validate_rich_history() correctly
+    accepts or rejects the rich history corresponding to the upload tag named
+    'importer/upload/1-2'. It is assumed that the package being imported is
+    always of version '1-2' for all parameter sets.
 
-    Since the target function requires an upload tag, the case of there not
-    being an upload tag does not need to be tested here, as it wouldn't be
+    Since the target function requires rich history, the case of there not
+    being rich history does not need to be tested here, as it wouldn't be
     called in this case.
+
+    validate_rich_history() is generic for all sourced rich history, not just
+    rich history sourced from an upload tag. But since it is independent of how
+    the rich history commit arrived, it is easiest to use upload tags to test
+    it; this results in coverage for all sources.
 
     :param GitUbuntuRepository repo: fixture providing a temporary
         GitUbuntuRepository instance to use
@@ -888,7 +893,7 @@ def test_validate_upload_tag(
         archive, specified as a dict to pass as **kwargs to
         repo_builder.Commit.from_spec()
     :param bool expected_result: the expected return value of, or exception
-        raised by, the call to validate_upload_tag()
+        raised by, the call to validate_rich_history()
     """
     input_repo.write(repo.raw_repo)
 
@@ -909,9 +914,9 @@ def test_validate_upload_tag(
         unapplied_import_tree_hash=str(published_tree.id),
     )
     try:
-        result = target.validate_upload_tag(
+        result = target.validate_rich_history(
             repo=repo,
-            upload_tag=upload_tag,
+            rich_history_commit=upload_tag.peel(),
             changelog_parents=changelog_parents,
             import_tree=published_tree,
         )
