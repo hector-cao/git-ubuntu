@@ -838,7 +838,7 @@ def test_importer_close_repository_on_exception(main_with_repo_mock):
                 },
             ),
             {'changelog_versions': ['1-2', '1-1']},
-            False,
+            target.RichHistoryTreeMismatch,
         ),
         (
             # Upload tag doesn't have a changelog parent as an ancestor but is
@@ -857,7 +857,7 @@ def test_importer_close_repository_on_exception(main_with_repo_mock):
                 },
             ),
             {'changelog_versions': ['1-2', '1-1']},
-            False,
+            target.RichHistoryHasNoChangelogParentAncestor,
         ),
     ],
 )
@@ -887,8 +887,8 @@ def test_validate_upload_tag(
     :param dict published_spec: the package simulated being imported from the
         archive, specified as a dict to pass as **kwargs to
         repo_builder.Commit.from_spec()
-    :param bool expected_result: the expected return value of the call to
-        validate_upload_tag()
+    :param bool expected_result: the expected return value of, or exception
+        raised by, the call to validate_upload_tag()
     """
     input_repo.write(repo.raw_repo)
 
@@ -908,14 +908,17 @@ def test_validate_upload_tag(
         parent_overrides={},
         unapplied_import_tree_hash=str(published_tree.id),
     )
-    result = target.validate_upload_tag(
-        repo=repo,
-        upload_tag=upload_tag,
-        changelog_parents=changelog_parents,
-        import_tree=published_tree,
-        version='1-2',
-    )
-    assert result == expected_result
+    try:
+        result = target.validate_upload_tag(
+            repo=repo,
+            upload_tag=upload_tag,
+            changelog_parents=changelog_parents,
+            import_tree=published_tree,
+        )
+    except Exception as e:
+        assert isinstance(e, expected_result)
+    else:
+        assert result == expected_result
 
 
 def test_add_changelog_note_to_commit(repo):

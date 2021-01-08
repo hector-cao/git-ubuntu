@@ -1482,12 +1482,30 @@ def get_unapplied_import_parents(
         )
 
 
+class RichHistoryError(RuntimeError):
+    """General superclass for rich history related errors"""
+    pass
+
+
+class RichHistoryTreeMismatch(RichHistoryError):
+    """Rich history failed to validate because the tree provided doesn't match
+    the Launchpad upload
+    """
+    pass
+
+
+class RichHistoryHasNoChangelogParentAncestor(RichHistoryError):
+    """Rich history failed to validate because no changelog parent is its
+    ancestor
+    """
+    pass
+
+
 def validate_upload_tag(
     repo,
     upload_tag,
     import_tree,
     changelog_parents,
-    version,
 ):
     """Validate an upload tag according to the spec.
 
@@ -1497,20 +1515,16 @@ def validate_upload_tag(
     :param pygit2.Tree import_tree: the upload published by Launchpad.
     :param list(str) changelog_parents: the changelog parent commit hash
         strings of the upload published by Launchpad.
-    :param str version: the package version string of the upload published by
-        Launchpad.
+    :raises RichHistoryTreeMismatch: if the upload tag fails to validate
+        because the tree provided doesn't match the Launchpad upload.
+    :raises RichHistoryHasNoChangelogParentAncestor: if the upload tag fails to
+        validate because no changelog parent is its ancestor.
     :rtype: bool
-    :returns: True if the upload tag validates; False otherwise.
+    :returns: True if the upload tag validates. If validation fails, then an
+        exception is raised so the function never returns.
     """
     if upload_tag.peel().tree.id != import_tree.id:
-        logging.warning(
-            "Found upload tag %s, but the corresponding tree "
-            "does not match the published version. Will import %s as "
-            "normal, ignoring the upload tag.",
-            repo.tag_to_pretty_name(upload_tag),
-            version,
-        )
-        return False
+        raise RichHistoryTreeMismatch()
 
     if not changelog_parents:
         return True
@@ -1520,13 +1534,7 @@ def validate_upload_tag(
         for commit in changelog_parents
     )
     if not has_changelog_parent_ancestor:
-        logging.warning(
-            "Found upload tag %s, but no changelog parent is its ancestor. "
-            "Will import %s as normal, ignoring the upload tag.",
-            repo.tag_to_pretty_name(upload_tag),
-            version,
-        )
-        return False
+        raise RichHistoryHasNoChangelogParentAncestor()
 
     return True
 
@@ -1729,14 +1737,22 @@ def find_or_create_unapplied_commit(
     # Try looking for a valid upload tag
     upload_tag = repo.get_upload_tag(version, namespace)
     if upload_tag:
-        upload_tag_validates = validate_upload_tag(
-            repo=repo,
-            upload_tag=upload_tag,
-            import_tree=import_tree,
-            changelog_parents=changelog_parents,
-            version=version,
-        )
-        if upload_tag_validates:
+        try:
+            validate_upload_tag(
+                repo=repo,
+                upload_tag=upload_tag,
+                import_tree=import_tree,
+                changelog_parents=changelog_parents,
+            )
+        except RichHistoryError as e:
+            logging.warning(
+                "Found upload tag %s, but rich history inclusion failed with "
+                "%r. Will import %s as normal, ignoring the upload tag.",
+                repo.tag_to_pretty_name(upload_tag),
+                e,
+                version,
+            )
+        else:
             return upload_tag.peel(), None
 
     # Create a commit
