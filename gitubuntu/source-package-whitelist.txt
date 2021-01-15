@@ -177,6 +177,7 @@ freeradius
 freetype
 fribidi
 friendly-recovery
+frr
 fuse
 gawk
 gcc-4.6
