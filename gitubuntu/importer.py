@@ -1683,6 +1683,7 @@ def find_or_create_unapplied_commit(
     commit_date,
     rich_history_tmpdir=None,
     changelog_date_overrides=frozenset(),
+    spi=None,
 ):
     """Return the commit to be used for an unapplied import
 
@@ -1712,6 +1713,9 @@ def find_or_create_unapplied_commit(
         where the changelog's date should be ignored, and the commit date to be
         used instead. See the docstring of parse_changelog_date_overrides() for
         details.
+    :param gitubuntu.source_information.SourcePackageInformation spi: the
+        publishing record this import corresponds to. This may be None if one
+        isn't known or doesn't exist.
     :rtype: tuple(pygit2.Commit, pygit2.Reference or None)
     :returns: the commit that has been found or created, and the import tag
         corresponding to an existing import if it had previously existed.
@@ -1811,6 +1815,7 @@ def import_unapplied_dsc(
     commit_date=None,
     rich_history_tmpdir=None,
     changelog_date_overrides=frozenset(),
+    spi=None,
 ):
     """Imports a DSC into a Git repository without patches applied
 
@@ -1833,6 +1838,9 @@ def import_unapplied_dsc(
         where the changelog's date should be ignored, and the commit date to be
         used instead. See the docstring of parse_changelog_date_overrides() for
         details.
+    :param gitubuntu.source_information.SourcePackageInformation spi: the
+        publishing record this dsc corresponds to. This may be None if one
+        isn't known or doesn't exist.
     :rtype None
     """
     import_dsc(
@@ -1877,6 +1885,7 @@ def import_unapplied_dsc(
             commit_date=commit_date,
             rich_history_tmpdir=rich_history_tmpdir,
             changelog_date_overrides=changelog_date_overrides,
+            spi=spi,
         )
     except ParentOverrideError as e:
         logging.error("%s" % e)
@@ -1957,6 +1966,7 @@ def import_unapplied_spi(
         commit_date=spi.date_created,
         rich_history_tmpdir=rich_history_tmpdir,
         changelog_date_overrides=changelog_date_overrides,
+        spi=spi,
     )
 
 def import_applied_dsc(
