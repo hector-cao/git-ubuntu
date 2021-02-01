@@ -30,6 +30,7 @@ setup(name='gitubuntu',
         'pytest',
         'pytest-cov',
         'systemd-python',
+        'tenacity',
         'ubuntutools',
         'zmq',
     ]

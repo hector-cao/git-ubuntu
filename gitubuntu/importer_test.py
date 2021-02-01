@@ -4,14 +4,18 @@ from unittest.mock import (
     sentinel,
 )
 
+import contextlib
 import datetime
 import os
 import pytest
+import re
 import shutil
+import subprocess
 import tempfile
 
 import pkg_resources
 import pygit2
+import tenacity
 
 from gitubuntu.patch_state import PatchState
 import gitubuntu.repo_builder as repo_builder
@@ -23,7 +27,7 @@ import gitubuntu.version
 
 import gitubuntu.importer as target
 
-from gitubuntu.test_fixtures import repo
+from gitubuntu.test_fixtures import pygit2_repo, repo
 
 
 @pytest.mark.parametrize('head_versions,expected', [
@@ -1161,6 +1165,7 @@ def MockSPI(dsc_path, version):
     applied_head_name = Mock(name='applied_head_name')
     applied_head_name.return_value = 'importer/applied/ubuntu/trusty'
     spi.applied_head_name = applied_head_name
+    spi.get_changes_file_url.return_value = None
     return spi
 
 
@@ -1832,3 +1837,440 @@ def test_authorship_date(repo, override, input_string, expected_result):
         ).timestamp()
     )
     assert commit.author.offset == expected_result[6]
+
+
+@pytest.mark.parametrize(['test_input'], [
+    # Normal expected pattern
+    ('https://git.launchpad.net/~first-last/ubuntu/+source/hello',),
+    # With surrounding spaces
+    (' https://git.launchpad.net/~first-last/ubuntu/+source/hello ',),
+    # With query string
+    ('https://git.launchpad.net/~first-last/ubuntu/+source/hello?a=b&c=d',),
+    # External URLs are fine too (for the purposes of this function)
+    ('https://github.com/foo/bar.git',),
+])
+def test_parse_rich_vcs_url_from_changes_good(test_input):
+    """Valid URLs parse correctly"""
+    result = target.parse_rich_vcs_url_from_changes({'Vcs-Git': test_input})
+    assert result == test_input.strip()
+
+
+def test_parse_rich_vcs_url_from_changes_with_branch():
+    """A VCS URL with a branch name specified parses correctly"""
+    result = target.parse_rich_vcs_url_from_changes({
+        'Vcs-Git':
+            'https://git.launchpad.net/~contributor/ubuntu/+source/hello'
+            ' -b main-branch',
+    })
+    assert result == (
+        'https://git.launchpad.net/~contributor/ubuntu/+source/hello'
+    )
+
+
+@pytest.mark.parametrize(['test_input'], [
+    # HTTP, not HTTPS
+    ('http://git.launchpad.net/~contributor/ubuntu/+source/hello',),
+    # Attempted shell escapes using git-remote-ext(1)
+    ('ext::sh',),
+    ('ext::cat /etc/passwd',),
+    # ssh type URLs aren't accepted (cannot authenticate)
+    ('git@salsa.debian.org:sosreport-team/sosreport.git',),
+    # For now, git: URLs aren't accepted (unencrypted with no validation)
+    ('git://github.com/foo/bar.git',),
+    # For now, %-escapes are not accepted, since they could be used to inject
+    # arbitrary characters that we would need to validate are passed through
+    # without interpretation
+    ('http://git.launchpad.net/~contributor/ubuntu/+source/hell%6F',),
+    # A '#' is probably an error such as in the following real-world example.
+    # Maybe we could accept a '#' but we know of no such valid case and so it
+    # isn't permitted for now, like most other special characters.
+    ('https://salsa.debian.org/vdr-team/#PACKAGE#.git',),
+    # Another real-world invalid case with special characters
+    ('https://salsa.debian.org/ruby-team/<%=',),
+])
+def test_parse_rich_vcs_url_from_changes_bad(test_input):
+    """Invalid URLs fail to validate"""
+    with pytest.raises(target.RichHistoryInputValidationError):
+        target.parse_rich_vcs_url_from_changes({'Vcs-Git': test_input})
+
+
+@pytest.mark.parametrize(['test_input'], [
+    # Normal expected pattern
+    ('refs/heads/feature-branch',),
+    # With surrounding spaces
+    (' refs/heads/feature-branch ',),
+    # Some other valid refs
+    ('refs/tags/v1.0',),  # has a '.'
+])
+def test_parse_rich_vcs_ref_from_changes_good(test_input):
+    """Valid refs parse correctly"""
+    result = target.parse_rich_vcs_ref_from_changes(
+        {'Vcs-Git-Ref': test_input},
+    )
+    assert result == test_input.strip()
+
+
+def test_parse_rich_vcs_ref_from_changes_multiple():
+    """Multiple refs parse as the first given ref only"""
+    result = target.parse_rich_vcs_ref_from_changes(
+        {'Vcs-Git-Ref': 'refs/heads/a refs/heads/b'},
+    )
+    assert result == 'refs/heads/a'
+
+
+@pytest.mark.parametrize(['test_input'], [
+    # Not starting with "refs/"
+    ('foo',),
+    # Attempt to be a forcing refspec
+    ('+refs/heads/foo',),
+    # Attempt to be a refspec specifying a local target
+    ('refs/heads/foo:refs/heads/bar',),
+    # Wildcard
+    ('refs/tags/upload/*',),
+    # git-check-ref-format(1) from Focal: rule 1
+    ('refs/tags/foo/.bar',),
+    ('refs/tags/foo/bar.lock',),
+    # git-check-ref-format(1) from Focal: rule 2
+    ('foo',),
+    # git-check-ref-format(1) from Focal: rule 3
+    ('refs/tags/foo..bar',),
+    # git-check-ref-format(1) from Focal: rule 4
+    ('refs/tags/foo\000',),
+    ('refs/tags/foo\001',),
+    ('refs/tags/foo\037',),
+    ('refs/tags/foo\177',),
+    # Trailing and leading whitespace are automatically trimmed, and we take
+    # only the first whitespace-separated word and ignore the rest. So getting
+    # a space into a parsed ref is impossible in our case and therefore we
+    # cannot test it here.
+    ('refs/tags/foo~',),
+    ('refs/tags/foo^',),
+    ('refs/tags/foo:',),
+    # git-check-ref-format(1) from Focal: rule 5
+    ('refs/tags/foo?',),
+    ('refs/tags/foo*',),
+    ('refs/tags/foo[',),
+    # git-check-ref-format(1) from Focal: rule 6
+    ('/refs/tags/foo',),
+    ('refs/tags/foo//bar',),
+    # git-check-ref-format(1) from Focal: rule 7
+    ('refs/tags/foo.',),
+    # git-check-ref-format(1) from Focal: rule 8
+    ('refs/tags/${foo',),
+    # git-check-ref-format(1) from Focal: rule 9
+    ('@',),
+    # git-check-ref-format(1) from Focal: rule 10
+    ('refs/tags/foo\\bar',),
+])
+def test_parse_rich_vcs_ref_from_changes_bad(test_input):
+    """Invalid refs fail to validate"""
+    with pytest.raises(target.RichHistoryInputValidationError):
+        target.parse_rich_vcs_ref_from_changes({'Vcs-Git-Ref': test_input})
+
+
+@pytest.mark.parametrize(['test_input'], [
+    # Normal expected pattern
+    ('0000000000000000000000000000000000000001',),
+    # With surrounding spaces
+    (' 0000000000000000000000000000000000000001 ',),
+    # Hex
+    ('abcd000000000000000000000000000000000001',),
+    # Capitalized hex
+    ('ABCD000000000000000000000000000000000001',),
+])
+def test_parse_rich_vcs_commit_from_changes_good(test_input):
+    """Valid commit hashes parse correctly"""
+    result = target.parse_rich_vcs_commit_from_changes(
+        {'Vcs-Git-Commit': test_input},
+    )
+    assert result == test_input.strip()
+
+
+def test_parse_rich_vcs_commit_from_changes_multiple():
+    """Multiple commit hashes parse as the first commit hash only"""
+    result = target.parse_rich_vcs_commit_from_changes({
+        'Vcs-Git-Commit': '0000000000000000000000000000000000000001'
+            ' 0000000000000000000000000000000000000002',
+        })
+    assert result == '0000000000000000000000000000000000000001'
+
+
+@pytest.mark.parametrize(['test_input'], [
+    # Not hex
+    ('ghi',),
+    # Abbreviated
+    ('abc1234',),
+])
+def test_parse_rich_vcs_commit_from_changes_bad(test_input):
+    """Invalid commit hashes fail to validate"""
+    with pytest.raises(target.RichHistoryInputValidationError):
+        target.parse_rich_vcs_commit_from_changes(
+            {'Vcs-Git-Commit': test_input},
+        )
+
+
+@contextlib.contextmanager
+def temporary_changes_file_url(vcs_url, vcs_commit, vcs_ref, write=True):
+    """Create a temporary "downloadable" changes file with rich history
+
+    This is a context manager that provides a file:/// URL that a fake changes
+    file can be "downloaded" from. The changes file can contain pointers to
+    rich history. A temporary file is used, which is cleaned up when the
+    context manager exits.
+
+    :param str vcs_url: the git URL to be specified in the Vcs-Git field.
+    :param str vcs_commit: the git commit to be specified in the Vcs-Git-Commit
+        field.
+    :param str vcs_ref: the git ref to be specified in the Vcs-Git-Ref field.
+    :param bool write: whether to write the file at all, or leave it empty
+        (useful to test the case where rich history is not specified).
+    :rtype: str
+    :returns: a file:/// URL that when fetched contains a fake changes file.
+    """
+    with tempfile.NamedTemporaryFile(mode='w') as changes_file:
+        if write:
+            changes_file.write(
+                "Vcs-Git: %s\nVcs-Git-Commit: %s\nVcs-Git-Ref: %s\n"
+                % (vcs_url, vcs_commit, vcs_ref)
+            )
+            changes_file.flush()
+        yield 'file://' + changes_file.name
+
+
+def populate_rich_history(import_repo, uploader_repo):
+    """Populate two git repositories with a simulation of rich history supply
+
+    The two repositories are:
+
+     1. The "import repository": the git ubuntu importer's output
+     2. The "upload repository": where an uploader supplies rich history
+
+    To test uploaders supplying rich history, we create a parent commit
+    (version 1-1) in the import repository, a tree of what the uploader
+    "uploaded" (version 1-2) in the import repository, and rich history
+    supplied by the uploader in the upload repository.
+
+    :rtype: tuple(pygit2.Commit, pygit2.Commit, pygit2.Tree)
+    :returns: a tuple of three elements:
+     1. the rich commit supplied by the uploader
+     2. the parent commit (common to both repositories)
+     3. the tree object as uploaded by the uploader
+    """
+    repo_builder.Repo(
+        commits=[
+            repo_builder.Commit.from_spec(name='1-1'),
+            repo_builder.Commit.from_spec(
+                name='template',
+                mutate='1-2',
+            ),
+        ],
+        tags={
+            'importer/import/1-1': Placeholder('1-1'),
+            'template': Placeholder('template'),
+        },
+    ).write(import_repo)
+    repo_builder.Repo(
+        commits=[
+            repo_builder.Commit.from_spec(name='1-1'),
+            repo_builder.Commit.from_spec(
+                parents=[Placeholder('1-1')],
+                name='rich',
+                mutate='1-2',
+                message='Rich history commit',
+            ),
+        ],
+        # no branches: technically not possible but branches are not
+        # relevant to the test
+        branches={},
+        tags={
+            'rich': Placeholder('rich'),
+        },
+    ).write(uploader_repo)
+    return (
+        uploader_repo.lookup_reference('refs/tags/rich').peel(pygit2.Commit),
+        import_repo.lookup_reference('refs/tags/importer/import/1-1').peel(
+            pygit2.Commit,
+        ),
+        import_repo.lookup_reference('refs/tags/template').peel(pygit2.Tree),
+    )
+
+
+@patch('gitubuntu.importer.LAUNCHPAD_GIT_HOSTING_URL_PREFIX', 'file://')
+@patch('gitubuntu.importer.VCS_GIT_URL_VALIDATION', re.compile(r'.*'))
+def test_fetch_rich_history_from_changes_file(repo, pygit2_repo):
+    """Rich history specified in a changes file is found and validated"""
+    rich_commit, parent_commit, import_tree = populate_rich_history(
+        import_repo=repo.raw_repo,
+        uploader_repo=pygit2_repo,
+    )
+    with temporary_changes_file_url(
+        vcs_url='file://' + pygit2_repo.path,
+        vcs_commit=str(rich_commit.id),
+        vcs_ref='refs/tags/rich',
+    ) as changes_file_url:
+        validated_rich_commit = target.fetch_rich_history_from_changes_file(
+            repo=repo,
+            spi=Mock(get_changes_file_url=Mock(return_value=changes_file_url)),
+            import_tree=import_tree,
+            changelog_parents=[str(parent_commit.id)],
+        )
+    assert validated_rich_commit.id == rich_commit.id
+
+
+def test_fetch_rich_history_from_changes_file_without_changes_file():
+    """If a changes file is not available, None is returned"""
+    assert target.fetch_rich_history_from_changes_file(
+        repo=None,
+        spi=Mock(get_changes_file_url=Mock(return_value=None)),
+        import_tree=None,
+        changelog_parents=None,
+    ) is None
+
+
+def test_fetch_rich_history_from_changes_file_without_required_fields():
+    """If rich history is not specified in its entirety, None is returned"""
+    with temporary_changes_file_url(
+        vcs_url=None,
+        vcs_commit=None,
+        vcs_ref=None,
+        write=False,
+    ) as changes_file_url:
+        assert target.fetch_rich_history_from_changes_file(
+            repo=None,
+            spi=Mock(get_changes_file_url=Mock(return_value=changes_file_url)),
+            import_tree=None,
+            changelog_parents=None,
+        ) is None
+
+
+def test_fetch_rich_history_from_changes_file_rejects_non_launchpad():
+    """If rich history is available but not from Launchpad, an exception is
+    raised
+    """
+    # Ugly formatting. Sorry. See https://bugs.python.org/issue12782
+    with \
+    pytest.raises(target.RichHistoryHasUnacceptableSource), \
+    temporary_changes_file_url(
+        vcs_url='https://github.com/foo/bar.git',
+        vcs_commit='0000000000000000000000000000000000000000',
+        vcs_ref='refs/qux',
+    ) as changes_file_url:
+        target.fetch_rich_history_from_changes_file(
+            repo=None,
+            spi=Mock(get_changes_file_url=Mock(return_value=changes_file_url)),
+            import_tree=None,
+            changelog_parents=None,
+        )
+
+
+@patch('gitubuntu.importer.LAUNCHPAD_GIT_HOSTING_URL_PREFIX', 'file://')
+@patch('gitubuntu.importer.VCS_GIT_URL_VALIDATION', re.compile(r'.*'))
+def test_fetch_rich_history_from_changes_file_fetch_failure(repo, tmpdir):
+    """If rich history cannot be fetched, an exception is raised"""
+    # Ugly formatting. Sorry. See https://bugs.python.org/issue12782
+    with \
+    pytest.raises(target.RichHistoryFetchFailure), \
+    temporary_changes_file_url(
+        vcs_url='file://' + str(tmpdir.join('nonexistent')),
+        vcs_commit='0000000000000000000000000000000000000000',
+        vcs_ref='refs/heads/nonexistent',
+    ) as changes_file_url:
+        target.fetch_rich_history_from_changes_file(
+            repo=repo,
+            spi=Mock(get_changes_file_url=Mock(return_value=changes_file_url)),
+            import_tree=None,
+            changelog_parents=None,
+            retry_wait=tenacity.wait.wait_none(),  # time warp for testing
+        )
+
+
+
+@patch('gitubuntu.importer.LAUNCHPAD_GIT_HOSTING_URL_PREFIX', 'file://')
+@patch('gitubuntu.importer.VCS_GIT_URL_VALIDATION', re.compile(r'.*'))
+def test_fetch_rich_history_from_changes_file_fetch_failure_retry(
+    repo,
+    pygit2_repo,
+):
+    """If rich history cannot be fetched once, it is retried"""
+    rich_commit, parent_commit, import_tree = populate_rich_history(
+        import_repo=repo.raw_repo,
+        uploader_repo=pygit2_repo,
+    )
+    real_git_run = repo.git_run
+    with \
+    patch.object(repo, 'git_run') as mock_git_run, \
+    temporary_changes_file_url(
+        vcs_url='file://' + str(pygit2_repo.path),
+        vcs_commit=str(rich_commit.id),
+        vcs_ref='refs/tags/rich',
+    ) as changes_file_url:
+        # Arrange for the repo.git_run() to fail the first time but succeed as
+        # normal the second time.
+        def mock_git_run_side_effect_2(*args, **kwargs):
+            return real_git_run(*args, **kwargs)
+        def mock_git_run_side_effect_1(*args, **kwargs):
+            mock_git_run.side_effect = mock_git_run_side_effect_2
+            raise subprocess.CalledProcessError(returncode=1, cmd=None)
+        mock_git_run.side_effect = mock_git_run_side_effect_1
+
+        target.fetch_rich_history_from_changes_file(
+            repo=repo,
+            spi=Mock(get_changes_file_url=Mock(return_value=changes_file_url)),
+            import_tree=import_tree,
+            changelog_parents=[str(parent_commit.id)],
+            retry_wait=tenacity.wait.wait_none(),  # time warp for testing
+        )
+
+
+@patch('gitubuntu.importer.LAUNCHPAD_GIT_HOSTING_URL_PREFIX', 'file://')
+@patch('gitubuntu.importer.VCS_GIT_URL_VALIDATION', re.compile(r'.*'))
+def test_fetch_rich_history_from_changes_file_missing_commit(
+    repo,
+    pygit2_repo,
+):
+    """If rich history is specified but the commit cannot be found, an
+    exception is raised
+    """
+    rich_commit, _, _ = populate_rich_history(
+        import_repo=repo.raw_repo,
+        uploader_repo=pygit2_repo,
+    )
+    wrong_rich_commit_id = '0000000000000000000000000000000000000001'
+    with \
+    pytest.raises(target.RichHistoryNotFoundError), \
+    temporary_changes_file_url(
+        vcs_url='file://' + pygit2_repo.path,
+        vcs_commit=wrong_rich_commit_id,
+        vcs_ref='refs/tags/rich',
+    ) as changes_file_url:
+        target.fetch_rich_history_from_changes_file(
+            repo=repo,
+            spi=Mock(get_changes_file_url=Mock(return_value=changes_file_url)),
+            import_tree=None,
+            changelog_parents=None,
+        )
+
+
+@patch('gitubuntu.importer.LAUNCHPAD_GIT_HOSTING_URL_PREFIX', 'file://')
+@patch('gitubuntu.importer.VCS_GIT_URL_VALIDATION', re.compile(r'.*'))
+def test_fetch_rich_history_from_changes_file_not_a_commit(repo, pygit2_repo):
+    """If rich history is specified but the commit hash resolves to something
+    other than a commit, an exception is raised
+    """
+    rich_commit, _, _ = populate_rich_history(
+        import_repo=repo.raw_repo,
+        uploader_repo=pygit2_repo,
+    )
+    with \
+    pytest.raises(target.RichHistoryNotACommitError), \
+    temporary_changes_file_url(
+        vcs_url='file://' + pygit2_repo.path,
+        vcs_commit=str(rich_commit.peel(pygit2.Tree).id),
+        vcs_ref='refs/tags/rich',
+    ) as changes_file_url:
+        target.fetch_rich_history_from_changes_file(
+            repo=repo,
+            spi=Mock(get_changes_file_url=Mock(return_value=changes_file_url)),
+            import_tree=None,
+            changelog_parents=None,
+        )

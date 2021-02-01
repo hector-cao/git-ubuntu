@@ -37,6 +37,11 @@ import sys
 import tempfile
 import time
 import traceback
+import urllib.request
+
+import debian.deb822
+import tenacity
+
 from gitubuntu.__main__ import top_level_defaults
 from gitubuntu.cache import CACHE_PATH
 from gitubuntu.dsc import (
@@ -73,6 +78,14 @@ from gitubuntu.version import VERSION
 from gitubuntu.versioning import version_compare
 import pygit2
 from lazr.restfulclient.errors import NotFound, PreconditionFailed
+
+
+LAUNCHPAD_GIT_HOSTING_URL_PREFIX = "https://git.launchpad.net/"
+VCS_GIT_URL_VALIDATION = re.compile(
+    r'https://[A-Za-z0-9_.-]+(/[A-Za-z0-9._~/?=&+-]*)?',
+)
+VCS_GIT_REF_VALIDATION = re.compile(r'refs/[A-Za-z0-9./_-]+')
+VCS_GIT_COMMIT_VALIDATION = re.compile(r'[A-Za-z0-9]{40}')
 
 
 class GitUbuntuImportError(Exception):
@@ -1501,6 +1514,35 @@ class RichHistoryHasNoChangelogParentAncestor(RichHistoryError):
     pass
 
 
+class RichHistoryFetchFailure(RichHistoryError):
+    """Rich history could not be downloaded
+
+    This might be due to an Internet connectivity problem or a Launchpad outage
+    or timeout, for example. Retries may be appropriate.
+    """
+    pass
+
+
+class RichHistoryNotFoundError(RichHistoryError):
+    """Rich history was specified but could not be found"""
+    pass
+
+
+class RichHistoryNotACommitError(RichHistoryError):
+    """Rich history was specified but is an object that is not a commit"""
+    pass
+
+
+class RichHistoryHasUnacceptableSource(RichHistoryError):
+    """Rich history is specified to be from an untrusted source"""
+    pass
+
+
+class RichHistoryInputValidationError(RichHistoryError):
+    """Rich history specified failed input validation"""
+    pass
+
+
 def validate_rich_history(
     repo,
     rich_history_commit,
@@ -1674,6 +1716,231 @@ def create_import_note(
     )
 
 
+def parse_rich_vcs_url_from_changes(changes):
+    """Extract and validate the rich history git URL to use
+
+    This provides our protection against malicious URLs, such as those that use
+    us to abuse other services, or that might subvert our behaviour.
+
+    Notable pitfall protected against here: git will execute arbitrary code if
+    the URL uses its ext:: scheme. See git-remote-ext(1).
+
+    Example valid changes file entry:
+
+        Vcs-Git: https://git.launchpad.net/~racb/ubuntu/+source/hello
+
+    See tests for examples of other valid and invalid entries.
+
+    :param debian.deb822.Changes changes: the parsed changes file specifying
+        rich history.
+    :rtype: str
+    :returns: the git URL from which to fetch rich history
+    :raises RichHistoryInputValidationError: if the URL in the Changes object
+        fails to validate according to our requirements.
+    """
+    url = next(iter(word for word in changes['Vcs-Git'].split(' ') if word))
+    if not VCS_GIT_URL_VALIDATION.fullmatch(url):
+        raise RichHistoryInputValidationError()
+    return url
+
+
+def parse_rich_vcs_ref_from_changes(changes):
+    """Extract and validate the rich history git ref to fetch
+
+    This provides our protection against malicious refs, such as those that use
+    us to abuse other services, or that might subvert our behaviour.
+
+    Notable pitfalls protected against here: a ref is actually a refspec that
+    uses the + or : characters would cause us to force fetch and/or overwrite
+    local refs respectively.
+
+    Example valid changes file entry:
+
+        Vcs-Git-Ref: refs/heads/feature-branch-name
+
+    See tests for examples of other valid and invalid entries.
+
+    :param debian.deb822.Changes changes: the parsed changes file specifying
+        rich history.
+    :rtype: str
+    :returns: the git refs in which to find rich history
+    :raises RichHistoryInputValidationError: if the git refs in the Changes
+        object fail to validate according to our requirements.
+    """
+    ref = next(iter(
+        word for word in changes['Vcs-Git-Ref'].split(' ') if word
+    ))
+    if not VCS_GIT_REF_VALIDATION.fullmatch(ref):
+        raise RichHistoryInputValidationError()
+    try:
+        # We aren't using git_repository.git_run() or
+        # git_repository.GitUbuntuRepository.git_run() here because they are
+        # tied to a particular repository to run against, and we don't have
+        # that as a parameter to this function here. Nor do we need it, since
+        # ref validation is independent of any specific repository or local
+        # configuration. It's therefore not necessary to set the environment up
+        # as the git_run functions do. Calling 'git' directly is sufficient.
+        #
+        # For now, we don't use --refspec-pattern since we don't accept
+        # wildcards. We might enhance the spec to accept wildcards in the
+        # future, in which case --refspec-pattern would need to be added to the
+        # "git check-ref-format" here.
+        #
+        # shell=False is very important here to avoid malicious injection, so
+        # we state it explicitly.
+        run(['git', 'check-ref-format', ref], shell=False)
+    except CalledProcessError as e:
+        raise RichHistoryInputValidationError() from e
+    return ref
+
+
+def parse_rich_vcs_commit_from_changes(changes):
+    """Extract and validate the rich history commit hash
+
+    This provides our protection against malicious commit hashes.
+
+    There are no specifically known exploits protected against here. However,
+    given that a commit hash must be unabbreviated and is always a hex string,
+    it makes sense to check it is exactly a hex string.
+
+    Example valid changes file entry:
+
+        Vcs-Git-Commit: 7a9255b27e0c78f6ae1d438f9b90e136b872e5f9
+
+    See tests for examples of other valid and invalid entries.
+
+    :param debian.deb822.Changes changes: the parsed changes file specifying
+        rich history.
+    :rtype: str
+    :returns: the git commit that is the rich history to use
+    :raises RichHistoryInputValidationError: if the commit hash in the Changes
+        object fails to validate according to our requirements.
+    """
+    commit = next(iter(
+        word for word in changes['Vcs-Git-Commit'].split(' ') if word
+    ))
+    if not VCS_GIT_COMMIT_VALIDATION.fullmatch(commit):
+        raise RichHistoryInputValidationError()
+    return commit
+
+
+def fetch_rich_history_from_changes_file(
+    repo,
+    spi,
+    import_tree,
+    changelog_parents,
+    retry_wait=tenacity.wait_fixed(3600),
+    max_retries=3,
+):
+    """Import rich history if available from a changes file
+
+    If the provided GitUbuntuSourcePackageInformation object has a related
+    changes file, and that changes file contains headers that specify where
+    rich history associated with the same upload can be found, then retrieve
+    that commit into the provided git repository and return the retrieved
+    and validated pygit2.Commit object.
+
+    If rich history is not available, then return None.
+
+    If rich history is available but it is not valid, then raise an appropriate
+    exception.
+
+    Changes file headers that specify rich history are expected as follows:
+
+    Vcs-Git: specifies the path to the repository (same as in debian/control
+        files).
+    Vcs-Git-Commit: specifies the commit hash in the repository that
+        corresponds to this upload.
+    Vcs-Git-Ref: a ref in Vcs-Git from which the commit specified in
+        Vcs-Git-Commit is reachable.
+
+    :param gitubuntu.GitUbuntuRepository repo: the repository into which the
+        rich history will be retrieved, and that contains the tree against
+        which the rich history will be validated.
+    :param gitubuntu.source_information.SourcePackageInformation spi: the
+        publishing record this import corresponds to. This must be provided and
+        may not be None.
+    :param pygit2.Tree import_tree: the tree object in the repository of the
+        source tree being imported. Rich history will be validated against this
+        tree.
+    :param list(str) changelog_parents: the changelog parent commit hash
+        strings of the upload published by Launchpad.
+    :raises RichHistoryHasUnacceptableSource: if rich history cannot be
+        permitted to be fetched from the URL provided by the changes file
+        because it comes from an untrusted source.
+    :raises RichHistoryFetchFailure: if rich history could not be downloaded
+        from the repository specified by the changes file.
+    :raises RichHistoryNotFoundError: if the commit specified by Vcs-Git-Commit
+        was not found after fetching the refs specified in Vcs-Git-Ref.
+    :raises RichHistoryNotACommitError: if the object corresponding to the
+        Vcs-Git-Commit header in the changes file is a valid object but not a
+        commit object.
+    :raises RichHistoryTreeMismatch: if the rich history fails to validate
+        because the tree provided doesn't match the Launchpad upload.
+    :raises RichHistoryHasNoChangelogParentAncestor: if the rich history fails
+        to validate because no changelog parent is its ancestor.
+    :rtype: pygit2.Commit or None
+    :returns: the validated rich history commit, or None if no rich history is
+        specified by the changes file.
+    """
+    url = spi.get_changes_file_url()
+    if not url:
+        # Not all Launchpad source_package_publishing_history objects provide a
+        # changes file. For example, if a package was imported from Debian,
+        # then a changes file isn't available. In this case we can treat it as
+        # "no rich history found".
+        return None
+    with urllib.request.urlopen(url) as f:
+        changes = debian.deb822.Changes(f)
+
+    if not changes.keys() >= {'Vcs-Git', 'Vcs-Git-Commit', 'Vcs-Git-Ref'}:
+        return None
+
+    rich_url = parse_rich_vcs_url_from_changes(changes)
+    rich_ref = parse_rich_vcs_ref_from_changes(changes)
+    rich_commit_hash = parse_rich_vcs_commit_from_changes(changes)
+
+    if not rich_url.startswith(LAUNCHPAD_GIT_HOSTING_URL_PREFIX):
+        # For now, we only trust Launchpad's git hosting. See
+        # "transfer.fsckObjects" in git-config(1). To expand safely to any git
+        # repository, some fairly elaborate precautions need to be taken first.
+        raise RichHistoryHasUnacceptableSource()
+
+    # Unable to use pygit2 here due to
+    # https://github.com/libgit2/pygit2/issues/1060
+    #
+    # The retry logic here means that if somebody injects a failing URL to
+    # fetch rich history from, the importer will effectively be DoSed while it
+    # waits for retries. However, since we're currently only accepting
+    # Launchpad Git URLs, this shouldn't be a problem in practice. In the
+    # longer term we can implement soft fail in our queueing mechanism for
+    # automatic retries without holding up the rest of the queue.
+    try:
+        for attempt in tenacity.Retrying(
+            wait=retry_wait,
+            retry=tenacity.retry_if_exception_type(CalledProcessError),
+            stop=tenacity.stop_after_attempt(max_retries)
+        ):
+            with attempt:
+                repo.git_run(['fetch', rich_url, rich_ref])
+    except tenacity.RetryError as e:
+        raise RichHistoryFetchFailure() from e
+
+    try:
+        commit = repo.raw_repo[rich_commit_hash]
+    except KeyError as e:
+        raise RichHistoryNotFoundError() from e
+    if not isinstance(commit, pygit2.Commit):
+        raise RichHistoryNotACommitError()
+    validate_rich_history(
+        repo=repo,
+        rich_history_commit=commit,
+        import_tree=import_tree,
+        changelog_parents=changelog_parents,
+    )
+    return commit
+
+
 def find_or_create_unapplied_commit(
     repo,
     version,
@@ -1770,6 +2037,36 @@ def find_or_create_unapplied_commit(
             )
         else:
             return upload_tag.peel(), None
+
+    # Try fetching rich history from a git repository if referenced in the
+    # changes file
+    if spi:
+        try:
+            rich_history_commit = fetch_rich_history_from_changes_file(
+                repo=repo,
+                spi=spi,
+                import_tree=import_tree,
+                changelog_parents=changelog_parents,
+            )
+        except RichHistoryFetchFailure:
+            # This might be a soft fail (eg. an Internet or Launchpad timeout
+            # or outage) so fail the import, allowing for future retry, rather
+            # than continue without the rich history.
+            raise
+        except RichHistoryError as e:
+            # Any other type of rich history failure is permanent, so continue
+            # without the rich history.
+            logging.warn(
+                "Found rich history for %s, but rich history inclusion failed "
+                "with %r. Will import %s as normal, ignoring the rich "
+                "history.",
+                spi,
+                e,
+                version,
+            )
+        else:
+            if rich_history_commit:
+                return rich_history_commit, None
 
     # Create a commit
     commit = _commit_import(
