@@ -359,6 +359,19 @@ class GitUbuntuSourcePackageInformation:
     def workdir(self):
         return self._archive_srcpkg.workdir
 
+    def get_changes_file_url(self):
+        """Retrieve the changes file URL associated with this publication
+
+        If there is no changes file URL, then return None. This happens, for
+        example, with publications that were synced from Debian.
+
+        :rtype: str or None
+        :returns: the changes file URL associated with this publication, or
+            None if one isn't available.
+        """
+        return self._spphr.changesFileUrl()
+
+
 class NoPublicationHistoryException(Exception):
     pass
 
