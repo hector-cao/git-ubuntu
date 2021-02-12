@@ -46,6 +46,7 @@ from gitubuntu.source_information import (
     derive_codename_from_series,
 )
 from gitubuntu.test_util import get_test_changelog
+from gitubuntu.versioning import Version
 from debian.debfile import PART_EXTS
 import petname
 import pygit2
@@ -340,7 +341,7 @@ def fetch_orig_from_launchpad(changelog, source, pullfile, retries,
             spi.version,
             changelog.upstream_version,
         )
-        if spi.upstream_version < changelog.upstream_version:
+        if Version(spi.upstream_version) < Version(changelog.upstream_version):
             logging.info(
                 "New upstream version detected (%s) which is after the last "
                 "published upstream version (%s).",
