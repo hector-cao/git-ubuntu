@@ -1268,3 +1268,6 @@ capstone
 jq
 libonig
 mdevctl
+
+# rbasak
+west-chamber
