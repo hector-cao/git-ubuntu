@@ -1128,6 +1128,7 @@ mariadb-10.1
 mod-authnz-persona
 mysql++
 node-is-finite
+node-uid-number
 openexr
 open-isns
 openvpn-auth-ldap
