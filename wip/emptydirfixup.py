@@ -39,7 +39,8 @@ This tool restores the empty directories locally as a workaround. It takes a
 non-merge commit and examines its parent to examine what empty directories have
 been lost. It provides an equivalent replacement commit.
 
-Run it with "fix-head" to replace HEAD with a commit that has empty directories restored.
+Run it with "fix-head" to replace HEAD with a commit that has empty directories
+restored.
 
 Run it with "fix-many" and a parameter pointing to a base commit to run
 git-rebase to fix a set of commits.
@@ -59,7 +60,7 @@ git ubuntu clone apache2
 cd apache2
 git tag -f base
 <add commits>
-python3 emptydirfixup.py fix-many
+python3 emptydirfixup.py fix-many base
 git ubuntu tag --upload
 """
 
