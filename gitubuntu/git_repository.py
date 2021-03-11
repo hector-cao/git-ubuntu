@@ -1088,7 +1088,8 @@ class GitUbuntuRepository:
         # (for example in deriving the environment to use for calls to the git
         # CLI). This permits the behaviour to remain identical for now.
         # Eventually we can break previous behaviour and eliminate the need for
-        # this.
+        # this. See also: gitubuntu.test_fixtures.repo; the handling of EMAIL
+        # there could be made cleaner when this is cleaned up.
         self._initial_env = os.environ.copy()
 
         self.set_git_attributes()
