@@ -1,0 +1,38 @@
+Source: git-ubuntu
+Section: devel
+Priority: optional
+Standards-Version: 4.5.1
+Maintainer: Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>
+Build-Depends: bash-completion,
+               debhelper-compat (= 12),
+               debian-archive-keyring,
+               dh-exec,
+               dh-python,
+               git,
+               git-buildpackage,
+               pristine-tar,
+               python3 (>= 3.6),
+               python3-cachetools,
+               python3-keyring,
+               python3-keyrings.alt,
+               python3-petname,
+               python3-pygit2,
+               python3-pytest,
+               python3-setuptools,
+               python3-systemd,
+               python3-ubuntutools,
+               python3-zmq,
+               quilt,
+               ubuntu-keyring
+
+Package: git-ubuntu
+Architecture: all
+Depends: debian-archive-keyring,
+         git,
+         git-buildpackage,
+         pristine-tar,
+         quilt,
+         ubuntu-keyring,
+         ${misc:Depends},
+         ${python3:Depends}
+Description: maintain an Ubuntu source package in a git tree

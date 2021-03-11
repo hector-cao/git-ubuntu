@@ -1,4 +1,4 @@
-#!/snap/git-ubuntu/current/bin/bash
+#!/bin/bash
 
 function die() {
     echo "Error:  ${*}" 1>&2
@@ -57,10 +57,14 @@ snap_run() {
     $exec snap run --shell "$snap" -c 'exec "$0" "$@"' "$@"
 }
 
-if [ -n "$SNAP" -a -z "$TEST_TREE" ]; then
-    pkg_dir=${SNAP}/lib/python3.6/site-packages
-    snap_bin_dir="${SNAP}/bin"
-    pylintrc_path="${SNAP}/etc/pylintrc"
+if [ -n "$TEST_SYSTEM_TREE" ]; then
+    pkg_dir=$(dirname $(python3 -c 'import gitubuntu; print(gitubuntu.__path__[0])')) 
+    snap_bin_glob=/usr/bin/git-ubuntu.*
+    pylintrc_path=/usr/share/git-ubuntu/pylintrc
+elif [ -n "$SNAP" -a -z "$TEST_TREE" ]; then
+    pkg_dir=${SNAP}/usr/lib/python3/dist-packages
+    snap_bin_glob="${SNAP}/usr/bin/git-ubuntu.*"
+    pylintrc_path="${SNAP}/usr/share/git-ubuntu/pylintrc"
     [ -d "$pkg_dir" ] ||
         { error "$pkg_dir is not a directory"; exit 1; }
 else
@@ -86,7 +90,7 @@ else
         snap_run --exec git-ubuntu "$0" "$@"
     fi
     pkg_dir=$( cd "${TEST_TREE%/}" && pwd )
-    snap_bin_dir="${pkg_dir}/bin"
+    snap_bin_glob="${pkg_dir}/bin/*.py"
     pylintrc_path="$TEST_TREE/.pylintrc"
 fi
 
@@ -103,7 +107,11 @@ cd "${pkg_dir}" \
 ln -s "${pkg_dir}/gitubuntu" "${tmp_dir}" \
     || die "Could not create link to gitubuntu module in ${tmp_dir}"
 
-error "Inside git-ubuntu snap $SNAP_REVISION/$SNAP_VERSION."
+if [ -n "$TEST_SYSTEM_TREE" ]; then
+    error "Testing git-ubuntu system installation."
+else
+    error "Inside git-ubuntu snap $SNAP_REVISION/$SNAP_VERSION."
+fi
 error "Testing tree in $pkg_dir/gitubuntu"
 error "Working dir $PWD"
 
@@ -113,17 +121,22 @@ function cleanup() {
 }
 trap cleanup EXIT
 
-# Check dependencies are installed
-if python3 -m pip check
-then
-    echo "pip3 found all required dependencies"
-else
-    echo "pip check failed; self test will fail"
-    retval=1
+if [ -z "$TEST_SYSTEM_TREE" ]; then
+    # Check dependencies are installed
+    if python3 -m pip check
+    then
+        echo "pip3 found all required dependencies"
+    else
+        echo "pip check failed; self test will fail"
+        retval=1
+    fi
 fi
 
 # Style check python modules
-if python3 -m pylint --rcfile "$pylintrc_path" -E gitubuntu/
+# For some reason, pylint hangs indefinitely if used without a -j option (the
+# default is two) in the multiprocessing module. As a workaround for now, we
+# specify -j1, which seems to work.
+if python3 -m pylint --rcfile "$pylintrc_path" -E gitubuntu/ -j1
 then
     echo "pylint passed!"
 else
@@ -172,7 +185,7 @@ while IFS= read -r -d '' script_source; do
     else
         echo "SKIP (compilation) ${script}"
     fi
-done < <(find "${snap_bin_dir}" -name "*.py" -print0)
+done < <(compgen -G "$snap_bin_glob")
 
 # Run the unit testsuite
 if COVERAGE_FILE="${tmp_dir}/coverage.txt" python3 -m pytest -p no:cacheprovider --cov=gitubuntu gitubuntu/*

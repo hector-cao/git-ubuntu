@@ -1,0 +1,3 @@
+#!/bin/sh
+
+TEST_SYSTEM_TREE=1 exec /usr/share/git-ubuntu/self-test "$@"

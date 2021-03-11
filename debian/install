@@ -1,0 +1,9 @@
+#!/usr/bin/dh-exec
+.pylintrc => usr/share/git-ubuntu/pylintrc
+bin/git-merge-changelogs => usr/bin/git-ubuntu.merge-changelogs
+bin/git-reconstruct-changelog => usr/bin/git-ubuntu.reconstruct-changelog
+bin/import-source-packages.py => usr/bin/git-ubuntu.import-source-packages
+bin/self-test => usr/share/git-ubuntu/self-test
+bin/source-package-walker.py => usr/bin/git-ubuntu.source-package-walker
+bin/update-repository-alias.py => usr/bin/git-ubuntu.update-repository-alias
+debian/extra/git-ubuntu.self-test => usr/bin/git-ubuntu.self-test
