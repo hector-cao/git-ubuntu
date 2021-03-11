@@ -2,6 +2,7 @@ import os
 import subprocess
 import tempfile
 
+import pygit2
 import pytest
 
 import gitubuntu.source_builder as target
@@ -140,7 +141,7 @@ def test_source_quilt_no_patches(repo):
     with target.Source(target.SourceSpec()) as dsc_path:
         top = dsc_path_to_tree(repo, dsc_path)
         debian_entry = top['debian']
-        assert debian_entry.type == 'tree'
+        assert debian_entry.type in [pygit2.GIT_OBJ_TREE, 'tree']
         debian = repo.raw_repo.get(debian_entry.id)
         with pytest.raises(KeyError):
             debian['patches']
