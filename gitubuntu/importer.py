@@ -1187,7 +1187,7 @@ def update_devel_branches(
             series_name_list=ubuntu_sinfo.all_series_name_list,
         ):
             if commit is None:
-                logging.warn(
+                logging.warning(
                     "Source package '%s' does not appear to have been published "
                     "in Ubuntu. No %s created.",
                     pkgname,
@@ -1503,7 +1503,7 @@ def validate_upload_tag(
     :returns: True if the upload tag validates; False otherwise.
     """
     if upload_tag.peel().tree.id != import_tree.id:
-        logging.warn(
+        logging.warning(
             "Found upload tag %s, but the corresponding tree "
             "does not match the published version. Will import %s as "
             "normal, ignoring the upload tag.",
@@ -1520,7 +1520,7 @@ def validate_upload_tag(
         for commit in changelog_parents
     )
     if not has_changelog_parent_ancestor:
-        logging.warn(
+        logging.warning(
             "Found upload tag %s, but no changelog parent is its ancestor. "
             "Will import %s as normal, ignoring the upload tag.",
             repo.tag_to_pretty_name(upload_tag),
@@ -1993,9 +1993,7 @@ def import_applied_dsc(
         if repo.treeishs_identical(
                 unapplied_import_tree_hash, str(applied_tip_head.peel().id)
             ):
-            logging.warn('%s is identical to %s',
-                         pretty_head_name, version
-                        )
+            logging.warning('%s is identical to %s', pretty_head_name, version)
             return
         applied_tip_version, _ = repo.get_changelog_versions_from_treeish(
                              str(applied_tip_head.peel().id),
@@ -2019,9 +2017,12 @@ def import_applied_dsc(
          )
     else:
         if version_compare(version, applied_tip_version) <= 0:
-            logging.warn('Version to import (%s) is not after %s tip (%s)',
-                         version, pretty_head_name, applied_tip_version
-                        )
+            logging.warning(
+                'Version to import (%s) is not after %s tip (%s)',
+                 version,
+                 pretty_head_name,
+                 applied_tip_version,
+            )
 
 
         applied_changelog_parent_commits = get_changelog_parent_commits(
