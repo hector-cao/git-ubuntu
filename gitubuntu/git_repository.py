@@ -31,17 +31,10 @@ from gitubuntu.run import (
 import gitubuntu.spec
 from gitubuntu.test_util import get_test_changelog
 import gitubuntu.versioning
-try:
-    pkg = 'python3-debian'
-    import debian.changelog
-    import debian.debian_support
-    pkg = 'python3-pygit2'
-    import pygit2
-    pkg = 'python3-pytest'
-    import pytest
-except ImportError:
-    logging.error('Is %s installed?', pkg)
-    sys.exit(1)
+import debian.changelog
+import debian.debian_support
+import pygit2
+import pytest
 
 
 def _follow_symlinks_to_blob(repo, top_tree_object, search_path,

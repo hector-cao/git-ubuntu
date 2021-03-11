@@ -4,12 +4,7 @@ from collections import namedtuple
 import logging
 import sys
 
-try:
-    pkg = 'python3-pkg-resources'
-    import pkg_resources
-except:
-    logging.error('Is %s installed?', pkg)
-    sys.exit(1)
+import pkg_resources
 
 TopLevelDefaults = namedtuple(
     'TopLevelDefaults',
@@ -67,12 +62,7 @@ def main():
         import textwrap
         from gitubuntu.run import run
 
-        try:
-            pkg = 'python3-argcomplete'
-            import argcomplete
-        except:
-            logging.error('Is %s installed?', pkg)
-            sys.exit(1)
+        import argcomplete
 
         logging.getLogger('keyring').setLevel(logging.WARNING)
 

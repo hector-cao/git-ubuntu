@@ -9,17 +9,11 @@ from gitubuntu.source_information import (
     NoPublicationHistoryException,
 )
 
-try:
-    pkg = 'python3-debian'
-    import debian
-    # This effectively declares an interface for the type of Version
-    # object we want to use in the git-ubuntu code
-    from debian.debian_support import NativeVersion as Version
-    pkg = 'python3-pytest'
-    import pytest
-except ImportError:
-    logging.error('Is %s installed?', pkg)
-    sys.exit(1)
+import debian
+# This effectively declares an interface for the type of Version
+# object we want to use in the git-ubuntu code
+from debian.debian_support import NativeVersion as Version
+import pytest
 
 __all__ = [
    "next_development_version_string",

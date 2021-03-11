@@ -71,14 +71,8 @@ from gitubuntu.source_information import (
 import gitubuntu.spec as spec
 from gitubuntu.version import VERSION
 from gitubuntu.versioning import version_compare
-try:
-    pkg = 'python3-pygit2'
-    import pygit2
-    pkg = 'python3-lazr.restfulclient'
-    from lazr.restfulclient.errors import NotFound, PreconditionFailed
-except ImportError:
-    logging.error('Is %s installed?', pkg)
-    sys.exit(1)
+import pygit2
+from lazr.restfulclient.errors import NotFound, PreconditionFailed
 
 
 class GitUbuntuImportError(Exception):
