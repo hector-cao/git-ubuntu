@@ -584,7 +584,7 @@ class Changelog:
     @property
     def _shell_version(self):
         parse_params = '-n1 -SVersion'
-        shell_cmd = 'grep -m1 \'^\S\' | sed \'s/.*(\(.*\)).*/\\1/\''
+        shell_cmd = "grep -m1 '^\\S' | sed 's/.*(\\(.*\\)).*/\\1/'"
         try:
             raw_out = self._dpkg_parsechangelog(parse_params)
         except CalledProcessError:
@@ -620,7 +620,7 @@ class Changelog:
     @property
     def _shell_previous_version(self):
         parse_params = '-n1 -o1 -SVersion'
-        shell_cmd = 'grep -m1 \'^\S\' | tail -1 | sed \'s/.*(\(.*\)).*/\\1/\''
+        shell_cmd = "grep -m1 '^\\S' | tail -1 | sed 's/.*(\\(.*\\)).*/\\1/'"
         try:
             raw_out = self._dpkg_parsechangelog(parse_params)
         except CalledProcessError:
@@ -645,7 +645,7 @@ class Changelog:
     @property
     def _shell_maintainer(self):
         parse_params = '-SMaintainer'
-        shell_cmd = 'grep -m1 \'^ --\' | sed \'s/ -- \(.*\)  \(.*\)/\\1/\''
+        shell_cmd = "grep -m1 '^ --' | sed 's/ -- \\(.*\\)  \\(.*\\)/\\1/'"
         try:
             return self._dpkg_parsechangelog(parse_params)
         except CalledProcessError:
@@ -669,7 +669,7 @@ class Changelog:
     @property
     def _shell_date(self):
         parse_params = '-SDate'
-        shell_cmd = 'grep -m1 \'^ --\' | sed \'s/ -- \(.*\)  \(.*\)/\\2/\''
+        shell_cmd = "grep -m1 '^ --' | sed 's/ -- \\(.*\\)  \\(.*\\)/\\2/'"
         try:
             return self._dpkg_parsechangelog(parse_params)
         except CalledProcessError:
@@ -690,7 +690,7 @@ class Changelog:
     @property
     def _shell_all_versions(self):
         parse_params = '--format rfc822 -SVersion --all'
-        shell_cmd = 'grep \'^\S\' | sed \'s/.*(\(.*\)).*/\\1/\''
+        shell_cmd = "grep '^\\S' | sed 's/.*(\\(.*\\)).*/\\1/'"
         try:
             version_lines = self._dpkg_parsechangelog(parse_params)
         except CalledProcessError:
@@ -727,7 +727,7 @@ class Changelog:
     @property
     def _shell_distribution(self):
         parse_params = '-SDistribution'
-        shell_cmd = 'grep -m1 \'^\S\' | sed \'s/.*\ .*\ \(.*\);.*/\\1/\''
+        shell_cmd = "grep -m1 '^\\S' | sed 's/.*\\ .*\\ \\(.*\\);.*/\\1/'"
         try:
             return self._dpkg_parsechangelog(parse_params)
         except CalledProcessError:
@@ -748,7 +748,7 @@ class Changelog:
     @property
     def _shell_srcpkg(self):
         parse_params = '-SSource'
-        shell_cmd = 'grep -m1 \'^\S\' | sed \'s/\(.*\)\ .*\ .*;.*/\\1/\''
+        shell_cmd = "grep -m1 '^\\S' | sed 's/\\(.*\\)\\ .*\\ .*;.*/\\1/'"
         try:
             return self._dpkg_parsechangelog(parse_params)
         except CalledProcessError:
