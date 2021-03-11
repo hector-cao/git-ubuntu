@@ -629,7 +629,7 @@ class GitUbuntuSourceInformation(object):
                 )
                )
             yield spi
-        raise StopIteration()
+        return
 
     @staticmethod
     def interleave_launchpad_versions_published_after(

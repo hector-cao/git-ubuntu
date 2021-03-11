@@ -838,7 +838,7 @@ def import_patches_applied_tree(repo, dsc_pathname):
 
     try:
         if not is_dir_3_0_quilt(extracted_dir):
-            raise StopIteration()
+            return
 
         while True:
             try:
@@ -900,7 +900,7 @@ def import_patches_applied_tree(repo, dsc_pathname):
                 # quilt returns 2 when done pushing
                 if e.returncode != 2:
                     raise
-                raise StopIteration()
+                return
     finally:
         os.chdir(oldcwd)
         shutil.rmtree(extract_dir)
