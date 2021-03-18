@@ -2813,3 +2813,18 @@ ruby-zentest
 ruby-zip
 ruby-zip-zip
 ruby-zoom
+
+# Requested by Etienne Dysli Metref via the ML
+log4shib
+opensaml
+opensaml2
+shibboleth-sp
+shibboleth-sp2
+xml-security-c
+xmltooling
+
+# Requested by Frank Heimes via the ML
+scapy
+
+# Requested by Nafallo Bjälevik via the ML
+ansible
