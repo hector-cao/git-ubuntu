@@ -2828,3 +2828,4 @@ scapy
 
 # Requested by Nafallo Bjälevik via the ML
 ansible
+ansible-base
