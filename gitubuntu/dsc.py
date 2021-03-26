@@ -2,12 +2,7 @@ import logging
 import os
 import re
 import sys
-try:
-    pkg = 'python3-ubuntutools'
-    from ubuntutools.archive import Dsc
-except ImportError:
-    logging.error('Is %s installed?', pkg)
-    sys.exit(1)
+from ubuntutools.archive import Dsc
 
 orig_re = re.compile(r'.*\.orig\.tar\.[^.]+$')
 component_re = re.compile(r'^(?P<pkgname>.*)_(?P<version>.*)\.orig-(?P<component>[^.]+)\.tar\.[^.]+$')

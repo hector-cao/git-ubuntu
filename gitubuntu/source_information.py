@@ -10,20 +10,12 @@ _LP_LOGIN_AUTH = None
 _lp_service = 'production'
 _lp_api_version = 'devel'
 
-try:
-    pkg = 'python3-cachetools'
-    import cachetools
-    pkg = 'python3-distro-info'
-    from distro_info import DebianDistroInfo, UbuntuDistroInfo
-    pkg = 'python3-launchpadlib'
-    from launchpadlib.launchpad import Launchpad as LP
-    pkg = 'python3-ubuntutools'
-    from ubuntutools.archive import UbuntuSourcePackage, DebianSourcePackage, DownloadError
-    import ubuntutools.lp.lpapicache
-    from ubuntutools.lp.lpapicache import SourcePackagePublishingHistory
-except ImportError:
-    logging.error('Is %s installed?', pkg)
-    sys.exit(1)
+import cachetools
+from distro_info import DebianDistroInfo, UbuntuDistroInfo
+from launchpadlib.launchpad import Launchpad as LP
+from ubuntutools.archive import UbuntuSourcePackage, DebianSourcePackage, DownloadError
+import ubuntutools.lp.lpapicache
+from ubuntutools.lp.lpapicache import SourcePackagePublishingHistory
 
 _ddi = DebianDistroInfo()
 _udi = UbuntuDistroInfo()
@@ -637,7 +629,7 @@ class GitUbuntuSourceInformation(object):
                 )
                )
             yield spi
-        raise StopIteration()
+        return
 
     @staticmethod
     def interleave_launchpad_versions_published_after(

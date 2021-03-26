@@ -1141,7 +1141,12 @@ def MockSPI(dsc_path, version):
     spi.dsc_pathname = dsc_path
     spi.distribution_name = 'Ubuntu'
     spi.version = version
-    spi.date_created = datetime.datetime(1970, 1, 1)
+    spi.date_created = datetime.datetime(
+        1970,
+        1,
+        1,
+        tzinfo=datetime.timezone.utc,
+    )
     head_name = Mock(name='head_name')
     head_name.return_value = 'importer/ubuntu/trusty'
     spi.head_name = head_name
@@ -1795,7 +1800,15 @@ def test_authorship_date(repo, override, input_string, expected_result):
             head_name='ubuntu/focal',
             skip_orig=True,
             parent_overrides={},
-            commit_date=datetime.datetime(1972, 3, 3, 12, 45, 57),
+            commit_date=datetime.datetime(
+                1972,
+                3,
+                3,
+                12,
+                45,
+                57,
+                tzinfo=datetime.timezone.utc,
+            ),
             changelog_date_overrides=(
                 frozenset({'1-1'}) if override else frozenset()
             ),
@@ -1805,6 +1818,9 @@ def test_authorship_date(repo, override, input_string, expected_result):
     )
     commit = import_ref.peel(pygit2.Commit)
     assert commit.author.time == int(
-        datetime.datetime(*expected_result[:6]).timestamp()
+        datetime.datetime(
+            *expected_result[:6],
+            tzinfo=datetime.timezone.utc,
+        ).timestamp()
     )
     assert commit.author.offset == expected_result[6]

@@ -3,456 +3,86 @@ version: git
 summary: Ubuntu development git tooling
 description: Maintain an Ubuntu source package in a git tree
 confinement: classic
-grade: stable
+grade: devel
+base: core20
 
 environment:
-   CORE_SNAP: "/snap/core/current"
-   CORE_SNAP_PATH: "$CORE_SNAP/usr/local/sbin:$CORE_SNAP/usr/local/bin:$CORE_SNAP/usr/sbin:$CORE_SNAP/usr/bin:$CORE_SNAP/sbin:$CORE_SNAP/bin"
-   PERL5LIB: "$SNAP/usr/share/perl5:$SNAP/usr/share/perl/5.22"
-   DPKG_DATADIR: "$SNAP/usr/share/dpkg"
-   GIT_EXEC_PATH: "$SNAP/libexec/git-core"
-   GIT_TEMPLATE_DIR: "$SNAP/share/git-core/templates"
+    DPKG_DATADIR: "$SNAP/usr/share/dpkg"
+    QUILT_DIR: "$SNAP/usr/share/quilt"
+    GIT_EXEC_PATH: "$SNAP/usr/lib/git-core"
+    GIT_TEMPLATE_DIR: "$SNAP/usr/share/git-core/templates"
+    PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin"
+    PERL5LIB: "$SNAP/usr/share/perl5:$SNAP/usr/share/perl/5.30"
+    PYTHONPATH: "$SNAP/usr/lib/python3/dist-packages"
 
 apps:
-   git-ubuntu:
-      command: bin/git-ubuntu
-      environment:
-         ORIG_PATH: "$PATH"
-         PYTHONPATH: "$SNAP/lib/python3.6/site-packages"
-         PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
-   man:
-      command: wrappers/git-ubuntu-man
-      environment:
-         LD_LIBRARY_PATH: "$SNAP/usr/lib/man-db:$SNAP/lib/x86_64-linux-gnu:$SNAP/usr/lib/x86_64-linux-gnu"
-         PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
-   reconstruct-changelog:
-      command: wrappers/git-reconstruct-changelog
-      environment:
-         PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
-   merge-changelogs:
-      command: wrappers/git-merge-changelogs
-      environment:
-         PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
-   self-test:
-      command: wrappers/git-ubuntu-self-test
-      environment:
-         PYTHONPATH: "$SNAP/lib/python3.6/site-packages"
-         PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
-   import-source-packages:
-      command: bin/import-source-packages.py
-      environment:
-         ORIG_PATH: "$PATH"
-         PYTHONPATH: "$SNAP/lib/python3.6/site-packages"
-         PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
-   source-package-walker:
-      command: bin/source-package-walker.py
-      environment:
-         PYTHONPATH: "$SNAP/lib/python3.6/site-packages"
-         PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
-   update-repository-alias:
-      command: bin/update-repository-alias.py
-      environment:
-         PYTHONPATH: "$SNAP/lib/python3.6/site-packages"
-         PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin:$CORE_SNAP_PATH"
+    git-ubuntu:
+        command: wrappers/git-ubuntu
+    self-test:
+        command: wrappers/self-test
+    reconstruct-changelog:
+        command: wrappers/reconstruct-changelog
+    merge-changeloges:
+        command: wrappers/merge-changelogs
+
+# package-repositories is inserted here by snap.sh
+# See LP: #1918968 and snap.sh
 
 parts:
-   gbp:
-      plugin: python
-      python-version: python3
-      # from https://github.com/agx/git-buildpackage/archive/debian/0.9.6.tar.gz
-      source: https://people.canonical.com/~rbasak/git-ubuntu/github-gbp-debian-0.9.6.tar.gz
-      source-type: tar
-      source-checksum: sha384/5c9be5a0cdcd0c2a89de2470617361d5f891befa854f32a40e96b2443668fef2068456bf6bcb5ac11c92a0487531a782
-      requirements: requirements.txt
-      stage:
-         - -usr/bin/py*
-         - -usr/bin/2to3*
-         - -usr/share/*python*
-         - -usr/lib/python3.5
-         - -usr/lib/python3.6
-      after: [git, pristine-tar, python3]
-   git:
-      plugin: autotools
-      # from https://github.com/git/git/archive/v2.14.3.tar.gz
-      source: https://people.canonical.com/~rbasak/git-ubuntu/github-git-v2.14.3.tar.gz
-      source-type: tar
-      source-checksum: sha384/0d28faa4cc66b81ab262f44433b24261cbd39851648723d6701dd5463ab8fb6989b18d46523a4e238a697a1ef78db938
-      build-packages:
-        - libz-dev
-        - gettext
-        - libpcre3-dev
-        - libcurl4-gnutls-dev
-        - libexpat1-dev
-        - libyaml-perl
-        - tcl
-        - libhttp-date-perl
-        - libcgi-pm-perl
-        - libdbd-sqlite3-perl
-        - unzip
-        - libio-pty-perl
-   dpkg:
-      plugin: autotools
-      # generated with, in a Bionic container:
-      # sudo apt update && sudo apt -y install autoconf autopoint pkg-config libtool libncursesw5-dev gettext po4a
-      # git clone https://anonscm.debian.org/git/dpkg/dpkg.git -b 1.18.24
-      # cd dpkg
-      # autoreconf -f -i
-      # ./configure
-      # make dist
-      source: https://people.canonical.com/~rbasak/git-ubuntu/dpkg-1.18.24.tar.xz
-      source-type: tar
-      source-checksum: sha384/54539fcf0f303ac4a2cff70f3f8fcf01325d2f84e757de02812d54d7603475c750b72380fab41b135930d5726c7dc541
-      configflags:
-         - --prefix=/usr
-         - --sysconfdir=/etc
-         - --sbindir=/sbinn
-         - --localstatedir=/var
-         - --libexecdir=${exec_prefix/lib}
-      build-packages:
-        - pkg-config
-        - libncursesw5-dev
-   xz-utils:
-      plugin: autotools
-      # from https://github.com/xz-mirror/xz/releases/download/v5.2.2/xz-5.2.2.tar.xz
-      source: https://people.canonical.com/~rbasak/git-ubuntu/xz-5.2.2.tar.xz
-      source-type: tar
-      source-checksum: sha384/ccb584d0325497eb4c7dbba930c0fff388efe2cbc3636507ba654084948965cc18325ca4835f972c8083db4e381fbbdc
-      configflags: [--prefix=/usr]
-      after: [dpkg]
-   tar:
-      plugin: x-tar
-      # from https://ftp.gnu.org/gnu/tar/tar-1.29.tar.xz
-      source: https://people.canonical.com/~rbasak/git-ubuntu/tar-1.29.tar.xz
-      source-type: tar
-      source-checksum: sha384/b7d517a81a74c649893cb56958a06edabca7e6c67df9ec5c9c67b974216a4ef2e0eb427dc6d1e1a80c91c89e0b6ac751
-      after: [xz-utils]
-   xdelta:
-      plugin: autotools
-      # generated with
-      # git clone https://anonscm.debian.org/git/users/lamont/xdelta.git -b v1.1.3-9
-      # cd xdelta
-      # git archive --prefix xdelta-$(git describe)/ -o ../xdelta-$(git describe).tar.gz HEAD
-      source: https://people.canonical.com/~rbasak/git-ubuntu/xdelta-v1.1.3-9.tar.gz
-      source-type: tar
-      source-checksum: sha384/441b051fb9a4941ffb49efb0e82184227c9a9299cdd63d5d814f27f0017bceb2ef624615448268d34edaf696604fe62e
-      build-packages:
-         - libtool-bin
-         - libglib2.0-dev
-         - zlib1g-dev
-   xdelta3:
-      plugin: autotools
-      # from https://github.com/jmacd/xdelta/archive/v3.0.11.tar.gz
-      source: https://people.canonical.com/~rbasak/git-ubuntu/github-jmacd-xdelta-v3.0.11.tar.gz
-      source-type: tar
-      source-checksum: sha384/c1c0b70aa064b5bd02857d3547720fb3581752882e1ebb7391afb8e270e10b654a8b7bcf114ac1073c2787c9a115c03b
-      build: |
-         cd xdelta3
-         ./run_release.sh || true
-         ./run_release.sh || true
-         autoreconf
-         ./configure --prefix=$SNAPCRAFT_PART_INSTALL/usr
-         make
-      install: |
-         cd xdelta3
-         make install
-      after: [xz-utils]
-   pristine-tar:
-      plugin: make
-      # generated with
-      # git clone https://anonscm.debian.org/cgit/collab-maint/pristine-tar.git -b 1.41
-      # cd pristine-tar
-      # # git describe can't be used due to upstream tag issue
-      # git archive --prefix pristine-tar-1.41/ -o ../pristine-tar-1.41.tar.gz HEAD
-      source: https://people.canonical.com/~rbasak/git-ubuntu/pristine-tar-1.41.tar.gz
-      source-type: tar
-      source-checksum: sha384/0c202500d368051711bd7e827a29a6d93f9eba37ddee4950e1b24d510d9347635111b4e7dc716bd837a7f5c4d40e6238
-      prepare: |
-         perl Makefile.PL PREFIX=/usr
-      after: [git, tar, xdelta3]
-   launchpadlib:
-      plugin: python
-      python-version: python3
-      # from https://launchpad.net/ubuntu/+source/python-launchpadlib/1.10.6-1
-      source: https://launchpad.net/ubuntu/+archive/primary/+files/python-launchpadlib_1.10.6.orig.tar.gz
-      source-type: tar
-      source-checksum: sha384/fd87f3f02e86179e8bc8e07f52ca8aad59db93c7dd53057198b77fe4591593cda4a29d935b6e8a8386f6f6ddb83d4762
-      build-packages:
-         - libffi-dev
-      stage:
-         - -usr/bin/py*
-         - -usr/bin/2to3*
-         - -usr/share/*python*
-         - -usr/lib/python3.5
-         - -usr/lib/python3.6
-         - -lib/python3.6/site-packages/keyring
-      after: [python3]
-   python2:
-      # from http://www.python.org/ftp/python/2.7.14/Python-2.7.14.tar.xz
-      source: https://people.canonical.com/~rbasak/git-ubuntu/Python-2.7.14.tar.xz
-      source-type: tar
-      source-checksum: sha384/b5f8304a9f3f368625798cb6c9ba0d1fa4b3142f83f5039d8de59e9f70a36c4250a734f27ec27c16268dc8f9502c007e
-      plugin: autotools
-      configflags: [--prefix=/usr]
-      build-packages:
-         - libssl-dev
-         - libsqlite3-dev
-      stage:
-         - -usr/bin/2to3*
-         - -usr/lib/python2.7/test
-      # need it at runtime, but want to build it using the stage
-      # packages
-      after: [ubuntutools-python2]
-   python3:
-      # from http://www.python.org/ftp/python/3.6.3/Python-3.6.3.tar.xz
-      source: https://people.canonical.com/~rbasak/git-ubuntu/Python-3.6.3.tar.xz
-      source-type: tar
-      source-checksum: sha384/72597cc86c893031af194404c97c5e15114cfb75833fab0dc53b4bc08f5928b094d5b4d405edc9543087970944790f70
-      plugin: autotools
-      configflags: [--prefix=/usr]
-      build-packages:
-         - libssl-dev
-         - libsqlite3-dev
-         - libbz2-dev
-         - liblzma-dev
-         - libdb-dev
-         - libgdbm-dev
-         - libreadline-dev
-      stage:
-         - -usr/lib/python3.6/test
-   ubuntutools-python2:
-      plugin: python
-      python-version: python2
-      # generated with
-      # git clone https://git.launchpad.net/ubuntu-dev-tools -b 0.161
-      # cd ubuntu-dev-tools
-      # git archive --prefix ubuntu-dev-tools-$(git describe)/ -o ../ubuntu-dev-tools-$(git describe).tar.gz HEAD
-      source: https://people.canonical.com/~rbasak/git-ubuntu/ubuntu-dev-tools-0.161.tar.gz
-      source-checksum: sha384/98fe630d6f644155b49b15c57b5d4f9f47bd918cc074359f5b5ac3fa283506b8fc2d557127f1b47dd2bd66e681c17104
-      stage:
-         - -bin/*
-         - -usr/bin/*
-         - -share/man/*
-         - -share/ubuntu-dev-tools/enforced-editing-wrapper
-         - -usr/share/*python*
-         - -lib/python2.7/site-packages/oauth*
-         - -usr/lib/python2.7
-   ubuntutools-python3:
-      plugin: python
-      python-version: python3
-      # generated with
-      # git clone https://git.launchpad.net/ubuntu-dev-tools -b 0.176
-      # cd ubuntu-dev-tools
-      # git archive --prefix ubuntu-dev-tools-$(git describe)/ -o ../ubuntu-dev-tools-$(git describe).tar.gz HEAD
-      source: https://people.canonical.com/~rbasak/git-ubuntu/ubuntu-dev-tools-0.176.tar.gz
-      source-checksum: sha384/24c255fcebe48ad6bdc6aa4cf197753b4c1683bb70458c2170593f70e8820911d61632cd99ec48f540eadad3ba5a9f56
-      stage:
-         - -usr/bin/py*
-         - -usr/bin/2to3*
-         - -usr/share/*python*
-         - -lib/python3.5/site-packages/oauth*
-         - -lib/python3.6/site-packages/oauth*
-         - -usr/lib/python3.5
-         - -usr/lib/python3.6
-      after: [python3]
-   distro-info:
-      plugin: python
-      python-version: python3
-      # generated with
-      # git clone https://anonscm.debian.org/git/collab-maint/distro-info.git -b debian/0.17
-      # cd distro-info
-      # #can't use git describe because of the upstream tag names
-      # git archive --prefix distro-info-0.17/ -o ../distro-info-0.17.tar.gz HEAD
-      source: https://people.canonical.com/~rbasak/git-ubuntu/distro-info-0.17.tar.gz
-      source-checksum: sha384/2192b97c15a5c1669ac8acdcaa37766a3898b440b14156422bef322dc4f42b2159f2ec87e49e818801bde0f0c359cb38
-      source-subdir: python
-      stage:
-         - -usr/bin/py*
-         - -usr/bin/2to3*
-         - -usr/share/*python*
-         - -usr/lib/python3.5
-         - -usr/lib/python3.6
-      stage-packages:
-         - distro-info
-      after: [python3]
-   libgpg-error:
-      plugin: autotools
-      # from https://gnupg.org/ftp/gcrypt/libgpg-error/libgpg-error-1.27.tar.bz2
-      source: https://people.canonical.com/~rbasak/git-ubuntu/libgpg-error-1.27.tar.bz2
-      source-type: tar
-      source-checksum: sha384/cf2e9e7ce6b5ed993b3f8f1d45f1d72b07a30544533142c48f1515d9fc1638fe976c639febca0b838489f6c34dc2f36d
-      configflags: [--prefix=/usr]
-      stage:
-         - -usr/share/info
-   libgcrypt:
-      plugin: autotools
-      # from https://gnupg.org/ftp/gcrypt/libgcrypt/libgcrypt-1.8.1.tar.bz2
-      source: https://people.canonical.com/~rbasak/git-ubuntu/libgcrypt-1.8.1.tar.bz2
-      source-type: tar
-      source-checksum: sha384/823b1e4a0c8d5dad5aabe0b192a92734ed95ccb3ba468483b3b6cd2765157458b620db0b020739d15397ddad81a93a3e
-      configflags: [--prefix=/usr]
-      stage:
-         - -usr/share/info
-   libassuan:
-      plugin: autotools
-      # from https://gnupg.org/ftp/gcrypt/libassuan/libassuan-2.5.1.tar.bz2
-      source: https://people.canonical.com/~rbasak/git-ubuntu/libassuan-2.5.1.tar.bz2
-      source-type: tar
-      source-checksum: sha384/e9bf675bd385e5bbe3fa8edf5632715b2fad67877c185ed12777caa6e985b2b967ccd836132ac3d28a10319057874d3d
-      configflags: [--prefix=/usr]
-      after: [libgpg-error]
-      stage:
-         - -usr/share/info
-   libksba:
-      plugin: autotools
-      # from https://gnupg.org/ftp/gcrypt/libksba/libksba-1.3.5.tar.bz2
-      source: https://people.canonical.com/~rbasak/git-ubuntu/libksba-1.3.5.tar.bz2
-      source-type: tar
-      source-checksum: sha384/7264394452d4ee0da9014949abd5b163d928a1c1216b7008653e04d6090d3cfad2a0a978e7159cee599a319cc5d7f574
-      configflags: [--prefix=/usr]
-      stage:
-         - -usr/share/info
-   npth:
-      plugin:  autotools
-      # from https://gnupg.org/ftp/gcrypt/npth/npth-1.5.tar.bz2
-      source: https://people.canonical.com/~rbasak/git-ubuntu/npth-1.5.tar.bz2
-      source-type: tar
-      source-checksum: sha384/48533ecf32da9b02a0f627c074479c211b75ee2bc005aa75157ea9e119e6ede38fe7dadfc0f64eb5b937edfec033a8bc
-      configflags: [--prefix=/usr]
-      stage:
-         - -usr/share/info
-   gnupg2:
-      plugin: autotools
-      # from https://gnupg.org/ftp/gcrypt/gnupg/gnupg-2.2.4.tar.bz2
-      source: https://people.canonical.com/~rbasak/git-ubuntu/gnupg-2.2.4.tar.bz2
-      source-type: tar
-      source-checksum: sha384/94926c62260c2a9552015ca155935a61578b1f3b06d3dbf080414007b95ceb2008bf0f86f69e0ea22996d27974befd9c
-      configflags:
-         - --prefix=/usr
-         - --enable-gpg2-is-gpg
-      after:
-         - libgpg-error
-         - libgcrypt
-         - libassuan
-         - libksba
-         - npth
-      stage:
-         - -usr/share/info
-   devscripts:
-      plugin: nil
-      stage-packages:
-         - devscripts
-      stage:
-         - -usr/share/perl5/Dpkg*
-         - -usr/bin/dpkg*
-         - -usr/share/dpkg
-         - -usr/bin/py*
-         - -usr/bin/2to3*
-         - -usr/share/*python*
-         - -usr/lib/python3.5
-         - -usr/lib/python3.6
-         - -usr/bin/lzmainfo
-         - -usr/bin/xz
-         - -usr/bin/xzdiff
-         - -usr/bin/xzgrep
-         - -usr/bin/xzless
-         - -usr/bin/xzmore
-      after: [gnupg2]
-   git-ubuntu:
-      plugin: python
-      python-version: python3
-      source: .
-      build-packages:
-         - libsystemd-dev
-      stage-packages:
-         - bash
-         - fakeroot
-         - libffi-dev
-         - libssl-dev
-         - libgit2-dev
-         - libssh2-1-dev
-         - libzmq3-dev
-         - sendmail-bin
-         - quilt
-         - man-db
-         - pbzip2
-         - bzip2
-         - python3-systemd
-      stage:
-         - -usr/bin/py*
-         - -usr/bin/2to3*
-         - -usr/share/*python*
-         - -lib/python3.6/site-packages/oauth*
-         - -lib/python3.6/site-packages/launchpadlib*
-         - -lib/python3.6/site-packages/lazr/restfulclient*
-         - -usr/lib/python3.6
-         - -usr/bin/gpg-error*
-         - -usr/share/aclocal/gpg-error.m4
-         - -usr/lib/*/*gpg-error*
-         - -lib/*/*gpg-error*
-         - -usr/bin/dumpsexp
-         - -usr/bin/hmac256
-         - -usr/bin/libgcrypt-config
-         - -usr/lib/*/*libgcrypt*
-         - -lib/*/*libcrypt*
-         - -usr/bin/mpicalc
-         - -usr/include/gcrypt.h
-         - -usr/share/aclocal/libgcrypt.m4
-         - -lib/python3.6/site-packages/cryptography/hazmat/bindings/_constant_time.abi3.so
-         - -lib/python3.6/site-packages/cryptography/hazmat/bindings/_openssl.abi3.so
-         - -lib/python3.6/site-packages/cryptography/hazmat/bindings/_padding.abi3.so
-      prime:
-         - -usr/share/doc
-      install: |
-         # Make $SNAP/etc/pylintrc available to git-ubuntu.self-test
-         cp ../../../.pylintrc $SNAPCRAFT_PART_INSTALL/etc/pylintrc
-
-         cp $SNAPCRAFT_PART_INSTALL/usr/bin/fakeroot-sysv $SNAPCRAFT_PART_INSTALL/usr/bin/fakeroot
-      after:
-         - gbp
-         - pristine-tar
-         - distro-info
-         - ubuntutools-python2
-         - ubuntutools-python3
-         - python3
-         - devscripts
-         - launchpadlib
-   wrappers:
-      source: snap-wrappers/
-      plugin: dump
-      organize:
-         wrappers/gbp: usr/local/bin/gbp
-         wrappers/quilt: usr/local/bin/quilt
-         wrappers/awk: usr/local/bin/awk
-         wrappers/ssh: usr/local/bin/ssh
-   manpages:
-      source: man/
-      plugin: dump
-      organize:
-         man1: usr/share/man/man1
-   completion:
-      source: doc/
-      plugin: dump
-      organize:
-         gitubuntu-completion.sh: etc/bash_completion.d/git-ubuntu
-   scripts:
-      source: bin/
-      plugin: dump
-      organize:
-         git-reconstruct-changelog: bin/git-reconstruct-changelog
-         git-merge-changelogs: bin/git-merge-changelogs
-         import-source-packages.py: bin/import-source-packages.py
-         source-package-walker.py: bin/source-package-walker.py
-         update-repository-alias.py: bin/update-repository-alias.py
-   # Short-term workaround for the archive keyrings in older releases
-   # not being updated. Once the keyring packages are SRU'd, this can be
-   # dropped. LP: #1752656
-   debian-archive-keyring:
-      plugin: dump
-      source: https://launchpad.net/ubuntu/+source/debian-archive-keyring/2019.1ubuntu2/+build/17235516/+files/debian-archive-keyring_2019.1ubuntu2_all.deb
-      source-type: deb
-      source-checksum: sha384/907e9ef7db90fdc456906ef4ac52f9e92b36f9528c8c1968ab63a5f0e87ea6bdfbebda66df84ca5265c56a55c68cd78c
-   ubuntu-keyring:
-      plugin: dump
-      source: https://launchpad.net/ubuntu/+source/ubuntu-keyring/2018.09.18.1/+build/15467225/+files/ubuntu-keyring_2018.09.18.1_all.deb
-      source-type: deb
-      source-checksum: sha384/7dc92ccfeb9bb7fc8e0dfa80b96f9706438fd148683f6df092ba6f1a926aceb0e2aeb0e019625683d84022ba1413e5a4
+    git-ubuntu:
+        plugin: nil
+        override-prime: |
+            snapcraftctl prime
+            ln -s mawk usr/bin/awk
+        stage:
+            # Remove etc/rmt due to:
+            #     The store was unable to accept this snap.
+            #       - package contains external symlinks: etc/rmt
+            - -etc/rmt
+        stage-packages:
+            - git-ubuntu
+            - debian-keyring
+            - git
+            - git-buildpackage
+            - pristine-tar
+            - pylint
+            - quilt
+            - ubuntu-keyring
+            - libpython3-stdlib
+            - libpython3.8-stdlib
+            - libpython3.8-minimal
+            - python3-pip
+            - python3-setuptools
+            - python3-wheel
+            - python3-venv
+            - python3-minimal
+            - python3-distutils
+            - python3-pkg-resources
+            - python3.8-minimal
+            - python3-six
+            - python3-chardet
+            - python3-oauthlib
+            - python3-cffi-backend
+            - python3-attr
+            - python3-more-itertools
+            - python3-testresources
+            - grep
+            - coreutils
+            - gzip
+            - tar
+            - sed
+            - bash
+            - util-linux
+            - awk
+            - mawk
+            - findutils
+            - dpkg
+            - dpkg-dev
+            - gpgv
+    wrappers:
+        source: snap-wrappers/
+        plugin: dump
+        organize:
+            wrappers/ssh: usr/local/bin/ssh
+            wrappers/gbp: usr/local/bin/gbp
+            wrappers/quilt: usr/local/bin/quilt

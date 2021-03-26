@@ -31,17 +31,10 @@ from gitubuntu.run import (
 import gitubuntu.spec
 from gitubuntu.test_util import get_test_changelog
 import gitubuntu.versioning
-try:
-    pkg = 'python3-debian'
-    import debian.changelog
-    import debian.debian_support
-    pkg = 'python3-pygit2'
-    import pygit2
-    pkg = 'python3-pytest'
-    import pytest
-except ImportError:
-    logging.error('Is %s installed?', pkg)
-    sys.exit(1)
+import debian.changelog
+import debian.debian_support
+import pygit2
+import pytest
 
 
 def _follow_symlinks_to_blob(repo, top_tree_object, search_path,
@@ -72,7 +65,7 @@ def _follow_symlinks_to_blob(repo, top_tree_object, search_path,
         tail = None
 
     entry = _rel_tree[head]
-    if entry.type == 'tree':
+    if entry.type in [pygit2.GIT_OBJ_TREE, 'tree']:
         return _follow_symlinks_to_blob(
             repo=repo,
             top_tree_object=top_tree_object,
@@ -80,7 +73,7 @@ def _follow_symlinks_to_blob(repo, top_tree_object, search_path,
             _rel_tree=repo.get(entry.id),
             _rel_path=posixpath.join(_rel_path, head),
         )
-    elif entry.type == 'blob' and entry.filemode == pygit2.GIT_FILEMODE_LINK:
+    elif entry.type in [pygit2.GIT_OBJ_BLOB, 'blob'] and entry.filemode == pygit2.GIT_FILEMODE_LINK:
         # Found a symlink. Start again from the top with adjustment for symlink
         # following
         target_tail = [decode_binary(repo.get(entry.id).data)]
@@ -94,7 +87,7 @@ def _follow_symlinks_to_blob(repo, top_tree_object, search_path,
             top_tree_object=top_tree_object,
             search_path=search_path,
         )
-    elif entry.type == 'blob' and entry.filemode in NORMAL_BLOB_MODES:
+    elif entry.type in [pygit2.GIT_OBJ_BLOB, 'blob'] and entry.filemode in NORMAL_BLOB_MODES:
         return repo.get(entry.id)
     else:
         # Found some special entry such as a "gitlink" (submodule entry)
@@ -591,7 +584,7 @@ class Changelog:
     @property
     def _shell_version(self):
         parse_params = '-n1 -SVersion'
-        shell_cmd = 'grep -m1 \'^\S\' | sed \'s/.*(\(.*\)).*/\\1/\''
+        shell_cmd = "grep -m1 '^\\S' | sed 's/.*(\\(.*\\)).*/\\1/'"
         try:
             raw_out = self._dpkg_parsechangelog(parse_params)
         except CalledProcessError:
@@ -627,7 +620,7 @@ class Changelog:
     @property
     def _shell_previous_version(self):
         parse_params = '-n1 -o1 -SVersion'
-        shell_cmd = 'grep -m1 \'^\S\' | tail -1 | sed \'s/.*(\(.*\)).*/\\1/\''
+        shell_cmd = "grep -m1 '^\\S' | tail -1 | sed 's/.*(\\(.*\\)).*/\\1/'"
         try:
             raw_out = self._dpkg_parsechangelog(parse_params)
         except CalledProcessError:
@@ -652,7 +645,7 @@ class Changelog:
     @property
     def _shell_maintainer(self):
         parse_params = '-SMaintainer'
-        shell_cmd = 'grep -m1 \'^ --\' | sed \'s/ -- \(.*\)  \(.*\)/\\1/\''
+        shell_cmd = "grep -m1 '^ --' | sed 's/ -- \\(.*\\)  \\(.*\\)/\\1/'"
         try:
             return self._dpkg_parsechangelog(parse_params)
         except CalledProcessError:
@@ -676,7 +669,7 @@ class Changelog:
     @property
     def _shell_date(self):
         parse_params = '-SDate'
-        shell_cmd = 'grep -m1 \'^ --\' | sed \'s/ -- \(.*\)  \(.*\)/\\2/\''
+        shell_cmd = "grep -m1 '^ --' | sed 's/ -- \\(.*\\)  \\(.*\\)/\\2/'"
         try:
             return self._dpkg_parsechangelog(parse_params)
         except CalledProcessError:
@@ -697,7 +690,7 @@ class Changelog:
     @property
     def _shell_all_versions(self):
         parse_params = '--format rfc822 -SVersion --all'
-        shell_cmd = 'grep \'^\S\' | sed \'s/.*(\(.*\)).*/\\1/\''
+        shell_cmd = "grep '^\\S' | sed 's/.*(\\(.*\\)).*/\\1/'"
         try:
             version_lines = self._dpkg_parsechangelog(parse_params)
         except CalledProcessError:
@@ -734,7 +727,7 @@ class Changelog:
     @property
     def _shell_distribution(self):
         parse_params = '-SDistribution'
-        shell_cmd = 'grep -m1 \'^\S\' | sed \'s/.*\ .*\ \(.*\);.*/\\1/\''
+        shell_cmd = "grep -m1 '^\\S' | sed 's/.*\\ .*\\ \\(.*\\);.*/\\1/'"
         try:
             return self._dpkg_parsechangelog(parse_params)
         except CalledProcessError:
@@ -755,7 +748,7 @@ class Changelog:
     @property
     def _shell_srcpkg(self):
         parse_params = '-SSource'
-        shell_cmd = 'grep -m1 \'^\S\' | sed \'s/\(.*\)\ .*\ .*;.*/\\1/\''
+        shell_cmd = "grep -m1 '^\\S' | sed 's/\\(.*\\)\\ .*\\ .*;.*/\\1/'"
         try:
             return self._dpkg_parsechangelog(parse_params)
         except CalledProcessError:
@@ -1095,7 +1088,8 @@ class GitUbuntuRepository:
         # (for example in deriving the environment to use for calls to the git
         # CLI). This permits the behaviour to remain identical for now.
         # Eventually we can break previous behaviour and eliminate the need for
-        # this.
+        # this. See also: gitubuntu.test_fixtures.repo; the handling of EMAIL
+        # there could be made cleaner when this is cleaned up.
         self._initial_env = os.environ.copy()
 
         self.set_git_attributes()

@@ -23,6 +23,15 @@ def repo():
     except OSError:
         oldcwd = None
 
+    # The git CLI requires a valid email address to be available. Normally, we
+    # might expect this to be the git-ubuntu CLI caller's responsibility to
+    # set. However, in tests, since GitUbuntuRepository calls the git CLI for
+    # some operations that cannot currently be done through pygit2, it makes
+    # sense to set EMAIL temporarily so that the test suite is independent of
+    # the environment in which it is running.
+    old_email = os.environ.get('EMAIL')
+    os.environ['EMAIL'] = 'test@example.com'
+
     with tempfile.TemporaryDirectory() as path:
         os.chdir(path)
         try:
@@ -32,6 +41,18 @@ def repo():
         finally:
             if oldcwd:
                 os.chdir(oldcwd)
+
+            # Reset the EMAIL environment variable to what it was. This makes
+            # little practical difference, but may prevent confusion and a
+            # headache if in the future a different test is written that does
+            # not use this fixture but does rely somehow on the EMAIL
+            # environment variable not changing, as such a test would become
+            # non-deterministic depending on whether other tests have run that
+            # use this fixture.
+            if old_email is None:
+                del os.environ['EMAIL']
+            else:
+                os.environ['EMAIL'] = old_email
 
 
 @pytest.fixture

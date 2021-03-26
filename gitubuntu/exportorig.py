@@ -6,12 +6,7 @@ import gitubuntu.build
 from gitubuntu.cache import CACHE_PATH
 import gitubuntu.git_repository
 
-try:
-    pkg = 'python3-pygit2'
-    import pygit2
-except ImportError:
-    logging.error('Is %s installed?', pkg)
-    sys.exit(1)
+import pygit2
 
 def parse_args(subparsers=None, base_subparsers=None):
     kwargs = dict(

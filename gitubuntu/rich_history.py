@@ -140,9 +140,9 @@ def export_all(repo, path, namespace='importer'):
         try:
             export_upload_tag(repo, path, ref, commit_map)
         except MultipleParentError:
-            logging.warn("Multiple parents exporting %s" % ref.name)
+            logging.warning("Multiple parents exporting %s" % ref.name)
         except BaseNotFoundError:
-            logging.warn("No base found exporting %s" % ref.name)
+            logging.warning("No base found exporting %s" % ref.name)
 
 
 def import_single(repo, path, version, namespace='importer'):

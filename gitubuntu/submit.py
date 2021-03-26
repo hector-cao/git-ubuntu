@@ -16,12 +16,7 @@ from gitubuntu.git_repository import (
 from gitubuntu.run import decode_binary, run
 from gitubuntu.source_information import GitUbuntuSourceInformation, launchpad_login_auth
 
-try:
-    pkg = 'python3-lazr.restfulclient'
-    from lazr.restfulclient.errors import BadRequest
-except ImportError:
-    logging.error('Is %s installed?', pkg)
-    sys.exit(1)
+from lazr.restfulclient.errors import BadRequest
 
 
 def parse_args(subparsers=None, base_subparsers=None):

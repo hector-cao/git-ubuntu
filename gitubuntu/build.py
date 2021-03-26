@@ -46,18 +46,10 @@ from gitubuntu.source_information import (
     derive_codename_from_series,
 )
 from gitubuntu.test_util import get_test_changelog
-try:
-    pkg = 'python3-debian'
-    from debian.debfile import PART_EXTS
-    pkg = 'python3-petname'
-    import petname
-    pkg = 'python3-pygit2'
-    import pygit2
-    pkg = 'python3-pytest'
-    import pytest
-except ImportError:
-    logging.error('Is %s installed?', pkg)
-    sys.exit(1)
+from debian.debfile import PART_EXTS
+import petname
+import pygit2
+import pytest
 
 from distro_info import DebianDistroInfo, UbuntuDistroInfo
 

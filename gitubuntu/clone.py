@@ -12,14 +12,8 @@ from gitubuntu.git_repository import (
 )
 from gitubuntu.run import decode_binary, run
 
-try:
-    pkg = 'python3-pkg-resources'
-    import pkg_resources
-    pkg = 'python3-pygit2'
-    import pygit2
-except ImportError:
-    logging.error('Is %s installed?', pkg)
-    sys.exit(1)
+import pkg_resources
+import pygit2
 
 def copy_hooks(src, dst):
     try:
