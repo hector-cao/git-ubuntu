@@ -641,6 +641,7 @@ python3-defaults
 python3-stdlib-extensions
 python-amqplib
 python-apt
+python-azure
 python-bcrypt
 python-boto
 python-cffi
