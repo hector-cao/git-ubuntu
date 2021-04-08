@@ -47,6 +47,7 @@ parts:
             - pristine-tar
             - pylint
             - quilt
+            - ubuntu-dev-tools
             - ubuntu-keyring
             - libpython3-stdlib
             - libpython3.8-stdlib

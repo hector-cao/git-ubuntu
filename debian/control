@@ -32,6 +32,7 @@ Depends: debian-archive-keyring,
          git-buildpackage,
          pristine-tar,
          quilt,
+         ubuntu-dev-tools,
          ubuntu-keyring,
          ${misc:Depends},
          ${python3:Depends}
