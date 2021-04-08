@@ -66,8 +66,10 @@ Expire-Date:0
 EOF
 key_id=$(gpg --list-keys --batch --with-colons|awk -F: '$1=="fpr"{print $10;exit}')
 mkdir -p snap/keys
-# 'expr substr "$key_id" 1 8' is a workaround for LP: #1918967
-gpg --batch -a -o snap/keys/$(expr substr "$key_id" 1 8).asc --export
+# Use the final 8 characters of the key fingerprint as required by snapcraft;
+# see https://snapcraft.io/docs/package-repositories#heading--keyid and
+# LP: #1918967.
+gpg --batch -a -o snap/keys/$(expr substr "$key_id" 33 40).asc --export
 
 build_dir=$(pwd)
 repo_dir="$tmp_dir/repo"
