@@ -912,26 +912,6 @@ def test_repo_does_not_cleanup():
         shutil.rmtree(path, ignore_errors=True)
 
 
-def pygit2_signature_tuple(sig):
-    """Convert a pygit2.Signature object to a tuple for equality comparison
-
-    Support for comparing pygit2.Signature objects directly was added in pygit2
-    0.27.3. Since we are pinned to an earlier version, this function converts a
-    pygit2.Signature to a tuple that can be compared. When we use pygit2 >=
-    0.27.3, this function can be removed and callers changed to compare
-    pygit2.Signature objects directly.
-
-    For interface stability, the returned tuple should be used for equality
-    comparisons only.
-
-    :param pygit2.Signature sig: any Signature object
-    :returns: the given Signature objected converted to an (opaque) tuple that
-        can be compared for equality
-    :rtype: tuple
-    """
-    return tuple(getattr(sig, k) for k in ['name', 'email', 'time', 'offset'])
-
-
 @pytest.mark.parametrize(
     [
         'year',
@@ -1034,24 +1014,20 @@ def test_commit_tree(repo):
     assert commit.message == 'test_commit_msg'
 
     # The commit author should match the changelog entry inside the tree given
-    assert pygit2_signature_tuple(commit.author) == pygit2_signature_tuple(
-        pygit2.Signature(
-            name='Test Maintainer',
-            email='test-maintainer@donotmail.com',
-            time=1463066074,
-            offset=-420,
-        )
+    assert commit.author == pygit2.Signature(
+        name='Test Maintainer',
+        email='test-maintainer@donotmail.com',
+        time=1463066074,
+        offset=-420,
     )
 
     # The commit committer should match the date we requested (except the
     # milliseconds component) combined with the specification name and email
-    assert pygit2_signature_tuple(commit.committer) == pygit2_signature_tuple(
-        pygit2.Signature(
-            name=gitubuntu.spec.SYNTHESIZED_COMMITTER_NAME,
-            email=gitubuntu.spec.SYNTHESIZED_COMMITTER_EMAIL,
-            time=34430706,
-            offset=-480,
-        )
+    assert commit.committer == pygit2.Signature(
+        name=gitubuntu.spec.SYNTHESIZED_COMMITTER_NAME,
+        email=gitubuntu.spec.SYNTHESIZED_COMMITTER_EMAIL,
+        time=34430706,
+        offset=-480,
     )
 
 
