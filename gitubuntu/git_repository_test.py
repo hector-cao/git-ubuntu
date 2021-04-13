@@ -1041,16 +1041,23 @@ def test_commit_tree(repo):
         ('root', 'disjoint', False),
     ]
 )
-def test_descendant_of(repo, a, b, expected):
+def test_descendant_of(pygit2_repo, a, b, expected):
     """
-    General test for GitUbuntuRepository.descendant_of().
+    General test for pygit2.Repository.descendant_of().
+
+    This test was formerly for a temporary alternative implementation of
+    pygit2.Repository.descendant_of() in our GitUbuntuRepository wrapper for
+    use until we updated our pinning to use a newer version of pygit2 that
+    included the pygit2.Repository.descendant_of() method. After the pinning
+    was removed and this implementation replacement took place, we kept the
+    test to ensure that actual behaviour did not change.
 
     This unit tests validate_upload_tag() for various parameterized cases. The
     paramater sets assume the repository structure encoded in the Repo() call
     below.
 
-    :param GitUbuntuRepository repo: fixture providing a temporary
-        GitUbuntuRepository instance to use
+    :param pygit2.Repository pygit2_repo: fixture providing a temporary
+        pygit2.Repository instance to use
     :param str a: tag name of the first commit to pass to descendant_of()
     :param str b: tag name of the second commit to pass to descendant_of()
     :param bool expected: the expected result of descendant_of()
@@ -1077,7 +1084,7 @@ def test_descendant_of(repo, a, b, expected):
             'grandchild1': Placeholder('grandchild1'),
             'disjoint': Placeholder('disjoint'),
         }
-    ).write(repo.raw_repo)
+    ).write(pygit2_repo)
 
     def find_commit(tag_name):
         '''
@@ -1087,10 +1094,13 @@ def test_descendant_of(repo, a, b, expected):
         :returns: the commit object tagged with the given name
         :rtype: pygit2.Commit
         '''
-        tag = repo.raw_repo.lookup_reference('refs/tags/%s' % tag_name)
-        return tag.peel(pygit2.Commit)
+        tag = pygit2_repo.lookup_reference('refs/tags/%s' % tag_name)
+        return tag.peel(pygit2.Commit).id
 
-    assert repo.descendant_of(find_commit(a), find_commit(b)) is expected
+    assert pygit2_repo.descendant_of(
+        find_commit(a),
+        find_commit(b),
+    ) is expected
 
 
 def test_create_tag(repo):

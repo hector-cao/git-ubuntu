@@ -1516,7 +1516,7 @@ def validate_upload_tag(
         return True
 
     has_changelog_parent_ancestor = any(
-        repo.descendant_of(upload_tag.peel(), repo.raw_repo.get(commit))
+        repo.raw_repo.descendant_of(upload_tag.peel().id, commit)
         for commit in changelog_parents
     )
     if not has_changelog_parent_ancestor:
