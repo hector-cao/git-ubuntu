@@ -2830,3 +2830,6 @@ scapy
 # Requested by Nafallo Bjälevik via the ML
 ansible
 ansible-base
+
+# Requested by Christian Ehrhardt for auto-backports
+libfabric
