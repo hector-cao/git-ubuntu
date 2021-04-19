@@ -1,4 +1,5 @@
 import itertools
+import io
 import os
 import subprocess
 import tempfile
@@ -173,7 +174,7 @@ def test_max_release_fetch_size(tmpdir):
         code=404,
         msg=None,
         hdrs=None,
-        fp=None,
+        fp=io.BytesIO(),  # workaround for LP: #1924983
     )),
     (urllib.error.URLError(reason=FileNotFoundError())),
 ])
@@ -192,7 +193,7 @@ def test_maybe_fetch_release_url_not_found(mock_urlopen, exception):
         code=403,
         msg=None,
         hdrs=None,
-        fp=None,
+        fp=io.BytesIO(),  # workaround for LP: #1924983
     )),
     (urllib.error.URLError(reason=None)),
     (Exception()),
