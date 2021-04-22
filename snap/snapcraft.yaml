@@ -66,6 +66,10 @@ parts:
             - python3-cffi-backend
             - python3-attr
             - python3-more-itertools
+            - python3-cryptography  # required by python3-secretstorage
+            - python3-gi  # required by python3-secretstorage
+            - python3-cairo  # required by python3-gi
+            - python3-secretstorage
             - python3-testresources
             - grep
             - coreutils
