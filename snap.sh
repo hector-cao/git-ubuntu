@@ -100,4 +100,4 @@ with open('snap/snapcraft.yaml', 'w') as f:
 EOT
 
 # Build the snap itself
-snapcraft --destructive-mode --enable-experimental-package-repositories
+snapcraft --destructive-mode
