@@ -16,6 +16,15 @@ def test_awk_runnable():
     subprocess.check_call(['awk', ''])
 
 
+def test_sed_runnable():
+    '''Test that sed works. sed is used indirectly via
+    git-ubuntu.reconstruct-changelog, so this mirrors the test_awk_runnable()
+    test above. However "sed" on its own waits for input indefinitely, so we
+    use --version.
+    '''
+    subprocess.check_call(['sed', '--version'])
+
+
 def test_gpg_public_key_list(tmpdir):
     '''Test that some known signing keys are present in our default set of
     keyrings. See LP: #1801725.
