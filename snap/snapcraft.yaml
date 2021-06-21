@@ -71,6 +71,8 @@ parts:
             - python3-cairo  # required by python3-gi
             - python3-secretstorage
             - python3-testresources
+            - python3-tenacity
+            - python3-pbr  # required by python3-tenacity
             - grep
             - coreutils
             - gzip
