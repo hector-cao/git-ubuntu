@@ -76,6 +76,8 @@ parts:
             - grep
             - coreutils
             - gzip
+            - bzip2
+            - xz-utils
             - tar
             - sed
             - bash

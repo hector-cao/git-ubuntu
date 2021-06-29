@@ -130,6 +130,35 @@ def test_sed_runnable():
     subprocess.check_call(['sed', '--version'])
 
 
+@pytest.mark.parametrize(['compressor', 'decompressor'], [
+    # The following list of decompressors is taken from the keys of $COMP in
+    # scripts/Dpkg/Compression.pm from the dpkg source. It may need to be
+    # updated if future dpkg updates add additional compression mechanisms.
+    ('gzip', 'gunzip',),
+    ('bzip2', 'bunzip2',),
+    ('xz --format=lzma', 'unxz --format=lzma',),
+    ('xz', 'unxz',),
+])
+def test_dpkg_compressors(compressor, decompressor):
+    '''The given dpkg decompressor should be available'''
+    # We pass data to compressor and related decompressor and verify
+    # if it still matches. This will catch unavailable binaries as well
+    # as changed behavior.
+    expected = b"Test input data\n"
+    test = subprocess.Popen(
+        f"{compressor} - | {decompressor}",
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        shell=True,
+    )
+    result = test.communicate(expected)
+    assert not test.returncode  # command should have exited without error
+    # Output is stdout/stderr tuple. We expect the data we have sent
+    # and nothing in stderr
+    assert result == (expected, b'')
+
+
 def test_update_maintainer(tmpdir):
     '''update-maintainer should adjust debian/control as expected'''
     debian_dir = tmpdir.join('debian')
