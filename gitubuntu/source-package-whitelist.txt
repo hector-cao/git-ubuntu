@@ -1094,6 +1094,7 @@ golang-github-hillu-go-yara
 gosa
 gourmet
 gss-ntlmssp
+gssproxy
 gtkam
 gvfs
 haskell-colour
