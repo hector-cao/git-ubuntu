@@ -481,6 +481,12 @@ def fetch_orig(
     orig_search_list,
     changelog,
 ):
+    """
+    :param orig_search_list: list of OrigSearchListEntry namedtuples.
+    :rtype: list
+    :returns: A list of successfully fetched tarballs, or an empty list
+        if none were found.
+    """
     unaliased_orig_search_list = expand_changelog_source_aliases(
         orig_search_list,
         changelog,
@@ -499,12 +505,14 @@ def fetch_orig(
                 entry.source,
             )
             continue  # search returned negative; try next search entry
+        assert isinstance(tarballs, list)
         logging.info('Successfully fetched%susing %s(source=%s)',
             ':\n' + '\n'.join(tarballs) + '\n' if tarballs else ' ',
             mechanism_name,
             entry.source,
         )
         return tarballs
+    return []
 
 
 class NativenessMismatchError(Exception): pass
