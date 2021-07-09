@@ -48,7 +48,7 @@ clean:	true
 CHANGELOG_TEMPLATE = """source-builder-package ({version}) unstable; urgency=low
     * Test build from source_builder.
 
- -- USD Import Team <usd-import-team@lists.launchpad.net> {date}
+ -- USD Import Team <usd-import-team@lists.launchpad.net>  {date}
 """
 
 

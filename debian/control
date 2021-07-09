@@ -24,6 +24,7 @@ Build-Depends: bash-completion,
                python3-ubuntutools,
                python3-zmq,
                quilt,
+               ubuntu-dev-tools,
                ubuntu-keyring
 
 Package: git-ubuntu
