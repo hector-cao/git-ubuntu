@@ -2835,3 +2835,6 @@ ansible-base
 
 # Requested by Christian Ehrhardt for auto-backports
 libfabric
+
+# Requested by Bryce Harrington
+composer
