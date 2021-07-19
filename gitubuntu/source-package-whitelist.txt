@@ -2838,3 +2838,4 @@ libfabric
 
 # Requested by Bryce Harrington
 composer
+python-sqlalchemy-utils
