@@ -2839,3 +2839,6 @@ libfabric
 # Requested by Bryce Harrington
 composer
 python-sqlalchemy-utils
+xdg-utils
+virtuoso-opensource
+python-django-formtools
