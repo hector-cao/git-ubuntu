@@ -2842,3 +2842,12 @@ python-sqlalchemy-utils
 xdg-utils
 virtuoso-opensource
 python-django-formtools
+ldapscripts
+liblog-agent-perl
+libreswan
+nagios-plugins-rabbitmq
+nanoc
+nftables
+nomad
+openscap
+puma
