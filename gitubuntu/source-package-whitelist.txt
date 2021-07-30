@@ -2855,3 +2855,14 @@ puma
 # Requested by Utkarsh
 google-compute-engine-oslogin
 google-guest-agent
+
+# Requested by Brian Murray for the SRU team
+# universe packages which need updating for new kernels
+backport-iwlwifi-dkms
+broadcom-sta
+dahdi-linux
+evdi
+lime-forensics
+lttng-modules
+rtl8812au
+xtables-addons
