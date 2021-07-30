@@ -2865,4 +2865,6 @@ evdi
 lime-forensics
 lttng-modules
 rtl8812au
+virtualbox
+virtualbox-hwe
 xtables-addons
