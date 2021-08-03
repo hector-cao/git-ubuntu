@@ -2868,3 +2868,8 @@ rtl8812au
 virtualbox
 virtualbox-hwe
 xtables-addons
+
+# Requested by Bryce Harrington for +1 maintenance
+open-ath9k-htc-firmware
+breezy
+python-xarray
