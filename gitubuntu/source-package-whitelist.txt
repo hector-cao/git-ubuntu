@@ -764,6 +764,7 @@ ruby-shadow
 run-one
 samba
 samba4
+sane-airscan
 sanlock
 sassphp
 sbd
