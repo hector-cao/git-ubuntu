@@ -3,7 +3,7 @@ version: git
 summary: Ubuntu development git tooling
 description: Maintain an Ubuntu source package in a git tree
 confinement: classic
-grade: devel
+grade: stable
 base: core20
 
 environment:
