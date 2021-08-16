@@ -92,6 +92,7 @@ def main(
     phasing_main,
     phasing_universe,
     poll_interval,
+    extra_trusted_keyrings=None,
 ):
     """Entry point for the importer service poller process
 
@@ -107,15 +108,24 @@ def main(
     :param int phasing_universe: percentage of all packages in universe to
         import
     :param int poll_interval: how often to poll, in seconds.
+    :param list(str) extra_trusted_keyrings: additional keyrings, in addition
+        to gitubuntu.apt_repo.DEFAULT_TRUSTED_KEYRINGS, that can be trusted.
+        See gitubuntu.apt_repo.Release.from_base_url() for details. If None,
+        then no extra trusted keyrings are added.
     """
     service_state = importer_service.State(os.path.join(data_directory, 'db'))
     whitelist = frozenset(importer_service.read_package_list(whitelist_path))
     blacklist = frozenset(importer_service.read_package_list(blacklist_path))
 
+    trusted_keyring_paths = list(
+        gitubuntu.apt_repo.DEFAULT_TRUSTED_KEYRING_PATHS,
+    )
+    if extra_trusted_keyrings:
+        trusted_keyring_paths.extend(extra_trusted_keyrings)
     pkgnames_to_import = scriptutils.srcpkgs_to_import_list(
         phasing_main=phasing_main,
         phasing_universe=phasing_universe,
-        trusted_keyring_paths=gitubuntu.apt_repo.DEFAULT_TRUSTED_KEYRING_PATHS,
+        trusted_keyring_paths=trusted_keyring_paths,
     )
 
     # Initialize system notification
@@ -199,6 +209,15 @@ def parse_args(subparsers=None, base_subparsers=None):
         ),
         default=600,
     )
+    parser.add_argument(
+        '--extra-trusted-keyring',
+        dest='extra_trusted_keyrings',
+        nargs='*',
+        help=(
+            "Additional gpg keyring containing keys that can be trusted "
+            "when validating apt repository data"
+        ),
+    )
     if not subparsers:
         return parser.parse_args()
     return 'import-service-poller - %s' % kwargs['description']
@@ -213,4 +232,5 @@ def cli_main(args):
         phasing_main=args.phasing_main,
         phasing_universe=args.phasing_universe,
         poll_interval=args.poll_interval,
+        extra_trusted_keyrings=args.extra_trusted_keyrings,
     )
