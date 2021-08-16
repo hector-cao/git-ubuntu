@@ -111,16 +111,15 @@ def _iter_source_paragraphs(
 ):
     """Helper generator of Sources file contents
 
-    Arguments:
-    base_url: a string URL of the top-level apt repository to search,
-    e.g. 'http://archive.ubuntu.com/ubuntu'
-    series: a string name of a series, e.g., 'xenial'
-    component: string name of a component, e.g., 'main'
-    pocket_suffix: a string pocket suffix, e.g., '-updates'
+    :param str base_url: a URL of the top-level apt repository to search,
+        e.g. 'http://archive.ubuntu.com/ubuntu'
+    :param str series: the name of a series, e.g., 'xenial'
+    :param str component: name of the component, e.g., 'main'
+    :param str pocket_suffix: the pocket suffix, e.g., '-updates'
 
-    Returns:
-    A generator that yields a debian.Deb822 object for each paragraph in
-    satisfying the specified constraints.
+    :rtype: sequence(debian.Deb822)
+    :returns: a sequence of debian.Deb822 objects for each paragraph
+        in satisfying the specified constraints.
     """
     release = gitubuntu.apt_repo.Release.from_base_url(
         base_url=base_url,
@@ -158,19 +157,19 @@ def srcpkgs_to_import_list(
 ):
     """Obtain a list of source package names satisfying some criteria
 
-    Arguments:
-    phasing_main - a integer percentage of all packages in main to import
-    phasing_universe - a integer percentage of all packages in universe to import
-
     Packages only published in Debian are treated like universe
     packages.
 
-    Returns:
-    A list of source package names that should be imported, which can be
-    empty.
+    :param int phasing_main: the percentage of all packages in main to import.
+    :param int phasing_universe: the percentage of all packages in universe to
+        import.
 
-    Raises:
-    RuntimeError if any active component/series/pocket URL is not found
+    :rtype: set(str)
+    :returns: a set of source package names that should be imported, which can
+        be empty.
+
+    :raises RuntimeError: if any active component/series/pocket URL is not
+        found.
     """
 
     all_ubuntu_pkgnames = set()
