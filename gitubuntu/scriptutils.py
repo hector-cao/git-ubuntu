@@ -108,6 +108,7 @@ def _iter_source_paragraphs(
     series,
     component,
     pocket_suffix,
+    trusted_keyring_paths,
 ):
     """Helper generator of Sources file contents
 
@@ -116,6 +117,8 @@ def _iter_source_paragraphs(
     :param str series: the name of a series, e.g., 'xenial'
     :param str component: name of the component, e.g., 'main'
     :param str pocket_suffix: the pocket suffix, e.g., '-updates'
+    :param list(str) trusted_keyring_paths: filesystem paths to gpg keyrings to
+        trust. See gitubuntu.apt_repo.Release.from_base_url() for details.
 
     :rtype: sequence(debian.Deb822)
     :returns: a sequence of debian.Deb822 objects for each paragraph
@@ -124,6 +127,7 @@ def _iter_source_paragraphs(
     release = gitubuntu.apt_repo.Release.from_base_url(
         base_url=base_url,
         suite=series + pocket_suffix,
+        trusted_keyring_paths=trusted_keyring_paths,
     )
 
     compressions = {
@@ -154,6 +158,7 @@ def _iter_source_paragraphs(
 def srcpkgs_to_import_list(
     phasing_main,
     phasing_universe,
+    trusted_keyring_paths,
 ):
     """Obtain a list of source package names satisfying some criteria
 
@@ -163,6 +168,8 @@ def srcpkgs_to_import_list(
     :param int phasing_main: the percentage of all packages in main to import.
     :param int phasing_universe: the percentage of all packages in universe to
         import.
+    :param list(str) trusted_keyring_paths: filesystem paths to gpg keyrings to
+        trust. See gitubuntu.apt_repo.Release.from_base_url() for details.
 
     :rtype: set(str)
     :returns: a set of source package names that should be imported, which can
@@ -185,6 +192,7 @@ def srcpkgs_to_import_list(
                     series=series,
                     component=component,
                     pocket_suffix=pocket_suffix,
+                    trusted_keyring_paths=trusted_keyring_paths,
                 ):
                     pkgname = src['Package']
                     all_ubuntu_pkgnames.add(pkgname)
@@ -206,6 +214,7 @@ def srcpkgs_to_import_list(
             series=series,
             component='main',
             pocket_suffix='',
+            trusted_keyring_paths=trusted_keyring_paths,
         ):
             pkgname = src['Package']
             if pkgname not in all_ubuntu_pkgnames:

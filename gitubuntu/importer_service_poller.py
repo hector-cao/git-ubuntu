@@ -7,6 +7,7 @@ import time
 
 import systemd.daemon
 
+import gitubuntu.apt_repo
 import gitubuntu.importer_service as importer_service
 import gitubuntu.scriptutils as scriptutils
 from gitubuntu.source_information import launchpad_login
@@ -114,6 +115,7 @@ def main(
     pkgnames_to_import = scriptutils.srcpkgs_to_import_list(
         phasing_main=phasing_main,
         phasing_universe=phasing_universe,
+        trusted_keyring_paths=gitubuntu.apt_repo.DEFAULT_TRUSTED_KEYRING_PATHS,
     )
 
     # Initialize system notification
