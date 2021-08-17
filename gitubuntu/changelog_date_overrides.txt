@@ -1,6 +1,9 @@
 # Package versions that have illegal dates in their changelog entries.
 # In these cases the first seen publication date must be used instead
 # for the author date of a synthesized commit.
+#
+# Note: this file must exactly match the import specification. Before
+# adding an entry here, adjust the specification first.
 
 ghostscript 9.50~dfsg-5ubuntu4
 iscsitarget 0.4.15+svn148-2.1ubuntu1
