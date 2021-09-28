@@ -11,7 +11,7 @@ git's frontend doesn't let you add an empty directory. Usually the workaround
 is to create any necessary empty directory at build time, or failing that to
 create a placeholder file like ".empty" and check that in.
 
-Neither of this approaches work for git-ubuntu's importer in the general case.
+Neither of these approaches work for git-ubuntu's importer in the general case.
 A source package can ship an empty directory by nature of the source package
 format. But the build system (ie. debian/rules) in the source package expects
 the source exactly as packed. Just as some builds break if empty directories
