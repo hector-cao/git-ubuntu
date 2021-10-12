@@ -12,12 +12,12 @@ import gitubuntu.git_repository
 # the rich history pushed by this command. The following format strings provide
 # the expansions needed for users of the different build commands.
 OUTPUT_FORMATS = {
-    'dpkg-buildpackage': "--changes-option=-DVcs-Git={url}"
-        " --changes-option=-DVcs-Git-Ref={ref}"
-        " --changes-option=-DVcs-Git-Commit={commit}",
-    'sbuild': "--debbuildopt=--changes-option=-DVcs-Git={url}"
-        " --debbuildopt=--changes-option=-DVcs-Git-Ref={ref}"
-        " --debbuildopt=--changes-option=-DVcs-Git-Commit={commit}",
+    'dpkg-buildpackage': "--changes-option=-DVcs-Git={Vcs-Git}"
+        " --changes-option=-DVcs-Git-Ref={Vcs-Git-Ref}"
+        " --changes-option=-DVcs-Git-Commit={Vcs-Git-Commit}",
+    'sbuild': "--debbuildopt=--changes-option=-DVcs-Git={Vcs-Git}"
+        " --debbuildopt=--changes-option=-DVcs-Git-Ref={Vcs-Git-Ref}"
+        " --debbuildopt=--changes-option=-DVcs-Git-Commit={Vcs-Git-Commit}",
 }
 
 
@@ -46,11 +46,10 @@ def parse_args(subparsers=None, base_subparsers=None):
     return "prepare-upload - %s" % kwargs['description']
 
 
-def main(
+def push(
     repo,
     remote=None,
     branch=None,
-    output_format=OUTPUT_FORMATS['dpkg-buildpackage'],
 ):
     """Push to a remote and return suitable rich history reference headers
 
@@ -62,11 +61,10 @@ def main(
     :param str output_format: the string format of the parameters to return.
         The format() method will be called on this string with url, ref and
         commit arguments. See OUTPUT_FORMAT for how it is commonly expanded.
-    :rtype: str
-    :returns: a space-separated string providing appropriate options that can
-        be supplied to the build command to generate a changes file that
-        references the commit just pushed as the commit to use for rich history
-        import when later seen by the git-ubuntu importer.
+    :rtype: dict
+    :returns: a dict providing the additional key/value metadata to add to the
+        changes file that references the commit just pushed as the commit to
+        use for rich history import when later seen by the git-ubuntu importer.
     """
     if not remote:
         remote = repo.lp_user
@@ -115,19 +113,19 @@ def main(
         stderr=None,  # we do want the user to see this output
     )
 
-    return output_format.format(
-        url=pygit2_remote.url,
-        ref=ref.name,
-        commit=str(commit.id),
-    )
+    return {
+        'Vcs-Git': pygit2_remote.url,
+        'Vcs-Git-Ref': ref.name,
+        'Vcs-Git-Commit': str(commit.id),
+    }
 
 
 def cli_main(args):
     repo = gitubuntu.git_repository.GitUbuntuRepository('.')
-    print(main(
+    headers = push(
         repo=repo,
         remote=args.remote,
         branch=args.branch,
-        output_format=OUTPUT_FORMATS[args.output_format],
-    ))
+    )
+    print(OUTPUT_FORMATS[args.output_format].format(**headers))
     return 0

@@ -28,7 +28,7 @@ def populated_repo(repo):
     yield repo
 
 
-def test_main_with_branch(populated_repo):
+def test_push_with_branch(populated_repo):
     """Pushes and outputs correct fields when a branch name is specified
 
     :param GitUbuntuRepository populated:repo: fixture providing a temporary
@@ -42,7 +42,7 @@ def test_main_with_branch(populated_repo):
     )
 
     with unittest.mock.patch.object(repo, 'git_run') as mock_run:
-        result = target.main(repo=repo, remote='testremote', branch='other')
+        result = target.push(repo=repo, remote='testremote', branch='other')
         mock_run.assert_called_once_with(
             [
                 'push',
@@ -55,15 +55,15 @@ def test_main_with_branch(populated_repo):
 
     other_ref = repo.raw_repo.lookup_reference('refs/heads/other')
     commit_hash = other_ref.peel(pygit2.Commit).id
-    expected_result = (
-        '--changes-option=-DVcs-Git=https://git.launchpad.net/test'
-            ' --changes-option=-DVcs-Git-Ref=refs/heads/other'
-            f' --changes-option=-DVcs-Git-Commit={commit_hash!s}'
-    )
+    expected_result = {
+        'Vcs-Git': 'https://git.launchpad.net/test',
+        'Vcs-Git-Ref': 'refs/heads/other',
+        'Vcs-Git-Commit': str(commit_hash),
+    }
     assert result == expected_result
 
 
-def test_main_without_branch(populated_repo):
+def test_push_without_branch(populated_repo):
     """Pushes and outputs correct fields when no branch is specified
 
     :param GitUbuntuRepository populated:repo: fixture providing a temporary
@@ -78,7 +78,7 @@ def test_main_without_branch(populated_repo):
     )
 
     with unittest.mock.patch.object(repo, 'git_run') as mock_run:
-        result = target.main(repo=repo, remote='testremote')
+        result = target.push(repo=repo, remote='testremote')
         mock_run.assert_called_once_with(
             [
                 'push',
@@ -91,15 +91,15 @@ def test_main_without_branch(populated_repo):
 
     other_ref = repo.raw_repo.lookup_reference('refs/heads/other')
     commit_hash = other_ref.peel(pygit2.Commit).id
-    expected_result = (
-        '--changes-option=-DVcs-Git=https://git.launchpad.net/test'
-            ' --changes-option=-DVcs-Git-Ref=refs/heads/other'
-            f' --changes-option=-DVcs-Git-Commit={commit_hash!s}'
-    )
+    expected_result = {
+        'Vcs-Git': 'https://git.launchpad.net/test',
+        'Vcs-Git-Ref': 'refs/heads/other',
+        'Vcs-Git-Commit': str(commit_hash),
+    }
     assert result == expected_result
 
 
-def test_main_without_remote(populated_repo):
+def test_push_without_remote(populated_repo):
     """Pushes and outputs correct fields when no remote is specified
 
     :param GitUbuntuRepository populated:repo: fixture providing a temporary
@@ -113,7 +113,7 @@ def test_main_without_remote(populated_repo):
 
     repo.raw_repo.remotes.create('testuser', 'https://git.launchpad.net/~test')
     with unittest.mock.patch.object(repo, 'git_run') as mock_run:
-        result = target.main(repo=repo)
+        result = target.push(repo=repo)
         mock_run.assert_called_once_with(
             [
                 'push',
@@ -126,44 +126,15 @@ def test_main_without_remote(populated_repo):
 
     master_ref = repo.raw_repo.lookup_reference('refs/heads/master')
     commit_hash = master_ref.peel(pygit2.Commit).id
-    expected_result = (
-        '--changes-option=-DVcs-Git=https://git.launchpad.net/~test'
-            ' --changes-option=-DVcs-Git-Ref=refs/heads/master'
-            f' --changes-option=-DVcs-Git-Commit={commit_hash!s}'
-    )
+    expected_result = {
+        'Vcs-Git': 'https://git.launchpad.net/~test',
+        'Vcs-Git-Ref': 'refs/heads/master',
+        'Vcs-Git-Commit': str(commit_hash),
+    }
     assert result == expected_result
 
 
-def test_main_different_output_format(populated_repo):
-    """Output varies correctly according to output_format
-
-    If we override output_format in a call to target.main(), then the result
-    should represent the format we specified.
-
-    :param GitUbuntuRepository populated:repo: fixture providing a temporary
-        GitUbuntuRepository populated with our standard test data.
-    """
-    repo = populated_repo
-    repo.raw_repo.remotes.create(
-        'testremote',
-        'https://git.launchpad.net/test',
-    )
-    with unittest.mock.patch.object(repo, 'git_run') as mock_run:
-        result = target.main(
-            repo=repo,
-            remote='testremote',
-            branch='other',
-            output_format='{url} {ref} {commit}',
-        )
-    other_ref = repo.raw_repo.lookup_reference('refs/heads/other')
-    commit_hash = other_ref.peel(pygit2.Commit).id
-    expected_result = (
-        f'https://git.launchpad.net/test refs/heads/other {commit_hash!s}'
-    )
-    assert result == expected_result
-
-
-def test_main_stdout(populated_repo):
+def test_push_stdout(populated_repo):
     """git push output is written to the terminal
 
     The user expects to see the output of "git push" on the terminal. However,
@@ -180,7 +151,7 @@ def test_main_stdout(populated_repo):
         'https://git.launchpad.net/test',
     )
     with unittest.mock.patch.object(repo, 'git_run') as mock_run:
-        result = target.main(
+        result = target.push(
             repo=repo,
             remote='testremote',
             branch='other',
