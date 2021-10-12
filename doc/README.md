@@ -49,7 +49,7 @@ or
         $ PKG=uvtool
         $ git ubuntu import -v --no-push --directory=${HOME}/Imports/$PKG $PKG
 
- * As member of [usd-import-team](https://launchpad.net/~usd-import-team) for official publishing.
+ * As member of [git-ubuntu-import](https://launchpad.net/~git-ubuntu-import) for official publishing.
 
         $ PKG=uvtool
         $ LP_USER=smoser  # your launchpad user name if different from $USER
@@ -96,12 +96,13 @@ If you did a local checkout with `--directory=./$PKG` then you'll have a git rep
     ubuntu/xenial
     ubuntu/yakkety
 
-If you did `--lp-owner=usd-import-team`, then your repo should be listed in web view at [https://code.launchpad.net/~usd-import-team/+git].  And it should be able to be cloned with:
+If you did `--lp-owner=git-ubuntu-import`, then your repo should be
+listed in web view at [https://code.launchpad.net/~git-ubuntu-import/+git].  And it should be able to be cloned with:
 
-    $ git clone https://git.launchpad.net/~usd-import-team/ubuntu/+source/$PKG
+    $ git clone https://git.launchpad.net/~git-ubuntu-import/ubuntu/+source/$PKG
 or
 
-    $ git clone lp:~usd-import-team/ubuntu/+source/$PKG
+    $ git clone lp:~git-ubuntu-import/ubuntu/+source/$PKG
 or
 
     $ git ubuntu clone $PKG

@@ -52,7 +52,7 @@ def parse_args(subparsers=None, base_subparsers=None):
     )
     parser.add_argument('--target-user', type=str,
         help='Target user\'s repository to merge into',
-        default='usd-import-team'
+        default='git-ubuntu-import'
     )
     parser.add_argument('--branch', type=str,
         help='The branch to merge. Defaults to branch pointed to by HEAD.'
@@ -142,7 +142,7 @@ def main(
     if target_branch and target_user:
         target_head_string = target_branch
     else:
-        if target_user == 'usd-import-team':
+        if target_user == 'git-ubuntu-import':
             namespace = 'pkg'
         else:
             namespace = target_user

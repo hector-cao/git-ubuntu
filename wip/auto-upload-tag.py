@@ -4,8 +4,8 @@
 # https://code.launchpad.net/~paelzer/ubuntu/+source/open-vm-tools/+git/open-vm-tools/+merge/352237)
 # this script clones the proposer's branch, upload tags it, and pushes the
 # upload tag to the official repository. This can be used by members of
-# ~usd-import-team to easily push an upload tag for contributors, until we have
-# a mechanism to do this better.
+# ~git-ubuntu-import to easily push an upload tag for contributors, until we
+# have a mechanism to do this better.
 #
 # This does minimal checking. The target repository must be correct; otherwise
 # the upload tag will be pushed to the wrong place. There are races (for
@@ -18,7 +18,7 @@
 #
 # Prerequisites:
 #   python3-launchpadlib installed
-#   You have a Launchpad login that # belongs to ~usd-import-team
+#   You have a Launchpad login that # belongs to ~git-ubuntu-import
 
 import os
 import subprocess

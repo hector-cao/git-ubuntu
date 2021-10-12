@@ -1,7 +1,7 @@
 # Requirements from Barcelona sprint with Ubuntu Server Team:
 # Run with "importer-command <package>"
 # Needs access to:
-# 	Launchpad git push to ~usd-import-team, unless --no-push is
+# 	Launchpad git push to ~git-ubuntu-import, unless --no-push is
 # 	specified
 #	Local git cache (maybe optional for a prototype).
 # Must be idempotent.
@@ -174,7 +174,7 @@ def _main_with_repo(
     Returns 0 on successful import (which includes non-fatal failures);
     1 otherwise.
     """
-    if owner == 'usd-import-team':
+    if owner == 'git-ubuntu-import':
         namespace = 'importer'
     else:
         namespace = owner
@@ -2622,7 +2622,7 @@ def parse_args(subparsers=None, base_subparsers=None):
                         help='Which package to update in the git tree')
     parser.add_argument('-o', '--lp-owner', type=str,
                         help=argparse.SUPPRESS,
-                        default='usd-import-team')
+                        default='git-ubuntu-import')
     parser.add_argument('-l', '--lp-user', type=str,
                         help=argparse.SUPPRESS)
     parser.add_argument('--dl-cache', type=str,

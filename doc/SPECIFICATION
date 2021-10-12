@@ -31,7 +31,7 @@ from: lpusip:<package>; ask a sponsor if missing):
   * The tree is identical to corresponding source package version in the
     archive.
   * For T import/<version>: imported from the archive and pushed to
-    ~usd-import-team as an authoritative source.
+    ~git-ubuntu-import as an authoritative source.
   * For T upload/<version>: pushed to ~ubuntu-server-dev by an uploader
     to record exactly what was uploaded.
   * Pushing to ~ubuntu-server-dev is restricted to uploaders.
