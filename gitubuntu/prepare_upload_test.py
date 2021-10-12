@@ -8,7 +8,7 @@ from gitubuntu.git_repository import GitUbuntuRepository
 from gitubuntu.repo_builder import Commit, Placeholder, Repo
 from gitubuntu.test_fixtures import repo
 
-import gitubuntu.push_for_upload as target
+import gitubuntu.prepare_upload as target
 
 
 @pytest.fixture

@@ -78,7 +78,7 @@ def main():
             'remote': 'gitubuntu.remote',
             'submit': 'gitubuntu.submit',
             'export-orig': 'gitubuntu.exportorig',
-            'push-for-upload': 'gitubuntu.push_for_upload',
+            'prepare-upload': 'gitubuntu.prepare_upload',
         }
 
         known_network_subcommands = {

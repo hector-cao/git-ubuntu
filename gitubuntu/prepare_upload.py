@@ -29,7 +29,7 @@ def parse_args(subparsers=None, base_subparsers=None):
     if base_subparsers:
         kwargs['parents'] = base_subparsers
     if subparsers:
-        parser = subparsers.add_parser('push-for-upload', **kwargs)
+        parser = subparsers.add_parser('prepare-upload', **kwargs)
         parser.set_defaults(func=cli_main)
     else:
         parser = argparse.ArgumentParser(**kwargs)
@@ -43,7 +43,7 @@ def parse_args(subparsers=None, base_subparsers=None):
     )
     if not subparsers:
         return parser.parse_args()
-    return "push-for-upload - %s" % kwargs['description']
+    return "prepare-upload - %s" % kwargs['description']
 
 
 def main(
