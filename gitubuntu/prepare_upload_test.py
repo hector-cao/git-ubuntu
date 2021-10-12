@@ -158,3 +158,56 @@ def test_push_stdout(populated_repo):
         )
     assert mock_run.call_args.kwargs['stdout'] is sys.stderr
     assert mock_run.call_args.kwargs['stderr'] is None
+
+
+FAKE_SIGNED_CHANGES_FILE = """-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Format: 1.8
+Source: test
+
+-----BEGIN PGP SIGNATURE-----
+
+Fake signature data
+-----END PGP SIGNATURE-----
+"""
+@pytest.fixture
+def fake_changes_file_path(tmpdir):
+    """A fixture to provide a fake changes file ready for mangling
+
+    This fixture does no cleanup on the assumption that the automatic cleanup
+    of the tmpdir fixture it uses is sufficient.
+
+    :rtype: str
+    :returns: the path to our standard fake changes file in a temporary
+        directory
+    """
+    changes_file_path = str(tmpdir.join('changes'))
+    with open(changes_file_path, 'w') as f:
+        f.write(FAKE_SIGNED_CHANGES_FILE)
+    return changes_file_path
+
+
+def test_mangle_changes(fake_changes_file_path):
+    """mangle_changes mangles our standard fake changes file as expected
+
+    Note that this includes stripping of the signature.
+    """
+    target.mangle_changes(fake_changes_file_path, {'Added': 'yes'})
+    with open(fake_changes_file_path, 'r') as f:
+        data = f.read()
+    assert data == "Format: 1.8\nSource: test\nAdded: yes\n"
+
+
+def test_mangle_changes_idempotent(fake_changes_file_path):
+    """mangle_changes operates idempotently
+
+    If run twice, the output should still be as expected. Note that this has
+    the effect of verifying that it will also work correctly when the changes
+    file is unsigned, since that's the result of the first call.
+    """
+    target.mangle_changes(fake_changes_file_path, {'Added': 'yes'})
+    target.mangle_changes(fake_changes_file_path, {'Added': 'yes'})
+    with open(fake_changes_file_path, 'r') as f:
+        data = f.read()
+    assert data == "Format: 1.8\nSource: test\nAdded: yes\n"

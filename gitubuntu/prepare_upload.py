@@ -1,6 +1,23 @@
+"""Prepare an upload by pushing rich history
+
+This subcommand provides two further subcommands: "args" and "mangle". Both
+subcommands first "git push" so that the rich history is made available to the
+importer when it later imports your upload. They then diverge in how they
+provide a pointer to that rich history.
+
+The "args" subcommand prints command line arguments suitable to provide to
+another command that will generate the changes file. It defaults to printing
+output suitable for passing to "dpkg-buildpackage".
+
+The "mangle" subcommand mangles an existing changes file to add the required
+fields. It requires a single positional argument pointing to the changes file
+to mangle.
+"""
 import argparse
+import os
 import sys
 
+import debian.deb822
 import pygit2
 
 import gitubuntu.importer
@@ -30,17 +47,22 @@ def parse_args(subparsers=None, base_subparsers=None):
         kwargs['parents'] = base_subparsers
     if subparsers:
         parser = subparsers.add_parser('prepare-upload', **kwargs)
-        parser.set_defaults(func=cli_main)
     else:
         parser = argparse.ArgumentParser(**kwargs)
     parser.add_argument('--remote', type=str, help="Remote to push to")
     parser.add_argument('--branch', type=str, help="Branch to push")
-    parser.add_argument(
+    level2_subparsers = parser.add_subparsers(required=True)
+    printargs_subparser = level2_subparsers.add_parser('args')
+    printargs_subparser.set_defaults(func=cli_printargs)
+    printargs_subparser.add_argument(
         '--output-format',
         choices=OUTPUT_FORMATS.keys(),
         default='dpkg-buildpackage',
         help="Output format",
     )
+    manglechanges_subparser = level2_subparsers.add_parser('mangle')
+    manglechanges_subparser.set_defaults(func=cli_manglechanges)
+    manglechanges_subparser.add_argument('changes_file_path')
     if not subparsers:
         return parser.parse_args()
     return "prepare-upload - %s" % kwargs['description']
@@ -58,9 +80,6 @@ def push(
         repo.lp_user.
     :param str branch: the name of the local branch to push. If None, use what
         HEAD points to.
-    :param str output_format: the string format of the parameters to return.
-        The format() method will be called on this string with url, ref and
-        commit arguments. See OUTPUT_FORMAT for how it is commonly expanded.
     :rtype: dict
     :returns: a dict providing the additional key/value metadata to add to the
         changes file that references the commit just pushed as the commit to
@@ -120,7 +139,33 @@ def push(
     }
 
 
-def cli_main(args):
+def mangle_changes(changes_file_path, headers):
+    """Mangle a changes file with the given headers
+
+    Replace the changes file at the given path with one that has the given
+    headers overridden. If the changes file was previously signed, the
+    signature will be removed.
+
+    To avoid the risk of ending up with corrupted changes files, this writes to
+    a new file and then does an atomic rename over the old path.
+
+    :param str changes_file_path: path to the changes file to mangle
+    :param dict headers: headers to override with
+    :returns: None
+    """
+    mangled_changes_file_path = f'{changes_file_path}_mangled'
+
+    with open(changes_file_path) as f:
+        changes = debian.deb822.Changes(f)
+    for k, v in headers.items():
+        changes[k] = v
+    with open(mangled_changes_file_path, 'wb') as f:
+        changes.dump(f)
+    os.rename(mangled_changes_file_path, changes_file_path)
+
+
+def cli_printargs(args):
+    """Entry point for the args subcommand"""
     repo = gitubuntu.git_repository.GitUbuntuRepository('.')
     headers = push(
         repo=repo,
@@ -129,3 +174,14 @@ def cli_main(args):
     )
     print(OUTPUT_FORMATS[args.output_format].format(**headers))
     return 0
+
+
+def cli_manglechanges(args):
+    """Entry point for the mangle subcommand"""
+    repo = gitubuntu.git_repository.GitUbuntuRepository('.')
+    headers = push(
+        repo=repo,
+        remote=args.remote,
+        branch=args.branch,
+    )
+    mangle_changes(changes_file_path=args.changes_file_path, headers=headers)
