@@ -22,7 +22,7 @@ apps:
         command: wrappers/self-test
     reconstruct-changelog:
         command: wrappers/reconstruct-changelog
-    merge-changeloges:
+    merge-changelogs:
         command: wrappers/merge-changelogs
 
 # package-repositories is inserted here by snap.sh
