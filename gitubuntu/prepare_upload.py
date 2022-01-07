@@ -186,14 +186,19 @@ def mangle_changes(changes_file_path, headers):
 
 def cli_printargs(args):
     """Entry point for the args subcommand"""
-    repo = gitubuntu.git_repository.GitUbuntuRepository('.')
-    headers = push(
-        repo=repo,
-        remote=args.remote,
-        branch=args.branch,
-    )
-    print(OUTPUT_FORMATS[args.output_format].format(**headers))
-    return 0
+    try:
+        repo = gitubuntu.git_repository.GitUbuntuRepository('.')
+        headers = push(
+            repo=repo,
+            remote=args.remote,
+            branch=args.branch,
+        )
+    except:
+        print("--git-ubuntu-prepare-upload-args-failed")
+        raise
+    else:
+        print(OUTPUT_FORMATS[args.output_format].format(**headers))
+        return 0
 
 
 def cli_manglechanges(args):

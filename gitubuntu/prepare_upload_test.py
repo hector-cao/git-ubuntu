@@ -160,7 +160,6 @@ def test_push_stdout(populated_repo):
     assert mock_run.call_args.kwargs['stderr'] is None
 
 
-@pytest.mark.skip(reason="LP: #1942865")
 @unittest.mock.patch("builtins.print")
 @unittest.mock.patch("gitubuntu.prepare_upload.push")
 def test_printargs_failure(mock_push, mock_print, populated_repo, monkeypatch):
