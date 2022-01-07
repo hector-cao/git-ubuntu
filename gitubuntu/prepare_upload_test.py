@@ -160,6 +160,23 @@ def test_push_stdout(populated_repo):
     assert mock_run.call_args.kwargs['stderr'] is None
 
 
+@pytest.mark.skip(reason="LP: #1942865")
+@unittest.mock.patch("builtins.print")
+@unittest.mock.patch("gitubuntu.prepare_upload.push")
+def test_printargs_failure(mock_push, mock_print, populated_repo, monkeypatch):
+    monkeypatch.chdir(populated_repo.raw_repo.workdir)
+    mock_push.side_effect = RuntimeError("Mock failure")
+    with pytest.raises(RuntimeError):
+        target.cli_printargs(unittest.mock.Mock(
+            remote=None,
+            branch=None,
+            output_format="dpkg-buildpackage",
+        ))
+    mock_print.assert_called_once_with(
+        "--git-ubuntu-prepare-upload-args-failed",
+    )
+
+
 def test_push_rewrites_lp_ssh_url(populated_repo):
     """Rewrites Vcs-Git to an https: one when git+ssh: is used with LP
 
