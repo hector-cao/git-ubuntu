@@ -100,6 +100,10 @@ def push(
 
     pygit2_remote = repo.raw_repo.remotes[remote]
 
+    vcs_git = pygit2_remote.url
+    vcs_git_ref = ref.name
+    vcs_git_commit = str(commit.id)
+
     # Pre-empt any failure with later input validation of the headers we will
     # generate after we push. If these assertions fail, then the later import
     # will refuse to accept this rich history, so better that we fail now so
@@ -109,15 +113,13 @@ def push(
     #
     # However, we don't know of any actual case when this might happen, so
     # these are assertions rather than fully UX-compliant error paths.
-    assert gitubuntu.importer.VCS_GIT_URL_VALIDATION.fullmatch(
-        pygit2_remote.url,
-    )
-    assert pygit2_remote.url.startswith(
+    assert gitubuntu.importer.VCS_GIT_URL_VALIDATION.fullmatch(vcs_git)
+    assert vcs_git.startswith(
         gitubuntu.importer.LAUNCHPAD_GIT_HOSTING_URL_PREFIX,
     )
-    assert gitubuntu.importer.VCS_GIT_REF_VALIDATION.fullmatch(ref.name)
+    assert gitubuntu.importer.VCS_GIT_REF_VALIDATION.fullmatch(vcs_git_ref)
     assert gitubuntu.importer.VCS_GIT_COMMIT_VALIDATION.fullmatch(
-        str(commit.id),
+        vcs_git_commit,
     )
 
     # pygit2's push method seems to demand authentication even though none is
@@ -133,9 +135,9 @@ def push(
     )
 
     return {
-        'Vcs-Git': pygit2_remote.url,
-        'Vcs-Git-Ref': ref.name,
-        'Vcs-Git-Commit': str(commit.id),
+        'Vcs-Git': vcs_git,
+        'Vcs-Git-Ref': vcs_git_ref,
+        'Vcs-Git-Commit': vcs_git_commit,
     }
 
 
