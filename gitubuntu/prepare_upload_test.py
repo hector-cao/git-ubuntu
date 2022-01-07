@@ -160,7 +160,6 @@ def test_push_stdout(populated_repo):
     assert mock_run.call_args.kwargs['stderr'] is None
 
 
-@pytest.mark.skip(reason="LP: #1942985")
 def test_push_rewrites_lp_ssh_url(populated_repo):
     """Rewrites Vcs-Git to an https: one when git+ssh: is used with LP
 

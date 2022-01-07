@@ -15,6 +15,7 @@ to mangle.
 """
 import argparse
 import os
+import re
 import sys
 
 import debian.deb822
@@ -36,6 +37,21 @@ OUTPUT_FORMATS = {
         " --debbuildopt=--changes-option=-DVcs-Git-Ref={Vcs-Git-Ref}"
         " --debbuildopt=--changes-option=-DVcs-Git-Commit={Vcs-Git-Commit}",
 }
+
+# Rewrite rule for VCS URLs. See LP: #1942985
+URL_REWRITE = (
+    # From
+    # https://git.launchpad.net/launchpad/tree/lib/lp/app/validators/name.py,
+    # valid characters in Launchpad usernames are a-z, 0-9, +, . and -. There
+    # are other constraints, but for our purposes they don't matter. We aren't
+    # using this for validation; only to ensure that we match all valid
+    # Launchpad usernames, but don't accidentally match non-Launchpad URLs. We
+    # also deliberately include capitals in case they are treated
+    # case-insensitively further down the line, so as to not accidentally be
+    # more restrictive than necessary.
+    re.compile(r'^git\+ssh://(?:[A-Za-z0-9\+\.\-]+@)?git\.launchpad\.net/'),
+    'https://git.launchpad.net/',
+)
 
 
 def parse_args(subparsers=None, base_subparsers=None):
@@ -100,7 +116,9 @@ def push(
 
     pygit2_remote = repo.raw_repo.remotes[remote]
 
-    vcs_git = pygit2_remote.url
+    # Rewrite rule for VCS URLs. See LP: #1942985
+    vcs_git = URL_REWRITE[0].sub(URL_REWRITE[1], pygit2_remote.url)
+
     vcs_git_ref = ref.name
     vcs_git_commit = str(commit.id)
 
