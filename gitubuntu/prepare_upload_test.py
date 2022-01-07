@@ -31,7 +31,7 @@ def populated_repo(repo):
 def test_push_with_branch(populated_repo):
     """Pushes and outputs correct fields when a branch name is specified
 
-    :param GitUbuntuRepository populated:repo: fixture providing a temporary
+    :param GitUbuntuRepository populated_repo: fixture providing a temporary
         GitUbuntuRepository populated with our standard test data.
     """
     repo = populated_repo
@@ -66,7 +66,7 @@ def test_push_with_branch(populated_repo):
 def test_push_without_branch(populated_repo):
     """Pushes and outputs correct fields when no branch is specified
 
-    :param GitUbuntuRepository populated:repo: fixture providing a temporary
+    :param GitUbuntuRepository populated_repo: fixture providing a temporary
         GitUbuntuRepository populated with our standard test data.
     """
     repo = populated_repo
@@ -102,7 +102,7 @@ def test_push_without_branch(populated_repo):
 def test_push_without_remote(populated_repo):
     """Pushes and outputs correct fields when no remote is specified
 
-    :param GitUbuntuRepository populated:repo: fixture providing a temporary
+    :param GitUbuntuRepository populated_repo: fixture providing a temporary
         GitUbuntuRepository populated with our standard test data.
     """
     repo = populated_repo
@@ -142,7 +142,7 @@ def test_push_stdout(populated_repo):
     line arguments to dpkg-buildpackage or a similar command. So stdout output
     from git must go to stderr, and stderr output must not have been adjusted.
 
-    :param GitUbuntuRepository populated:repo: fixture providing a temporary
+    :param GitUbuntuRepository populated_repo: fixture providing a temporary
         GitUbuntuRepository populated with our standard test data.
     """
     repo = populated_repo
