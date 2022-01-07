@@ -160,6 +160,42 @@ def test_push_stdout(populated_repo):
     assert mock_run.call_args.kwargs['stderr'] is None
 
 
+@pytest.mark.skip(reason="LP: #1942985")
+def test_push_rewrites_lp_ssh_url(populated_repo):
+    """Rewrites Vcs-Git to an https: one when git+ssh: is used with LP
+
+    See LP: #1942985
+
+    :param GitUbuntuRepository populated_repo: fixture providing a temporary
+        GitUbuntuRepository populated with our standard test data.
+    """
+    repo = populated_repo
+    repo.raw_repo.remotes.create(
+        'testremote',
+        'git+ssh://user@git.launchpad.net/test',
+    )
+    with unittest.mock.patch.object(repo, 'git_run') as mock_run:
+        result = target.push(repo=repo, remote='testremote', branch='other')
+        mock_run.assert_called_once_with(
+            [
+                'push',
+                'testremote',
+                'refs/heads/other:refs/heads/other',
+            ],
+            stdout=unittest.mock.ANY,
+            stderr=None,
+        )
+
+    other_ref = repo.raw_repo.lookup_reference('refs/heads/other')
+    commit_hash = other_ref.peel(pygit2.Commit).id
+    expected_result = {
+        'Vcs-Git': 'https://git.launchpad.net/test',
+        'Vcs-Git-Ref': 'refs/heads/other',
+        'Vcs-Git-Commit': str(commit_hash),
+    }
+    assert result == expected_result
+
+
 FAKE_SIGNED_CHANGES_FILE = """-----BEGIN PGP SIGNED MESSAGE-----
 Hash: SHA512
 
