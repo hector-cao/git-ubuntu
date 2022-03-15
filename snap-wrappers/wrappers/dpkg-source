@@ -1,0 +1,3 @@
+#!/snap/git-ubuntu/current/bin/bash
+
+exec "$SNAP/usr/bin/perl" "$SNAP/usr/bin/dpkg-source" "$@"
