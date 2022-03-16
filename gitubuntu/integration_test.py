@@ -2,6 +2,7 @@
 else."""
 
 import os
+import re
 import subprocess
 
 import pytest
@@ -249,3 +250,25 @@ def test_gpg_public_key_list(tmpdir):
                 id_field = fields[4]
                 actual_keyids.add(id_field)
     assert EXPECTED_KEYIDS.issubset(actual_keyids)
+
+
+@pytest.mark.skipif(
+    ENTRY_POINT_TYPE != 'snap',
+    reason="snap related test",
+)
+@pytest.mark.parametrize(
+    'dpkg_tool', ['parsechangelog', 'source', 'mergechangelogs']
+)
+def test_dpkg_tooling_confined(dpkg_tool):
+    '''Test that the dpkg tooling is not using the host's perl modules
+
+    When using the host's perl modules, --version will load variables from
+    the host's dpkg perl module and will report the host's dpkg version.
+    '''
+    tool_version_str = subprocess.check_output(
+        ['dpkg-%s' % dpkg_tool, '--version']
+    ).decode()
+    dpkg_version_str = subprocess.check_output(['dpkg', '--version']).decode()
+    tool_version = re.search(r'version (\d+\.\d+\.\d+)', tool_version_str)
+    dpkg_version = re.search(r'version (\d+\.\d+\.\d+)', dpkg_version_str)
+    assert tool_version.group(1) == dpkg_version.group(1)
