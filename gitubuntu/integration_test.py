@@ -114,21 +114,30 @@ def get_entry_point(name):
     )
 
 
-def test_awk_runnable():
-    '''Test that awk works. awk is used indirectly via quilt but has failed in
-    the snap previously because of an interaction between the core snap, the
-    awk binary and readline.
-    '''
-    subprocess.check_call(['awk', ''])
-
-
-def test_sed_runnable():
-    '''Test that sed works. sed is used indirectly via
-    git-ubuntu.reconstruct-changelog, so this mirrors the test_awk_runnable()
-    test above. However "sed" on its own waits for input indefinitely, so we
-    use --version.
-    '''
-    subprocess.check_call(['sed', '--version'])
+@pytest.mark.parametrize(['command', 'params'], [
+    # Test that awk works. awk is used indirectly via quilt but has failed in
+    # the snap previously because of an interaction between the core snap, the
+    # awk binary and readline.
+    ('awk', ['']),
+    # Test that sed works. sed is used indirectly via
+    # git-ubuntu.reconstruct-changelog, so this mirrors the test_awk_runnable()
+    # test above. However "sed" on its own waits for input indefinitely, so we
+    # use --version.
+    ('sed', ['--version']),
+    # Test that perl dependent binaries work. In the past, these used to leak
+    # dependency requests to use perl libraries from the host machine, which
+    # could be incompatible with the versions in the git-ubuntu snap.
+    ('dpkg-parsechangelog', ['--version']),
+    ('dpkg-source', ['--version']),
+    ('dpkg-mergechangelogs', ['--version']),
+    ('pristine-tar', ['--help']),
+    ('pristine-xz', ['--help']),
+    ('pristine-gz', ['--help']),
+    ('pristine-bz2', ['--help']),
+    ('dch', ['--version'])
+])
+def test_command_runnable(command, params):
+    subprocess.check_call([command, *params])
 
 
 @pytest.mark.parametrize(['compressor', 'decompressor'], [
