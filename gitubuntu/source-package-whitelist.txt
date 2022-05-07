@@ -966,6 +966,7 @@ opendnssec
 opensmtpd-extras
 orthanc-mysql
 pgaudit
+pgloader
 pike8.0
 prometheus
 prometheus-alertmanager
