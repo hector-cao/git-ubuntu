@@ -756,6 +756,7 @@ ruby-indentation
 ruby-json
 ruby-molinillo
 ruby-net-http-persistent
+ruby-net-ssh
 ruby-rgen
 ruby-rspec
 ruby-rspec-core
