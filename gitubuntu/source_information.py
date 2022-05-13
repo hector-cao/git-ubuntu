@@ -381,7 +381,7 @@ class GitUbuntuSourceInformation(object):
     # Some seriess are listed as active in Launchpad but aren't available via
     # apt, so this is a list of those to exclude as a workaround. See
     # https://answers.launchpad.net/launchpad/+question/680444
-    BLACKLISTED_ACTIVE_SERIESS = {
+    DENYLISTED_ACTIVE_SERIESS = {
         'debian': frozenset(['wheezy']),
         'ubuntu': frozenset(),
     }
@@ -439,8 +439,8 @@ class GitUbuntuSourceInformation(object):
         return self.dist.current_series
 
     @property
-    def blacklisted_active_seriess(self):
-        return self.BLACKLISTED_ACTIVE_SERIESS[self.dist_name]
+    def denylisted_active_seriess(self):
+        return self.DENYLISTED_ACTIVE_SERIESS[self.dist_name]
 
     @property
     def active_series(self):
@@ -454,7 +454,7 @@ class GitUbuntuSourceInformation(object):
                     for r in self.dist.series
                     if (
                         r.active
-                        and not r.name in self.blacklisted_active_seriess
+                        and not r.name in self.denylisted_active_seriess
                     )
                 ],
                 key=lambda s: float(s.version),
@@ -594,12 +594,12 @@ class GitUbuntuSourceInformation(object):
         # this favors (performance-wise) updating an existing tree, but
         # that's the expected use-case.
 
-        # do not do a sanity check on versions less than the head
+        # do not do coherence checks on versions less than the head
         # versions, as there are cases (clamav 0.91.2-3ubuntu2.2~feisty1
         # in feisty-backports of a 'next' version being prior in the
         # ordering)
         spph = self.archive.getPublishedSources(**args)
-        # Sanity check that the passed in srcpkg name has a publication
+        # Coherence check that the passed in srcpkg name has a publication
         # history
         if len(spph) == 0:
             logging.warning("No publication history found for %s in %s.",

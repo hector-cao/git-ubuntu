@@ -846,7 +846,7 @@ def request_new_imports(
 
         # dist_filtered_pkgnames is the set of source package names in
         # the dist_name distribution that qualify for import according to our
-        # whitelists, blacklists and phasing requirements
+        # allowlists, denylists and phasing requirements
         dist_filtered_pkgnames = set()
 
         print(

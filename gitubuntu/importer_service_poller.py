@@ -43,9 +43,9 @@ def main_loop(
 def create_filter_func(
     lp,
     pkgnames_to_import=frozenset(),
-    blacklist=frozenset(),
-    whitelist=frozenset(),
-    whitelist_team=None,
+    denylist=frozenset(),
+    allowlist=frozenset(),
+    allowlist_team=None,
 ):
     """Create a function to filter imported packages
 
@@ -56,26 +56,26 @@ def create_filter_func(
 
     :param frozenset(pkgnames_to_import): the set of packages selected for
         import by default, except when overriden by the following parameters.
-    :param frozenset(blacklist): packages to never import. This overrides the
+    :param frozenset(denylist): packages to never import. This overrides the
         following parameters.
-    :param frozenset(whitelist): packages to always import.
-    :param str whitelist_team: treat as whitelisted any package that this team
-        has already imported.
+    :param frozenset(allowlist): packages to always import.
+    :param str allowlist_team: treat as part of the allowlist any package
+        that this team has already imported.
     :rtype: function
     :returns: a function that accepts a single package string parameter and
         returns a bool that specifies whether that package should be imported.
     """
     def filter_func(package):
         return bool(
-            package not in blacklist
+            package not in denylist
             and (
                 package in pkgnames_to_import
-                or package in whitelist
+                or package in allowlist
                 or (
-                    whitelist_team
+                    allowlist_team
                     and importer_service.has_import_repository(
                         lp=lp,
-                        team=whitelist_team,
+                        team=allowlist_team,
                         package=package,
                     )
                 )
@@ -86,9 +86,9 @@ def create_filter_func(
 
 def main(
     data_directory,
-    whitelist_path,
-    blacklist_path,
-    whitelist_team,
+    allowlist_path,
+    denylist_path,
+    allowlist_team,
     phasing_main,
     phasing_universe,
     poll_interval,
@@ -98,11 +98,11 @@ def main(
 
     :param str data_directory: the path where persistent data on the status of
         the import may be stored
-    :param str whitelist_path: filesystem path to a text file of packages
+    :param str allowlist_path: filesystem path to a text file of packages
         to always import
-    :param str blacklist_path: filesystem path to a text file of packages
+    :param str denylist_path: filesystem path to a text file of packages
         to never import
-    :param str whitelist_team: treat as whitelisted any package that this team
+    :param str allowlist_team: treat as allowlisted any package that this team
         has already imported.
     :param int phasing_main: percentage of all packages in main to import
     :param int phasing_universe: percentage of all packages in universe to
@@ -114,8 +114,8 @@ def main(
         then no extra trusted keyrings are added.
     """
     service_state = importer_service.State(os.path.join(data_directory, 'db'))
-    whitelist = frozenset(importer_service.read_package_list(whitelist_path))
-    blacklist = frozenset(importer_service.read_package_list(blacklist_path))
+    allowlist = frozenset(importer_service.read_package_list(allowlist_path))
+    denylist = frozenset(importer_service.read_package_list(denylist_path))
 
     trusted_keyring_paths = list(
         gitubuntu.apt_repo.DEFAULT_TRUSTED_KEYRING_PATHS,
@@ -143,9 +143,9 @@ def main(
         filter_func=create_filter_func(
             lp=lp,
             pkgnames_to_import=pkgnames_to_import,
-            blacklist=blacklist,
-            whitelist=whitelist,
-            whitelist_team=whitelist_team,
+            denylist=denylist,
+            allowlist=allowlist,
+            allowlist_team=allowlist_team,
         ),
     )  # never returns
 
@@ -171,22 +171,22 @@ def parse_args(subparsers=None, base_subparsers=None):
         default='/var/local/git-ubuntu',
     )
     parser.add_argument(
-        '--whitelist',
+        '--allowlist',
         type=str,
-        help="Path to whitelist file",
-        default=scriptutils.DEFAULTS.whitelist,
+        help="Path to allowlist file",
+        default=scriptutils.DEFAULTS.allowlist,
     )
     parser.add_argument(
-        '--blacklist',
+        '--denylist',
         type=str,
-        help="Path to blacklist file",
-        default=scriptutils.DEFAULTS.blacklist,
+        help="Path to denylist file",
+        default=scriptutils.DEFAULTS.denylist,
     )
     parser.add_argument(
-        '--whitelist-team',
+        '--allowlist-team',
         type=str,
         help="Launchpad team whose Ubuntu git package repositories to add to "
-            "the whitelist",
+            "the allowlist",
     )
     parser.add_argument(
         '--phasing-universe',
@@ -226,9 +226,9 @@ def cli_main(args):
     """CLI entry point for the importer service poller process"""
     main(
         data_directory=args.data_directory,
-        whitelist_path=args.whitelist,
-        blacklist_path=args.blacklist,
-        whitelist_team=args.whitelist_team,
+        allowlist_path=args.allowlist,
+        denylist_path=args.denylist,
+        allowlist_team=args.allowlist_team,
         phasing_main=args.phasing_main,
         phasing_universe=args.phasing_universe,
         poll_interval=args.poll_interval,
