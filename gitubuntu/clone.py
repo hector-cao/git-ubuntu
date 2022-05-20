@@ -82,7 +82,7 @@ def main(
     except GitUbuntuRepositoryFetchError:
         logging.error("Unable to find an imported repository for %s. "
             "Please request an import by e-mailing "
-            "usd-import-team@lists.launchpad.net.",
+            "ubuntu-distributed-devel@lists.ubuntu.com.",
             package
         )
         shutil.rmtree(local_repo.local_dir)
