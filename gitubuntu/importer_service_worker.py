@@ -195,7 +195,7 @@ def parse_args(subparsers=None, base_subparsers=None):
             "The Launchpad user to authenticate against for the imports, as "
             "passed to 'git ubuntu import -l'"
         ),
-        default='usd-importer-bot',
+        default='git-ubuntu-bot',
     )
     parser.add_argument(
         '-o',
