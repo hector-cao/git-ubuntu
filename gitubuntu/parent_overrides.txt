@@ -1,1 +1,0 @@
-# pkgname child-version changelog-parent-version

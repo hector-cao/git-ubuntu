@@ -1,3 +1,0 @@
-#!/snap/git-ubuntu/current/bin/bash
-
-exec "$SNAP/usr/bin/python3" "$SNAP/usr/bin/git-ubuntu" "$@"

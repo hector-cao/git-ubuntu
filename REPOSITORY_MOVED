@@ -1,0 +1,11 @@
+This branch has been renamed from "master" to "main". The "master" branch
+remains solely to provide this pointer to the new name.
+
+Canonical URL:
+https://code.launchpad.net/git-ubuntu
+
+Authenticated git endpoint:
+git+ssh://username@git.launchpad.net/git-ubuntu
+
+Anonymous git endpoint:
+https://git.launchpad.net/git-ubuntu

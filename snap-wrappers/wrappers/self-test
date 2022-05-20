@@ -1,3 +1,0 @@
-#!/snap/git-ubuntu/current/bin/bash
-
-exec "$SNAP/bin/bash" "$SNAP/usr/share/git-ubuntu/self-test"

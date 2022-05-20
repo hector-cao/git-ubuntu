@@ -1,4 +1,0 @@
-include gitubuntu/*.txt
-include gitubuntu/hooks/*
-graft gitubuntu/apt_repo_test
-graft gitubuntu/changelog_tests
