@@ -12,7 +12,7 @@ setup(name='gitubuntu',
     include_package_data=True,
 	url="https://code.launchpad.net/~usd-import-team/usd-importer/+git/usd-importer",
 	maintainer="Ubuntu Server Team",
-	maintainer_email="usd-import-team@lists.launchpad.net ",
+	maintainer_email="ubuntu-distributed-devel@lists.ubuntu.com",
 
     install_requires=[
         'argcomplete',
