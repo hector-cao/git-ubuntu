@@ -1060,7 +1060,7 @@ def override_parents(parent_overrides, repo, version, namespace):
         PatchState.APPLIED,
     )
     if unapplied_changelog_parent_tag is not None:
-        # sanity check that version from d/changelog of the
+        # coherence check that version from d/changelog of the
         # tagged commit matches ours
         parent_changelog_version, _ = repo.get_changelog_versions_from_treeish(
             str(unapplied_changelog_parent_tag.peel().id),
@@ -1401,7 +1401,7 @@ def get_changelog_parent_commits(
         if not changelog_parent_tags:
             continue
 
-        # sanity check that version from d/changelog of the
+        # coherence check that version from d/changelog of the
         # tagged parent matches ours
         changelog_parent_versions = [
             repo.get_changelog_versions_from_treeish(
@@ -1480,7 +1480,7 @@ def get_unapplied_import_parents(
             changelog_version
         )
 
-        # sanity check on spph and d/changelog agreeing on the latest version
+        # coherence check on spph and d/changelog agreeing on the latest version
         if version not in parent_overrides:
             assert version == changelog_version, (
                 'source pkg version: {} != changelog version: {}'.format(

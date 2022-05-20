@@ -64,19 +64,19 @@ merge for upload (push to: lpmep:<package>):
   * No "update-maintainer" or "Vcs-*" or other meta changes.
   * To get to this, you will probably start from reconstruct/<old ubuntu>,
     described below.
-  * Sanity checks:
+  * Coherence checks:
     - Identical to the corresponding import/<version> except for:
-      + debian/changelog, which should be unchanged.
       + Meta changes (update-maintainer, Vcs-*) in debian/control.
       + Anything not in debian/*, which should be unchanged
 	(exceptionally this happens when new upstream versions were
 	imported ahead of Debian).
+      + debian/changelog, which should be unchanged.
     - No line should be touched twice, except where separate logical
       changes need to touch the same line.
   * Providing this makes it easy for the sponsor to check a proposed
     merge:
     1. Check correctness of this tag against the previous Ubuntu delta
-       (perform the above sanity checks and use "git log -p" to make
+       (perform the above checks and use "git log -p" to make
        sure each logical commit describes only its own changes).
     2. Ensure that every commit here is accounted for in the proposed
        merge.

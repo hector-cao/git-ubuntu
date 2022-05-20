@@ -1,23 +1,23 @@
 testpkg (4.0) zesty; urgency=medium
 
-  * Dummy entry 4.
+  * Sample entry 4.
 
  -- Test Maintainer <test-maintainer@donotmail.com>  Mon, 03 Apr 2017 18:04:01 -0700
 
 testpkg (3.0) yakkety; urgency=medium
 
-  * Dummy entry 3.
+  * Sample entry 3.
 
  -- Test Maintainer <test-maintainer@donotmail.com>  Fri, 10 Nov 2016 03:34:10 -0700
 
 testpkg (2.0) xenial; urgency=medium
 
-  * Dummy entry 2.
+  * Sample entry 2.
 
  -- Test Maintainer <test-maintainer@donotmail.com>  Sat, 27 Aug 2016 12:10:55 -0700
 
 testpkg (1.0) xenial; urgency=medium
 
-  * Dummy entry 1.
+  * Sample entry 1.
 
  -- Test Maintainer <test-maintainer@donotmail.com>  Thu, 12 May 2016 08:14:34 -0700

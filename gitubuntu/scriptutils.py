@@ -36,30 +36,30 @@ Defaults = namedtuple(
     'Defaults',
     [
         'num_workers',
-        'whitelist',
-        'blacklist',
+        'allowlist',
+        'denylist',
         'phasing_universe',
         'phasing_main',
         'dry_run',
-        'use_whitelist',
+        'use_allowlist',
         'reimport',
     ],
 )
 
 DEFAULTS = Defaults(
     num_workers=10,
-    whitelist=pkg_resources.resource_filename(
+    allowlist=pkg_resources.resource_filename(
         'gitubuntu',
-        'source-package-whitelist.txt',
+        'source-package-allowlist.txt',
     ),
-    blacklist=pkg_resources.resource_filename(
+    denylist=pkg_resources.resource_filename(
         'gitubuntu',
-        'source-package-blacklist.txt',
+        'source-package-denylist.txt',
     ),
     phasing_universe=0,
     phasing_main=100,
     dry_run=False,
-    use_whitelist=True,
+    use_allowlist=True,
     reimport=False,
 )
 

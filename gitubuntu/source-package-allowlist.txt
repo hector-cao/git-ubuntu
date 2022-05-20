@@ -1062,7 +1062,7 @@ python-josepy
 python-letsencrypt
 python-letsencrypt-apache
 # The following source packages were manually imported but were not
-# added to the whitelist
+# added to the allowlist
 389-ds-base
 autopkgtest
 awl

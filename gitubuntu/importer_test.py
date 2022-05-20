@@ -747,7 +747,7 @@ def test_importer_main_cleanup_on_exception(add_base_remotes_mock):
 
             add_base_remotes_mock.side_effect = MockError()
             with pytest.raises(MockError):
-                target.main(pkgname='dummy', owner='dummy')
+                target.main(pkgname='placeholder', owner='placeholder')
 
         assert not os.listdir(local_tmpdir)
     finally:
@@ -762,7 +762,7 @@ def test_importer_close_repository_on_exception(main_with_repo_mock):
     this ensures that the repository directory is correctly cleaned up when
     required.
 
-    This is effectively a white box test as we rely on the following
+    This is effectively an open-box test as we rely on the following
     implementation details of importer.main:
 
      * That it calls _main_with_repo to do the actual work such that we can
@@ -778,7 +778,7 @@ def test_importer_close_repository_on_exception(main_with_repo_mock):
     main_with_repo_mock.side_effect = MockError()
     repo = Mock()
     with pytest.raises(MockError):
-        target.main(pkgname='dummy', owner='dummy', repo=repo)
+        target.main(pkgname='placeholder', owner='placeholder', repo=repo)
     repo.close.assert_called()
 
 
