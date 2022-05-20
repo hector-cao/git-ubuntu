@@ -31,7 +31,7 @@ Example:
 
 
 CONTROL_TEXT = """Source: source-builder-package
-Maintainer: usd-import-team@lists.launchpad.net
+Maintainer: ubuntu-distributed-devel@lists.ubuntu.com
 
 Package: source-builder-package
 Architecture: all
@@ -48,7 +48,7 @@ clean:	true
 CHANGELOG_TEMPLATE = """source-builder-package ({version}) unstable; urgency=low
     * Test build from source_builder.
 
- -- USD Import Team <usd-import-team@lists.launchpad.net>  {date}
+ -- USD Import Team <ubuntu-distributed-devel@lists.ubuntu.com>  {date}
 """
 
 

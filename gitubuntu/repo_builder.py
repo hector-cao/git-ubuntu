@@ -60,7 +60,7 @@ __all__ = [
 DEFAULT_AUTHOR_SIGNATURE = pygit2.Signature(
     # Match the default from source_builder.CHANGELOG_TEMPLATE
     name='USD Import Team',
-    email='usd-import-team@lists.launchpad.net',
+    email='ubuntu-distributed-devel@lists.ubuntu.com',
     time=0,  # don't default to current time for hash reproducibility
     offset=0,
 )
