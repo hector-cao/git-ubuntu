@@ -605,41 +605,19 @@ class GitUbuntuSourceInformation(object):
                 self.pkgname, self.dist_name
             )
             return
-        if len(head_info) > 0:
-            _spph = list()
-            for spphr in spph:
-                spi = GitUbuntuSourcePackageInformation(spphr, self.dist_name,
-                                                        workdir=workdir)
-                if self._head_version_is_equal(head_info, namespace, spi):
-                    break
-                _spph.append(spphr)
-            spph = _spph
-        spph_iter = reversed(spph)
+        truncated_spph = list()
+        for spphr in spph:
+            spi = GitUbuntuSourcePackageInformation(
+                spphr, self.dist_name, workdir=workdir
+            )
+            if self._head_version_is_equal(head_info, namespace, spi):
+                break
+            truncated_spph.append(spphr)
 
-        seen_versions = list()
-        for srcpkg in spph_iter:
-            # skip carried forward versions between series/pocket
-            if (
-                srcpkg.source_package_version,
-                # Access through cache to avoid terrible performance
-                _get_cached_lp_link(srcpkg, 'distro_series'),
-                srcpkg.pocket,
-                srcpkg.date_published
-               ) \
-                 in seen_versions:
-                continue
-            spi = self.get_corrected_spi(srcpkg, workdir)
+        for spphr in reversed(truncated_spph):
+            spi = self.get_corrected_spi(spphr, workdir)
             if active_series_only and spi.series.name.lower() not in self.active_series_name_list:
                 continue
-            seen_versions.append(
-                (
-                srcpkg.source_package_version,
-                # Access through cache to avoid terrible performance
-                _get_cached_lp_link(srcpkg, 'distro_series'),
-                srcpkg.pocket,
-                srcpkg.date_published
-                )
-               )
             yield spi
 
     @staticmethod

@@ -4,6 +4,7 @@ from unittest.mock import Mock, sentinel
 
 import keyring
 import pytest
+from gitubuntu.git_repository import HeadInfoItem
 import gitubuntu.source_information as target
 from gitubuntu.source_information import derive_codename_from_series
 from gitubuntu import source_information
@@ -274,3 +275,226 @@ def test_interleave_launchpad_versions_published_after(
         )
         for date_created, dist in expected
     ]
+
+
+@pytest.mark.parametrize(['dist_name', 'input_head_info', 'input_spph'], [
+    # Empty case
+    (
+        'debian', {}, [],
+    ),
+    # Single publication, nothing imported yet
+    (
+        'debian',
+        {},
+        [
+            ('sid', '1', 1, True),
+        ],
+    ),
+    # Single publication, already imported
+    (
+        'debian',
+        {'sid': ('1', 1)},
+        [
+            ('sid', '1', 1, False),
+        ],
+    ),
+    # Two identical publications, nothing imported yet
+    (
+        'debian',
+        {},
+        [
+            ('sid', '1', 2, True),
+            ('bullseye', '1', 1, True),
+        ],
+    ),
+    # Two identical publications, already imported
+    (
+        'debian',
+        {
+            'sid': ('1', 1),
+            'bullseye': ('1', 1),
+        },
+        [
+            ('sid', '1', 2, True),
+            ('bullseye', '1', 1, False),
+        ],
+    ),
+    # Two versions in the normal proposed migration way, one imported
+    (
+        'debian',
+        {
+            'sid': ('1', 1),
+            'bullseye': ('1', 1),
+        },
+        [
+            ('bullseye', '2', 4, True),
+            ('sid', '2', 3, True),
+            ('bullseye', '1', 2, True),
+            ('sid', '1', 1, False),
+        ],
+    ),
+    # Two versions in the normal proposed migration way, both imported
+    (
+        'debian',
+        {
+            'sid': ('2', 3),
+            'bullseye': ('2', 3),
+        },
+        [
+            ('bullseye', '2', 4, True),
+            ('sid', '2', 3, False),
+            ('bullseye', '1', 2, False),
+            ('sid', '1', 1, False),
+        ],
+    ),
+    # Empty case
+    (
+        'ubuntu', {}, [],
+    ),
+    # Single publication, nothing imported yet
+    (
+        'ubuntu',
+        {},
+        [
+            ('kinetic-proposed', '1', 1, True),
+        ],
+    ),
+    # Single publication, already imported
+    (
+        'ubuntu',
+        {'kinetic-proposed': ('1', 1)},
+        [
+            ('kinetic-proposed', '1', 1, False),
+        ],
+    ),
+    # Two identical publications, nothing imported yet
+    (
+        'ubuntu',
+        {},
+        [
+            ('kinetic', '1', 2, True),
+            ('kinetic-proposed', '1', 1, True),
+        ],
+    ),
+    # Two identical publications, already imported
+    (
+        'ubuntu',
+        {
+            'kinetic': ('1', 1),
+            'kinetic-proposed': ('1', 1),
+        },
+        [
+            ('kinetic', '1', 2, True),
+            ('kinetic-proposed', '1', 1, False),
+        ],
+    ),
+    # Two versions in the normal proposed migration way, one imported
+    (
+        'ubuntu',
+        {
+            'kinetic-proposed': ('1', 1),
+            'kinetic': ('1', 1),
+        },
+        [
+            ('kinetic', '2', 4, True),
+            ('kinetic-proposed', '2', 3, True),
+            ('kinetic', '1', 2, True),
+            ('kinetic-proposed', '1', 1, False),
+        ],
+    ),
+    # Two versions in the normal proposed migration way, both imported
+    (
+        'ubuntu',
+        {
+            'kinetic-proposed': ('2', 3),
+            'kinetic': ('2', 3),
+        },
+        [
+            ('kinetic', '2', 4, True),
+            ('kinetic-proposed', '2', 3, False),
+            ('kinetic', '1', 2, False),
+            ('kinetic-proposed', '1', 1, False),
+        ],
+    ),
+])
+def test_launchpad_versions_published_after(
+    dist_name,
+    input_head_info,
+    input_spph,
+):
+    """If launchpad_versions_published_after() is shown some particular
+    head_info and some set of publications in Launchpad, then it should present
+    the expected subset of those publications for import.
+
+    :param str dist_name: either 'debian' or 'ubuntu'
+    :param dict input_head_info: a dictionary. Keyed by the branch name without
+        any namespace or prefix. The value is a tuple(str, int) of
+        (package_version, timestamp).
+    :param list input_spph: a list of mock publications from Launchpad in
+        reverse chronological order by date_created. Each entry is a 4-tuple
+        with the following fields:
+            str: the name of the apt suite the publication was made in
+            str: the package version string
+            int: date_created
+            bool: True if this entry should be included in the expected result
+    """
+    namespaced_input_head_info = {
+        f'importer/{dist_name}/{suite}':
+            HeadInfoItem(
+                version=version,
+                commit_time=commit_time,
+                commit_id=None,
+            )
+        for suite, (version, commit_time) in input_head_info.items()
+    }
+
+    dist = Mock()
+    lp = Mock(distributions={dist_name: dist})
+    getPublishedSources = dist.main_archive.getPublishedSources
+
+    getPublishedSources_return_value = []
+    for i, (suite, version, date_created, _) in enumerate(input_spph):
+        # Create a minimal fake record that would be returned by Launchpad's
+        # getPublishedSources method on the Launchpad archive object. We have
+        # to do this imperatively in order to set the name attributes
+        # (https://docs.python.org/3/library/unittest.mock.html#mock-names-and-the-name-attribute).
+        distribution_mock = Mock()
+        distribution_mock.name = dist_name
+        distro_series_mock = Mock(
+            distribution=distribution_mock,
+            distribution_link=dist_name,
+        )
+        distro_series_mock.name = suite.split('-')[0]
+        spphr_mock = Mock(
+            source_package_version=version,
+            date_created=Mock(timestamp=Mock(return_value=date_created)),
+            pocket=suite.split('-')[1] if '-' in suite else 'release',
+            distro_series=distro_series_mock,
+            distro_series_link=suite.split('-')[0],
+            test_record_id=i,
+        )
+        getPublishedSources_return_value.append(spphr_mock)
+    getPublishedSources.return_value = getPublishedSources_return_value
+
+    gusi = target.GitUbuntuSourceInformation(
+        dist_name=dist_name,
+        lp=lp,
+        pkgname=sentinel.pkgname,
+    )
+
+    actual_result = list(gusi.launchpad_versions_published_after(
+        head_info=namespaced_input_head_info,
+        namespace='importer',
+    ))
+
+    getPublishedSources.assert_called_once_with(
+        exact_match=True,
+        source_name=sentinel.pkgname,
+        order_by_date=True,
+    )
+
+    assert list(reversed([
+        i
+        for i, (_, _, _, expected_in_result) in enumerate(input_spph)
+        if expected_in_result
+    ])) == [m._spphr.test_record_id for m in actual_result]
