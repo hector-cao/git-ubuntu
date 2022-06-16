@@ -394,9 +394,10 @@ class GitUbuntuSourceInformation(object):
     def __init__(self, dist_name, pkgname=None,
                  pull_overrides_filename='/dev/null',
                  retries=0,
-                 retry_backoffs=[]
+                 retry_backoffs=[],
+                 lp=None,
                 ):
-        self.launchpad = launchpad_login()
+        self.launchpad = lp or launchpad_login()
         self.dist_name = dist_name
         if self.dist_name.startswith('ppa:'):
             _, ppa = dist_name.split(':')
