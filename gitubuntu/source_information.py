@@ -421,11 +421,11 @@ class GitUbuntuSourceInformation(object):
         self.retry_backoffs = retry_backoffs
 
     @staticmethod
-    def _head_version_is_equal(head_versions, namespace, spi):
+    def _head_version_is_equal(head_info, namespace, spi):
         try:
-            if (head_versions[spi.head_name(namespace)]['version'] == spi.version and
+            if (head_info[spi.head_name(namespace)].version == spi.version and
                 (spi.date_published is None or
-                 int(spi.date_published.timestamp()) == head_versions[spi.head_name(namespace)]['head'].peel().commit_time)
+                 int(spi.date_published.timestamp()) == head_info[spi.head_name(namespace)].commit_time)
                 ):
                  return True
             return False
@@ -552,7 +552,7 @@ class GitUbuntuSourceInformation(object):
 
     def launchpad_versions_published_after(
         self,
-        head_versions,
+        head_info,
         namespace,
         workdir=None,
         active_series_only=False,
@@ -561,13 +561,13 @@ class GitUbuntuSourceInformation(object):
 
         Return a sequence of GitUbuntuSourcePackageInformation instances
         representing Launchpad publications created in a Launchpad distribution
-        after a particular point, as determined by the head_versions parameter.
+        after a particular point, as determined by the head_info parameter.
 
-        :param dict head_versions: as returned by
-            GitUbuntuRepository.get_heads_and_versions(). This may be empty, in
+        :param dict head_info: as returned by
+            GitUbuntuRepository.get_head_info(). This may be empty, in
             which case all publications are returned. Otherwise, publications
-            are skipped that match a version already found in head_versions, or
-            with a date_created older than what is found in head_versions, is
+            are skipped that match a version already found in head_info, or
+            with a date_created older than what is found in head_info, is
             skipped, as well as any publications that have a prior date_created
             date.
         :param str namespace: the namespace prefix used in the git repository.
@@ -606,12 +606,12 @@ class GitUbuntuSourceInformation(object):
                 self.pkgname, self.dist_name
             )
             return
-        if len(head_versions) > 0:
+        if len(head_info) > 0:
             _spph = list()
             for spphr in spph:
                 spi = GitUbuntuSourcePackageInformation(spphr, self.dist_name,
                                                         workdir=workdir)
-                if self._head_version_is_equal(head_versions, namespace, spi):
+                if self._head_version_is_equal(head_info, namespace, spi):
                     break
                 _spph.append(spphr)
             spph = _spph
@@ -646,7 +646,7 @@ class GitUbuntuSourceInformation(object):
 
     @staticmethod
     def interleave_launchpad_versions_published_after(
-        gusi_head_versions_tuple_list,
+        gusi_head_info_tuple_list,
         namespace,
         workdir=None,
         active_series_only=False,
@@ -662,16 +662,16 @@ class GitUbuntuSourceInformation(object):
         simultaneously and interleaves the results so that the caller sees a
         single combined sequence in ascending order of date_created. If
         date_created is the same, results are provided in the order that the
-        distributions are specified in gusi_head_versions_tuple_list. In other
+        distributions are specified in gusi_head_info_tuple_list. In other
         words, the distribution ordering is the secondary sort key.
 
         :param list(tuple(GitUbuntuSourceInformation, dict))
-            gusi_head_versions_tuple_list: a list of the parameters to use for
-            the underlying launchpad_versions_published_after() method call.
-            The GitUbuntuSourceInformation instance is the object to call the
-            method against. The second element of the tuple is the
-            head_versions parameter to pass to that method. The other
-            parameters are passed through to the underlying call as-is.
+            gusi_head_info_tuple_list: a list of the parameters to use for the
+            underlying launchpad_versions_published_after() method call. The
+            GitUbuntuSourceInformation instance is the object to call the
+            method against. The second element of the tuple is the head_info
+            parameter to pass to that method. The other parameters are passed
+            through to the underlying call as-is.
         :param namespace: passed through to
             launchpad_versions_published_after().
         :param workdir: passed through to launchpad_versions_published_after().
@@ -687,11 +687,11 @@ class GitUbuntuSourceInformation(object):
         # be able to sort according to priority as a secondary key to ensure
         # that if timestamps of a publication are the same across
         # distributions, the distribution mentioned first in
-        # gusi_head_versions_tuple_list will appear in the results first.
+        # gusi_head_info_tuple_list will appear in the results first.
         dist_priority = {
             gusi.dist.self_link: i
-            for i, (gusi, head_version)
-            in enumerate(gusi_head_versions_tuple_list)
+            for i, (gusi, head_info)
+            in enumerate(gusi_head_info_tuple_list)
         }
 
         # Now that we have a mapping of distribution_link to priority, the sort
@@ -706,15 +706,15 @@ class GitUbuntuSourceInformation(object):
             distribution_link = distro_series.distribution_link
             return spi._spphr.date_created, dist_priority[distribution_link]
 
-        # Create one generator per gusi_head_versions_tuple_list entry.
+        # Create one generator per gusi_head_info_tuple_list entry.
         spi_generators_to_interleave = [
             gusi.launchpad_versions_published_after(
-                head_versions=head_versions,
+                head_info=head_info,
                 namespace=namespace,
                 workdir=workdir,
                 active_series_only=active_series_only,
             )
-            for gusi, head_versions in gusi_head_versions_tuple_list
+            for gusi, head_info in gusi_head_info_tuple_list
         ]
 
         # heapq.merge() will now do the interleaving. This relies on the

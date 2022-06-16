@@ -17,6 +17,7 @@ import pkg_resources
 import pygit2
 import tenacity
 
+from gitubuntu.git_repository import HeadInfoItem
 from gitubuntu.patch_state import PatchState
 import gitubuntu.repo_builder as repo_builder
 from gitubuntu.repo_builder import Placeholder
@@ -33,43 +34,50 @@ from gitubuntu.test_fixtures import pygit2_repo, repo
 @pytest.mark.parametrize('head_versions,expected', [
     (
         {
-            'prefix/ubuntu/trusty': (sentinel.a, '1.0-1'),
+            'prefix/ubuntu/trusty': ('a', '1.0-1'),
         },
         {
-            'prefix/ubuntu/trusty-devel': sentinel.a,
-            'prefix/ubuntu/devel': sentinel.a,
+            'prefix/ubuntu/trusty-devel': 'a',
+            'prefix/ubuntu/devel': 'a',
         }
     ),
     (
         {
-            'prefix/ubuntu/trusty': (sentinel.t, '1.0-1'),
-            'prefix/ubuntu/xenial': (sentinel.x, '1.0-2'),
-            'prefix/ubuntu/yakkety': (sentinel.y, '1.0-3'),
+            'prefix/ubuntu/trusty': ('t', '1.0-1'),
+            'prefix/ubuntu/xenial': ('x', '1.0-2'),
+            'prefix/ubuntu/yakkety': ('y', '1.0-3'),
         },
         {
-            'prefix/ubuntu/trusty-devel': sentinel.t,
-            'prefix/ubuntu/xenial-devel': sentinel.x,
-            'prefix/ubuntu/yakkety-devel': sentinel.y,
-            'prefix/ubuntu/devel': sentinel.y,
+            'prefix/ubuntu/trusty-devel': 't',
+            'prefix/ubuntu/xenial-devel': 'x',
+            'prefix/ubuntu/yakkety-devel': 'y',
+            'prefix/ubuntu/devel': 'y',
         }
     ),
     (
         {
-            'prefix/ubuntu/trusty': (sentinel.t, '1.0-1'),
-            'prefix/ubuntu/trusty-security': (sentinel.ts, '1.0-1.2'),
-            'prefix/ubuntu/trusty-proposed': (sentinel.tp, '1.0-1.1'),
+            'prefix/ubuntu/trusty': ('t', '1.0-1'),
+            'prefix/ubuntu/trusty-security': ('ts', '1.0-1.2'),
+            'prefix/ubuntu/trusty-proposed': ('tp', '1.0-1.1'),
         },
         {
-            'prefix/ubuntu/trusty-devel': sentinel.ts,
-            'prefix/ubuntu/devel': sentinel.ts,
+            'prefix/ubuntu/trusty-devel': 'ts',
+            'prefix/ubuntu/devel': 'ts',
         }
     ),
 ])
 def test_devel_branch_updates(head_versions, expected):
     result = target._devel_branch_updates(
-        'prefix/',
-        head_versions,
-        ['yakkety', 'xenial', 'trusty'],
+        ref_prefix='prefix/',
+        head_info={
+            head: HeadInfoItem(
+                commit_id=commit_id,
+                version=version,
+                commit_time=None
+            )
+            for head, (commit_id, version) in head_versions.items()
+        },
+        series_name_list=['yakkety', 'xenial', 'trusty'],
     )
     assert set(result) == set(expected.items())
 

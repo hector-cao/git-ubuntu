@@ -251,53 +251,53 @@ def _main_with_repo(
         retry_backoffs,
     )
 
-    debian_head_versions = (
-        repo.get_heads_and_versions('debian', namespace)
+    debian_head_info = (
+        repo.get_head_info('debian', namespace)
     )
-    for head_name in sorted(debian_head_versions):
+    for head_name in sorted(debian_head_info):
         _, _, pretty_head_name = head_name.partition('%s/' % namespace)
         logging.debug('Last imported %s version is %s',
             pretty_head_name,
-            debian_head_versions[head_name]['version']
+            debian_head_info[head_name].version
         )
 
-    ubuntu_head_versions = (
-        repo.get_heads_and_versions('ubuntu', namespace)
+    ubuntu_head_info = (
+        repo.get_head_info('ubuntu', namespace)
     )
-    for head_name in sorted(ubuntu_head_versions):
+    for head_name in sorted(ubuntu_head_info):
         _, _, pretty_head_name = head_name.partition('%s/' % namespace)
         logging.debug('Last imported %s version is %s',
             pretty_head_name,
-            ubuntu_head_versions[head_name]['version']
+            ubuntu_head_info[head_name].version
         )
 
     if not skip_applied:
-        applied_debian_head_versions = (
-            repo.get_heads_and_versions(
+        applied_debian_head_info = (
+            repo.get_head_info(
                 'applied/debian', namespace
             )
         )
-        for head_name in sorted(applied_debian_head_versions):
+        for head_name in sorted(applied_debian_head_info):
             _, _, pretty_head_name = head_name.partition(
                 '%s/' % namespace
             )
             logging.debug('Last applied %s version is %s',
                 pretty_head_name,
-                applied_debian_head_versions[head_name]['version']
+                applied_debian_head_info[head_name].version
             )
 
-        applied_ubuntu_head_versions = (
-            repo.get_heads_and_versions(
+        applied_ubuntu_head_info = (
+            repo.get_head_info(
                 'applied/ubuntu', namespace
             )
         )
-        for head_name in sorted(applied_ubuntu_head_versions):
+        for head_name in sorted(applied_ubuntu_head_info):
             _, _, pretty_head_name = head_name.partition(
                 '%s/' % namespace
             )
             logging.debug('Last applied %s version is %s',
                 pretty_head_name,
-                applied_ubuntu_head_versions[head_name]['version']
+                applied_ubuntu_head_info[head_name].version
             )
 
     oldcwd = os.getcwd()
@@ -321,8 +321,8 @@ def _main_with_repo(
         pkgname=pkgname,
         namespace=namespace,
         patches_applied=False,
-        debian_head_versions=debian_head_versions,
-        ubuntu_head_versions=ubuntu_head_versions,
+        debian_head_info=debian_head_info,
+        ubuntu_head_info=ubuntu_head_info,
         debian_sinfo=debian_sinfo,
         ubuntu_sinfo=ubuntu_sinfo,
         active_series_only=active_series_only,
@@ -345,8 +345,8 @@ def _main_with_repo(
             pkgname=pkgname,
             namespace=namespace,
             patches_applied=True,
-            debian_head_versions=applied_debian_head_versions,
-            ubuntu_head_versions=applied_ubuntu_head_versions,
+            debian_head_info=applied_debian_head_info,
+            ubuntu_head_info=applied_ubuntu_head_info,
             debian_sinfo=debian_sinfo,
             ubuntu_sinfo=ubuntu_sinfo,
             active_series_only=active_series_only,
@@ -1102,7 +1102,7 @@ def override_parents(parent_overrides, repo, version, namespace):
 
 def _devel_branch_updates(
     ref_prefix,
-    head_versions,
+    head_info,
     series_name_list,
 ):
     """Calculate devel branch pointer commits.
@@ -1113,11 +1113,10 @@ def _devel_branch_updates(
     Also yield a further generic 'ubuntu/devel' ref_name with its target.
 
     :param: ref_prefix: what to stick on the front of all refs yielded and to
-        look for in head_versions
+        look for in head_info
 
-    :param: head_versions: a dictionary
-        {ref_name: (hash_string, version_string)} describing which package
-        version each ref is currently on.
+    :param: head_info: a dictionary as returned by
+        GitUbuntuRepository.get_head_info()
 
     :param: series_name_list: a list of strings of series names to consider
         with most recent series first.
@@ -1135,12 +1134,11 @@ def _devel_branch_updates(
         # order of pockets
         for suff in ['-proposed', '-updates', '-security', '']:
             name = "%subuntu/%s%s" % (ref_prefix, series_name, suff)
-            if name in head_versions:
-                head_commit, head_version = head_versions[name]
-                if version_compare(head_version, series_devel_version) > 0:
+            if name in head_info:
+                if version_compare(head_info[name].version, series_devel_version) > 0:
                     series_devel_name = name
-                    series_devel_version = head_version
-                    series_devel_hash = head_commit
+                    series_devel_version = head_info[name].version
+                    series_devel_hash = str(head_info[name].commit_id)
         if series_devel_hash:
             series_devel_branch_name = '%subuntu/%s-devel' % (
                 ref_prefix,
@@ -1187,16 +1185,12 @@ def update_devel_branches(
     archive
     """
     for applied_prefix in ['', 'applied/']:
-        head_versions = {
-            ref: (str(target['head'].peel().id), target['version'])
-            for ref, target in repo.get_heads_and_versions(
-                    '%subuntu' % applied_prefix,
-                    namespace=namespace,
-                ).items()
-        }
         for ref, commit in _devel_branch_updates(
             ref_prefix=('%s/%s' % (namespace, applied_prefix)),
-            head_versions=head_versions,
+            head_info=repo.get_head_info(
+                head_prefix='%subuntu' % applied_prefix,
+                namespace=namespace,
+            ),
             series_name_list=ubuntu_sinfo.all_series_name_list,
         ):
             if commit is None:
@@ -2521,8 +2515,8 @@ def import_publishes(
     pkgname,
     namespace,
     patches_applied,
-    debian_head_versions,
-    ubuntu_head_versions,
+    debian_head_info,
+    ubuntu_head_info,
     debian_sinfo,
     ubuntu_sinfo,
     active_series_only,
@@ -2559,8 +2553,8 @@ def import_publishes(
             changelog_date_overrides=changelog_date_overrides,
         )
     # Always look in Ubuntu for new publications
-    gusi_head_versions_tuple_list = [
-        (ubuntu_sinfo, ubuntu_head_versions),
+    gusi_head_info_tuple_list = [
+        (ubuntu_sinfo, ubuntu_head_info),
     ]
     # Unless --active-series-only was specified, also look in Debian for new
     # publications.
@@ -2568,16 +2562,16 @@ def import_publishes(
         # For hash stability, we must process new Debian publications with the
         # same date_created before new Ubuntu publications, so we insert the
         # Debian entry before the Ubuntu entry.
-        gusi_head_versions_tuple_list.insert(
+        gusi_head_info_tuple_list.insert(
             0,
-            (debian_sinfo, debian_head_versions),
+            (debian_sinfo, debian_head_info),
         )
     try:
         # We must process new publications in order of date_created interleaved
         # across both distributions (Debian first) in order to maintain hash
         # stability according to the spec.
         for srcpkg_information in GitUbuntuSourceInformation.interleave_launchpad_versions_published_after(
-            gusi_head_versions_tuple_list,
+            gusi_head_info_tuple_list,
             namespace=namespace,
             workdir=workdir,
             active_series_only=active_series_only,

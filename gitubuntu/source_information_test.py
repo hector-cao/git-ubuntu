@@ -255,12 +255,12 @@ def test_interleave_launchpad_versions_published_after(
         ])
     )
 
-    gusi_head_versions_tuple_list = [
+    gusi_head_info_tuple_list = [
         (debian, None),
         (ubuntu, None),
     ]
     result = target.GitUbuntuSourceInformation.interleave_launchpad_versions_published_after(
-        gusi_head_versions_tuple_list=gusi_head_versions_tuple_list,
+        gusi_head_info_tuple_list=gusi_head_info_tuple_list,
         namespace=None,
     )
     expanded_result = list(result)

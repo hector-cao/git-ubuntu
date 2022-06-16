@@ -1026,6 +1026,25 @@ def datetime_to_signature_spec(datetime):
     return int(datetime.timestamp()), offset_mins
 
 
+class HeadInfoItem(collections.namedtuple(
+    'HeadInfoItem',
+    [
+        'version',
+        'commit_time',
+        'commit_id',
+    ],
+)):
+    """Information associated with a single branch head
+
+    :ivar str version: the package version found in debian/changelog at the
+        branch head.
+    :ivar int commit_time: the timestamp of the commit at the branch head,
+        expressed as seconds since the Unix epoch.
+    :ivar pygit2.Oid commit_id: the hash of the commit at the branch head.
+    """
+    pass
+
+
 class GitUbuntuRepository:
     """A class for interacting with an importer git repository
 
@@ -1888,33 +1907,37 @@ class GitUbuntuRepository:
                 'Cannot get changelog source package name'
             )
 
-    def get_heads_and_versions(self, head_prefix, namespace):
-        """Extract the last version in debian/changelog of all
-        '<namespace>/<head_prefix>/debian/*' and
-        '<namespace>/<head_prefix>/ubuntu/*' branches.
+    def get_head_info(self, head_prefix, namespace):
+        """Extract package versions at branch heads
 
-        :rtype: dict
-        :returns: a dictionary keyed by branch name (without a 'refs/heads/'
-            prefix). The value is a dictionary with two keys: 'head' and
-            'version'. The 'head' value is a pygit2.Branch object. The
-            'version' value is the package version string found at that branch
-            head.
+        Extract the version from debian/changelog of all
+        f'{namespace}/{head_prefix>/*' branches, excluding any branch that
+        contains 'ubuntu/devel'.
+
+        :param str namespace: the namespace under which git refs are found
+        :param str head_prefix: the prefix to look for
+        :rtype: dict(str, HeadInfoItem)
+        :returns: a dictionary keyed by the namespaced branch name (ie. without
+            a 'refs/heads/' prefix but with the namespace prefix, eg.
+            'importer/ubuntu/focal-devel').
         """
-        versions = dict()
-        errors = False
+        head_info = dict()
         for head in self.local_branches:
             prefix = '%s/%s' % (namespace, head_prefix)
             if not head.branch_name.startswith(prefix):
                 continue
             if 'ubuntu/devel' in head.branch_name:
                 continue
-            versions[head.branch_name] = dict()
-            versions[head.branch_name]['head'] = head
-            versions[head.branch_name]['version'], _ = (
+            version, _ = (
                 self.get_changelog_versions_from_treeish(str(head.peel().id))
             )
+            head_info[head.branch_name] = HeadInfoItem(
+                version=version,
+                commit_time=head.peel().commit_time,
+                commit_id=head.peel().id,
+            )
 
-        return versions
+        return head_info
 
     def treeishs_identical(self, treeish_string1, treeish_string2):
         if treeish_string1 is None or treeish_string2 is None:
