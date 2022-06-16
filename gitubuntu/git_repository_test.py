@@ -12,6 +12,7 @@ import pygit2
 import pytest
 
 import gitubuntu.git_repository as target
+from gitubuntu.git_repository import HeadInfoItem
 from gitubuntu.repo_builder import (
     Blob,
     Commit,
@@ -1156,4 +1157,32 @@ def test_get_all_reimport_tags(repo):
     assert tag_names == {
         'refs/tags/importer/reimport/import/1/0',
         'refs/tags/importer/reimport/import/1/1',
+    }
+
+
+def test_get_head_info(repo):
+    """get_head_info() extracts expected commit and version info from the head
+    commit
+    """
+    Repo(
+        commits=[
+            Commit(name='foo', tree=SourceTree(source=Source())),
+        ],
+        branches={
+            'importer/ubuntu/foo': Placeholder('foo'),
+            'importer/debian/bar': Placeholder('foo'),
+            'other/ubuntu/baz': Placeholder('foo'),
+        },
+    ).write(repo.raw_repo)
+    foo_commit_id = (
+        repo.raw_repo
+        .lookup_reference('refs/heads/importer/ubuntu/foo')
+        .peel(pygit2.Commit).id
+    )
+    assert repo.get_head_info('ubuntu', 'importer') == {
+        'importer/ubuntu/foo': HeadInfoItem(
+            version='1-1',
+            commit_time=0,
+            commit_id=foo_commit_id,
+        ),
     }
