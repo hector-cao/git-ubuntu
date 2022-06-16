@@ -577,11 +577,6 @@ class GitUbuntuSourceInformation(object):
             an active series, as determined by self.active_series_name_list.
         :rtype: sequence(GitUbuntuSourcePackageInformation)
         """
-        args = {
-            'exact_match': True,
-            'source_name': self.pkgname,
-            'order_by_date': True,
-        }
 
         # we have the date of the commit too, so we can double-check
         # that it matches
@@ -598,7 +593,11 @@ class GitUbuntuSourceInformation(object):
         # versions, as there are cases (clamav 0.91.2-3ubuntu2.2~feisty1
         # in feisty-backports of a 'next' version being prior in the
         # ordering)
-        spph = self.archive.getPublishedSources(**args)
+        spph = self.archive.getPublishedSources(
+            exact_match=True,
+            source_name=self.pkgname,
+            order_by_date=True,
+        )
         # Coherence check that the passed in srcpkg name has a publication
         # history
         if len(spph) == 0:
