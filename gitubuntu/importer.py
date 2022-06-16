@@ -84,7 +84,7 @@ LAUNCHPAD_GIT_HOSTING_URL_PREFIX = "https://git.launchpad.net/"
 VCS_GIT_URL_VALIDATION = re.compile(
     r'https://[A-Za-z0-9_.-]+(/[A-Za-z0-9._~/?=&+-]*)?',
 )
-VCS_GIT_REF_VALIDATION = re.compile(r'refs/[A-Za-z0-9./_-]+')
+VCS_GIT_REF_VALIDATION = re.compile(r'refs/[A-Za-z0-9./+_-]+')
 VCS_GIT_COMMIT_VALIDATION = re.compile(r'[A-Za-z0-9]{40}')
 
 
