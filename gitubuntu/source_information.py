@@ -424,8 +424,7 @@ class GitUbuntuSourceInformation(object):
     def _head_version_is_equal(head_info, namespace, spi):
         try:
             if (head_info[spi.head_name(namespace)].version == spi.version and
-                (spi.date_published is None or
-                 int(spi.date_published.timestamp()) == head_info[spi.head_name(namespace)].commit_time)
+                (int(spi.date_created.timestamp()) == head_info[spi.head_name(namespace)].commit_time)
                 ):
                  return True
             return False
