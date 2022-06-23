@@ -422,15 +422,36 @@ class GitUbuntuSourceInformation(object):
         self.retry_backoffs = retry_backoffs
 
     @staticmethod
-    def _head_version_is_equal(head_info, namespace, spi):
+    def _spi_found_in_relevant_head(head_info, namespace, spi):
+        """Determine if a branch head matches the given source publication
+
+        Consider the branch head that is expected to be updated were the source
+        publication to be imported. If the source publication appears to
+        already be imported there, then this method returns True.
+
+        This is assumed if the commit timestamp at the branch head matches the
+        date_created timestamp of the source publication, and the package
+        version strings also match.
+
+        :param dict(str, HeadInfoItem) head_info: the state of the relevant
+            branch heads, as returned by GitUbuntuRepository.get_head_info().
+        :param str namespace: the namespace prefix used in the git repository.
+        :param GitUbuntuSourcePackageInformation spi: the Launchpad publication
+            to consider.
+        :rtype: bool
+        :returns: True if the spi matches the relevant branch head
+        """
         try:
-            if (head_info[spi.head_name(namespace)].version == spi.version and
-                (int(spi.date_created.timestamp()) == head_info[spi.head_name(namespace)].commit_time)
-                ):
-                 return True
-            return False
+            head_info_item = head_info[spi.head_name(namespace)]
         except KeyError:
+            # We don't have information for the relevant branch. Probably
+            # because it doesn't exist. So our answer is no: we don't appear to
+            # have this source publication imported.
             return False
+        return (
+            head_info_item.version == spi.version
+            and int(spi.date_created.timestamp()) == head_info_item.commit_time
+        )
 
     @property
     def current_series(self):
@@ -610,7 +631,7 @@ class GitUbuntuSourceInformation(object):
             spi = GitUbuntuSourcePackageInformation(
                 spphr, self.dist_name, workdir=workdir
             )
-            if self._head_version_is_equal(head_info, namespace, spi):
+            if self._spi_found_in_relevant_head(head_info, namespace, spi):
                 break
             truncated_spph.append(spphr)
 
