@@ -10,7 +10,7 @@ setup(name='gitubuntu',
         ],
     },
     include_package_data=True,
-	url="https://code.launchpad.net/~usd-import-team/usd-importer/+git/usd-importer",
+	url="https://code.launchpad.net/git-ubuntu",
 	maintainer="Ubuntu Server Team",
 	maintainer_email="ubuntu-distributed-devel@lists.ubuntu.com",
 

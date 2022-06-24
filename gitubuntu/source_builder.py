@@ -48,7 +48,7 @@ clean:	true
 CHANGELOG_TEMPLATE = """source-builder-package ({version}) unstable; urgency=low
     * Test build from source_builder.
 
- -- USD Import Team <ubuntu-distributed-devel@lists.ubuntu.com>  {date}
+ -- git ubuntu <ubuntu-distributed-devel@lists.ubuntu.com>  {date}
 """
 
 

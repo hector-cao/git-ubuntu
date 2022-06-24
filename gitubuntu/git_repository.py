@@ -180,7 +180,7 @@ def _derive_target_branch_string(remote_branch_objects):
                 "branch: Multiple candidate branches found and "
                 "their trees do not match: %s. This might be a "
                 "bug in `git ubuntu lint`, please report it at "
-                "https://bugs.launchpad.net/usd-importer. "
+                "https://bugs.launchpad.net/git-ubuntu. "
                 "Please pass  --target-branch.",
                 ", ".join(remote_branch_strings)
             )

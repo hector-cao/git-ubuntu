@@ -96,7 +96,7 @@ for Continuous Integration (CI) testing:
   $ git push ${LP_USERNAME} ${VERSION}-release
 
 Go to the Launchpad page for the branch and create a merge proposal
-targeted to lp:usd-importer, set 'master' as the Target branch and set
+targeted to lp:git-ubuntu, set 'main' as the Target branch and set
 the Description to say "For CI build only".  Review type can be set to
 'ci'.  This will ensure the regular CI runs on it, which exercises the
 snap build mechanics, but let's the development team know it can be
@@ -160,7 +160,7 @@ Channels used for delivering the snap package are defined as follows:
     the importer on the server.
 
   - STABLE: This channel tracks the current release used in the
-    usd-importer service itself.  This is the recommended channel for
+    git-ubuntu service itself.  This is the recommended channel for
     all end users.
 
 You will initially publish the package to EDGE only to verify it builds
@@ -208,30 +208,7 @@ time (e.g. a week or so) copy the snap to STABLE.
 6. Installation to Production
 -----------------------------
 
-Upgrading the software in production is straightforward. Preferably
-examine the process listing to ensure that you stop the service at a
-time when no imports are running; otherwise, see LP: #1859042 first.
-
-  $ sudo systemctl --user stop usd-importer
-  $ ssh serverstack-gu
-  $ sudo snap list
-  $ sudo snap refresh git-ubuntu
-  $ sudo snap info git-ubuntu
-  $ sudo systemctl --user start usd-importer
-
-In case of trouble of any sort, restore the previous version:
-
-  $ sudo systemctl --user stop usd-importer
-  $ sudo snap revert git-ubuntu
-  $ sudo snap info git-ubuntu
-  $ sudo systemctl --user start usd-importer
-
-If the importer service code itself (rather than the importer code) has
-not changed, there is no need to restart the service.
-
-If there have been any changes to the systemd scripts or configs, they
-may need to be manually re-installed.  See usd-importer-service.md for
-directions.
+See our internal process documentation for details on how to do this.
 
 
 7. Announce Release
@@ -240,9 +217,9 @@ directions.
 Email the (gpg signed) announcement to:
 
   To: ubuntu-devel@lists.ubuntu.com
-  Cc: usd-import-team@lists.launchpad.net
+  Cc: ubuntu-distributed-devel@lists.ubuntu.com
 
-Upload a copy of the announcement to https://launchpad.net/usd-importer/
+Upload a copy of the announcement to https://launchpad.net/git-ubuntu/
 
 
 8. Close bugs
@@ -253,7 +230,7 @@ from `lp-shell` to close all bug tasks marked "Fix Committed". If you
 use this, remember to change `VERSION` appropriately:
 
     VERSION = '1.0'
-    tasks = list(lp.projects['usd-importer'].searchTasks(status='Fix Committed'))
+    tasks = list(lp.projects['git-ubuntu'].searchTasks(status='Fix Committed'))
     bugs = [lp.load(bug_link) for bug_link in set(task.bug_link for task in tasks)]
     for bug in bugs:
         bug.newMessage(

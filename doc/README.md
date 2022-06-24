@@ -1,5 +1,5 @@
-## Running the ubuntu usd importer ##
-This just covers how to run [`git ubuntu import`](https://code.launchpad.net/~usd-import-team/usd-importer/+git/usd-importer) (Ubuntu Git importer).
+## Running the git-ubuntu importer ##
+This just covers how to run [`git ubuntu import`](https://code.launchpad.net/git-ubuntu).
 
 ## Getting via snap ##
 The preferred installation method is to install via snap:
@@ -13,18 +13,18 @@ Less well tested, but in theory this should work as well.
 
 1. Get `git-ubuntu` from git
 
-        $ git clone git://git.launchpad.net/usd-importer usd-importer
+        $ git clone git://git.launchpad.net/git-ubuntu git-ubuntu
 or
 
-        $ git clone https://git.launchpad.net/usd-importer usd-importer
+        $ git clone https://git.launchpad.net/git-ubuntu git-ubuntu
 or
 
-        $ git clone ssh://git.launchpad.net/usd-importer usd-importer
+        $ git clone ssh://git.launchpad.net/git-ubuntu git-ubuntu
  
 
 2. Put it in your PATH
 
-        $ PATH="$PWD/usd-importer/bin:$PATH"
+        $ PATH="$PWD/git-ubuntu/bin:$PATH"
 
 3. Get necessary dependencies
 
@@ -69,8 +69,8 @@ or
  * `git ubuntu` autocompletion is a little more challenging. To enable
    it, add the following to your .bashrc or similar:
 
-   if [ -f /path/to/usd-importer/doc/gitubuntu-completion.sh ]; then
-      . /path/to/usd-importer/doc/gitubuntu-completion.sh
+   if [ -f /path/to/git-ubuntu/doc/gitubuntu-completion.sh ]; then
+      . /path/to/git-ubuntu/doc/gitubuntu-completion.sh
    fi
 
    For the snap version, this would look like:
@@ -110,5 +110,5 @@ or
 
 ## Links ##
  * [GitWorkflow Wiki page](https://wiki.ubuntu.com/UbuntuDevelopment/Merging/GitWorkflow)
- * [Launchpad git for usd-importer](https://code.launchpad.net/~usd-import-team/usd-importer/+git/usd-importer)
- * [Git view of usd-importer](https://git.launchpad.net/usd-importer)
+ * [Launchpad git for git-ubuntu](https://code.launchpad.net/git-ubuntu)
+ * [Git view of git-ubuntu](https://git.launchpad.net/git-ubuntu)

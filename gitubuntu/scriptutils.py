@@ -276,24 +276,6 @@ def import_srcpkg(request, dry_run, lp_user, lp_owner):
 
     return request, False
 
-def setup_git_config(
-    name='Ubuntu Git Importer',
-    email='usd-importer-announce@lists.canonical.com',
-):
-    """Ensure global required Git configuration values are set
-
-    Arguments:
-    name - string name to set as user.name in Git config
-    email - string email to set as user.email in Git config
-    """
-    try:
-        run(['git', 'config', '--global', 'user.name'], check=True)
-    except subprocess.CalledProcessError:
-        run(['git', 'config', '--global', 'user.name', name])
-    try:
-        run(['git', 'config', '--global', 'user.email'], check=True)
-    except subprocess.CalledProcessError:
-        run(['git', 'config', '--global', 'user.email', email])
 
 def pool_map_import_srcpkg(
     num_workers,
