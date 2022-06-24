@@ -38,9 +38,9 @@ def parse_args(subparsers=None, base_subparsers=None):
     )
     parser.add_argument('--reviewer', action='append',
         help='Specify reviewers for the proposed merge. This '
-             'will default to the canonical-server team. This option can be '
+             'will default to the canonical-server-reporter team. This option can be '
              'specified multiple times.',
-        default=['canonical-server']
+        default=['canonical-server-reporter']
     )
     parser.add_argument('-d', '--directory', type=str,
         help='Use git repository at specified location.',
