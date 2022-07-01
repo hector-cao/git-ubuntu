@@ -80,6 +80,15 @@ def handle_reply(service_state, reply):
         package == reply.previous_package,
         level.value == reply.previous_level,
     ]):
+        # We're lacking good monitoring/observability here. In the long term,
+        # this is the place we'd like to insert into something like InfluxDB
+        # the success/failure together with some statistics like the import
+        # time taken, which could be sent by the worker in its reply. In the
+        # past, before we had queuing, we'd email failures for investigation.
+        # See gitubuntu/mailer.py and gitubuntu/mailer_test.py prior to commit
+        # 7ef484a for the old code, and
+        # https://code.launchpad.net/~racb/git-ubuntu/+git/usd-importer/+merge/425379
+        # for discussion.
         service_state.mark_import_outcomes(
             reckoning_time=reckoning_time,
             completed_requests=completed_requests,
