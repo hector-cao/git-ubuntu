@@ -80,6 +80,10 @@ import pygit2
 from lazr.restfulclient.errors import NotFound, PreconditionFailed
 
 
+# These constants are essential for validation of untrusted input to avoid the
+# risk of arbitrary code execution when we call git to fetch rich history using
+# uploader-submitted information. For details, see the docstrings of the
+# functions where they are used below.
 LAUNCHPAD_GIT_HOSTING_URL_PREFIX = "https://git.launchpad.net/"
 VCS_GIT_URL_VALIDATION = re.compile(
     r'https://[A-Za-z0-9_.-]+(/[A-Za-z0-9._~/?=&+-]*)?',
@@ -1745,8 +1749,8 @@ def parse_rich_vcs_ref_from_changes(changes):
     us to abuse other services, or that might subvert our behaviour.
 
     Notable pitfalls protected against here: a ref is actually a refspec that
-    uses the + or : characters would cause us to force fetch and/or overwrite
-    local refs respectively.
+    starts with '+' or contains ':' characters would cause us to force fetch
+    and/or overwrite local refs respectively.
 
     Example valid changes file entry:
 
