@@ -1909,6 +1909,7 @@ def test_parse_rich_vcs_url_from_changes_bad(test_input):
     (' refs/heads/feature-branch ',),
     # Some other valid refs
     ('refs/tags/v1.0',),  # has a '.'
+    ('refs/heads/merge-5.9.1+dfsg-4-kinetic',),  # has a '+'
 ])
 def test_parse_rich_vcs_ref_from_changes_good(test_input):
     """Valid refs parse correctly"""
