@@ -6,7 +6,7 @@ git-ubuntu import \- Import Launchpad publishing history to Git
 .SP
 .NF
 \fIgit ubuntu import\fR [\-o | --lp-owner <owner>] [\-l | \-\-lp-user
-<user>] [\-\-dl-cache <dl_cache>] [\-\-no-fetch] [\-\-no-push]
+<user>] [\-\-dl-cache <dl_cache>] [\-\-no-fetch] [\-\-push]
 [\-\-no-clean] [\-d | \-\-directory <directory>]
 [\-\-active-series-only] [\-\-skip-applied] [\-\-skip-orig]
 [\-\-reimport] [\-\-allow-applied-failures] <package>
@@ -107,14 +107,13 @@ By default, downloads are cached inside the repository's GIT_DIR\&.
 \-\-no-fetch
 .RS 4
 Do not fetch the \fB<owner>\fR's repository before importing\&.
-Implies --no-push, as the resulting branches are likely to not be
-fast-forwarding.
 .RE
 .PP
-\-\-no-push
+\-\-push
 .RS 4
-Do not push the resulting import to the <\fB<owner>\fR's repository
-after importing\&.
+Confirm that you want to push the resulting import to the <\fB<owner>\fR's
+repository after importing\&. This is not the default since for local purposes
+operating outside the importer service this is not usually wanted\&.
 .RE
 .PP
 \-\-no-clean
@@ -135,7 +134,6 @@ Rather than importing all publications from Launchpad, only consider
 those for the currently active series\&.
 This can be useful to just get a quick view of the current state in the
 archive, as a full import can take a very long time\&.
-Implies --no-push\&.
 .RE
 .PP
 \-\-skip-applied
@@ -166,7 +164,7 @@ change in \fIgit ubuntu-import\fR\&.
 A typical reimport of a repository (for safety) will look like:
 .PP
 .RS 4
-git ubuntu import --reimport --no-push --no-clean <package>
+git ubuntu import --reimport --no-clean <package>
 .PP
 This will leave a local directory with the resulting reimport\&.
 The local directory should be examined for the reimport's success; in

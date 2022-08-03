@@ -2632,10 +2632,9 @@ def parse_args(subparsers=None, base_subparsers=None):
                         default=argparse.SUPPRESS)
     parser.add_argument('--no-fetch', action='store_true',
                         help='Do not fetch from the remote (DANGEROUS; '
-                             'only useful for debugging); implies '
-                             '--no-push')
-    parser.add_argument('--no-push', action='store_true',
-                        help='Do not push to the remote')
+                             'only useful for debugging).')
+    parser.add_argument('--push', action='store_true',
+                        help='Push to the remote')
     parser.add_argument('--no-clean', action='store_true',
                         help='Do not clean the temporary directory')
     parser.add_argument('-d', '--directory', type=str,
@@ -2646,7 +2645,7 @@ def parse_args(subparsers=None, base_subparsers=None):
                        )
     parser.add_argument('--active-series-only', action='store_true',
                         help='Do an import of only active Ubuntu series '
-                             'history, implies --no-push.')
+                             'history.')
     parser.add_argument('--skip-applied', action='store_true',
                         help=argparse.SUPPRESS)
     parser.add_argument('--skip-orig', action='store_true',
@@ -2673,14 +2672,6 @@ def cli_main(args):
         user = args.lp_user
     except AttributeError:
         user = None
-    # --active-series-only/--no-fetch to a tmpdir/--skip-orig
-    # implies --no-push
-    no_push = (
-        args.no_push or
-        (args.no_fetch and not directory) or
-        args.active_series_only or
-        args.skip_orig
-    )
     try:
         dl_cache = args.dl_cache
     except AttributeError:
@@ -2691,7 +2682,7 @@ def cli_main(args):
         owner=args.lp_owner,
         no_clean=no_clean,
         no_fetch=args.no_fetch,
-        push=not no_push,
+        push=args.push,
         active_series_only=args.active_series_only,
         skip_orig=args.skip_orig,
         skip_applied=args.skip_applied,

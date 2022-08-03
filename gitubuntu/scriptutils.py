@@ -249,6 +249,7 @@ def import_srcpkg(request, dry_run, lp_user, lp_owner):
             'git',
             'ubuntu',
             'import',
+            '--push',
         ]
         if lp_user:
             cmd.extend(['-l', lp_user])
