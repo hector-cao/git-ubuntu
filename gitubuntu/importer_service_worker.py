@@ -1,12 +1,14 @@
 """Implementation of the "worker" IPC component"""
 import argparse
+import subprocess
+import time
 
 import systemd.daemon
 import zmq
 
 from gitubuntu.importer_service import ImportRequest
 from gitubuntu.importer_service_ipc import WorkerRequest, WorkerReply
-import gitubuntu.scriptutils as scriptutils
+from gitubuntu.run import run
 
 class BrokerTimeout(RuntimeError): pass
 
@@ -30,6 +32,60 @@ def zmq_recv_with_timeout(poller, socket, timeout):
             return socket.recv(zmq.NOBLOCK)
         except zmq.error.Again:
             continue
+
+def import_srcpkg(request, dry_run, lp_user, lp_owner, push=True):
+    """Invoke git ubuntu import on an import request
+
+    :param ImportRequest request: the package request, as returned
+        by importer_service.State.get_pending_imports().
+    :param bool dry_run: a boolean to indicate a dry-run operation
+    :param str lp_user: the LP user to authenticate against for the import, as
+        passed to "git ubuntu import -l"
+    :param str lp_owner: the LP user or team holding the target imported
+        repository, as passed to "git ubuntu import -o"
+    :param bool push: if the import should push to Launchpad when done. This
+        defaults to True because it is the purpose of this function, but False
+        can be used to avoid --push being passed to "git ubuntu import",
+        resulting in a deeper dry run than just --dry-run.
+
+    :rtype: tuple(ImportRequest, bool)
+    :returns: the original request together with a boolean describing the
+        success (True) or failure (False) of the import.
+    """
+    # try up to 3 times before declaring failure, in case of
+    # racing with the publisher finalizing files and/or
+    # transient download failure
+
+    for attempt in range(3):
+        cmd = [
+            'git',
+            'ubuntu',
+            'import',
+        ]
+        if push:
+            cmd.append('--push')
+        if lp_user:
+            cmd.extend(['-l', lp_user])
+        if lp_owner:
+            cmd.extend(['-o', lp_owner])
+        if request.level == request.level.REIMPORT:
+           cmd.append('--reimport')
+        cmd.append(request.package)
+        try:
+            print(' '.join(cmd))
+            if not dry_run:
+                run(cmd, check=True)
+            return request, True
+        except subprocess.CalledProcessError:
+            print(
+                "Failed to import %s (attempt %d/3)" % (
+                    request.package,
+                    attempt+1,
+                )
+            )
+            time.sleep(10)
+
+    return request, False
 
 def main_loop(
     poller,
@@ -94,7 +150,7 @@ def main_loop(
         )
 
         # Do the work
-        _, result = scriptutils.import_srcpkg(
+        _, result = import_srcpkg(
             request=request,
             dry_run=dry_run,
             lp_user=lp_user,
