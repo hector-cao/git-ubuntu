@@ -1,11 +1,8 @@
 import bz2
 from collections import namedtuple
-import functools
 import gzip
 import hashlib
-import itertools
 import lzma
-import multiprocessing
 import os
 import sys
 import subprocess
@@ -275,43 +272,3 @@ def import_srcpkg(request, dry_run, lp_user, lp_owner):
             time.sleep(10)
 
     return request, False
-
-
-def pool_map_import_srcpkg(
-    num_workers,
-    dry_run,
-    requests,
-    lp_user,
-    lp_owner,
-):
-    """Use a multiprocessing.Pool to parallel import source packages
-
-    :param int num_workers: the number of worker processes to use.
-    :param bool dry_run: whether to do a dry-run operation.
-    :param list(tuple(str, bool)) requests: a list of package import requests
-        in the form returned by importer_service.State.get_pending_imports().
-    :param str lp_user: the LP user to authenticate against for the import, as
-        passed to "git ubuntu import -l"
-    :param str lp_owner: the LP user or team holding the target imported
-        repositories, as passed to "git ubuntu import -o"
-    """
-    map_args = [
-        functools.partial(
-            import_srcpkg,
-            dry_run=dry_run,
-            lp_user=lp_user,
-            lp_owner=lp_owner,
-        ),
-        requests,
-    ]
-
-    if num_workers:
-        with multiprocessing.Pool(processes=num_workers) as pool:
-            results = pool.map(*map_args)
-    else:
-        results = map(*map_args)
-
-    return (
-        [request for request, success in results if success],
-        [request for request, success in results if not success],
-    )
