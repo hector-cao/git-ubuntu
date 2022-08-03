@@ -225,7 +225,7 @@ def srcpkgs_to_import_list(
 
     return pkgnames_to_import
 
-def import_srcpkg(request, dry_run, lp_user, lp_owner):
+def import_srcpkg(request, dry_run, lp_user, lp_owner, push=True):
     """Invoke git ubuntu import on an import request
 
     :param ImportRequest request: the package request, as returned
@@ -235,6 +235,10 @@ def import_srcpkg(request, dry_run, lp_user, lp_owner):
         passed to "git ubuntu import -l"
     :param str lp_owner: the LP user or team holding the target imported
         repository, as passed to "git ubuntu import -o"
+    :param bool push: if the import should push to Launchpad when done. This
+        defaults to True because it is the purpose of this function, but False
+        can be used to avoid --push being passed to "git ubuntu import",
+        resulting in a deeper dry run than just --dry-run.
 
     :rtype: tuple(ImportRequest, bool)
     :returns: the original request together with a boolean describing the
@@ -249,8 +253,9 @@ def import_srcpkg(request, dry_run, lp_user, lp_owner):
             'git',
             'ubuntu',
             'import',
-            '--push',
         ]
+        if push:
+            cmd.append('--push')
         if lp_user:
             cmd.extend(['-l', lp_user])
         if lp_owner:

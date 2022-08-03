@@ -39,6 +39,7 @@ def main_loop(
     dry_run,
     lp_user,
     lp_owner,
+    push,
 ):
     """Main loop for the importer service worker processes
 
@@ -53,6 +54,9 @@ def main_loop(
         passed to "git ubuntu import -l"
     :param str lp_owner: the LP user or team holding the target imported
         repositories, as passed to "git ubuntu import -o"
+    :param bool push: True to confirm that the import should be pushed to
+        Launchpad when complete. If False, then this results in "git ubuntu
+        import" being called without --push, resulting in a deeper dry run.
     :raises BrokerTimeout: if we time out waiting on work from the broker (see
         broker_timeout).
     """
@@ -95,6 +99,7 @@ def main_loop(
             dry_run=dry_run,
             lp_user=lp_user,
             lp_owner=lp_owner,
+            push=push,
         )
 
         # Construct the result. This doubles as the request for further work.
@@ -112,6 +117,7 @@ def main(
     dry_run,
     lp_user,
     lp_owner,
+    push,
 ):
     """Entry point for the importer service worker processes
 
@@ -128,6 +134,9 @@ def main(
         passed to "git ubuntu import -l"
     :param str lp_owner: the LP user or team holding the target imported
         repositories, as passed to "git ubuntu import -o"
+    :param bool push: True to confirm that the import should be pushed to
+        Launchpad when complete. If False, then this results in "git ubuntu
+        import" being called without --push, resulting in a deeper dry run.
     """
     zmq_context = zmq.Context.instance()
     while True:
@@ -147,6 +156,7 @@ def main(
                 dry_run=dry_run,
                 lp_user=lp_user,
                 lp_owner=lp_owner,
+                push=push,
             )
         except BrokerTimeout:
             # A request for work to the broker is now considered potentially
@@ -219,6 +229,11 @@ def parse_args(subparsers=None, base_subparsers=None):
             "tcp://localhost:5555 or ipc:///run/git-ubuntu/socket)"
         ),
     )
+    parser.add_argument(
+        '--no-push',
+        action='store_true',
+        help='Do not push to the remote',
+    )
 
     if not subparsers:
         return parser.parse_args()
@@ -233,4 +248,5 @@ def cli_main(args):
         dry_run=args.dry_run,
         lp_user=args.lp_user,
         lp_owner=args.lp_owner,
+        push=not args.no_push,
     )
