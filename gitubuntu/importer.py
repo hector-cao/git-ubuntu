@@ -149,7 +149,7 @@ def _main_with_repo(
     owner,
     no_clean=False,
     no_fetch=False,
-    no_push=False,
+    push=True,
     active_series_only=False,
     skip_orig=False,
     skip_applied=False,
@@ -371,7 +371,7 @@ def _main_with_repo(
 
     repo.garbage_collect()
 
-    if no_push:
+    if not push:
         logging.info('Not pushing to remote as specified')
         return 0
 
@@ -433,7 +433,7 @@ def main(
     owner,
     no_clean=False,
     no_fetch=False,
-    no_push=False,
+    push=True,
     active_series_only=False,
     skip_orig=False,
     skip_applied=False,
@@ -458,7 +458,7 @@ def main(
     @no_clean: if True, do not delete the local directory
     @no_fetch: if True, do not fetch the target repository before
     importing
-    @no_push: if True, do not push to the target repository
+    @push: push to the target repository only if True
     @active_series_only: if True, only import active series
     @skip_orig: if True, do not attempt to use gbp to import orig
     tarballs
@@ -518,7 +518,7 @@ def main(
                 owner=owner,
                 no_clean=no_clean,
                 no_fetch=no_fetch,
-                no_push=no_push,
+                push=push,
                 active_series_only=active_series_only,
                 skip_orig=skip_orig,
                 skip_applied=skip_applied,
@@ -2691,7 +2691,7 @@ def cli_main(args):
         owner=args.lp_owner,
         no_clean=no_clean,
         no_fetch=args.no_fetch,
-        no_push=no_push,
+        push=not no_push,
         active_series_only=args.active_series_only,
         skip_orig=args.skip_orig,
         skip_applied=args.skip_applied,
