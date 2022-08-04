@@ -373,55 +373,56 @@ def _main_with_repo(
 
     if no_push:
         logging.info('Not pushing to remote as specified')
+        return 0
+
+    lp = launchpad_login_auth()
+    repo_path = '~%s/ubuntu/+source/%s/+git/%s' % (
+        owner,
+        pkgname,
+        pkgname,
+    )
+
+    # If reimporting, then "--force --prune" is sufficient to replace all
+    # refs with the new ones, as the refspecs provided here is the complete
+    # set that we generate, and are only pushed from this call. Upload tags
+    # during rich history preservation are generated during the reimport so
+    # are also included.
+    repo.git_run(
+        [
+            'push', '--atomic',
+        ] + (
+            ['--force', '--prune'] if reimport else []
+        ) + [
+            'pkg',
+            '+refs/heads/%s/*:refs/heads/*' % namespace,
+            'refs/tags/%s/*:refs/tags/*' % namespace,
+            # Changelog notes go to refs/notes/commits due to LP: #1871838
+            'refs/notes/%s/changelog:refs/notes/commits' % namespace,
+            'refs/notes/%s/importer:refs/notes/importer' % namespace,
+        ]
+    )
+
+    # Update HEAD on LP to point to our desired default.
+    # If there is an existing reference to a '*/ubuntu/devel' branch
+    # within a namespace, use ubuntu/devel. Otherwise, default
+    # to debian/sid.
+    ubuntu_devel_ref_name = 'refs/heads/%s/ubuntu/devel' % namespace
+    try:
+        repo.raw_repo.lookup_reference(ubuntu_devel_ref_name)
+    except KeyError:
+        desired_lp_default_branch = 'refs/heads/debian/sid'
     else:
-        lp = launchpad_login_auth()
-        repo_path = '~%s/ubuntu/+source/%s/+git/%s' % (
-            owner,
-            pkgname,
-            pkgname,
-        )
-
-        # If reimporting, then "--force --prune" is sufficient to replace all
-        # refs with the new ones, as the refspecs provided here is the complete
-        # set that we generate, and are only pushed from this call. Upload tags
-        # during rich history preservation are generated during the reimport so
-        # are also included.
-        repo.git_run(
-            [
-                'push', '--atomic',
-            ] + (
-                ['--force', '--prune'] if reimport else []
-            ) + [
-                'pkg',
-                '+refs/heads/%s/*:refs/heads/*' % namespace,
-                'refs/tags/%s/*:refs/tags/*' % namespace,
-                # Changelog notes go to refs/notes/commits due to LP: #1871838
-                'refs/notes/%s/changelog:refs/notes/commits' % namespace,
-                'refs/notes/%s/importer:refs/notes/importer' % namespace,
-            ]
-        )
-
-        # Update HEAD on LP to point to our desired default.
-        # If there is an existing reference to a '*/ubuntu/devel' branch
-        # within a namespace, use ubuntu/devel. Otherwise, default
-        # to debian/sid.
-        ubuntu_devel_ref_name = 'refs/heads/%s/ubuntu/devel' % namespace
+        desired_lp_default_branch = 'refs/heads/ubuntu/devel'
+    lp_git_repo = lp.git_repositories.getByPath(path=repo_path)
+    for i in range(retries):
         try:
-            repo.raw_repo.lookup_reference(ubuntu_devel_ref_name)
-        except KeyError:
-            desired_lp_default_branch = 'refs/heads/debian/sid'
-        else:
-            desired_lp_default_branch = 'refs/heads/ubuntu/devel'
-        lp_git_repo = lp.git_repositories.getByPath(path=repo_path)
-        for i in range(retries):
-            try:
-                logging.debug('Setting LP HEAD to %s' % desired_lp_default_branch)
-                lp_git_repo.default_branch = desired_lp_default_branch
-                lp_git_repo.lp_save()
-                break
-            except (NotFound, PreconditionFailed) as e:
-                time.sleep(retry_backoffs[i])
-                lp_git_repo.lp_refresh()
+            logging.debug('Setting LP HEAD to %s' % desired_lp_default_branch)
+            lp_git_repo.default_branch = desired_lp_default_branch
+            lp_git_repo.lp_save()
+            break
+        except (NotFound, PreconditionFailed) as e:
+            time.sleep(retry_backoffs[i])
+            lp_git_repo.lp_refresh()
 
     return 0
 
