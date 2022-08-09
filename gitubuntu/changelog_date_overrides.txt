@@ -6,6 +6,7 @@
 # adding an entry here, adjust the specification first.
 
 ghostscript 9.50~dfsg-5ubuntu4
+gmsh 2.0.7-1.2ubuntu1
 iscsitarget 0.4.15+svn148-2.1ubuntu1
 lxqt-config 0.13.0-0ubuntu4
 mail-spf-perl 2.004-0ubuntu1
