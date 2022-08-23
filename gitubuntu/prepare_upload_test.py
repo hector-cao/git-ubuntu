@@ -178,7 +178,7 @@ def test_printargs_failure(mock_push, mock_print, populated_repo, monkeypatch):
 
 @pytest.mark.parametrize(['remote_url'], [
     ('git+ssh://user@git.launchpad.net/test',),
-    pytest.param('ssh://user@git.launchpad.net/test', marks=pytest.mark.xfail),
+    ('ssh://user@git.launchpad.net/test',),
 ])
 def test_push_rewrites_lp_ssh_url(populated_repo, remote_url):
     """Rewrites Vcs-Git to an https: one when git+ssh: or ssh: is used with LP

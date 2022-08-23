@@ -49,7 +49,7 @@ URL_REWRITE = (
     # also deliberately include capitals in case they are treated
     # case-insensitively further down the line, so as to not accidentally be
     # more restrictive than necessary.
-    re.compile(r'^git\+ssh://(?:[A-Za-z0-9\+\.\-]+@)?git\.launchpad\.net/'),
+    re.compile(r'^(?:git\+)?ssh://(?:[A-Za-z0-9\+\.\-]+@)?git\.launchpad\.net/'),
     'https://git.launchpad.net/',
 )
 
