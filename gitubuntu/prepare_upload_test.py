@@ -176,8 +176,12 @@ def test_printargs_failure(mock_push, mock_print, populated_repo, monkeypatch):
     )
 
 
-def test_push_rewrites_lp_ssh_url(populated_repo):
-    """Rewrites Vcs-Git to an https: one when git+ssh: is used with LP
+@pytest.mark.parametrize(['remote_url'], [
+    ('git+ssh://user@git.launchpad.net/test',),
+    pytest.param('ssh://user@git.launchpad.net/test', marks=pytest.mark.xfail),
+])
+def test_push_rewrites_lp_ssh_url(populated_repo, remote_url):
+    """Rewrites Vcs-Git to an https: one when git+ssh: or ssh: is used with LP
 
     See LP: #1942985
 
@@ -185,10 +189,7 @@ def test_push_rewrites_lp_ssh_url(populated_repo):
         GitUbuntuRepository populated with our standard test data.
     """
     repo = populated_repo
-    repo.raw_repo.remotes.create(
-        'testremote',
-        'git+ssh://user@git.launchpad.net/test',
-    )
+    repo.raw_repo.remotes.create('testremote', remote_url)
     with unittest.mock.patch.object(repo, 'git_run') as mock_run:
         result = target.push(repo=repo, remote='testremote', branch='other')
         mock_run.assert_called_once_with(
