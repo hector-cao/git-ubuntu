@@ -1,0 +1,14 @@
+[Unit]
+Description=git-ubuntu importer service poller
+
+[Service]
+User=ubuntu
+Group=ubuntu
+Type=notify
+ExecStart=/snap/bin/git-ubuntu importer-service-poller --allowlist /home/ubuntu/live-allowlist-denylist-source/gitubuntu/source-package-allowlist.txt --denylist /home/ubuntu/live-allowlist-denylist-source/gitubuntu/source-package-denylist.txt --extra-trusted-keyring /etc/git-ubuntu/debian-archive-keyring.gpg --allowlist-team git-ubuntu-import
+# Takes a while to download apt sources and gpg verify them
+TimeoutStartSec=1200
+Restart=always
+RestartSec=60
+WatchdogSec=86400
+Environment=http_proxy=http://squid.internal:3128/ PYTHONUNBUFFERED=1
