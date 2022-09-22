@@ -54,3 +54,47 @@ thunderbird
 # LP: #1858653
 # pkgbinarymangler 70~lucid1 is affected
 pkgbinarymangler
+
+# Edge case failures from mass universe import starting 2022-08-22 that aren't
+# already mentioned above
+0ad-data
+apachetop
+chromium-browser
+combat
+connect-proxy
+easychem
+flightgear-data
+freedoom
+gcc-snapshot
+gnome-chemistry-utils
+hedgewars
+insighttoolkit4
+jaraco.itertools
+kaffeine
+keychain
+kicad-packages3d
+libapp-cache-perl
+libcrypt-hcesha-perl
+mame
+metastudent-data
+musescore-general-soundfont
+ns3
+opencv
+oxref
+oxygen-icons5
+paraview
+parmap
+pcbasic
+pgcli
+praat
+pymatgen
+python-suntime
+qgis
+qtwebengine-opensource-src
+rcolorbrewer
+rinse
+routino
+typedload
+unidic-mecab
+widelands
+xxsds-dynamic
