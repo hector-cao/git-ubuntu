@@ -5,7 +5,7 @@ Description=git-ubuntu importer service poller
 User=ubuntu
 Group=ubuntu
 Type=notify
-ExecStart=/snap/bin/git-ubuntu importer-service-poller --allowlist /home/ubuntu/live-allowlist-denylist-source/gitubuntu/source-package-allowlist.txt --denylist /home/ubuntu/live-allowlist-denylist-source/gitubuntu/source-package-denylist.txt --extra-trusted-keyring /etc/git-ubuntu/debian-archive-keyring.gpg --allowlist-team git-ubuntu-import
+ExecStart=/snap/bin/git-ubuntu importer-service-poller --denylist /home/ubuntu/live-allowlist-denylist-source/gitubuntu/source-package-denylist.txt
 # Takes a while to download apt sources and gpg verify them
 TimeoutStartSec=1200
 Restart=always
