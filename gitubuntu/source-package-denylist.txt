@@ -35,16 +35,27 @@ texlive-extra
 texlive-lang
 thunderbird
 
+# LP: #1980982
+# amavisd-new 1:2.12.2-1ubuntu1 is affected
+amavisd-new
+
+# LP: #1992499
+# openssh 1:8.2p1-4ubuntu0.6 is affected
+openssh
+
 # LP: #1858653
 # pkgbinarymangler 70~lucid1 is affected
 pkgbinarymangler
+
+# LP: #1987415
+# combat 0.8.1-1 is affected
+combat
 
 # Edge case failures from mass universe import starting 2022-08-22 that aren't
 # already mentioned above
 0ad-data
 apachetop
 chromium-browser
-combat
 connect-proxy
 easychem
 flightgear-data
