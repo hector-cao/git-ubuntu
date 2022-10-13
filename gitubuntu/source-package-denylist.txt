@@ -2,23 +2,15 @@
 # git ubuntu, and also use a lot of disk space
 linux
 linux-aws
-linux-aws-5.3
-linux-aws-5.4
 linux-azure
 linux-azure-4.15
-linux-azure-5.3
-linux-azure-5.4
 linux-base
 linux-firmware
 linux-gcp
 linux-gcp-5.3
-linux-gcp-5.4
 linux-gke
 linux-gke-4.15
-linux-gke-5.4
 linux-hwe
-linux-hwe-5.0
-linux-hwe-5.4
 linux-hwe-5.8
 linux-kvm
 linux-lts-xenial
@@ -26,18 +18,11 @@ linux-meta
 linux-oem
 linux-oem-5.6
 linux-oracle
-linux-oracle-5.3
-linux-oracle-5.4
-linux-raspi
 linux-raspi-5.4
 linux-raspi2
 linux-riscv
 linux-snapdragon
 linux-ti-omap4
-
-lxc
-lxcfs
-lxd
 
 # uses up too much disk
 firefox
@@ -45,7 +30,6 @@ libreoffice
 libreoffice-l10n
 openoffice.org
 oxide-qt
-qt4-x11
 texlive-base
 texlive-extra
 texlive-lang
