@@ -136,6 +136,17 @@ def test_changelog_multiple_angle_brackets():
     # Part-abbreviated day of week name, such as in:
     #     kubuntu-meta 1.76
     ('Thur, 15 May 2016 08:14:34 -0700', (2016, 5, 15, 8, 14, 34, -7)),
+    #     apachetop 0.12.5-7
+    ('Thurs, 12 Jan 2006 12:09:58 +0000', (2006, 1, 12, 12, 9, 58, 0)),
+    #     easychem 0.6-0ubuntu1
+    ('Tues, 20 Dec 2005 16:57:16 -0500', (2005, 12, 20, 16, 57, 16, -5)),
+    # Part-abbreviated month name, such as in:
+    #     libapp-cache-perl 0.35-1
+    ('Wed, 24 Sept 2008 19:32:23 +0200', (2008, 9, 24, 19, 32, 23, 2)),
+    #     libcrypt-hcesha-perl 0.70-2
+    ('Wed,  24 Sept 2008 19:44:01 +0200', (2008, 9, 24, 19, 44, 1, 2)),
+    #     gnome-shell-extension-tilix-shortcut 1.0.1-1
+    ('Tue, 19 Sept 2017 14:23:17 +0200', (2017, 9, 19, 14, 23, 17, 2)),
 ])
 def test_parse_changelog_date(input_date_string, expected_result):
     """_parse_changelog_date should parse a basic date string correctly

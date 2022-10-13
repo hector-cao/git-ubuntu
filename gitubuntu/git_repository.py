@@ -517,6 +517,23 @@ def unescape_dot_git(path):
 class ChangelogError(Exception):
     pass
 
+
+def _apply_re_substitutions(original_string, subs):
+    """Apply a sequence of regular expression substitutions to a string
+
+    :param str original_string: the string to which to apply substitutions
+    :param list(str, str) subs: a list of substitutions to apply. The first
+        element of each tuple is the regexp to match, and the second is what to
+        replace it with.
+    :rtype: str
+    :returns: the original string but altered by all the substitutions
+    """
+    changed_string = original_string
+    for regex, replacement in subs:
+        changed_string = re.sub(regex, replacement, changed_string)
+    return changed_string
+
+
 class Changelog:
     '''Representation of a debian/changelog file found inside a git tree-ish
 
@@ -792,14 +809,17 @@ class Changelog:
         # time.strptime ignores time zones, so we must use datetime.strptime()
 
         # strptime doesn't support anything other than standard locale names
-        # for days of the week, so handle the "Thur" abbreviation as a special
-        # case as defined in the spec as it is unambiguous.
-        adjusted_changelog_timestamp_string = re.sub(
-            r'^Thur,',
-            'Thu,',
-            changelog_timestamp_string,
+        # for days of the week, so handle "Thur", "Thurs", "Tues" and "Sept"
+        # abbreviations as special cases as defined in the spec since they are
+        # unambiguous.
+        adjusted_changelog_timestamp_string = _apply_re_substitutions(
+            original_string=changelog_timestamp_string,
+            subs=[
+                (r'^Thur(s)?,', 'Thu,'),
+                (r'^Tues,', 'Tue,'),
+                (r'\bSept\b', 'Sep'),
+            ],
         )
-
         acceptable_date_formats = [
             '%a, %d %b %Y %H:%M:%S %z',  # standard
             '%A, %d %b %Y %H:%M:%S %z',  # full day of week
