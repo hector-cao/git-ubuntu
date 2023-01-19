@@ -1,28 +1,10 @@
-# the kernel packages are typically not handled via
-# git ubuntu, and also use a lot of disk space
+# Import time exceeds timeout
 linux
 linux-aws
 linux-azure
-linux-azure-4.15
-linux-base
-linux-firmware
 linux-gcp
-linux-gcp-5.3
-linux-gke
-linux-gke-4.15
-linux-hwe
-linux-hwe-5.8
-linux-kvm
-linux-lts-xenial
-linux-meta
-linux-oem
-linux-oem-5.6
 linux-oracle
-linux-raspi-5.4
 linux-raspi2
-linux-riscv
-linux-snapdragon
-linux-ti-omap4
 
 # uses up too much disk
 firefox
@@ -54,26 +36,13 @@ combat
 # Edge case failures from mass universe import starting 2022-08-22 that aren't
 # already mentioned above
 0ad-data
-apachetop
 chromium-browser
-connect-proxy
-easychem
 flightgear-data
 freedoom
 gcc-snapshot
-gnome-chemistry-utils
-gnome-shell-extension-tilix-shortcut
-gsasl
 hedgewars
-ifupdown2
 insighttoolkit4
-jaraco.itertools
-kaffeine
-keychain
 kicad-packages3d
-kopete-plugin-thinklight
-libapp-cache-perl
-libcrypt-hcesha-perl
 libfpdi-php
 maitreya
 mame
@@ -98,8 +67,6 @@ quixote
 rcolorbrewer
 rinse
 routino
-scatterplot3d
-typedload
 u-boot-linaro
 unidic-mecab
 webcheck
