@@ -2233,6 +2233,34 @@ def test_fetch_rich_history_from_changes_file_fetch_failure_retry(
 
 @patch('gitubuntu.importer.LAUNCHPAD_GIT_HOSTING_URL_PREFIX', 'file://')
 @patch('gitubuntu.importer.VCS_GIT_URL_VALIDATION', re.compile(r'.*'))
+def test_fetch_rich_history_from_changes_file_missing_ref(
+    repo,
+    pygit2_repo,
+):
+    """If rich history is specified but the ref cannot be found, a hard
+    exception is raised
+    """
+    rich_commit, _, _ = populate_rich_history(
+        import_repo=repo.raw_repo,
+        uploader_repo=pygit2_repo,
+    )
+    with \
+    pytest.raises(target.RichHistoryNotFoundError), \
+    temporary_changes_file_url(
+        vcs_url='file://' + pygit2_repo.path,
+        vcs_commit=str(rich_commit.id),
+        vcs_ref='refs/tags/missing',
+    ) as changes_file_url:
+        target.fetch_rich_history_from_changes_file(
+            repo=repo,
+            spi=Mock(get_changes_file_url=Mock(return_value=changes_file_url)),
+            import_tree=None,
+            changelog_parents=None,
+        )
+
+
+@patch('gitubuntu.importer.LAUNCHPAD_GIT_HOSTING_URL_PREFIX', 'file://')
+@patch('gitubuntu.importer.VCS_GIT_URL_VALIDATION', re.compile(r'.*'))
 def test_fetch_rich_history_from_changes_file_missing_commit(
     repo,
     pygit2_repo,
@@ -2283,3 +2311,26 @@ def test_fetch_rich_history_from_changes_file_not_a_commit(repo, pygit2_repo):
             import_tree=None,
             changelog_parents=None,
         )
+
+
+def test_git_fetch_missing_ref_constant(tmpdir):
+    """git fetch should return the stderr we expect when fetching a ref that
+    doesn't exist, to ensure that our hard fail heuristic works properly in
+    this case"""
+    remote_dir = tmpdir.join('remote')
+    local_dir = tmpdir.join('local')
+    os.mkdir(remote_dir)
+    os.mkdir(local_dir)
+    subprocess.check_call(['git', 'init'], cwd=remote_dir)
+    subprocess.check_call(['git', 'init'], cwd=local_dir)
+    env = os.environ.copy()
+    env['LC_ALL'] = 'C.UTF-8'
+    with pytest.raises(subprocess.CalledProcessError) as excinfo:
+        subprocess.run(
+            ['git', 'fetch', '../remote', 'refs/heads/foo'],
+            cwd=local_dir,
+            check=True,
+            capture_output=True,
+            env=env,
+        )
+    assert excinfo.value.stderr.startswith(target.GIT_REMOTE_REF_MISSING_PREFIX)

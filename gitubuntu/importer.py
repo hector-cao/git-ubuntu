@@ -92,6 +92,17 @@ VCS_GIT_REF_VALIDATION = re.compile(r'refs/[A-Za-z0-9./+_-]+')
 VCS_GIT_COMMIT_VALIDATION = re.compile(r'[A-Za-z0-9]{40}')
 
 
+# These are the first bytes in stderr from git if "git fetch" is called and the
+# remote doesn't have the ref requested. This seems to be the "least worst" way
+# of treating such a failure as a hard failure, rather than other fetch
+# failures which are treated as soft failures.
+#
+# There is a test that uses this constant to ensure that this undocumented git
+# behaviour doesn't change. This is a translatable string inside git, so git
+# must be called with LC_ALL="C.UTF-8".
+GIT_REMOTE_REF_MISSING_PREFIX = b"fatal: couldn't find remote ref"
+
+
 class GitUbuntuImportError(Exception):
     pass
 
@@ -1869,8 +1880,9 @@ def fetch_rich_history_from_changes_file(
         because it comes from an untrusted source.
     :raises RichHistoryFetchFailure: if rich history could not be downloaded
         from the repository specified by the changes file.
-    :raises RichHistoryNotFoundError: if the commit specified by Vcs-Git-Commit
-        was not found after fetching the refs specified in Vcs-Git-Ref.
+    :raises RichHistoryNotFoundError: if the ref specified by Vcs-Git-Ref was
+        not found, or the commit specified by Vcs-Git-Commit was not found
+        after fetching the ref.
     :raises RichHistoryNotACommitError: if the object corresponding to the
         Vcs-Git-Commit header in the changes file is a valid object but not a
         commit object.
@@ -1921,7 +1933,21 @@ def fetch_rich_history_from_changes_file(
             stop=tenacity.stop_after_attempt(max_retries)
         ):
             with attempt:
-                repo.git_run(['fetch', rich_url, rich_ref])
+                try:
+                    repo.git_run(
+                        ['fetch', rich_url, rich_ref],
+                        # Since we parse the output, we must make sure the
+                        # output will contain untranslated strings
+                        env={'LC_ALL': 'C.UTF-8'},
+                    )
+                except CalledProcessError as e:
+                    if (
+                        e.stderr and
+                        e.stderr.startswith(GIT_REMOTE_REF_MISSING_PREFIX)
+                    ):
+                        raise RichHistoryNotFoundError() from e
+                    else:
+                        raise
     except tenacity.RetryError as e:
         raise RichHistoryFetchFailure() from e
 
