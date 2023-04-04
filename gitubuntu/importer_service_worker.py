@@ -33,7 +33,14 @@ def zmq_recv_with_timeout(poller, socket, timeout):
         except zmq.error.Again:
             continue
 
-def import_srcpkg(request, dry_run, lp_user, lp_owner, push=True):
+def import_srcpkg(
+    request,
+    dry_run,
+    lp_user,
+    lp_owner,
+    push=True,
+    set_as_default_repository=True,
+):
     """Invoke git ubuntu import on an import request
 
     :param ImportRequest request: the package request, as returned
@@ -47,6 +54,10 @@ def import_srcpkg(request, dry_run, lp_user, lp_owner, push=True):
         defaults to True because it is the purpose of this function, but False
         can be used to avoid --push being passed to "git ubuntu import",
         resulting in a deeper dry run than just --dry-run.
+    :param bool set_as_default_repository: True to set the repository in
+        Launchpad as default for its target in Launchpad after push. This only
+        has any effect if :py:attr:`push` is also True. This results in "git
+        ubuntu import" being called with "--set-as-default-repository".
 
     :rtype: tuple(ImportRequest, bool)
     :returns: the original request together with a boolean describing the
@@ -64,6 +75,8 @@ def import_srcpkg(request, dry_run, lp_user, lp_owner, push=True):
         ]
         if push:
             cmd.append('--push')
+            if set_as_default_repository:
+                cmd.append('--set-as-default-repository')
         if lp_user:
             cmd.extend(['-l', lp_user])
         if lp_owner:
@@ -96,6 +109,7 @@ def main_loop(
     lp_user,
     lp_owner,
     push,
+    set_as_default_repository,
 ):
     """Main loop for the importer service worker processes
 
@@ -113,6 +127,10 @@ def main_loop(
     :param bool push: True to confirm that the import should be pushed to
         Launchpad when complete. If False, then this results in "git ubuntu
         import" being called without --push, resulting in a deeper dry run.
+    :param bool set_as_default_repository: True to set the repository in
+        Launchpad as default for its target in Launchpad after push. This only
+        has any effect if :py:attr:`push` is also True. This results in "git
+        ubuntu import" being called with "--set-as-default-repository".
     :raises BrokerTimeout: if we time out waiting on work from the broker (see
         broker_timeout).
     """
@@ -156,6 +174,7 @@ def main_loop(
             lp_user=lp_user,
             lp_owner=lp_owner,
             push=push,
+            set_as_default_repository=set_as_default_repository,
         )
 
         # Construct the result. This doubles as the request for further work.
@@ -174,6 +193,7 @@ def main(
     lp_user,
     lp_owner,
     push,
+    set_as_default_repository,
 ):
     """Entry point for the importer service worker processes
 
@@ -193,6 +213,10 @@ def main(
     :param bool push: True to confirm that the import should be pushed to
         Launchpad when complete. If False, then this results in "git ubuntu
         import" being called without --push, resulting in a deeper dry run.
+    :param bool set_as_default_repository: True to set the repository in
+        Launchpad as default for its target in Launchpad after push. This only
+        has any effect if :py:attr:`push` is also True. This results in "git
+        ubuntu import" being called with "--set-as-default-repository".
     """
     zmq_context = zmq.Context.instance()
     while True:
@@ -213,6 +237,7 @@ def main(
                 lp_user=lp_user,
                 lp_owner=lp_owner,
                 push=push,
+                set_as_default_repository=set_as_default_repository,
             )
         except BrokerTimeout:
             # A request for work to the broker is now considered potentially
@@ -290,6 +315,11 @@ def parse_args(subparsers=None, base_subparsers=None):
         action='store_true',
         help='Do not push to the remote',
     )
+    parser.add_argument(
+        '--no-set-as-default-repository',
+        action='store_true',
+        help='Do not set as default repository for its target after push',
+    )
 
     if not subparsers:
         return parser.parse_args()
@@ -305,4 +335,5 @@ def cli_main(args):
         lp_user=args.lp_user,
         lp_owner=args.lp_owner,
         push=not args.no_push,
+        set_as_default_repository=not args.no_set_as_default_repository,
     )
