@@ -176,6 +176,7 @@ def _main_with_repo(
     retry_backoffs=top_level_defaults.retry_backoffs,
     rich_history_tmpdir=None,
     changelog_date_override_file=None,
+    set_as_default_repository=False,
 ):
     """Internal main function of the importer
 
@@ -413,6 +414,8 @@ def _main_with_repo(
         ]
     )
 
+    lp_git_repo = lp.git_repositories.getByPath(path=repo_path)
+
     # Update HEAD on LP to point to our desired default.
     # If there is an existing reference to a '*/ubuntu/devel' branch
     # within a namespace, use ubuntu/devel. Otherwise, default
@@ -424,7 +427,6 @@ def _main_with_repo(
         desired_lp_default_branch = 'refs/heads/debian/sid'
     else:
         desired_lp_default_branch = 'refs/heads/ubuntu/devel'
-    lp_git_repo = lp.git_repositories.getByPath(path=repo_path)
     for i in range(retries):
         try:
             logging.debug('Setting LP HEAD to %s' % desired_lp_default_branch)
@@ -434,6 +436,13 @@ def _main_with_repo(
         except (NotFound, PreconditionFailed) as e:
             time.sleep(retry_backoffs[i])
             lp_git_repo.lp_refresh()
+
+    if set_as_default_repository:
+        logging.debug('Setting repository as default for its target')
+        lp.git_repositories.setDefaultRepository(
+            repository=lp_git_repo,
+            target=lp_git_repo.target,
+        )
 
     return 0
 
@@ -460,6 +469,7 @@ def main(
     retry_backoffs=top_level_defaults.retry_backoffs,
     repo=None,
     changelog_date_override_file=None,
+    set_as_default_repository=False,
 ):
     """Main entry point to the importer
 
@@ -497,6 +507,9 @@ def main(
         ignored. The publishing date of the source package data instance should
         be used instead. See parse_changelog_date_overrides() for the required
         format of the file.
+    :param bool set_as_default_repository: if True, then after pushing, set the
+        repository in Launchpad as default for its target. Does nothing if
+        :py:attr:`push` is not set.
 
     If directory is None, a temporary directory is created and used.
 
@@ -545,6 +558,7 @@ def main(
                 retry_backoffs=retry_backoffs,
                 rich_history_tmpdir=rich_history_tmpdir,
                 changelog_date_override_file=changelog_date_override_file,
+                set_as_default_repository=set_as_default_repository,
             )
     finally:
         repo.close()
@@ -2661,6 +2675,12 @@ def parse_args(subparsers=None, base_subparsers=None):
                              'only useful for debugging).')
     parser.add_argument('--push', action='store_true',
                         help='Push to the remote')
+    parser.add_argument(
+        '--set-as-default-repository',
+        action='store_true',
+        help='Set as default repository for this package in Launchpad after '
+            'pushing. Requires --push.',
+    )
     parser.add_argument('--no-clean', action='store_true',
                         help='Do not clean the temporary directory')
     parser.add_argument('-d', '--directory', type=str,
@@ -2723,4 +2743,5 @@ def cli_main(args):
         retries=args.retries,
         retry_backoffs=args.retry_backoffs,
         changelog_date_override_file=args.changelog_date_override_file,
+        set_as_default_repository=args.set_as_default_repository,
     )
