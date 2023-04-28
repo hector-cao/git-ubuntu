@@ -6,10 +6,11 @@ Upload to the Ubuntu archive with rich history (standard workflow)
 
 These instructions make the following assumptions:
 
-1. You had originally used :code:`git ubuntu clone` to clone your repository.
-2. You have a local branch checked out and your working directory is clean.
-3. A previous git-ubuntu commit is an ancestor of your current commit.
-4. You are at the top level of your source tree that is ready to build.
+1. You have the git-ubuntu **beta** snap installed.
+2. You had originally used :code:`git ubuntu clone` to clone your repository.
+3. You have a local branch checked out and your working directory is clean.
+4. A previous git-ubuntu commit is an ancestor of your current commit.
+5. You are at the top level of your source tree that is ready to build.
 
 Push your branch, create the source package and changes file and upload them as
 follows::
@@ -29,10 +30,11 @@ Upload to the Ubuntu archive with rich history (manual workflow)
 
 These instructions make the following assumptions:
 
-1. A previous git-ubuntu commit is an ancestor of your current commit.
-2. You have made a branch available at a public git URL on Launchpad that
+1. You have the git-ubuntu **beta** snap installed.
+2. A previous git-ubuntu commit is an ancestor of your current commit.
+3. You have made a branch available at a public git URL on Launchpad that
    contains the rich history that will match your upload.
-3. You are at the top level of your source tree that is ready to build.
+4. You are at the top level of your source tree that is ready to build.
 
 Identify three items:
 
@@ -61,12 +63,13 @@ Upload to the Ubuntu archive with rich history (mangle workflow)
 
 These instructions make the following assumptions:
 
-1. You have already built your source package and have the changes file ready
+1. You have the git-ubuntu **beta** snap installed.
+2. You have already built your source package and have the changes file ready
    to upload, except that it doesn't contain a rich history reference.
-2. You have a local branch checked out, the checkout is identical to the source
+3. You have a local branch checked out, the checkout is identical to the source
    package you have prepared, and your working directory is clean.
-3. A previous git-ubuntu commit is an ancestor of your current commit.
-4. You are at the top level of your source tree that is already built.
+4. A previous git-ubuntu commit is an ancestor of your current commit.
+5. You are at the top level of your source tree that is already built.
 
 Push your branch, adjust your changes file, re-sign it and upload as follows::
 
