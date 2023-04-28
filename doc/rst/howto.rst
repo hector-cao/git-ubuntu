@@ -11,7 +11,8 @@ These instructions make the following assumptions:
 3. A previous git-ubuntu commit is an ancestor of your current commit.
 4. You are at the top level of your source tree that is ready to build.
 
-Create the source package and changes file and upload them as follows::
+Push your branch, create the source package and changes file and upload them as
+follows::
 
     dpkg-buildpackage $(git ubuntu prepare-upload args) -S <your usual options>
     cd ..
