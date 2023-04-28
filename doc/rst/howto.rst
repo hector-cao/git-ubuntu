@@ -56,6 +56,31 @@ Upload as usual::
     cd ..
     dput ubuntu <package>_<version>_source.changes
 
+Upload to the Ubuntu archive with rich history (mangle workflow)
+----------------------------------------------------------------
+
+These instructions make the following assumptions:
+
+1. You have already built your source package and have the changes file ready
+   to upload, except that it doesn't contain a rich history reference.
+2. You have a local branch checked out, the checkout is identical to the source
+   package you have prepared, and your working directory is clean.
+3. A previous git-ubuntu commit is an ancestor of your current commit.
+4. You are at the top level of your source tree that is already built.
+
+Push your branch, adjust your changes file, re-sign it and upload as follows::
+
+    dpkg-buildpackage $(git ubuntu prepare-upload mangle) ../<package>_<version>_source.changes
+    cd ..
+    debsign <package>_<version>_source.changes
+    dput ubuntu <package>_<version>_source.changes
+
+:code:`git ubuntu prepare-upload mangle` will push your branch to your
+namespace on Launchpad with the same remote branch name, and then modify your
+changes file to add the appropriate reference to the rich history, stripping
+out the now-invalidated signature if it was present. See
+:doc:`/reference/changes_file_headers`.
+
 Find out why a git-ubuntu package repository is not up-to-date
 --------------------------------------------------------------
 
