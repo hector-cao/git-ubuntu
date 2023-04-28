@@ -9,6 +9,7 @@ These instructions make the following assumptions:
 1. You had originally used :code:`git ubuntu clone` to clone your repository.
 2. You have a local branch checked out and your working directory is clean.
 3. A previous git-ubuntu commit is an ancestor of your current commit.
+4. You are at the top level of your source tree that is ready to build.
 
 Create the source package and changes file and upload them as follows::
 
@@ -30,6 +31,7 @@ These instructions make the following assumptions:
 1. A previous git-ubuntu commit is an ancestor of your current commit.
 2. You have made a branch available at a public git URL on Launchpad that
    contains the rich history that will match your upload.
+3. You are at the top level of your source tree that is ready to build.
 
 Identify three items:
 
