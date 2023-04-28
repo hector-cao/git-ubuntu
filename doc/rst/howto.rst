@@ -25,6 +25,11 @@ arguments for :code:`dpkg-buildpackage` to include the appropriate reference to
 the rich history in the changes file. See
 :doc:`/reference/changes_file_headers`.
 
+If you don't wish to retain your rich history branch in Launchpad, you must
+wait for the importer to retrieve it before you delete it. To be sure of the
+timing, wait until after the rich history has appeared in the official
+repository.
+
 Upload to the Ubuntu archive with rich history (manual workflow)
 ----------------------------------------------------------------
 
@@ -58,6 +63,11 @@ Upload as usual::
     cd ..
     dput ubuntu <package>_<version>_source.changes
 
+If you don't wish to retain your rich history branch in Launchpad, you must
+wait for the importer to retrieve it before you delete it. To be sure of the
+timing, wait until after the rich history has appeared in the official
+repository.
+
 Upload to the Ubuntu archive with rich history (mangle workflow)
 ----------------------------------------------------------------
 
@@ -83,6 +93,11 @@ namespace on Launchpad with the same remote branch name, and then modify your
 changes file to add the appropriate reference to the rich history, stripping
 out the now-invalidated signature if it was present. See
 :doc:`/reference/changes_file_headers`.
+
+If you don't wish to retain your rich history branch in Launchpad, you must
+wait for the importer to retrieve it before you delete it. To be sure of the
+timing, wait until after the rich history has appeared in the official
+repository.
 
 Find out why a git-ubuntu package repository is not up-to-date
 --------------------------------------------------------------
