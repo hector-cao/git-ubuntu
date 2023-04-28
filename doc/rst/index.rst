@@ -46,7 +46,9 @@ In this documentation
 .. grid:: 1 1 2 2
    :reverse:
 
-   ..  grid-item::
+   .. grid-item:: :doc:`Reference <reference/index>`
+
+      **Technical information** - specifications, APIs, architecture
 
    .. grid-item:: :doc:`Explanation <explanation/index>`
 
@@ -72,3 +74,4 @@ constructive feedback.
 
     explanation/index
     howto
+    reference/index
