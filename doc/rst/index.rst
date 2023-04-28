@@ -30,6 +30,42 @@ easier "drive-by" contributions.
 git-ubuntu is useful for those inspecting, working on, or looking to contribute
 to Ubuntu source packages themselves.
 
+----
+
+In this documentation
+---------------------
+
+..  grid:: 1 1 2 2
+
+   ..  grid-item::
+
+   ..  grid-item:: :doc:`How-to guides <howto>`
+
+      **Step-by-step guides** covering key operations and common tasks
+
+.. grid:: 1 1 2 2
+   :reverse:
+
+   ..  grid-item::
+
+   .. grid-item:: :doc:`Explanation <explanation/index>`
+
+      **Discussion and clarification** of key topics
+
+----
+
+Project and community
+---------------------
+
+git-ubuntu is a member of the Ubuntu family. It’s an open source project that
+warmly welcomes community projects, contributions, suggestions, fixes and
+constructive feedback.
+
+* `Code of conduct <https://ubuntu.com/community/code-of-conduct>`_
+* `Join our online chat <https://web.libera.chat/#ubuntu-devel>`_
+* `View the source <https://git.launchpad.net/git-ubuntu>`_
+* `Report bugs <https://bugs.launchpad.net/git-ubuntu/+filebug>`_
+
 .. toctree::
     :maxdepth: 2
     :caption: Contents:
