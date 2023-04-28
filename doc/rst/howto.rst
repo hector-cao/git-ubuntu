@@ -10,7 +10,7 @@ These instructions make the following assumptions:
 2. You have a local branch checked out and your working directory is clean.
 3. A previous git-ubuntu commit is an ancestor of your current commit.
 
-Now create the source package and changes file and upload them as follows::
+Create the source package and changes file and upload them as follows::
 
     dpkg-buildpackage $(git ubuntu prepare-upload args) -S <your usual options>
     cd ..
@@ -31,7 +31,7 @@ These instructions make the following assumptions:
 2. You have made a branch available at a public git URL on Launchpad that
    contains the rich history that will match your upload.
 
-Now identify three items:
+Identify three items:
 
 1. The publicly available URL on Launchpad to the git repository that contains
    your commit. This **must** begin with :code:`https://git.launchpad.net/`.
@@ -40,7 +40,7 @@ Now identify three items:
    :code:`refs/heads/my-feature`.
 3. The full commit hash of your commit.
 
-Now call :code:`dpkg-buildpackage` as follows::
+Call :code:`dpkg-buildpackage` as follows::
 
     dpkg-buildpackage -S \
       --changes-option=-DVcs-Git=<url> \
@@ -48,7 +48,7 @@ Now call :code:`dpkg-buildpackage` as follows::
       --changes-option=-DVcs-Git-Commit=<commit>
       <your usual options>
 
-Now you can upload as usual::
+Upload as usual::
 
     cd ..
     dput ubuntu <package>_<version>_source.changes
