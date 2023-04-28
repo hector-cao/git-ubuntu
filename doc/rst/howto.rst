@@ -1,6 +1,58 @@
 How-to guides
 =============
 
+Upload to the Ubuntu archive with rich history (standard workflow)
+------------------------------------------------------------------
+
+These instructions make the following assumptions:
+
+1. You had originally used :code:`git ubuntu clone` to clone your repository.
+2. You have a local branch checked out and your working directory is clean.
+3. A previous git-ubuntu commit is an ancestor of your current commit.
+
+Now create the source package and changes file and upload them as follows::
+
+    dpkg-buildpackage $(git ubuntu prepare-upload args) -S <your usual options>
+    cd ..
+    dput ubuntu <package>_<version>_source.changes
+
+:code:`git ubuntu prepare-upload args` will push your branch to your namespace
+on Launchpad with the same remote branch name, and then output the appropriate
+arguments for :code:`dpkg-buildpackage` to include the appropriate reference to
+the rich history in the changes file. See
+:doc:`/reference/changes_file_headers`.
+
+Upload to the Ubuntu archive with rich history (manual workflow)
+----------------------------------------------------------------
+
+These instructions make the following assumptions:
+
+1. A previous git-ubuntu commit is an ancestor of your current commit.
+2. You have made a branch available at a public git URL on Launchpad that
+   contains the rich history that will match your upload.
+
+Now identify three items:
+
+1. The publicly available URL on Launchpad to the git repository that contains
+   your commit. This **must** begin with :code:`https://git.launchpad.net/`.
+2. A ref under which your commit can be found. For example, if you have pushed
+   to a branch called :code:`my-feature`, the ref would be
+   :code:`refs/heads/my-feature`.
+3. The full commit hash of your commit.
+
+Now call :code:`dpkg-buildpackage` as follows::
+
+    dpkg-buildpackage -S \
+      --changes-option=-DVcs-Git=<url> \
+      --changes-option=-DVcs-Git-Ref=<ref> \
+      --changes-option=-DVcs-Git-Commit=<commit>
+      <your usual options>
+
+Now you can upload as usual::
+
+    cd ..
+    dput ubuntu <package>_<version>_source.changes
+
 Find out why a git-ubuntu package repository is not up-to-date
 --------------------------------------------------------------
 
