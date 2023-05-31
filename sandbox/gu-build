@@ -1,0 +1,64 @@
+#!/usr/bin/python3
+
+import argparse
+import os
+import subprocess
+import sys
+
+# we know that our relative path doesn't include the module
+try:
+    # If __file__ is a symlink, resolve to where it points to. If the symlink
+    # target is relative, then we need to join that to the directory __file__
+    # is inside in order to resolve it correctly. If the symlink target is
+    # absolute, then os.path.join is defined to ignore the first parameter
+    # here.
+    realpath = os.path.join(os.path.dirname(__file__), os.readlink(__file__))
+except OSError:
+    realpath = __file__
+sys.path.insert(
+    0,
+    os.path.abspath(
+        os.path.join(os.path.dirname(realpath), os.path.pardir)
+    )
+)
+
+import gitubuntu, gitubuntu.exportorig, gitubuntu.git_repository
+import gitubuntu.prepare_upload
+
+separator_seen = False
+dpkg_args = ['-i', '-I']
+prepare_upload_args = []
+
+for arg in sys.argv[1:]:
+    if arg == '--':
+        separator_seen = True
+    elif separator_seen:
+        dpkg_args.append(arg)
+    else:
+        prepare_upload_args.append(arg)
+
+parser = argparse.ArgumentParser(
+    usage='gu-build [-h] [--remote REMOTE] [--branch BRANCH]\n'
+          '                [-- DPKG_BUILDPACKAGE_ARGS]')
+
+# fixme: should be exported by gitubuntu.prepare_upload
+parser.add_argument('--remote', type=str, help="Remote to push to")
+parser.add_argument('--branch', type=str, help="Branch to push")
+
+foo = parser.parse_args(prepare_upload_args)
+
+repo = gitubuntu.git_repository.GitUbuntuRepository('.')
+
+search_list = gitubuntu.build.derive_orig_search_list_from_args(
+    repo, 'HEAD', False, False
+)
+
+gitubuntu.exportorig.main(repo, 'HEAD', search_list)
+
+headers = gitubuntu.prepare_upload.push(repo, prepare_upload_args)
+
+# fixme: some minor duplication with gitubuntu.prepare_upload
+for k,v in headers.items():
+    dpkg_args.append("--changes-option=-D%s=%s" % (k,v))
+
+result = subprocess.run(['dpkg-buildpackage'] + dpkg_args)
