@@ -53,6 +53,35 @@ search_list = gitubuntu.build.derive_orig_search_list_from_args(
     repo, 'HEAD', False, False
 )
 
+# see what the upload target is to determine what base branch to check against
+changelog = gitubuntu.git_repository.Changelog.from_path('debian/changelog')
+dist = changelog.distribution.split('-')
+
+target = 'pkg/ubuntu/%s' % dist[0]
+if len(dist) > 1 and dist[1] == 'security':
+    # special case; this is the only pocket that doesn't get mapped
+    # to -devel on upload
+    target = target + '-security'
+elif dist[0] != 'devel':
+    target = target + '-devel'
+
+old_changelog = repo.get_changelog_from_treeish(target)
+
+# if we haven't made any changes but just checked out, we shouldn't
+# pass a nonsensical -v argument
+# fixme: if the version in the target branch's changelog isn't present in
+# our debian/changelog, that's probably a bug but we should also catch this
+# case so the entirety of debian/changelog doesn't end up in the .changes
+# file
+if changelog.version != old_changelog.version:
+    dpkg_args.append("-v%s" % old_changelog.version)
+
+old_upstream_version = old_changelog.version.rsplit('-',1)[0]
+new_upstream_version = changelog.version.rsplit('-',1)[0]
+
+if old_upstream_version != new_upstream_version:
+    dpkg_args.append("-sa")
+
 gitubuntu.exportorig.main(repo, 'HEAD', search_list)
 
 headers = gitubuntu.prepare_upload.push(repo, prepare_upload_args)
