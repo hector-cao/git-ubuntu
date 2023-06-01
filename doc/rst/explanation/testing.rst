@@ -51,6 +51,16 @@ be specified as data structures. Where an input git repository needs a source
 package in a tree object, :class:`gitubuntu.repo_builder.SourceTree` can be
 used to construct it.
 
+Please avoid checking in already constructed git repositories or source trees
+as test inputs. These will inevitably contains binary blobs and/or boilerplate.
+These are opaque and hide the important part of data structure that actually
+matter to the tests, making such tests harder to work with. Instead, the
+"builder" style described above eliminates binary blobs and, with default
+arguments, the boilerplate. Where edge case inputs are required that are not
+already supported by the builder modules, the builder modules themselves should
+be enhanced instead. And if the way the builder modules are called become
+obtuse, then they should be refactored together with the tests.
+
 Commonly used fixtures
 ----------------------
 
