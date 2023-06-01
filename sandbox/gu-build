@@ -76,10 +76,7 @@ old_changelog = repo.get_changelog_from_treeish(target)
 if changelog.version != old_changelog.version:
     dpkg_args.append("-v%s" % old_changelog.version)
 
-old_upstream_version = old_changelog.version.rsplit('-',1)[0]
-new_upstream_version = changelog.version.rsplit('-',1)[0]
-
-if old_upstream_version != new_upstream_version:
+if old_changelog.upstream_version != changelog.upstream_version:
     dpkg_args.append("-sa")
 
 gitubuntu.exportorig.main(repo, 'HEAD', search_list)
