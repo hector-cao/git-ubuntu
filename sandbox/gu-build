@@ -69,11 +69,8 @@ old_changelog = repo.get_changelog_from_treeish(target)
 
 # if we haven't made any changes but just checked out, we shouldn't
 # pass a nonsensical -v argument
-# fixme: if the version in the target branch's changelog isn't present in
-# our debian/changelog, that's probably a bug but we should also catch this
-# case so the entirety of debian/changelog doesn't end up in the .changes
-# file
-if changelog.version != old_changelog.version:
+if (old_changelog.version in changelog.all_versions
+    and changelog.version != old_changelog.version):
     dpkg_args.append("-v%s" % old_changelog.version)
 
 if old_changelog.upstream_version != changelog.upstream_version:
