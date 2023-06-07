@@ -88,3 +88,5 @@ for k,v in headers.items():
     dpkg_args.append("--changes-option=-D%s=%s" % (k,v))
 
 result = subprocess.run(['dpkg-buildpackage'] + dpkg_args)
+
+sys.exit(result.returncode)
