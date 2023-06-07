@@ -7,3 +7,4 @@ Explanation
     design_goals_and_principles
     round_tripping
     testing
+    keyring

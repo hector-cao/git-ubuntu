@@ -6,3 +6,4 @@ How-to guides
     upload
     handle-deletion
     check-update
+    keyring
