@@ -39,7 +39,7 @@ In this documentation
 
    ..  grid-item::
 
-   ..  grid-item:: :doc:`How-to guides <howto>`
+   ..  grid-item:: :doc:`How-to guides <howto/index>`
 
       **Step-by-step guides** covering key operations and common tasks
 
@@ -73,5 +73,5 @@ constructive feedback.
     :caption: Contents:
 
     explanation/index
-    howto
+    howto/index
     reference/index
