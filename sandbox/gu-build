@@ -46,7 +46,7 @@ parser = argparse.ArgumentParser(
 parser.add_argument('--remote', type=str, help="Remote to push to")
 parser.add_argument('--branch', type=str, help="Branch to push")
 
-foo = parser.parse_args(prepare_upload_args)
+parser.parse_args(prepare_upload_args)
 
 repo = gitubuntu.git_repository.GitUbuntuRepository('.')
 
