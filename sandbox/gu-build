@@ -23,6 +23,7 @@ sys.path.insert(
 )
 
 import gitubuntu, gitubuntu.exportorig, gitubuntu.git_repository
+from gitubuntu.cache import CACHE_PATH
 import gitubuntu.prepare_upload
 
 separator_seen = False
@@ -49,8 +50,10 @@ foo = parser.parse_args(prepare_upload_args)
 
 repo = gitubuntu.git_repository.GitUbuntuRepository('.')
 
+dl_cache = os.path.join(os.getcwd(), os.getenv('GIT_DIR', '.git'), CACHE_PATH)
+
 search_list = gitubuntu.build.derive_orig_search_list_from_args(
-    repo, 'HEAD', False, False
+    repo, 'HEAD', False, False, dl_cache=dl_cache
 )
 
 # see what the upload target is to determine what base branch to check against
