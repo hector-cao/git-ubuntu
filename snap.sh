@@ -54,12 +54,13 @@ fakeroot debian/rules binary
 # Workaround for LP: #1918969: temporary apt repository signing
 export GNUPGHOME="$tmp_dir/gpg"
 mkdir -m700 "$GNUPGHOME"
+# Generate the key without a subkey to work around
+# https://github.com/snapcore/snapcraft/issues/4224 - but even with that fixed,
+# there is no reason to generate a subkey as apt doesn't require one.
 gpg --batch --gen-key <<EOF
 %no-protection
 Key-Type:1
 Key-Length:2048
-Subkey-Type:1
-Subkey-Length:2048
 Name-Real: git-ubuntu build script apt repo
 Name-Email: ubuntu-devel-discuss@lists.ubuntu.com
 Expire-Date:0
