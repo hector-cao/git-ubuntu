@@ -410,3 +410,98 @@ def test_no_push_when_already_present(populated_repo, pygit2_repo):
             branch_name='main',
         )
         mock_push.assert_not_called()
+
+
+@patch('gitubuntu.importer.LAUNCHPAD_GIT_HOSTING_URL_PREFIX', '')
+@patch('gitubuntu.importer.VCS_GIT_URL_VALIDATION', re.compile(r'.*'))
+def test_rejects_force_push(populated_repo, pygit2_repo):
+    """If the remote branch cannot be fast-forwarded and we didn't request a
+    force push, then an exception is raised
+
+    :param GitUbuntuRepository populated_repo: fixture providing a temporary
+        GitUbuntuRepository populated with our standard test data.
+    :param pygit.Repository pygit2_repo: our empty pygit2 repository fixture.
+    """
+    # Note that we cannot use a repo instance twice, even if one is via
+    # populated_repo, because pytest will give us only one instance. A
+    # convenient workaround is that the remote repo doesn't need to be a
+    # GitUbuntuRepository and so the pygit2_repo fixture will do as it is
+    # independent. We can assert they are definitely different:
+    assert populated_repo.raw_repo is not pygit2_repo
+
+    remote_repo = pygit2_repo
+    local_repo = populated_repo
+
+    # Write something to the remote main branch so it cannot be fast-forwarded
+    # with what we have locally
+    Repo(
+        commits=[
+            Commit(name='main', message='mutated'),
+        ],
+        branches={
+            'main': Placeholder('main'),
+        },
+    ).write(remote_repo)
+
+    local_repo.raw_repo.remotes.create('test-remote', pygit2_repo.path)
+
+    with pytest.raises(target.ForcePushRequired):
+        target.printargs(
+            repo=local_repo,
+            remote_name='test-remote',
+            branch_name='main',
+        )
+
+
+@patch('gitubuntu.importer.LAUNCHPAD_GIT_HOSTING_URL_PREFIX', '')
+@patch('gitubuntu.importer.VCS_GIT_URL_VALIDATION', re.compile(r'.*'))
+def test_performs_force_push(populated_repo, pygit2_repo):
+    """If the remote branch cannot be fast-forwarded and we did request a force
+    push, then the remote branch is updated
+
+    :param GitUbuntuRepository populated_repo: fixture providing a temporary
+        GitUbuntuRepository populated with our standard test data.
+    :param pygit.Repository pygit2_repo: our empty pygit2 repository fixture.
+    """
+    # Note that we cannot use a repo instance twice, even if one is via
+    # populated_repo, because pytest will give us only one instance. A
+    # convenient workaround is that the remote repo doesn't need to be a
+    # GitUbuntuRepository and so the pygit2_repo fixture will do as it is
+    # independent. We can assert they are definitely different:
+    assert populated_repo.raw_repo is not pygit2_repo
+
+    remote_repo = pygit2_repo
+    local_repo = populated_repo
+
+    # Write something to the remote main branch so it cannot be fast-forwarded
+    # with what we have locally
+    Repo(
+        commits=[
+            Commit(name='main', message='mutated'),
+        ],
+        branches={
+            'main': Placeholder('main'),
+        },
+    ).write(remote_repo)
+
+    # Allow the push even for our non-bare "remote" test repo
+    pygit2_repo.config['receive.denyCurrentBranch'] = 'ignore'
+
+    local_repo.raw_repo.remotes.create('test-remote', pygit2_repo.path)
+
+    target.printargs(
+        repo=local_repo,
+        remote_name='test-remote',
+        branch_name='main',
+        force_push=True,
+    )
+
+    local_commit_id = (
+        populated_repo.raw_repo.references["refs/heads/main"]
+        .peel(pygit2.Commit)
+        .id
+    )
+    remote_commit_id = (
+        pygit2_repo.references["refs/heads/main"].peel(pygit2.Commit).id
+    )
+    assert local_commit_id == remote_commit_id

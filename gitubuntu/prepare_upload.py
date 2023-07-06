@@ -55,6 +55,9 @@ URL_REWRITE = (
 )
 
 
+class ForcePushRequired(RuntimeError): pass
+
+
 def parse_args(subparsers=None, base_subparsers=None):  # pragma: no cover
     kwargs = dict(
         description="Push a branch for subsequent upload with dput",
@@ -68,6 +71,7 @@ def parse_args(subparsers=None, base_subparsers=None):  # pragma: no cover
         parser = argparse.ArgumentParser(**kwargs)
     parser.add_argument('--remote', type=str, help="Remote to push to")
     parser.add_argument('--branch', type=str, help="Branch to push")
+    parser.add_argument('--force-push', action='store_true')
     level2_subparsers = parser.add_subparsers(required=True)
     printargs_subparser = level2_subparsers.add_parser('args')
     printargs_subparser.set_defaults(func=cli_printargs)
@@ -233,6 +237,7 @@ def push(
     repo,
     remote_name,
     local_ref_name,
+    force_push=False,
 ):
     """Push a ref to a remote
 
@@ -240,13 +245,18 @@ def push(
     :param str remote_name: the name of the remote to push to.
     :param str local_ref_name: the name of the local ref to push. The same ref
         will be pushed to the remote end. Example: "refs/heads/feature".
+    :param bool force_push: if a force push should be used
     :raises subprocess.CalledProcessError: if the git call fails.
     """
     # pygit2's push method seems to demand authentication even though none is
     # needed in the common case that ssh keys are in use, so we call the CLI
     # instead
+    args = ['push', remote_name]
+    if force_push:
+        args.append('--force')
+    args.append('%s:%s' % (local_ref_name, local_ref_name))
     repo.git_run(
-        ['push', remote_name, '%s:%s' % (local_ref_name, local_ref_name)],
+        args,
         stdout=sys.stderr,  # we do want the user to see this output, but
                             # cannot send it to stdout as that would interfere
                             # with the output of the push-for-upload command
@@ -297,6 +307,7 @@ def ensure_in_remote(
     local_ref_name,
     local_tracking_ref_name,
     commit,
+    force_push=False,
 ):
     """Ensure that a local ref and commit are present in a remote
 
@@ -308,7 +319,9 @@ def ensure_in_remote(
     :param str local_ref_name: the name of the local ref
     :param str local_tracking_ref_name: the name of local tracking branch of
         the remote ref
-    :param pygit2.Commit: the commit
+    :param pygit2.Commit commit: the commit
+    :param bool force_push: if a force push should be used
+    :raises ForcePushRequired: if a force push is required but not requested
     """
     # Do a best-effort attempt to get the remote tracking branch updated. If
     # this doesn't succeed, then we will just proceed as if our understanding
@@ -320,14 +333,36 @@ def ensure_in_remote(
     # remote. This seems unlikely and an acceptable risk.
     fetch(repo, remote_name, check=False, verbose_on_failure=False)
     try:
-        ref = repo.raw_repo.lookup_reference(local_tracking_ref_name)
+        local_tracking_ref = repo.raw_repo.lookup_reference(
+            local_tracking_ref_name
+        )
     except KeyError:
         needs_push = True
     else:
-        needs_push = not ref_has_commit(repo, ref, commit)
+        needs_push = not ref_has_commit(repo, local_tracking_ref, commit)
+
+        if needs_push:
+            local_ref = repo.raw_repo.lookup_reference(local_ref_name)
+            local_ref_commit_id = local_ref.peel(pygit2.Commit).id
+            local_tracking_ref_id = local_tracking_ref.peel(pygit2.Commit).id
+
+            # If these were the same, then a push wouldn't be required
+            assert local_ref_commit_id != local_tracking_ref_id
+
+            is_fast_forward = repo.raw_repo.descendant_of(
+                local_ref_commit_id,
+                local_tracking_ref_id,
+            )
+            if not is_fast_forward and not force_push:
+                raise ForcePushRequired()
 
     if needs_push:
-        push(repo=repo, remote_name=remote_name, local_ref_name=local_ref_name)
+        push(
+            repo=repo,
+            remote_name=remote_name,
+            local_ref_name=local_ref_name,
+            force_push=force_push,
+        )
 
 
 def mangle_changes(
@@ -335,6 +370,7 @@ def mangle_changes(
     changes_file_path,
     remote_name=None,
     branch_name=None,
+    force_push=False,
 ):
     """Pythonic API entry point to the "prepare-upload mangle" subcommand
 
@@ -355,7 +391,9 @@ def mangle_changes(
         clone").
     :param str branch_name: the name of the branch to use (both local and
         remote), or None for the name of the currently checked-out branch.
+    :param bool force_push: if a force push should be used
     :returns: None
+    :raises ForcePushRequired: if a force push is required but not requested
     """
     parameters = Parameters.from_repo(
         repo=repo,
@@ -368,6 +406,7 @@ def mangle_changes(
         local_ref_name=parameters.local_ref_name,
         local_tracking_ref_name=parameters.local_tracking_ref_name,
         commit=parameters.commit,
+        force_push=force_push,
     )
     mod_changes_file(
         changes_file_path=changes_file_path,
@@ -375,7 +414,7 @@ def mangle_changes(
     )
 
 
-def printargs(repo, remote_name=None, branch_name=None):
+def printargs(repo, remote_name=None, branch_name=None, force_push=False):
     """Pythonic API entry point to the "prepare-upload args" subcommand
 
     Ensure rich history is present in a remote for adoption by the importer,
@@ -388,7 +427,9 @@ def printargs(repo, remote_name=None, branch_name=None):
         clone").
     :param str branch_name: the name of the branch to use (both local and
         remote), or None for the name of the currently checked-out branch.
+    :param bool force_push: if a force push should be used
     :returns: None
+    :raises ForcePushRequired: if a force push is required but not requested
     """
     parameters = Parameters.from_repo(
         repo=repo,
@@ -401,6 +442,7 @@ def printargs(repo, remote_name=None, branch_name=None):
         local_ref_name=parameters.local_ref_name,
         local_tracking_ref_name=parameters.local_tracking_ref_name,
         commit=parameters.commit,
+        force_push=force_push,
     )
     return parameters
 
@@ -413,7 +455,16 @@ def cli_printargs(args):  # pragma: no cover
             repo=repo,
             remote_name=args.remote,
             branch_name=args.branch,
+            force_push=args.force_push,
         )
+    except ForcePushRequired:
+        print("--git-ubuntu-prepare-upload-args-failed")
+        print(
+            "git-ubuntu: the remote branch cannot be fast-forwarded."
+                " Do you need --force-push?",
+            file=sys.stderr,
+        )
+        return 2
     except:
         print("--git-ubuntu-prepare-upload-args-failed")
         raise
@@ -429,9 +480,18 @@ def cli_printargs(args):  # pragma: no cover
 def cli_manglechanges(args):  # pragma: no cover
     """CLI entry point for the mangle subcommand"""
     repo = gitubuntu.git_repository.GitUbuntuRepository('.')
-    mangle_changes(
-        repo=repo,
-        remote_name=args.remote,
-        branch_name=args.branch,
-        changes_file_path=args.changes_file_path,
-    )
+    try:
+        mangle_changes(
+            repo=repo,
+            remote_name=args.remote,
+            branch_name=args.branch,
+            changes_file_path=args.changes_file_path,
+            force_push=args.force_push,
+        )
+    except ForcePushRequired:
+        print(
+            "git-ubuntu: the remote branch cannot be fast-forwarded."
+                " Do you need --force-push?",
+            file=sys.stderr,
+        )
+        return 2
