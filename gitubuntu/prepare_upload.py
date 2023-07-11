@@ -58,9 +58,25 @@ URL_REWRITE = (
 class ForcePushRequired(RuntimeError): pass
 
 
+def _add_subparser_arguments(parser):
+    """Load standard prepare-upload arguments into the given parser
+
+    This is so that we can do this for the general prepare-upload subparser, as
+    well as the specific args and mangle subparsers, so the arguments work
+    regardless of whether they are placed before or after the final args/mangle
+    subcommand. See: https://stackoverflow.com/a/46962350/478206
+
+    :param argparse.ArgumentParser parser: the parser to which toadd the
+        arguments.
+    """
+    parser.add_argument('--remote', type=str, help="Remote to push to")
+    parser.add_argument('--branch', type=str, help="Branch to push")
+    parser.add_argument('--force-push', action='store_true')
+
+
 def parse_args(subparsers=None, base_subparsers=None):  # pragma: no cover
     kwargs = dict(
-        description="Push a branch for subsequent upload with dput",
+        description="Push branch and provide history-enriched headers for dput",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     if base_subparsers:
@@ -69,20 +85,27 @@ def parse_args(subparsers=None, base_subparsers=None):  # pragma: no cover
         parser = subparsers.add_parser('prepare-upload', **kwargs)
     else:
         parser = argparse.ArgumentParser(**kwargs)
-    parser.add_argument('--remote', type=str, help="Remote to push to")
-    parser.add_argument('--branch', type=str, help="Branch to push")
-    parser.add_argument('--force-push', action='store_true')
+
+    _add_subparser_arguments(parser)
     level2_subparsers = parser.add_subparsers(required=True)
-    printargs_subparser = level2_subparsers.add_parser('args')
+    printargs_subparser = level2_subparsers.add_parser(
+        'args',
+        description="Push branch and print history-enriched header arguments",
+    )
     printargs_subparser.set_defaults(func=cli_printargs)
+    _add_subparser_arguments(printargs_subparser)
     printargs_subparser.add_argument(
         '--output-format',
         choices=OUTPUT_FORMATS.keys(),
         default='dpkg-buildpackage',
         help="Output format",
     )
-    manglechanges_subparser = level2_subparsers.add_parser('mangle')
+    manglechanges_subparser = level2_subparsers.add_parser(
+        'mangle',
+        description="Push branch and adjust history-enriched headers in changes file",
+    )
     manglechanges_subparser.set_defaults(func=cli_manglechanges)
+    _add_subparser_arguments(manglechanges_subparser)
     manglechanges_subparser.add_argument('changes_file_path')
     if not subparsers:
         return parser.parse_args()
