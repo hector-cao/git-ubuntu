@@ -102,6 +102,12 @@ VCS_GIT_COMMIT_VALIDATION = re.compile(r'[A-Za-z0-9]{40}')
 # must be called with LC_ALL="C.UTF-8".
 GIT_REMOTE_REF_MISSING_PREFIX = b"fatal: couldn't find remote ref"
 
+# These are the first bytes in stderr from git if "git fetch" is called and
+# prompts for authentication but we have disabled that with
+# GIT_TERMINAL_PROMPT=0. This seems like the least worst method of detecting
+# this case to turn it into a RichHistoryNotFound exception.
+GIT_REMOTE_AUTH_FAILED_PREFIX = b"fatal: could not read Username "
+
 
 class GitUbuntuImportError(Exception):
     pass
@@ -1951,13 +1957,22 @@ def fetch_rich_history_from_changes_file(
                     repo.git_run(
                         ['fetch', rich_url, rich_ref],
                         # Since we parse the output, we must make sure the
-                        # output will contain untranslated strings
-                        env={'LC_ALL': 'C.UTF-8'},
+                        # output will contain untranslated strings. If this
+                        # prompts for auth, then we can just treat it as a
+                        # failure, and it's generally wrong for Vcs-Git to
+                        # require auth anyway, so we should just suppress the
+                        # prompt (LP: #1980982).
+                        env={'LC_ALL': 'C.UTF-8', 'GIT_TERMINAL_PROMPT': '0'},
                     )
                 except CalledProcessError as e:
                     if (
                         e.stderr and
                         e.stderr.startswith(GIT_REMOTE_REF_MISSING_PREFIX)
+                    ):
+                        raise RichHistoryNotFoundError() from e
+                    elif (
+                        e.stderr and
+                        e.stderr.startswith(GIT_REMOTE_AUTH_FAILED_PREFIX)
                     ):
                         raise RichHistoryNotFoundError() from e
                     else:
