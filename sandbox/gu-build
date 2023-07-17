@@ -45,8 +45,9 @@ parser = argparse.ArgumentParser(
 # fixme: should be exported by gitubuntu.prepare_upload
 parser.add_argument('--remote', type=str, help="Remote to push to")
 parser.add_argument('--branch', type=str, help="Branch to push")
+parser.add_argument('--force-push', action='store_true')
 
-parser.parse_args(prepare_upload_args)
+parsed_prepare_upload_args = parser.parse_args(prepare_upload_args)
 
 repo = gitubuntu.git_repository.GitUbuntuRepository('.')
 
@@ -81,10 +82,15 @@ if old_changelog.upstream_version != changelog.upstream_version:
 
 gitubuntu.exportorig.main(repo, 'HEAD', search_list)
 
-headers = gitubuntu.prepare_upload.push(repo, prepare_upload_args)
+parameters = gitubuntu.prepare_upload.establish_args(
+    repo,
+    remote_name=parsed_prepare_upload_args.remote,
+    branch_name=parsed_prepare_upload_args.branch,
+    force_push=parsed_prepare_upload_args.force_push,
+)
 
 # fixme: some minor duplication with gitubuntu.prepare_upload
-for k,v in headers.items():
+for k,v in parameters.changes_file_headers.items():
     dpkg_args.append("--changes-option=-D%s=%s" % (k,v))
 
 result = subprocess.run(['dpkg-buildpackage'] + dpkg_args)
