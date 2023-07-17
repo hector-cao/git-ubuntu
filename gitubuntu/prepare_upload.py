@@ -441,8 +441,8 @@ def printargs(repo, remote_name=None, branch_name=None, force_push=False):
     """Pythonic API entry point to the "prepare-upload args" subcommand
 
     Ensure rich history is present in a remote for adoption by the importer,
-    then print the arguments required to arrange for a changes file to be
-    generated with the required headers.
+    then return the parameters that contain the arguments required to arrange
+    for a changes file to be generated with the required headers.
 
     :param GitUbuntuRepository repo: the git repository to use
     :param str remote_name: the name of the remote to use, or None to use the
@@ -451,7 +451,9 @@ def printargs(repo, remote_name=None, branch_name=None, force_push=False):
     :param str branch_name: the name of the branch to use (both local and
         remote), or None for the name of the currently checked-out branch.
     :param bool force_push: if a force push should be used
-    :returns: None
+    :rtype: Parameters
+    :returns: parameters that were used as determined by heuristics and the
+        user
     :raises ForcePushRequired: if a force push is required but not requested
     """
     parameters = Parameters.from_repo(
