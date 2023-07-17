@@ -437,7 +437,7 @@ def mangle_changes(
     )
 
 
-def printargs(repo, remote_name=None, branch_name=None, force_push=False):
+def establish_args(repo, remote_name=None, branch_name=None, force_push=False):
     """Pythonic API entry point to the "prepare-upload args" subcommand
 
     Ensure rich history is present in a remote for adoption by the importer,
@@ -476,7 +476,7 @@ def cli_printargs(args):  # pragma: no cover
     """CLI entry point for the args subcommand"""
     try:
         repo = gitubuntu.git_repository.GitUbuntuRepository('.')
-        parameters = printargs(
+        parameters = establish_args(
             repo=repo,
             remote_name=args.remote,
             branch_name=args.branch,

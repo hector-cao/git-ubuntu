@@ -31,7 +31,7 @@ def populated_repo(repo):
     yield repo
 
 
-def test_printargs_with_branch(populated_repo):
+def test_establish_args_with_branch(populated_repo):
     """Pushes and outputs correct fields when a branch name is specified
 
     :param GitUbuntuRepository populated_repo: fixture providing a temporary
@@ -45,7 +45,11 @@ def test_printargs_with_branch(populated_repo):
     )
 
     with patch.object(repo, 'git_run') as mock_run:
-        result = target.printargs(repo=repo, remote_name='testremote', branch_name='other')
+        result = target.establish_args(
+            repo=repo,
+            remote_name='testremote',
+            branch_name='other',
+        )
         mock_run.assert_called_with(
             [
                 'push',
@@ -66,7 +70,7 @@ def test_printargs_with_branch(populated_repo):
     assert result.changes_file_headers == expected_result
 
 
-def test_printargs_without_branch(populated_repo):
+def test_establish_args_without_branch(populated_repo):
     """Pushes and outputs correct fields when no branch is specified
 
     :param GitUbuntuRepository populated_repo: fixture providing a temporary
@@ -81,7 +85,7 @@ def test_printargs_without_branch(populated_repo):
     )
 
     with patch.object(repo, 'git_run') as mock_run:
-        result = target.printargs(repo=repo, remote_name='testremote')
+        result = target.establish_args(repo=repo, remote_name='testremote')
         mock_run.assert_called_with(
             [
                 'push',
@@ -102,7 +106,7 @@ def test_printargs_without_branch(populated_repo):
     assert result.changes_file_headers == expected_result
 
 
-def test_printargs_without_remote(populated_repo):
+def test_establish_args_without_remote(populated_repo):
     """Pushes and outputs correct fields when no remote is specified
 
     :param GitUbuntuRepository populated_repo: fixture providing a temporary
@@ -116,7 +120,7 @@ def test_printargs_without_remote(populated_repo):
 
     repo.raw_repo.remotes.create('testuser', 'https://git.launchpad.net/~test')
     with patch.object(repo, 'git_run') as mock_run:
-        result = target.printargs(repo=repo)
+        result = target.establish_args(repo=repo)
         mock_run.assert_called_with(
             [
                 'push',
@@ -137,7 +141,7 @@ def test_printargs_without_remote(populated_repo):
     assert result.changes_file_headers == expected_result
 
 
-def test_printargs_stdout(populated_repo):
+def test_establish_args_stdout(populated_repo):
     """git push output is written to the terminal
 
     The user expects to see the output of "git push" on the terminal. However,
@@ -154,7 +158,7 @@ def test_printargs_stdout(populated_repo):
         'https://git.launchpad.net/test',
     )
     with patch.object(repo, 'git_run') as mock_run:
-        result = target.printargs(
+        result = target.establish_args(
             repo=repo,
             remote_name='testremote',
             branch_name='other',
@@ -164,11 +168,17 @@ def test_printargs_stdout(populated_repo):
 
 
 @patch("builtins.print")
-@patch("gitubuntu.prepare_upload.printargs")
-def test_printargs_failure(mock_printargs, mock_print, populated_repo, monkeypatch):
+@patch("gitubuntu.prepare_upload.establish_args")
+def test_establish_args_failure(
+    mock_establish_args,
+    mock_print,
+    populated_repo,
+    monkeypatch,
+):
     """On failure, the CLI prints an impossible argument
 
-    :param unittest.mock.Mock mock_printargs: the mocked out printargs function
+    :param unittest.mock.Mock mock_establish_args: the mocked out
+        establish_args function
     :param unittest.mock.Mock mock_print: the mocked out print function
     :param GitUbuntuRepository populated_repo: fixture providing a temporary
         GitUbuntuRepository populated with our standard test data.
@@ -177,7 +187,7 @@ def test_printargs_failure(mock_printargs, mock_print, populated_repo, monkeypat
     See: LP #1942865
     """
     monkeypatch.chdir(populated_repo.raw_repo.workdir)
-    mock_printargs.side_effect = RuntimeError("Mock failure")
+    mock_establish_args.side_effect = RuntimeError("Mock failure")
     with pytest.raises(RuntimeError):
         target.cli_printargs(unittest.mock.Mock(
             remote=None,
@@ -193,7 +203,7 @@ def test_printargs_failure(mock_printargs, mock_print, populated_repo, monkeypat
     ('git+ssh://user@git.launchpad.net/test',),
     ('ssh://user@git.launchpad.net/test',),
 ])
-def test_printargs_rewrites_lp_ssh_url(populated_repo, remote_url):
+def test_establish_args_rewrites_lp_ssh_url(populated_repo, remote_url):
     """Rewrites Vcs-Git: to an https: one when git+ssh: or ssh: is used with LP
 
     See LP: #1942985
@@ -205,7 +215,11 @@ def test_printargs_rewrites_lp_ssh_url(populated_repo, remote_url):
     repo = populated_repo
     repo.raw_repo.remotes.create('testremote', remote_url)
     with patch.object(repo, 'git_run') as mock_run:
-        result = target.printargs(repo=repo, remote_name='testremote', branch_name='other')
+        result = target.establish_args(
+            repo=repo,
+            remote_name='testremote',
+            branch_name='other',
+        )
         mock_run.assert_called_with(
             [
                 'push',
@@ -340,7 +354,7 @@ def test_mod_changes_file_idempotent(fake_changes_file_path):
 @patch('gitubuntu.importer.LAUNCHPAD_GIT_HOSTING_URL_PREFIX', '')
 @patch('gitubuntu.importer.VCS_GIT_URL_VALIDATION', re.compile(r'.*'))
 def test_fetch_gets_called(populated_repo, pygit2_repo):
-    """We fetch from the repository during a printargs operation
+    """We fetch from the repository during a establish_args operation
 
     :param GitUbuntuRepository populated_repo: fixture providing a temporary
         GitUbuntuRepository populated with our standard test data.
@@ -363,7 +377,7 @@ def test_fetch_gets_called(populated_repo, pygit2_repo):
     local_repo.git_run(["push", "test-remote", "main"])
 
     with patch.object(local_repo, 'git_run') as mock_run:
-        target.printargs(
+        target.establish_args(
             repo=local_repo,
             remote_name='test-remote',
             branch_name='main',
@@ -404,7 +418,7 @@ def test_no_push_when_already_present(populated_repo, pygit2_repo):
     local_repo.git_run(["push", "test-remote", "main"])
 
     with patch.object(target, 'push') as mock_push:
-        target.printargs(
+        target.establish_args(
             repo=local_repo,
             remote_name='test-remote',
             branch_name='main',
@@ -446,7 +460,7 @@ def test_rejects_force_push(populated_repo, pygit2_repo):
     local_repo.raw_repo.remotes.create('test-remote', pygit2_repo.path)
 
     with pytest.raises(target.ForcePushRequired):
-        target.printargs(
+        target.establish_args(
             repo=local_repo,
             remote_name='test-remote',
             branch_name='main',
@@ -489,7 +503,7 @@ def test_performs_force_push(populated_repo, pygit2_repo):
 
     local_repo.raw_repo.remotes.create('test-remote', pygit2_repo.path)
 
-    target.printargs(
+    target.establish_args(
         repo=local_repo,
         remote_name='test-remote',
         branch_name='main',
