@@ -42,11 +42,7 @@ parser = argparse.ArgumentParser(
     usage='gu-build [-h] [--remote REMOTE] [--branch BRANCH]\n'
           '                [-- DPKG_BUILDPACKAGE_ARGS]')
 
-# fixme: should be exported by gitubuntu.prepare_upload
-parser.add_argument('--remote', type=str, help="Remote to push to")
-parser.add_argument('--branch', type=str, help="Branch to push")
-parser.add_argument('--force-push', action='store_true')
-
+gitubuntu.prepare_upload._add_subparser_arguments(parser)
 parsed_prepare_upload_args = parser.parse_args(prepare_upload_args)
 
 repo = gitubuntu.git_repository.GitUbuntuRepository('.')
