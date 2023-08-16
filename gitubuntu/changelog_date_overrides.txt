@@ -6,6 +6,7 @@
 # adding an entry here, adjust the specification first.
 
 connect-proxy 1.100-1
+dhcpcd 1:2.0.0-2
 ghostscript 9.50~dfsg-5ubuntu4
 gmsh 2.0.7-1.2ubuntu1
 gnome-chemistry-utils 0.10.9-1ubuntu1
