@@ -100,6 +100,5 @@ with open('snap/snapcraft.yaml', 'w') as f:
     yaml.dump(snapcraft, f)
 EOT
 
-# Build the snap itself. This runs with sudo to work around
-# https://github.com/snapcore/snapcraft/issues/4225
-sudo snapcraft --destructive-mode
+# Build the snap itself
+snapcraft --destructive-mode
