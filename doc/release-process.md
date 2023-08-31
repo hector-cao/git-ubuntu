@@ -173,27 +173,11 @@ manually trigger it on this page:
 
   https://jenkins.ubuntu.com/server/job/git-ubuntu-ci-nightly/
 
-Make sure you're logged into Jenkins, then click
+Make sure you're logged into Jenkins, then click "Build with parameters"
+and accept the defaults.
 
-  "Build Now"
-
-Once this is done, download the snap from Jenkins.  It should be listed
-under Last Successful Artifacts on this page:
-
-  https://jenkins.ubuntu.com/server/job/git-ubuntu-ci-nightly/
-
-Next, verify you have your snapcraft account configured, logged in, and
-working locally:
-
-  $ snapcraft whoami
-  $ snap list
-
-Finally, upload the snap to EDGE:
-
-  $ snapcraft push --release edge ./git-ubuntu_${VERSION}+git<whatever>_amd64.snap
-
-The command will block for a few minutes while the store analyzes the
-snap. Once it is approved, it will become available in the edge channel.
+As part of this job, the built snap will automatically be published to
+the edge channel if it passes CI.
 
 For anything but trivial releases, you should then `snap install` the
 edge version of the package in a test environment to verify it.
