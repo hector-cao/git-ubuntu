@@ -126,12 +126,12 @@ at what Python modules are included:
 
 Once everything looks good, merge the change from your local release branch to master:
 
-  $ git checkout master
+  $ git checkout main
   $ git merge --ff-only ${VERSION}-release
 
 Make sure everything looks ok.  The status should show no uncommitted
 changes, etc.  Verify the log shows the correct tags and that HEAD
-points to master, etc.  Doublecheck that git describe displays
+points to main, etc.  Doublecheck that git describe displays
 ${VERSION}:
 
   $ git status
@@ -140,7 +140,7 @@ ${VERSION}:
 
 If all looks good, now push the annotated tag and code changes to origin:
 
-  $ git push origin master ${VERSION}
+  $ git push origin main ${VERSION}
 
 
 5. Publish Snap
@@ -148,7 +148,7 @@ If all looks good, now push the annotated tag and code changes to origin:
 
 Channels used for delivering the snap package are defined as follows:
 
-  - EDGE: Tracks the latest code in master to allow testing of
+  - EDGE: Tracks the latest code in main to allow testing of
     potentially unstable work.  This is not recommended for general
     usage by end users.
 
