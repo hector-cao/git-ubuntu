@@ -1,0 +1,6 @@
+#!/snap/git-ubuntu/current/bin/bash
+
+interp="$1"
+cmd="$2"
+shift 2
+exec "$SNAP/usr/bin/$interp" "$SNAP/usr/bin/git-ubuntu.experimental-${cmd}" "$@"
