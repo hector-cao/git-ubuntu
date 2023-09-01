@@ -28,7 +28,7 @@ Example of use::
 	cd apache2
 	git tag -f base
 	<add commits>
-	python3 emptydirfixup.py fix-many base
-	git ubuntu tag --upload
+	git-ubuntu.experimental-emptydirfixup fix-many base
+	dpkg-buildpackage $(git ubuntu prepare-upload args) -S
 
 See also: :ref:`empty-directory-explanation`.
