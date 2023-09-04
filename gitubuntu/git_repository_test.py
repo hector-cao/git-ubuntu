@@ -1197,3 +1197,29 @@ def test_get_head_info(repo):
             commit_id=foo_commit_id,
         ),
     }
+
+
+def test_create_tracking_branch(repo, pygit2_repo):
+    """
+    :param GitUbuntuRepository repo: fixture providing a temporary
+        GitUbuntuRepository instance to use
+    :param pygit2.Repository pygit2_repo: fixture providing a temporary
+        pygit2.Repository instance to use
+    """
+    # Note that we cannot use a repo instance twice, because pytest will give
+    # us only one instance. A convenient workaround is that the remote repo
+    # doesn't need to be a GitUbuntuRepository and so the pygit2_repo fixture
+    # will do as it is independent. We can assert they are definitely
+    # different:
+    assert repo.raw_repo is not pygit2_repo
+    Repo(
+        commits=[Commit(name='main')],
+        branches={'main': Placeholder('main')},
+    ).write(pygit2_repo)
+    repo.raw_repo.remotes.create('origin', pygit2_repo.path)
+    repo.git_run(['fetch', 'origin', 'main'])
+    repo.create_tracking_branch('main', 'origin/main')
+    assert (
+        repo.raw_repo.references['refs/heads/main'].peel(pygit2.Commit).id
+        == pygit2_repo.references['refs/heads/main'].peel(pygit2.Commit).id
+    )
