@@ -1229,7 +1229,6 @@ def test_create_tracking_branch(repo, pygit2_repo):
     )
 
 
-@pytest.mark.xfail(reason="LP: #1995489")
 def test_create_tracking_branch_tracks(repo, pygit2_repo):
     """
     :param GitUbuntuRepository repo: fixture providing a temporary

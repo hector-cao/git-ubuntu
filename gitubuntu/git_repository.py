@@ -2208,7 +2208,7 @@ class GitUbuntuRepository:
         :rtype: pygit2.Branch
         :returns: the newly created branch
         """
-        return self.raw_repo.create_branch(
+        branch = self.raw_repo.create_branch(
             local_branch_name,
             self.raw_repo.lookup_branch(
                 f'{remote_name}/{remote_branch_name}',
@@ -2216,6 +2216,11 @@ class GitUbuntuRepository:
             ).peel(pygit2.Commit),
             force
         )
+        remote_config = f'branch.{local_branch_name}.remote'
+        branch_config = f'branch.{local_branch_name}.merge'
+        self.raw_repo.config[remote_config] = remote_name
+        self.raw_repo.config[branch_config] = f'refs/heads/{local_branch_name}'
+        return branch
 
     def checkout_commitish(self, commitish):
         # pygit2 checkout does not accept hashes
