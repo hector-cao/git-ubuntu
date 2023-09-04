@@ -1218,7 +1218,11 @@ def test_create_tracking_branch(repo, pygit2_repo):
     ).write(pygit2_repo)
     repo.raw_repo.remotes.create('origin', pygit2_repo.path)
     repo.git_run(['fetch', 'origin', 'main'])
-    repo.create_tracking_branch('main', 'origin/main')
+    repo.create_tracking_branch(
+        local_branch_name='main',
+        remote_name='origin',
+        remote_branch_name='main',
+    )
     assert (
         repo.raw_repo.references['refs/heads/main'].peel(pygit2.Commit).id
         == pygit2_repo.references['refs/heads/main'].peel(pygit2.Commit).id
@@ -1245,6 +1249,10 @@ def test_create_tracking_branch_tracks(repo, pygit2_repo):
     ).write(pygit2_repo)
     repo.raw_repo.remotes.create('origin', pygit2_repo.path)
     repo.git_run(['fetch', 'origin', 'main'])
-    repo.create_tracking_branch('main', 'origin/main')
+    repo.create_tracking_branch(
+        local_branch_name='main',
+        remote_name='origin',
+        remote_branch_name='main',
+    )
     assert repo.raw_repo.config['branch.main.remote'] == 'origin'
     assert repo.raw_repo.config['branch.main.merge'] == 'refs/heads/main'

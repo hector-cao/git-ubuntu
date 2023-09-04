@@ -418,8 +418,9 @@ def main(
         )
         try:
             branch = repo.create_tracking_branch(
-                onto,
-                'pkg/%s' % onto,
+                local_branch_name=onto,
+                remote_name='pkg',
+                remote_branch_name=onto,
                 force=force,
             )
         except:

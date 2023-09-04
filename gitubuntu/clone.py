@@ -99,8 +99,9 @@ def main(
 
     try:
         local_repo.create_tracking_branch(
-            'ubuntu/devel',
-            'pkg/ubuntu/devel'
+            local_branch_name='ubuntu/devel',
+            remote_name='pkg',
+            remote_branch_name='ubuntu/devel',
         )
         local_repo.checkout_commitish('ubuntu/devel')
     except:

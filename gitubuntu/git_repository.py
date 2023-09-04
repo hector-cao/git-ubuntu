@@ -2189,12 +2189,30 @@ class GitUbuntuRepository:
         _, _, pretty_name = tag.name.partition('refs/tags/')
         return pretty_name
 
-    def create_tracking_branch(self, branch_name, upstream_name, force=False):
+    def create_tracking_branch(
+        self,
+        local_branch_name,
+        remote_name,
+        remote_branch_name,
+        force=False,
+    ):
+        """Create a local branch that tracks a remote branch
+
+        The remote tracking branch ("refs/remotes/...") must already exist.
+        Usually this means that "git fetch" must have been run to create it.
+
+        :param str local_branch_name: the name of the local branch to create
+        :param str remote_name: the name of the remote
+        :param str remote_branch_name: the name of the remote branch
+        :param bool force: overwrite existing branch
+        :rtype: pygit2.Branch
+        :returns: the newly created branch
+        """
         return self.raw_repo.create_branch(
-            branch_name,
+            local_branch_name,
             self.raw_repo.lookup_branch(
-                upstream_name,
-                pygit2.GIT_BRANCH_REMOTE
+                f'{remote_name}/{remote_branch_name}',
+                pygit2.GIT_BRANCH_REMOTE,
             ).peel(pygit2.Commit),
             force
         )
