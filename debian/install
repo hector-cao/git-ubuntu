@@ -4,3 +4,5 @@ bin/git-merge-changelogs => usr/bin/git-ubuntu.merge-changelogs
 bin/git-reconstruct-changelog => usr/bin/git-ubuntu.reconstruct-changelog
 bin/self-test => usr/share/git-ubuntu/self-test
 debian/extra/git-ubuntu.self-test => usr/bin/git-ubuntu.self-test
+sandbox/build => usr/bin/git-ubuntu.experimental-build
+sandbox/emptydirfixup => usr/bin/git-ubuntu.experimental-emptydirfixup

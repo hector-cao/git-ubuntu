@@ -86,4 +86,5 @@ However use of the git-ubuntu CLI gives you the following:
   in synthesized commits.
 
 * Workaround hooks are automatically added by ``git ubuntu clone`` to help
-  detect and deal with edge case issues, such as `empty directories`_.
+  detect and deal with edge case issues, such as
+  :ref:`empty-directory-explanation`.

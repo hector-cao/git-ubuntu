@@ -24,6 +24,10 @@ apps:
         command: wrappers/reconstruct-changelog
     merge-changelogs:
         command: wrappers/merge-changelogs
+    experimental-build:
+        command: wrappers/experimental python3 build
+    experimental-emptydirfixup:
+        command: wrappers/experimental python3 emptydirfixup
 
 # package-repositories is inserted here by snap.sh
 # See LP: #1918968 and snap.sh
