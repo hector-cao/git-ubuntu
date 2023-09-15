@@ -80,7 +80,7 @@ These instructions make the following assumptions:
 
 Push your branch, adjust your changes file, re-sign it and upload as follows::
 
-    dpkg-buildpackage $(git ubuntu prepare-upload mangle) ../<package>_<version>_source.changes
+    git ubuntu prepare-upload mangle ../<package>_<version>_source.changes
     cd ..
     debsign <package>_<version>_source.changes
     dput ubuntu <package>_<version>_source.changes
