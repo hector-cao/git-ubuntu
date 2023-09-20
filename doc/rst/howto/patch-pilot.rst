@@ -13,6 +13,40 @@ questions regarding the latter.
 How do I handle Patch Pilot contributions that use git-ubuntu?
 --------------------------------------------------------------
 
+The following is a typical workflow for handling a git-ubuntu-based
+contribution::
+
+ 1. `Install git-ubuntu <https://git.launchpad.net/git-ubuntu/tree/doc/README.md>`
+ 2. Clone the source package's official git-ubuntu repo
+ 3. Add the contributor's remote tracking branch branch to the checkout
+ 4. Review the branch
+ 5. Build the proposed source package
+ 6. Run autopkgtests
+
+These steps are described in the sections below.
+
+
+How do I checkout the source package's official git-ubuntu repo?
+----------------------------------------------------------------
+
+    $ git ubuntu clone <package> [dir-name]
+
+For example, for a contribution to dovecot, you might run:
+
+    $ git ubuntu clone dovecot dovecot-gu
+
+
+How do I add remote tracking branches to a git-ubuntu checkout?
+---------------------------------------------------------------
+
+In order to review the sponsoree's changes, you'll want to add their
+Launchpad username to your local checkout:
+
+    $ git ubuntu remote add <sponsoree>
+    $ git checkout "<sponsoree>/<branch_name>" -b "<branch_name>"
+
+
+
 How can I convert a debdiff contribution into a git-ubuntu branch?
 ------------------------------------------------------------------
 
@@ -23,14 +57,40 @@ How do I deal with git-based contributions not in git-ubuntu?
 What is the "empty directories" quirk and how do I handle it?
 -------------------------------------------------------------
 
-How do I build a git-ubuntu source package branch?
---------------------------------------------------
+How do I build a git-ubuntu source package branch for uploading?
+----------------------------------------------------------------
+
+Assuming you have the branch checked out that you want to build, and are
+running inside an Ubuntu release matching the MP's release (e.g. in an
+LXC container), here is one way to build the source package from the
+branch:
+
+    $ install-build-deps
+    $ git ubuntu export-orig [--for-merge]
+    $ upload_args=$(git ubuntu prepare-upload args)
+    $ debuild --no-lintian -S -uc -us ${upload_args}
+
+Following this workflow, with use of prepare-upload, the rich history
+in the git commit log will be preserved and shared with other packagers,
+and the merge proposal will get marked merged automatically.
+
+The `install-build-deps` script can be found in the ubuntu-helpers repository, or
+you can download it directly from:
+
+    https://git.launchpad.net/~ubuntu-server/+git/ubuntu-helpers/plain/bryce/install-build-deps
+
+This calculates the build requirements using the debian/control file in
+the current directory tree.  This is more reliable than using
+`apt-get build-dep <package>` when the changes you're reviewing have
+some package dependency changes, such as when merging a new upstream
+package.
+
 
 How do I run autopkgtests against a git-ubuntu branch?
 ------------------------------------------------------
 
-What is prepare-upload and how do I use it?
--------------------------------------------
+
+
 
 What to do when prepare-upload takes too long?
 ----------------------------------------------
