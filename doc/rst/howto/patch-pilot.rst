@@ -47,6 +47,35 @@ Launchpad username to your local checkout:
 
 
 
+How can I view the current state of the package for a given release?
+--------------------------------------------------------------------
+
+By default the `git ubuntu clone` command will checkout a branch named
+'ubuntu/devel' that corresponds to the current Ubuntu development
+release.  If you wish to examine the version of the source package for a
+different Ubuntu version, git-ubuntu provides branches tracking all
+releases and pockets.  For example:
+
+    $ git branch -av | grep pkg/ubuntu/jammy
+      remotes/pkg/ubuntu/jammy                         17f59d728 1:2.3.16+dfsg1-3ubuntu2 (patches unapplied)
+      remotes/pkg/ubuntu/jammy-devel                   f5217e4fc changelog
+      remotes/pkg/ubuntu/jammy-proposed                f5217e4fc changelog
+      remotes/pkg/ubuntu/jammy-security                20252305d 1:2.3.16+dfsg1-3ubuntu2.1 (patches unapplied)
+      remotes/pkg/ubuntu/jammy-updates                 f5217e4fc changelog
+
+Most commonly, it will be the -devel branch you're interested in for
+patch piloting work, so in general for the current jammy version of the
+package, you would typically want to run:
+
+    $ git checkout pkg/ubuntu/jammy-devel -b jammy-devel
+
+Be aware that the -devel branch will include any changes currently
+staged in -proposed that haven't been released yet.  If the git hash
+for -devel doesn't match with at least one of the release pockets, that
+may indicate this discrepancy.  In that case, some additional action may
+be needed before the new changes can be uploaded.
+
+
 How can I convert a debdiff contribution into a git-ubuntu branch?
 ------------------------------------------------------------------
 
