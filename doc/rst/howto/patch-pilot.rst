@@ -146,6 +146,13 @@ What to do when prepare-upload takes too long?
 How do I close someone's git-ubuntu MP?
 ---------------------------------------
 
+In Mattermost on the "Patch Pilot v2" channel, ask @racb to close it.
+
+For example:
+
+    > @racb please mark https://code.launchpad.net/~abc/ubuntu/+source/hello/+git/foo/+merge/123 as merged
+
+
 Where can I get more detailed information about the Patch Pilot program?
 ------------------------------------------------------------------------
 
