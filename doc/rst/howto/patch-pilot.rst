@@ -79,6 +79,38 @@ be needed before the new changes can be uploaded.
 How can I convert a debdiff contribution into a git-ubuntu branch?
 ------------------------------------------------------------------
 
+Traditional contributions to Patch Pilot are in debdiff form, and in
+terms of policy may be fine to handle directly, without use of
+git-ubuntu.  However, if you prefer to handle it through git-ubuntu, you
+may find the following workflow useful.
+
+    $ mkdir review-lp<num>
+    $ cd review-lp<num>
+    $ wget <url-debdiff>
+    $ git ubuntu clone <package> <package>-gu
+    $ cd <package>-gu
+    $ git checkout pkg/ubuntu/<release>-devel -b review-lp<num>-<release>
+    $ debdiff-apply < ../<debdiff>
+    $ git commit debian/changelog -m changelog
+    $ changes=$(dpkg-parsechangelog -S Changes | grep "^ ")
+    $ update-maintainer -r
+    Restoring original maintainer: ...
+    $ git commit -a -m "${changes}"
+    $ update-maintainer
+    $ git commit debian/control* -m "update-maintainer"
+
+That should result in a reasonable facsimile of a git ubuntu style
+branch.  Depending on the contribution you might want to improve the
+commit message or split the changes up into several commits instead of
+one.
+
+Once you're happy, you can proceed with reviewing and building using the
+techniques described elsewhere.
+
+For more info about traditional debdiff-based contributing, see the
+`Reviewer Team's Knowledge Base <https://wiki.ubuntu.com/ReviewersTeam/KnowledgeBase>`.
+
+
 How do I deal with git-based contributions not in git-ubuntu?
 -------------------------------------------------------------
 
