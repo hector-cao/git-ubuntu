@@ -89,7 +89,26 @@ package.
 How do I run autopkgtests against a git-ubuntu branch?
 ------------------------------------------------------
 
+Here's a workflow snippet to toss the changes into a PPA and run tests
+on that:
 
+    $ ppa="ppa:<username>/<package>-review-lp<num>"
+    $ ppa create ${ppa}
+    $ dput ${ppa} <source-changes-file>
+    $ ppa wait ${ppa}
+    $ ppa tests ${ppa}
+
+The last command will print clickable links to trigger the corresponding
+autopkgtests.  When triggering them, keep in mind not all architectures
+may be available in the PPA build.
+
+If someone has already provided a PPA with a successfully built package,
+you can skip most of that and just run the last command.  If another
+pilot has already run the tests, then that'll print the results.
+
+Since autopkgtests can take a while to run, you may want to consider
+triggering them and then handing off the remainder of the review to the
+next patch pilot.
 
 
 What to do when prepare-upload takes too long?
