@@ -118,6 +118,21 @@ How do I deal with git-based contributions not in git-ubuntu?
 What is the "empty directories" quirk and how do I handle it?
 -------------------------------------------------------------
 
+    WARNING: empty directories exist but are not tracked by git:
+    These will silently disappear on commit, causing extraneous
+    unintended changes. See: LP: #1687057.
+    Use "git commit --no-verify ..." to ignore this problem.
+
+Source packages can ship with empty directories, but git's frontend
+doesn't allow adding empty directories.  This can cause some confusion
+for git ubuntu.  For patch piloting this is worth being aware of, since
+the workaround needs to be done at point of upload.
+
+For a full explanation and steps on how to handle it, see the
+`Restore empty directories <https://canonical-git-ubuntu.readthedocs-hosted.com/en/latest/howto/restore-empty-directories.html>`
+howto.
+
+
 How do I build a git-ubuntu source package branch for uploading?
 ----------------------------------------------------------------
 
