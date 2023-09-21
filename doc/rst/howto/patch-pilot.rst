@@ -1,13 +1,11 @@
 Patch Pilot Git Ubuntu Tips
 ===========================
 
-Contributors can propose source package updates in a number of different
-ways within the
-`Patch Pilot Program <https://discourse.ubuntu.com/t/ubuntu-patch-pilots/37705>`_,
-such as traditional debdiffs and
-`git-ubuntu <https://canonical-git-ubuntu.readthedocs-hosted.com/en/latest/>`
-merge proposals.  This document serves to answer specific technical
-questions regarding the latter.
+Contributors can propose source package updates in a number of different ways
+within the `Patch Pilot Program
+<https://discourse.ubuntu.com/t/ubuntu-patch-pilots/37705>`_, such as
+traditional debdiffs and git-ubuntu merge proposals.  This document serves to
+answer specific technical questions regarding the latter.
 
 
 How do I handle Patch Pilot contributions that use git-ubuntu?
@@ -16,7 +14,7 @@ How do I handle Patch Pilot contributions that use git-ubuntu?
 The following is a typical workflow for handling a git-ubuntu-based
 contribution:
 
-1. `Install git-ubuntu <https://git.launchpad.net/git-ubuntu/tree/doc/README.md>`
+1. Install git-ubuntu
 2. Clone the source package's official git-ubuntu repo
 3. Add the contributor's remote tracking branch branch to the checkout
 4. Review the branch
@@ -135,8 +133,7 @@ for git ubuntu.  For patch piloting this is worth being aware of, since
 the workaround needs to be done at point of upload.
 
 For a full explanation and steps on how to handle it, see the
-`Restore empty directories <https://canonical-git-ubuntu.readthedocs-hosted.com/en/latest/howto/restore-empty-directories.html>`
-howto.
+:doc:`Restore empty directories howto </howto/restore-empty-directories>`.
 
 
 How do I build a git-ubuntu source package branch for uploading?
@@ -216,7 +213,6 @@ https://discourse.ubuntu.com/t/ubuntu-patch-pilots/37705
 Where can I get more detailed information about git-ubuntu?
 -----------------------------------------------------------
 
-The `official documentation for git-ubuntu
-<https://canonical-git-ubuntu.readthedocs-hosted.com/en/latest/>` is
-hosted on Read-The-Docs, and its codebase can be found in
-`git-ubuntu's Launchpad site <https://launchpad.net/git-ubuntu>`.
+The :doc:`official documentation for git-ubuntu </index>` is
+hosted on Read the Docs, and `its codebase can be found on
+Launchpad <https://git.launchpad.net/git-ubuntu>`_.
