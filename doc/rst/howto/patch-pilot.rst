@@ -3,7 +3,7 @@ Patch Pilot Git Ubuntu Tips
 
 Contributors can propose source package updates in a number of different
 ways within the
-`Patch Pilot Program <https://discourse.ubuntu.com/t/ubuntu-patch-pilots/37705>`,
+`Patch Pilot Program <https://discourse.ubuntu.com/t/ubuntu-patch-pilots/37705>`_,
 such as traditional debdiffs and
 `git-ubuntu <https://canonical-git-ubuntu.readthedocs-hosted.com/en/latest/>`
 merge proposals.  This document serves to answer specific technical
@@ -14,14 +14,14 @@ How do I handle Patch Pilot contributions that use git-ubuntu?
 --------------------------------------------------------------
 
 The following is a typical workflow for handling a git-ubuntu-based
-contribution::
+contribution:
 
- 1. `Install git-ubuntu <https://git.launchpad.net/git-ubuntu/tree/doc/README.md>`
- 2. Clone the source package's official git-ubuntu repo
- 3. Add the contributor's remote tracking branch branch to the checkout
- 4. Review the branch
- 5. Build the proposed source package
- 6. Run autopkgtests
+1. `Install git-ubuntu <https://git.launchpad.net/git-ubuntu/tree/doc/README.md>`
+2. Clone the source package's official git-ubuntu repo
+3. Add the contributor's remote tracking branch branch to the checkout
+4. Review the branch
+5. Build the proposed source package
+6. Run autopkgtests
 
 These steps are described in the sections below.
 
@@ -29,9 +29,11 @@ These steps are described in the sections below.
 How do I checkout the source package's official git-ubuntu repo?
 ----------------------------------------------------------------
 
+::
+
     $ git ubuntu clone <package> [dir-name]
 
-For example, for a contribution to dovecot, you might run:
+For example, for a contribution to dovecot, you might run::
 
     $ git ubuntu clone dovecot dovecot-gu
 
@@ -40,7 +42,7 @@ How do I add remote tracking branches to a git-ubuntu checkout?
 ---------------------------------------------------------------
 
 In order to review the sponsoree's changes, you'll want to add their
-Launchpad username to your local checkout:
+Launchpad username to your local checkout::
 
     $ git ubuntu remote add <sponsoree>
     $ git checkout "<sponsoree>/<branch_name>" -b "<branch_name>"
@@ -54,7 +56,7 @@ By default the `git ubuntu clone` command will checkout a branch named
 'ubuntu/devel' that corresponds to the current Ubuntu development
 release.  If you wish to examine the version of the source package for a
 different Ubuntu version, git-ubuntu provides branches tracking all
-releases and pockets.  For example:
+releases and pockets.  For example::
 
     $ git branch -av | grep pkg/ubuntu/jammy
       remotes/pkg/ubuntu/jammy                         17f59d728 1:2.3.16+dfsg1-3ubuntu2 (patches unapplied)
@@ -65,7 +67,7 @@ releases and pockets.  For example:
 
 Most commonly, it will be the -devel branch you're interested in for
 patch piloting work, so in general for the current jammy version of the
-package, you would typically want to run:
+package, you would typically want to run::
 
     $ git checkout pkg/ubuntu/jammy-devel -b jammy-devel
 
@@ -83,6 +85,8 @@ Traditional contributions to Patch Pilot are in debdiff form, and in
 terms of policy may be fine to handle directly, without use of
 git-ubuntu.  However, if you prefer to handle it through git-ubuntu, you
 may find the following workflow useful.
+
+::
 
     $ mkdir review-lp<num>
     $ cd review-lp<num>
@@ -108,7 +112,7 @@ Once you're happy, you can proceed with reviewing and building using the
 techniques described elsewhere.
 
 For more info about traditional debdiff-based contributing, see the
-`Reviewer Team's Knowledge Base <https://wiki.ubuntu.com/ReviewersTeam/KnowledgeBase>`.
+`Reviewer Team's Knowledge Base <https://wiki.ubuntu.com/ReviewersTeam/KnowledgeBase>`_.
 
 
 How do I deal with git-based contributions not in git-ubuntu?
@@ -117,6 +121,8 @@ How do I deal with git-based contributions not in git-ubuntu?
 
 What is the "empty directories" quirk and how do I handle it?
 -------------------------------------------------------------
+
+.. code-block:: none
 
     WARNING: empty directories exist but are not tracked by git:
     These will silently disappear on commit, causing extraneous
@@ -139,7 +145,7 @@ How do I build a git-ubuntu source package branch for uploading?
 Assuming you have the branch checked out that you want to build, and are
 running inside an Ubuntu release matching the MP's release (e.g. in an
 LXC container), here is one way to build the source package from the
-branch:
+branch::
 
     $ install-build-deps
     $ git ubuntu export-orig [--for-merge]
@@ -166,7 +172,7 @@ How do I run autopkgtests against a git-ubuntu branch?
 ------------------------------------------------------
 
 Here's a workflow snippet to toss the changes into a PPA and run tests
-on that:
+on that::
 
     $ ppa="ppa:<username>/<package>-review-lp<num>"
     $ ppa create ${ppa}

@@ -8,3 +8,4 @@ How-to guides
     handle-deletion
     check-update
     keyring
+    patch-pilot
