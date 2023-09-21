@@ -196,11 +196,21 @@ What to do when prepare-upload takes too long?
 How do I close someone's git-ubuntu MP?
 ---------------------------------------
 
-In Mattermost on the "Patch Pilot v2" channel, ask @racb to close it.
+Until the `staging branches feature
+<https://discourse.ubuntu.com/t/spec-git-ubuntu-staged-uploads/35409>`_
+lands, as a stop-gap please ask Robie to close the MP for you, with an
+explanation as to why and whether it should be set to Merged or Rejected.
+
+Canonical employees: in Mattermost on the "Patch Pilot v2" channel, ask
+@racb to close it.
 
 For example:
 
-    > @racb please mark https://code.launchpad.net/~abc/ubuntu/+source/hello/+git/foo/+merge/123 as merged
+    @racb please mark
+    https://code.launchpad.net/~abc/ubuntu/+source/hello/+git/foo/+merge/123
+    as merged as it has been uploaded.
+
+General public: please ping rbasak in #ubuntu-devel on Libera.Chat.
 
 
 Where can I get more detailed information about the Patch Pilot program?
