@@ -55,7 +55,7 @@ Call :code:`dpkg-buildpackage` as follows::
     dpkg-buildpackage -S \
       --changes-option=-DVcs-Git=<url> \
       --changes-option=-DVcs-Git-Ref=<ref> \
-      --changes-option=-DVcs-Git-Commit=<commit>
+      --changes-option=-DVcs-Git-Commit=<commit> \
       <your usual options>
 
 Upload as usual::
