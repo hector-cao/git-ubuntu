@@ -1,6 +1,8 @@
 Upload to the Ubuntu archive with rich history
 ==============================================
 
+See also: :ref:`Rich History explanation <rich-history-explanation>`.
+
 Standard workflow
 -----------------
 

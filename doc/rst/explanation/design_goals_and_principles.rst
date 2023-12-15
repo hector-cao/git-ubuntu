@@ -57,11 +57,67 @@ actually represent this single source of truth. Therefore, its git repositories
 are necessarily derived from and form a view onto Launchpad's single source of
 truth, and cannot define it.
 
-Refs must follow schema to be reliable. Therefore cannot push refs.
-Commit corresponding to a particular package version must match the single source of truth from Launchpad. Therefore cannot push commits. Exception: rich history imports.
+Integrity requirements
+----------------------
+
+Since git-ubuntu's git repositories are merely a view of Launchpad's single
+source of truth, its refs (branches, tags, etc) must also be derived from that
+truth and therefore must be read-only from the git perspective. Otherwise,
+developers would be able to push a different truth to the git repositories that
+do not reflect the truth in Launchpad, and that would defeat the purpose of
+git-ubuntu in the first place.
+
+Similarly, the commits that correspond to specific published source package
+versions must match what was uploaded exactly, so that developers can trust
+that what they see in the git repository corresponds to what was actually
+published.
+
+How uploads map to commits
+--------------------------
+
+In the common case, git-ubuntu achieves this by synthesizing a commit from what
+was uploaded to Launchpad as a package upload. In this case, all the changes
+from the previous upload are "squashed" into a single commit.
+
+However, the integrity requirement is just that the specific commits that
+correspond to package uploads match. Intermediate commits are permitted, and
+these need not be restricted for integrity purposes.
+
+Therefore, this schema allows for developers to provide a "richer" path that
+describes how they arrived at their upload in more granular detail, in the
+git usual way by providing intermediate commits. In git-ubuntu, since we aren't
+the single source of truth, we must handle this specially to maintain our other
+integrity requirements, and call this concept "rich history".
+
+.. _rich-history-explanation:
 
 Rich History
 ------------
+
+git-ubuntu's rich history mechanism has some requirements:
+
+ 1. The developer must provide rich history commits at the time of the
+    dput-based (non-git) upload.
+
+ 2. These commits must remain available to the git-ubuntu importer until after
+    it has imported them.
+
+ 3. The tree of the final rich history commit provided must precisely match the
+    tree of the upload. There exist some edge cases necessary to maintain a
+    lossless mapping from source package to git tree where git-ubuntu defines
+    exactly what should happen to the tree; the rich history commit must do
+    precisely the same to meet this requirement.
+
+ 4. The specification defines some further requirements; the general idea
+    is that the rich history commits must be based on a commit that corresponds
+    to a previous import and your upload must preserve the old
+    ``debian/changelog`` entries in the usual way.
+
+If these requirements are met, then git-ubuntu will use your commits for its
+import instead of synthesizing one.
+
+See :doc:`/howto/upload` for instructions to provide rich history to the
+importer.
 
 Determining the parent
 ----------------------
