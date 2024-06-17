@@ -17,3 +17,6 @@ WatchdogSignal=SIGINT
 # Allow systemd to clean up any mess in /tmp
 PrivateTmp=yes
 Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

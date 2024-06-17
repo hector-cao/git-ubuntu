@@ -9,3 +9,6 @@ ExecStart=/snap/bin/git-ubuntu importer-service-broker tcp://*:1692
 RuntimeDirectory=git-ubuntu
 Restart=always
 Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

@@ -12,3 +12,6 @@ Restart=always
 RestartSec=60
 WatchdogSec=86400
 Environment=http_proxy=http://squid.internal:3128/ PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target
