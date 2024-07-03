@@ -34,7 +34,7 @@ or
           python3-lazr.restfulclient python3-debian python3-distro-info \
           python3-launchpadlib python3-pygit2 python3-ubuntutools \
           python3-cachetools python3-pkg-resources python3-pytest \
-          python3-petname quilt"
+          quilt"
 
         $ sudo apt install -qy ${deps}
 

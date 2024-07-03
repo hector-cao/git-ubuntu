@@ -48,7 +48,6 @@ from gitubuntu.source_information import (
 from gitubuntu.test_util import get_test_changelog
 from gitubuntu.versioning import Version
 from debian.debfile import PART_EXTS
-import petname
 import pygit2
 import pytest
 
