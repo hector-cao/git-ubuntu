@@ -1,5 +1,7 @@
 #!/snap/git-ubuntu/current/bin/bash
 
+. "$SNAP/wrappers/arch-specific"
+
 interp="$1"
 cmd="$2"
 shift 2

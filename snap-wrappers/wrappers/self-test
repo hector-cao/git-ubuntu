@@ -1,3 +1,5 @@
 #!/snap/git-ubuntu/current/bin/bash
 
+. "$SNAP/wrappers/arch-specific"
+
 exec "$SNAP/bin/bash" "$SNAP/usr/share/git-ubuntu/self-test"

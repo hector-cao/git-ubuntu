@@ -12,7 +12,6 @@ environment:
     GIT_EXEC_PATH: "$SNAP/usr/lib/git-core"
     GIT_TEMPLATE_DIR: "$SNAP/usr/share/git-core/templates"
     PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin"
-    PERL5LIB: "$SNAP/usr/share/perl5:$SNAP/usr/share/perl/5.30:$SNAP/usr/lib/x86_64-linux-gnu/perl-base:$SNAP/usr/lib/x86_64-linux-gnu/perl/5.30.0:$SNAP/usr/lib/x86_64-linux-gnu/perl5/5.30"
     PYTHONPATH: "$SNAP/usr/lib/python3/dist-packages"
 
 apps:

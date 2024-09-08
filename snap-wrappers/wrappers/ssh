@@ -1,5 +1,7 @@
 #!/snap/git-ubuntu/current/bin/bash
 
+. "$SNAP/wrappers/arch-specific"
+
 # Use the host's ssh. As an exception to git-ubuntu embedding everything
 # required in the snap, LP: #1871827 showed us that we really depend on the
 # user's ssh configuration on the host and on further thought it is the user's

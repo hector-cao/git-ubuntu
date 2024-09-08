@@ -1,3 +1,5 @@
 #!/snap/git-ubuntu/current/bin/bash
 
+. "$SNAP/wrappers/arch-specific"
+
 exec "$SNAP/usr/bin/perl" "$SNAP/usr/bin/pristine-tar" "$@"
