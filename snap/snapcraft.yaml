@@ -61,7 +61,6 @@ parts:
             - python3-wheel
             - python3-venv
             - python3-minimal
-            - python3-distutils
             - python3-pkg-resources
             - python3.8-minimal
             - python3-six
