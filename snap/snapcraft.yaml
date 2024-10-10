@@ -4,7 +4,7 @@ summary: Ubuntu development git tooling
 description: Maintain an Ubuntu source package in a git tree
 confinement: classic
 grade: stable
-base: core20
+base: core24
 
 environment:
     DPKG_DATADIR: "$SNAP/usr/share/dpkg"
