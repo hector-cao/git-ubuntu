@@ -101,4 +101,6 @@ with open('snap/snapcraft.yaml', 'w') as f:
 EOT
 
 # Build the snap itself
-snapcraft --destructive-mode
+# Using sudo as a workaround for
+# https://github.com/canonical/snapcraft/issues/5113
+sudo snapcraft --destructive-mode
