@@ -796,9 +796,9 @@ def import_orig(repo, dsc, namespace, version, dist):
         raise GitUbuntuImportOrigError('Unable to find tarball: '
             '%s' % [p for p in orig_paths if not os.path.exists(p)])
 
+    oldcwd = os.getcwd()
     try:
         with repo.pristine_tar_branches(dist, namespace):
-            oldcwd = os.getcwd()
             # gbp does not support running from arbitrary git trees or
             # working directories
             # https://github.com/agx/git-buildpackage/pull/16
