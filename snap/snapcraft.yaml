@@ -34,9 +34,12 @@ apps:
 parts:
     git-ubuntu:
         plugin: nil
+        # bash chmod is a workaround for
+        # https://github.com/canonical/snapcraft/issues/5114
         override-prime: |
             snapcraftctl prime
             ln -s mawk usr/bin/awk
+            chmod 755 bin/bash
         stage:
             # Remove etc/rmt due to:
             #     The store was unable to accept this snap.
