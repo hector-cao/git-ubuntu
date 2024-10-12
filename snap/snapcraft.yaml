@@ -33,12 +33,12 @@ apps:
 
 parts:
     git-ubuntu:
+        build-attributes: [enable-patchelf]
         plugin: nil
         # bash chmod is a workaround for
         # https://github.com/canonical/snapcraft/issues/5114
-        override-prime: |
+        override-stage: |
             craftctl default
-            ln -s mawk usr/bin/awk
             chmod 755 bin/bash
         stage:
             # Remove etc/rmt due to:
@@ -110,3 +110,11 @@ parts:
             wrappers/pristine-gz: usr/local/bin/pristine-gz
             wrappers/pristine-bz2: usr/local/bin/pristine-bz2
             wrappers/dch: usr/local/bin/dch
+    awk-symlink:
+        plugin: nil
+        override-stage: |
+          craftctl default
+          mkdir -p usr/bin
+          ln -s mawk usr/bin/awk
+        prime:
+          - usr/bin/awk
