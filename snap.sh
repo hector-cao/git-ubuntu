@@ -27,6 +27,7 @@ sudo apt-get install -y --no-install-recommends \
     apt-utils \
     devscripts \
     equivs \
+    fakeroot \
     python3 \
     python3-yaml
 sudo snap install --classic snapcraft
@@ -47,7 +48,7 @@ mk-build-deps
 # --allow-downgrades is helpful for development of this script because it
 # ensures that the build dependency package gets updated regardless of the
 # previous version used. In production it is a no-op.
-sudo apt-get install -y --allow-downgrades ./git-ubuntu-build-deps_${deb_version}_all.deb
+sudo apt-get install -y --allow-downgrades --no-install-recommends ./git-ubuntu-build-deps_${deb_version}_all.deb
 debian/rules build
 fakeroot debian/rules binary
 
