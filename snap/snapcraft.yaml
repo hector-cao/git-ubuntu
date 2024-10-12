@@ -54,15 +54,15 @@ parts:
             - ubuntu-dev-tools
             - ubuntu-keyring
             - libpython3-stdlib
-            - libpython3.8-stdlib
-            - libpython3.8-minimal
+            - libpython3.12-stdlib
+            - libpython3.12-minimal
             - python3-pip
             - python3-setuptools
             - python3-wheel
             - python3-venv
             - python3-minimal
             - python3-pkg-resources
-            - python3.8-minimal
+            - python3.12-minimal
             - python3-six
             - python3-chardet
             - python3-oauthlib
