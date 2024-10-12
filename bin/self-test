@@ -196,4 +196,9 @@ else
     retval=1
 fi
 
+if [ "$retval" -eq 0 ]; then
+    echo "Overall self-test: PASS"
+else
+    echo "Overall self-test: FAIL"
+fi
 exit ${retval}
