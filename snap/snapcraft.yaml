@@ -46,6 +46,7 @@ parts:
             #       - package contains external symlinks: etc/rmt
             - -etc/rmt
         stage-packages:
+            - dash
             - perl-base
             - git-ubuntu
             - debian-keyring

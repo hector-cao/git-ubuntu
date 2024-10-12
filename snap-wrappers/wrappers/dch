@@ -1,4 +1,4 @@
-#!/snap/git-ubuntu/current/bin/bash
+#!/snap/git-ubuntu/current/usr/bin/sh
 
 . "$SNAP/wrappers/arch-specific"
 

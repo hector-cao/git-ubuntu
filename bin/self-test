@@ -1,4 +1,5 @@
-#!/bin/bash
+#!/bin/bash --noprofile --norc
+unset command_not_found_handle
 
 function die() {
     echo "Error:  ${*}" 1>&2
