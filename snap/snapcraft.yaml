@@ -37,7 +37,7 @@ parts:
         # bash chmod is a workaround for
         # https://github.com/canonical/snapcraft/issues/5114
         override-prime: |
-            snapcraftctl prime
+            craftctl default
             ln -s mawk usr/bin/awk
             chmod 755 bin/bash
         stage:
