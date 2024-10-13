@@ -46,55 +46,55 @@ parts:
             #       - package contains external symlinks: etc/rmt
             - -etc/rmt
         stage-packages:
-            - dash
-            - perl-base
-            - git-ubuntu
-            - debian-keyring
-            - git
-            - git-buildpackage
-            - pristine-tar
-            - pylint
-            - quilt
-            - ubuntu-dev-tools
-            - ubuntu-keyring
-            - libpython3-stdlib
-            - libpython3.12-stdlib
-            - libpython3.12-minimal
-            - python3-pip
-            - python3-setuptools
-            - python3-wheel
-            - python3-venv
-            - python3-minimal
-            - python3-pkg-resources
-            - python3.12-minimal
-            - python3-six
-            - python3-chardet
-            - python3-oauthlib
-            - python3-cffi-backend
-            - python3-attr
-            - python3-more-itertools
-            - python3-cryptography  # required by python3-secretstorage
-            - python3-gi  # required by python3-secretstorage
-            - python3-cairo  # required by python3-gi
-            - python3-secretstorage
-            - python3-testresources
-            - python3-tenacity
-            - python3-pbr  # required by python3-tenacity
-            - grep
-            - coreutils
-            - gzip
-            - bzip2
-            - xz-utils
-            - tar
-            - sed
-            - bash
-            - util-linux
             - awk
-            - mawk
-            - findutils
+            - bash
+            - bzip2
+            - coreutils
+            - dash
+            - debian-keyring
             - dpkg
             - dpkg-dev
+            - findutils
+            - git
+            - git-buildpackage
+            - git-ubuntu
             - gpgv
+            - grep
+            - gzip
+            - libpython3-stdlib
+            - libpython3.12-minimal
+            - libpython3.12-stdlib
+            - mawk
+            - perl-base
+            - pristine-tar
+            - pylint
+            - python3-attr
+            - python3-cairo  # required by python3-gi
+            - python3-cffi-backend
+            - python3-chardet
+            - python3-cryptography  # required by python3-secretstorage
+            - python3-gi  # required by python3-secretstorage
+            - python3-minimal
+            - python3-more-itertools
+            - python3-oauthlib
+            - python3-pbr  # required by python3-tenacity
+            - python3-pip
+            - python3-pkg-resources
+            - python3-secretstorage
+            - python3-setuptools
+            - python3-six
+            - python3-tenacity
+            - python3-testresources
+            - python3-venv
+            - python3-wheel
+            - python3.12-minimal
+            - quilt
+            - sed
+            - tar
+            - ubuntu-dev-tools
+            - ubuntu-keyring
+            - util-linux
+            - xz-utils
     wrappers:
         source: snap-wrappers/
         plugin: dump
