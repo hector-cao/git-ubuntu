@@ -18,6 +18,8 @@ from gitubuntu.source_information import GitUbuntuSourceInformation, launchpad_l
 
 from lazr.restfulclient.errors import BadRequest
 
+DEFAULT_MP_REVIEWER = 'ubuntu-sponsors'
+
 
 def parse_args(subparsers=None, base_subparsers=None):
     kwargs = dict(description='Submit changes as a Launchpad Merge Proposal (EXPERIMENTAL)',
@@ -38,9 +40,9 @@ def parse_args(subparsers=None, base_subparsers=None):
     )
     parser.add_argument('--reviewer', action='append',
         help='Specify reviewers for the proposed merge. This '
-             'will default to the ubuntu-sponsors team. This option can be '
+             'will default to the ' + DEFAULT_MP_REVIEWER + ' team. This option can be '
              'specified multiple times.',
-        default=['ubuntu-sponsors']
+        default=[]
     )
     parser.add_argument('-d', '--directory', type=str,
         help='Use git repository at specified location.',
@@ -119,6 +121,15 @@ def main(
     """
     repo = GitUbuntuRepository(directory, user, proto)
 
+    if not reviewers:
+        try:
+            default_reviewers = repo.raw_repo.config['gitubuntu.submit.defaultReviewer']
+            print(f"default_reviewers = {default_reviewers}")
+            reviewers = [x.strip() for x in default_reviewers.split(',')]
+        except KeyError:
+            reviewers = [DEFAULT_MP_REVIEWER]
+
+    print(f"{reviewers}")
     if branch:
         source_branch = 'refs/heads/%s' % branch
         if not repo.get_head_by_name(branch):
