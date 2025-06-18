@@ -34,7 +34,14 @@ import gitubuntu.versioning
 import debian.changelog
 import debian.debian_support
 import pygit2
-import pytest
+
+try:
+    from pygit2 import GIT_OBJECT_TREE, GIT_OBJECT_BLOB, GIT_OBJECT_COMMIT
+except ImportError:
+    from pygit2.enums import ObjectType
+    GIT_OBJECT_TREE = ObjectType.TREE
+    GIT_OBJECT_BLOB = ObjectType.BLOB
+    GIT_OBJECT_COMMIT = ObjectType.COMMIT
 
 
 def _follow_symlinks_to_blob(repo, top_tree_object, search_path,
@@ -65,7 +72,7 @@ def _follow_symlinks_to_blob(repo, top_tree_object, search_path,
         tail = None
 
     entry = _rel_tree[head]
-    if entry.type in [pygit2.GIT_OBJ_TREE, 'tree']:
+    if entry.type in [GIT_OBJECT_TREE, 'tree']:
         return _follow_symlinks_to_blob(
             repo=repo,
             top_tree_object=top_tree_object,
@@ -73,7 +80,7 @@ def _follow_symlinks_to_blob(repo, top_tree_object, search_path,
             _rel_tree=repo.get(entry.id),
             _rel_path=posixpath.join(_rel_path, head),
         )
-    elif entry.type in [pygit2.GIT_OBJ_BLOB, 'blob'] and entry.filemode == pygit2.GIT_FILEMODE_LINK:
+    elif entry.type in [GIT_OBJECT_BLOB, 'blob'] and entry.filemode == pygit2.GIT_FILEMODE_LINK:
         # Found a symlink. Start again from the top with adjustment for symlink
         # following
         target_tail = [decode_binary(repo.get(entry.id).data)]
@@ -87,7 +94,7 @@ def _follow_symlinks_to_blob(repo, top_tree_object, search_path,
             top_tree_object=top_tree_object,
             search_path=search_path,
         )
-    elif entry.type in [pygit2.GIT_OBJ_BLOB, 'blob'] and entry.filemode in NORMAL_BLOB_MODES:
+    elif entry.type in [GIT_OBJECT_BLOB, 'blob'] and entry.filemode in NORMAL_BLOB_MODES:
         return repo.get(entry.id)
     else:
         # Found some special entry such as a "gitlink" (submodule entry)
@@ -2111,7 +2118,7 @@ class GitUbuntuRepository:
         self.raw_repo.create_tag(
             tag_name,
             pygit2.Oid(hex=commit_hash),
-            pygit2.GIT_OBJ_COMMIT,
+            GIT_OBJECT_COMMIT,
             tagger,
             tag_msg,
         )
@@ -2351,7 +2358,7 @@ class GitUbuntuRepository:
         empty TreeBuilder instead.
         '''
 
-        tree = treeish.peel(pygit2.GIT_OBJ_TREE)
+        tree = treeish.peel(GIT_OBJECT_TREE)
 
         # Short path: sub_path == '' means want root
         if not sub_path:
@@ -2365,7 +2372,7 @@ class GitUbuntuRepository:
         else:
             # The tree entry must itself be a tree
             assert tree_entry.filemode == pygit2.GIT_FILEMODE_TREE
-            sub_tree = repo.get(tree_entry.id).peel(pygit2.GIT_OBJ_TREE)
+            sub_tree = repo.get(tree_entry.id).peel(GIT_OBJECT_TREE)
             tree_builder = repo.TreeBuilder(sub_tree)
 
         return tree_builder

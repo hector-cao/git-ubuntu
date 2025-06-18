@@ -4,6 +4,7 @@ import copy
 import pygit2
 
 import gitubuntu.importer
+from gitubuntu.git_repository import GIT_OBJECT_COMMIT
 from gitubuntu.source_builder import Source, SourceSpec
 import gitubuntu.spec
 
@@ -386,7 +387,7 @@ class Repo:
             repo.create_tag(
                 name,
                 target.write(repo),
-                pygit2.GIT_OBJ_COMMIT,
+                GIT_OBJECT_COMMIT,
                 self.tagger.signature,
                 'Tag message',
             )

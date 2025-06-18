@@ -7,6 +7,13 @@ import subprocess
 
 import pygit2
 
+try:
+    from pygit2 import GIT_OBJECT_TREE
+except ImportError:
+    from pygit2.enums import ObjectType
+    GIT_OBJECT_TREE = ObjectType.TREE
+
+
 """Work around not being able to commit empty directories in git-ubuntu
 
 For details, see:
@@ -83,7 +90,7 @@ def _find_empty_dirs(repo, tree, _sub_path=()):
     if not len(tree):
         yield _sub_path
     for entry in tree:
-        if entry.type == pygit2.GIT_OBJ_TREE:
+        if entry.type == GIT_OBJECT_TREE:
             yield from _find_empty_dirs(
                 repo=repo,
                 tree=repo.get(entry.id),
