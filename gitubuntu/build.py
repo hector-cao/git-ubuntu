@@ -126,33 +126,42 @@ def fetch_orig_from_parent_dir(changelog, source):
     return None
 
 
-def _symlink_into_parent_dir(path):
-    """Sybmolic link file into parent directory.
+def _symlink_into_parent_dir(path: str) -> str | None:
+    """Symbolic link file into parent directory.
 
-    @param path: string path of the target of the intended link
+    Creates a relative symlink with the same filename as the target file
+    in the parent directory.
+    The symlink name is the basename (last path part) of the given path.
+    It's created as `$PWD/../$basename`.
+    When that file already exists, it must be a link pointing to the same
+    target path (so None is returned), otherwise FileExistsError is raised.
 
-    Creates a symlink with the same name as the target file in the parent
-    directory.
+    :param str paths: target path to create a relative link to
+    :returns Optional[str]: the created link's filename, or None if the link
+                            existed and points to the same path as given.
 
-    Returns as a string the relative path to the new symlink.
+    :raises FileExistsError: if the link to be created exists and doesn't
+                             point to the same target path.
     """
-    destination_path = os.path.join(os.path.pardir, os.path.basename(path))
-    if os.path.exists(destination_path):
-        if not os.path.islink(destination_path):
-            raise FileExistsError('File exists %s' % destination_path)
-        target = os.readlink(destination_path)
-        if not target.startswith('/'):
-            target = os.path.join(os.path.dirname(destination_path), target)
-        if target == path:
+
+    link_name = os.path.join(os.path.pardir, os.path.basename(path))
+
+    if os.path.exists(link_name) or os.path.lexists(link_name):
+        if not os.path.islink(link_name):
+            raise FileExistsError('File exists and is not a link: %s' % link_name)
+        if os.path.realpath(link_name) == os.path.realpath(path):
+            # points to the correct place, leave as-is
             return None
         raise FileExistsError('Link at %s does not point to %s' %
             (
-                destination_path,
+                link_name,
                 path,
             )
         )
-    os.symlink(path, destination_path)
-    return destination_path
+
+    rel_path = os.path.relpath(path, os.path.pardir)
+    os.symlink(rel_path, link_name)
+    return link_name
 
 
 def _populate_cache(cache, src_path, cache_file_name=None):
@@ -178,7 +187,7 @@ def _populate_cache(cache, src_path, cache_file_name=None):
     return target_path
 
 
-def _symlink_paths_into_parent_dir(paths):
+def _symlink_paths_into_parent_dir(paths: list[str]) -> None:
     """Symbolic link a list of paths into parent directory.
 
     @param paths: list of paths to symlink into parent directory
