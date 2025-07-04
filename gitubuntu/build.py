@@ -146,7 +146,7 @@ def _symlink_into_parent_dir(path: str) -> str | None:
 
     link_name = os.path.join(os.path.pardir, os.path.basename(path))
 
-    if os.path.exists(link_name) or os.path.lexists(link_name):
+    if os.path.lexists(link_name):
         if not os.path.islink(link_name):
             raise FileExistsError('File exists and is not a link: %s' % link_name)
         if os.path.realpath(link_name) == os.path.realpath(path):
@@ -190,12 +190,12 @@ def _populate_cache(cache, src_path, cache_file_name=None):
 def _symlink_paths_into_parent_dir(paths: list[str]) -> None:
     """Symbolic link a list of paths into parent directory.
 
-    @param paths: list of paths to symlink into parent directory
-
     Creates a symlink with the same name as the target file in the parent
     directory.
 
-    Returns as a string the relative path to the new symlink.
+    :param list(str) paths: list of paths to symlink into parent directory
+    :returns: nothing
+    :rtype: None
     """
     # refuse to override a file without force
     # if a file already exists and points to where we want it, that's ok
