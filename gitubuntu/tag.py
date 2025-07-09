@@ -100,7 +100,7 @@ def main(
 
     if logical:
         fmt = '%slogical/%%(version)s' % tag_prefix
-        changelog_commitish = 'old/ubuntu'
+        changelog_commitish = '%sold/ubuntu' % tag_prefix
         msg_format = 'Logical delta of %(version)s'
     elif reconstruct:
         fmt = '%sreconstruct/%%(version)s' % tag_prefix
