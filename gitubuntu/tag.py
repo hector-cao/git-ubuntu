@@ -100,7 +100,7 @@ def main(
 
     if logical:
         fmt = '%slogical/%%(version)s' % tag_prefix
-        changelog_commitish = 'old/ubuntu'
+        changelog_commitish = '%sold/ubuntu' % tag_prefix
         msg_format = 'Logical delta of %(version)s'
     elif reconstruct:
         fmt = '%sreconstruct/%%(version)s' % tag_prefix
@@ -118,12 +118,12 @@ def main(
         msg_format = 'Upload of %(version)s to %(dist)s'
 
     try:
-        repo.get_commitish(commitish)
-        repo.get_commitish(changelog_commitish)
+        for git_obj in set((commitish, changelog_commitish)):
+            repo.get_commitish(git_obj)
     except KeyError:
         logging.error(
             "%s is not a defined object in this git repository.",
-            commitish
+            git_obj
         )
         return 1
 
