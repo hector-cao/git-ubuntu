@@ -1,3 +1,26 @@
+# git-ubuntu - Maintain Ubuntu packages using a git-based workflow.
+
+git-ubuntu is a command line tool and online service for managing
+Debian-style source packages using the git version control system.
+
+The command line tool integrates into your local git installation,
+providing commands for interacting with the git-ubuntu service and for
+helping mechanize some portions of the package management workflow, such
+as merging new updates from Debian with Ubuntu's existing packaging
+changes (the "Ubuntu delta").
+
+The service handles the automatic import of all package updates (or,
+"publications") by both Debian and Ubuntu, and representing these
+updates as a series of git commits.  Each source package is presented as
+its own git repository in Launchpad, with branches corresponding to each
+Ubuntu release series.
+
+For more background about git-ubuntu, please see:
+
+  * http://www.justgohome.co.uk/blog/2014/08/ubuntu-git-merge-workflow.html
+  * https://ubuntu.com/blog/developing-ubuntu-using-git
+  * https://ubuntu.com/blog/git-ubuntu-clone
+
 ## Running the git-ubuntu importer ##
 This just covers how to run [`git ubuntu import`](https://code.launchpad.net/git-ubuntu).
 
