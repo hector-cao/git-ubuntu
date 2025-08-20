@@ -114,19 +114,10 @@ using, but will produce one we can download and inspect.
 A snap candidate (not yet uploaded to the store) can be installed
 locally for testing like this:
 
-  $ lxc exec ${CONTAINER} -- rm /tmp/git-ubuntu_0+git.*_amd64.snap
-  $ lxc file push ./git-ubuntu_0+git.*_amd64.snap ${CONTAINER}/tmp
+  $ lxc exec ${CONTAINER} -- rm -vf /tmp/git-ubuntu_*-g*_amd64.snap
+  $ lxc file push ./git-ubuntu_*-g*_amd64.snap ${CONTAINER}//tmp/
   $ lxc exec ${CONTAINER} -- bash
   $ sudo snap install --classic --dangerous /tmp/git-ubuntu_0+git.*_amd64.snap
-
-The snap package itself can be locally mounted directly as a filesystem,
-which can be helpful for evaluating its contents.  For example, to look
-at what Python modules are included:
-
-  $ mkdir /tmp/snap
-  $ sudo mount git-ubuntu_0+git.59a1e51_amd64.snap /tmp/snap/
-  $ ls /tmp/snap/usr/lib/python3.6/
-  $ cd ${HOME} && umount /tmp/snap && rmdir /tmp/snap
 
 
 4.  Release the new version
