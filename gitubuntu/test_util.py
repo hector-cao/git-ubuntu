@@ -26,7 +26,7 @@ def get_test_changelog(name):
 
 
 @contextmanager
-def cwd_excursion(target: str | None = None) -> Generator[str, None, None]:
+def cwd_excursion(target: 'str | None' = None) -> Generator[str, None, None]:
     """Context which restores the working directory after exit.
 
     :param Optional[str] target: where to switch the cwd to
