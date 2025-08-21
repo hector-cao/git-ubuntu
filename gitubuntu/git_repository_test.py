@@ -114,6 +114,16 @@ def test_changelog_multiple_angle_brackets():
     test_changelog = get_test_changelog('test_multiple_angle_brackets')
     assert test_changelog.git_authorship()[1] == 'micah@debian.org'
 
+def test_changelog_two_emails():
+    """A changelog entry with two email addresses should still parse"""
+    test_changelog = get_test_changelog('test_multiple_emails_two')
+    assert test_changelog.git_authorship()[1] == 'main@tainer.net'
+
+def test_changelog_three_emails():
+    """A changelog entry with three email addresses should still parse"""
+    test_changelog = get_test_changelog('test_multiple_emails_three')
+    assert test_changelog.git_authorship()[1] == 'main@tainer.net'
+
 
 @pytest.mark.parametrize(['input_date_string', 'expected_result'], [
     # The normal complete form

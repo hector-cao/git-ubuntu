@@ -864,9 +864,14 @@ class Changelog:
             offset from UTC (in minutes)
         :raises ValueError: if the changelog sign-off line cannot be parsed
         """
-        m = re.match(r'(?P<name>.*)<+(?P<email>.*?)>+', self.maintainer)
+        # debian.changelog endline matches for r"^ -- (.*) <(.*)>" and creates "\1 <\2>",
+        # but this allows for double email addresses and
+        # name and email mustn't contain < or > for pygit2.Signature.
+        # so for more rubustness, we only consider the last <mail> entry as the mail.
+        maintainer = self.maintainer
+        m = re.match(r'^(?P<name>[^<>]*)\s*(<+[^<>]+>+\s+)*<+(?P<email>.*?)>+$', maintainer)
         if m is None:
-            raise ValueError('Cannot get authorship')
+            raise ValueError(f'Cannot get authorship: {maintainer!r}')
 
         author_epoch_seconds, author_tz_offset = datetime_to_signature_spec(
             self._parse_changelog_date(self.date)
