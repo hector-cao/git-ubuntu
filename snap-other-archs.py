@@ -143,7 +143,7 @@ curl -sS --unix-socket /run/snapd.socket 'http://localhost/v2/find?name={SNAPPKG
 ''',
         shell=True,
     ).decode().strip()
-    logging.info('Current gated and built edge commit is {edge_commit!r}')
+    logging.info(f'Current gated and built edge commit is {edge_commit!r}')
 
     with tempfile.TemporaryDirectory() as git_dir:
         logging.debug('Cloning upstream git repository')
