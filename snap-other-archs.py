@@ -138,11 +138,17 @@ if __name__ == '__main__':
         )
 
     logging.debug('Determining current gated and built edge commit')
-    edge_commit = check_output(f'''
-curl -sS --unix-socket /run/snapd.socket 'http://localhost/v2/find?name={SNAPPKG_NAME}&scope=wide'|jq -r 'if .["status-code"] == 200 then .result[0].channels."latest/edge".version | split("-g") | .[-1] else error("Invalid status code") end'|tr -dc '[0-9A-Fa-f]'
+    edge_version = check_output(f'''
+curl -sS --unix-socket /run/snapd.socket 'http://localhost/v2/find?name={SNAPPKG_NAME}&scope=wide'|jq -r 'if .["status-code"] == 200 then .result[0].channels."latest/edge".version else error("Invalid status code") end'|tr -dc '[0-9A-Fa-f]'
 ''',
         shell=True,
     ).decode().strip()
+    if '-g' in edge_version:
+        # Snap edge is set to a git snapshot
+        edge_commit = edge_version.split('-g')[-1]
+    else:
+        # Snap edge is (presumably) set to an official release tag
+        edge_commit = edge_version
     logging.info(f'Current gated and built edge commit is {edge_commit!r}')
 
     with tempfile.TemporaryDirectory() as git_dir:
