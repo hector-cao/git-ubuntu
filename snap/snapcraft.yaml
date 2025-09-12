@@ -13,6 +13,14 @@ environment:
     GIT_TEMPLATE_DIR: "$SNAP/usr/share/git-core/templates"
     PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin"
     PYTHONPATH: "$SNAP/usr/lib/python3/dist-packages"
+architectures:
+  - build-on: amd64
+  - build-on: arm64
+  - build-on: armhf
+  - build-on: i386
+  - build-on: ppc64el
+  - build-on: riscv64
+  - build-on: s390x
 
 apps:
     git-ubuntu:
