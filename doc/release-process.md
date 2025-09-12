@@ -1,5 +1,5 @@
-Release Process
-===============
+Releasing a New Git-Ubuntu Version
+==================================
 
 1.  Set the new version number
 ------------------------------
