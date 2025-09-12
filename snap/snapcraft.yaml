@@ -1,5 +1,5 @@
 name: git-ubuntu
-version: git
+version: 1.2
 summary: Ubuntu development git tooling
 description: Maintain an Ubuntu source package in a git tree
 confinement: classic
