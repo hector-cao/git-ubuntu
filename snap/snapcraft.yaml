@@ -64,7 +64,6 @@ parts:
             - findutils
             - git
             - git-buildpackage
-            - git-ubuntu
             - gpgv
             - grep
             - gzip
