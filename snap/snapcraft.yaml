@@ -1,5 +1,5 @@
 name: git-ubuntu
-version: 1.2
+version: git
 summary: Ubuntu development git tooling
 description: Maintain an Ubuntu source package in a git tree
 confinement: classic
@@ -13,14 +13,14 @@ environment:
     GIT_TEMPLATE_DIR: "$SNAP/usr/share/git-core/templates"
     PATH: "$SNAP/usr/local/sbin:$SNAP/usr/local/bin:$SNAP/usr/sbin:$SNAP/usr/bin:$SNAP/sbin:$SNAP/bin"
     PYTHONPATH: "$SNAP/usr/lib/python3/dist-packages"
-architectures:
-  - build-on: amd64
-  - build-on: arm64
-  - build-on: armhf
-  - build-on: i386
-  - build-on: ppc64el
-  - build-on: riscv64
-  - build-on: s390x
+platforms:
+  amd64:
+  arm64:
+  armhf:
+  i386:
+  ppc64el:
+  riscv64:
+  s390x:
 
 apps:
     git-ubuntu:
