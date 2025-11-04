@@ -27,11 +27,32 @@ def copy_hooks(src, dst):
             dst,
         )
 
+def add_lpuser_remote(local_repo, package):
+    local_repo.add_lpuser_remote(pkgname=package)
+    logging.debug("added remote '%s' -> %s", local_repo.lp_user,
+        local_repo.raw_repo.remotes[local_repo.lp_user].url
+    )
+    try:
+        local_repo.fetch_lpuser_remote(verbose=True)
+    except GitUbuntuRepositoryFetchError:
+        pass
+
+def shallow_clone_branches(serie):
+    branch='ubuntu/devel'
+    shallow_branch=None
+    if serie is not None:
+        shallow_branch=f'ubuntu/{serie}-devel'
+        if serie == 'devel':
+            shallow_branch=f'ubuntu/devel'
+        branch=shallow_branch
+    return (branch, shallow_branch)
+
 def main(
     package,
     directory=None,
     lp_user=None,
     proto=top_level_defaults.proto,
+    serie=None
 ):
     """Entry point to clone subcommand
 
@@ -76,9 +97,11 @@ def main(
         ),
     )
 
+    branch, shallow_branch = shallow_clone_branches(serie)
+
     local_repo.add_base_remotes(package)
     try:
-        local_repo.fetch_base_remotes(verbose=True)
+        local_repo.fetch_base_remotes(shallow_branch, verbose=True)
     except GitUbuntuRepositoryFetchError:
         logging.error("Unable to find an imported repository for %s. "
             "Please request an import by e-mailing "
@@ -88,25 +111,20 @@ def main(
         shutil.rmtree(local_repo.local_dir)
         return None
 
-    local_repo.add_lpuser_remote(pkgname=package)
-    logging.debug("added remote '%s' -> %s", local_repo.lp_user,
-        local_repo.raw_repo.remotes[local_repo.lp_user].url
-    )
-    try:
-        local_repo.fetch_lpuser_remote(verbose=True)
-    except GitUbuntuRepositoryFetchError:
-        pass
+    # if it is about a shallow clone, do not add user remote
+    if shallow_branch is None:
+        add_lpuser_remote(local_repo, package)
 
     try:
         local_repo.create_tracking_branch(
-            local_branch_name='ubuntu/devel',
+            local_branch_name=branch,
             remote_name='pkg',
-            remote_branch_name='ubuntu/devel',
+            remote_branch_name=branch,
         )
-        local_repo.checkout_commitish('ubuntu/devel')
+        local_repo.checkout_commitish(branch)
     except:
-        logging.error('Unable to checkout ubuntu/devel, does '
-            'pkg/ubuntu/devel branch exist?'
+        logging.error(f'Unable to checkout {branch}, does '
+            'pkg/{branch} branch exist?'
         )
 
     local_repo.git_run(['config', 'notes.displayRef', 'refs/notes/changelog'])
@@ -153,6 +171,9 @@ Example:
         nargs='?'
     )
     parser.add_argument('-l', '--lp-user', type=str, help=argparse.SUPPRESS)
+    parser.add_argument('-s', '--serie', type=str,
+        help='Shallow clone for '
+             ' a given Ubuntu serie. Only the branch {serie}-devel is cloned.')
     if not subparsers:
         return parser.parse_args()
     return 'clone - %s' % kwargs['description']
@@ -160,6 +181,7 @@ Example:
 def cli_main(args):
     try:
         lp_user = args.lp_user
+        serie = args.serie
     except AttributeError:
         lp_user = None
 
@@ -168,6 +190,7 @@ def cli_main(args):
         directory=args.directory,
         lp_user=lp_user,
         proto=args.proto,
+        serie=args.serie,
     ) is not None:
         return 0
     return 1

@@ -1638,7 +1638,7 @@ class GitUbuntuRepository:
         # XXX: want a remote alias of 'lpme' -> self.lp_user
         # self.git_run(['config', 'url.%s.insteadof' % self.lp_user, 'lpme'])
 
-    def fetch_remote(self, remote_name, verbose=False):
+    def fetch_remote(self, remote_name, *fetch_opts, verbose=False):
         # Does not seem to be working with https
         # https://github.com/libgit2/pygit2/issues/573
         # https://github.com/libgit2/libgit2/issues/3786
@@ -1653,8 +1653,13 @@ class GitUbuntuRepository:
             kwargs['stderr'] = None
         try:
             logging.debug("Fetching remote %s", remote_name)
+            args = ['fetch', remote_name]
+            for opt in fetch_opts:
+                if opt is not None:
+                    args.append(opt)
+
             self.git_run(
-                args=['fetch', remote_name],
+                args=args,
                 env={'GIT_TERMINAL_PROMPT': '0',},
                 **kwargs
             )
@@ -1663,8 +1668,8 @@ class GitUbuntuRepository:
                 "Unable to fetch remote %s" % remote_name
             )
 
-    def fetch_base_remotes(self, verbose=False):
-        self.fetch_remote(remote_name='pkg', verbose=verbose)
+    def fetch_base_remotes(self, *fetch_opts, verbose=False):
+        self.fetch_remote('pkg', *fetch_opts, verbose=verbose)
 
     def fetch_remote_refspecs(self, remote_name, refspecs, verbose=False):
         # Does not seem to be working with https
@@ -1704,7 +1709,7 @@ class GitUbuntuRepository:
             raise Exception('Cannot fetch using an object without a protocol')
         if not self._lp_user:
             raise RuntimeError("Cannot fetch without knowing lp_user")
-        self.fetch_remote(remote_name=self.lp_user, verbose=verbose)
+        self.fetch_remote(self.lp_user, verbose=verbose)
 
     def copy_base_references(self, namespace):
         for ref in self.references:
